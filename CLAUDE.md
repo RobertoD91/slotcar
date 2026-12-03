@@ -90,7 +90,7 @@ L'utente è italiano: **rispondere in italiano**.
       «Entra in boot» (col controller riacceso in programmazione) devono rimettere tutto a
       posto. Se ti capita un **`AB` all'intestazione** di una scrittura deve succedere lo
       stesso: annotalo, perché è il caso che non sappiamo provocare apposta.
-- [ ] **Modulo Power Amplifier** (solo se ne hai uno montato in un SCP-3): in `chron02` la
+- [ ] **Modulo Power Amplifier** (ora ne hai due, montati sugli SCP-3 nuovi): in `chron02` la
       versione del controller deve essere quella del modulo; il tondo (il freno) deve
       comparire come track call 🏳️, mentre freno e batteria scarica non devono comparire
       mai; spegnendo e riaccendendo l'auto il contatore ⟲ deve salire di **1**, non di 2-4.
@@ -146,7 +146,8 @@ L'utente è italiano: **rispondere in italiano**.
 
 **Repo e segreti**
 - [ ] ⭐ **Aggiungi i MAC dei tuoi dispositivi al secret `SECRET_SCAN_EXTRA`** (uno per riga:
-      i dongle, l'SCP-3, i chip auto). *Verificato il 15/10/2026*: con lo scanner corretto
+      i dongle, l'SCP-3, i chip auto; dal 03/12/2026 anche i pezzi nuovi: il dongle, i due SCP-3
+      coi moduli PA e i chip auto. Il MAC di un dongle è il suo numero di serie USB). *Verificato il 15/10/2026*: con lo scanner corretto
       (riconosce un MAC anche in minuscolo, a byte rovesciati o senza separatori) la scansione
       della storia passa verde, eppure i MAC del dongle e dell'SCP-3 nella storia ci sono —
       quindi il secret non li contiene. Dopo averli aggiunti la scansione diventa **rossa**
