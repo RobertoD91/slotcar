@@ -1,5 +1,5 @@
 {
-  "site": "2.32.0",
+  "site": "2.32.1",
   "updated": "2026-12-08",
   "apps": {
     "cronometro": "0.5.6",
@@ -10,6 +10,6 @@
     "o2-bootloader": "1.9.0",
     "ds200-ds300": "1.7.4",
     "esp32-installer": "1.1.1",
-    "guida-oxigen": "1.7.0"
+    "guida-oxigen": "1.7.1"
   }
 }
