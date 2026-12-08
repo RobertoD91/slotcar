@@ -1,15 +1,15 @@
 {
-  "site": "2.31.0",
+  "site": "2.32.0",
   "updated": "2026-12-08",
   "apps": {
     "cronometro": "0.5.6",
-    "car-config": "1.7.1",
+    "car-config": "1.7.2",
     "remote-config": "1.7.0",
     "ninco": "1.2.0",
     "chron02": "1.6.0",
     "o2-bootloader": "1.9.0",
     "ds200-ds300": "1.7.4",
     "esp32-installer": "1.1.1",
-    "guida-oxigen": "1.6.0"
+    "guida-oxigen": "1.7.0"
   }
 }
