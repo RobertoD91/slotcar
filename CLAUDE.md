@@ -20,11 +20,6 @@ L'utente è italiano: **rispondere in italiano**.
 > codice che l'ha resa necessaria.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
-- [ ] **Configuratore auto** (`car-config/`, BLE sul chip, v1.5.0) — targhetta **mai provata**.
-      Da provare su un chip vero: «Leggi configurazione» deve arrivare in fondo (`0xA1`) e
-      mostrare la versione (es. 4.14c); scrivi un nome corto e dopo il riavvio deve comparire
-      uguale nella lista Bluetooth e in rilettura; l'abbinamento al controller deve tenere dopo
-      il riavvio.
 - [ ] ⭐ **Configuratore controller** (`remote-config/`, BLE sull'SCP-3) — **TROVATO IL PERCHÉ
       il MAC non funzionava** (14/10/2026): l'app scriveva `0x90` e subito dopo `0x9f` come
       "commit", ma `0x9f` è il **ripristino del MAC di fabbrica** → annullava la scrittura appena
@@ -253,6 +248,10 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
 - ✅ `chron02` e `o2-bootloader` pubblicate; **`dongle-debug` rimossa** perché ridondante
   (gara e telemetria stanno in `chron02`, le info in `o2-bootloader`, e la sua «zona
   pericolosa» con i comandi distruttivi non serviva)
+- ✅ **Configuratore auto** (`car-config/`, BLE sul chip) — 08/12/2026: provato dall'utente
+  su un chip vero, funziona. Targhetta dell'indice promossa da `untested` a `ok` e tolta
+  dalla pagina la nota «mai provata su hardware vero» (v1.7.1, sito 2.31.0). Era la voce
+  «targhetta mai provata» di «In carico all'utente».
 
 ---
 
