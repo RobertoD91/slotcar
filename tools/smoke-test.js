@@ -20,9 +20,9 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   ok((await page.locator('h1').innerText()) === 'Slot Car Web Tools', 'h1 corretto');
 
   const cards = await page.locator('.card').count();
-  ok(cards === 8, `card totali = ${cards} (attese 8)`);
+  ok(cards === 9, `card totali = ${cards} (attese 9)`);
   const links = await page.locator('a.card').count();
-  ok(links === 8, `card cliccabili = ${links} (attese 8, tutte attive)`);
+  ok(links === 9, `card cliccabili = ${links} (attese 9, tutte attive)`);
 
   // i18n: nessuna chiave grezza rimasta a video
   const body = await page.locator('body').innerText();
@@ -129,6 +129,7 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
     ['cronometro/', 'Slot Car Web Tools'],
     ['car-config/', 'Slot Car Web Tools'],
     ['remote-config/', 'Slot Car Web Tools'],
+    ['lane-config/', 'Slot Car Web Tools'],
     ['chron02/', 'Slot Car Web Tools'],
     ['o2-bootloader/', 'Slot Car Web Tools'],
     ['guida-oxigen/', 'Slot Car Web Tools'],
@@ -271,6 +272,7 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   const card = {
     'cronometro/': '.hero h3', 'car-config/': 'a.card[href="car-config/"] h3',
     'remote-config/': 'a.card[href="remote-config/"] h3', 'chron02/': 'a.card[href="chron02/"] h3',
+    'lane-config/': 'a.card[href="lane-config/"] h3',
     'o2-bootloader/': 'a.card[href="o2-bootloader/"] h3', 'guida-oxigen/': 'a.card[href="guida-oxigen/"] h3',
     'ds200-ds300/': 'a.card[href="ds200-ds300/"] h3', 'esp32-installer/': 'a.card[href="esp32-installer/"] h3',
     'ninco/': 'a.card[href="ninco/"] h3',

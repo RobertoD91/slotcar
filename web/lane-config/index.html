@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<title data-i18n="h1title">Configuratore scambio BLE — Slot Car Web Tools</title>
+<link rel="stylesheet" href="../ui.css">
+<style>
+  /* Qui dentro solo quello che è di QUESTA pagina: intestazione, riquadri,
+     pulsanti, campi, targhette e registro stanno in ../ui.css. */
+  :root{--wrap:820px}
+  label{min-width:150px}
+  /* Un <select> è largo quanto la sua opzione più lunga: senza un tetto, a
+     320 px trascinerebbe di lato tutta la pagina. */
+  select{max-width:100%}
+  .num{width:84px}
+  .how{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.55}
+  .how li{margin:4px 0}
+  /* Le caselle "chiave: valore" delle informazioni in sola lettura. */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px}
+  .fld{border:1px solid var(--bd);border-radius:9px;padding:8px 10px;min-width:0}
+  .fld .k{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut)}
+  .fld .v{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+  .opt{border-top:1px solid var(--bd);padding-top:6px;margin-top:10px}
+  /* Le sei opzioni in colonna: etichette della stessa larghezza, così i comandi
+     partono tutti dallo stesso punto (su schermo stretto vanno a capo da sé). */
+  .opt label{min-width:250px}
+  #wrMsg{margin-top:8px;font-size:13px;min-height:1em}
+</style>
+</head>
+<body class="app">
+  <div id="nobt" class="banner nope" hidden data-i18n-html="noBt"></div>
+  <div id="upd" class="banner upd" hidden><span data-i18n="updateAvail"></span> <button onclick="reloadFresh()" data-i18n="updateBtn"></button></div>
+  <a class="back" href="../">← Slot Car Web Tools</a>
+  <div class="note" data-i18n-html="untestedNote"></div>
+  <h1><span data-i18n="h1title"></span> <span id="st" class="pill"></span></h1>
+  <p class="sub" data-i18n-html="sub"></p>
+
+  <!-- ===== Collegamento + come si entra in configurazione ===== -->
+  <div class="card">
+    <div class="row">
+      <button id="btnConn" data-i18n="btnConn"></button>
+      <button id="btnDisc" class="sec" disabled data-i18n="btnDisc"></button>
+      <span id="devname" class="val"></span>
+    </div>
+    <!-- si accende se il dispositivo non risponde alla versione col byte 0x0C -->
+    <p class="note" id="notLc" hidden data-i18n-html="notLc"></p>
+    <p class="cardtitle" style="margin-top:12px" data-i18n="howTitle"></p>
+    <ol class="how">
+      <li data-i18n-html="how1"></li>
+      <li data-i18n-html="how2"></li>
+      <li data-i18n-html="how3"></li>
+      <li data-i18n-html="how4"></li>
+      <li data-i18n-html="how5"></li>
+    </ol>
+  </div>
+
+  <!-- ===== Informazioni (sola lettura) ===== -->
+  <div class="card">
+    <p class="cardtitle" data-i18n="cardInfo"></p>
+    <div class="row"><button id="btnReadAll" class="sec" disabled data-i18n="btnReadAll"></button>
+      <span class="hint" data-i18n="readAllHint"></span></div>
+    <div class="grid">
+      <div class="fld"><div class="k" data-i18n="fldFw"></div><div class="v" id="fFw">—</div></div>
+      <div class="fld"><div class="k" data-i18n="fldMac"></div><div class="v" id="fMac">—</div></div>
+      <div class="fld"><div class="k" data-i18n="fldAct"></div><div class="v" id="fAct">—</div></div>
+      <div class="fld"><div class="k" data-i18n="fldBle"></div><div class="v" id="fBle">—</div></div>
+    </div>
+    <p class="note" id="actNote" hidden data-i18n-html="actNote"></p>
+  </div>
+
+  <!-- ===== Configurazione: nome + le sei opzioni ===== -->
+  <div class="card">
+    <p class="cardtitle" data-i18n="secConfig"></p>
+    <div class="hint" data-i18n-html="rebootHint"></div>
+    <!-- Niente maxlength sul nome: il limite lo fa il filtro (prima ripulisce, poi
+         taglia), altrimenti il browser tronca prima che il JS tolga i caratteri
+         non ASCII e il conto dei 14 non torna. -->
+    <div class="row"><label for="cName" data-i18n="lblName"></label><input id="cName" size="16" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:phName">
+      <button class="sec cfg" data-fn="name" disabled data-i18n="btnSet"></button></div>
+    <div class="hint" data-i18n-html="nameHint"></div>
+
+    <div class="opt">
+      <div class="row"><label for="cLeft" data-i18n="lblLeft"></label>
+        <select id="cLeft">
+          <option value="" data-i18n="optUnset"></option>
+          <option value="0" data-i18n="optFl0"></option>
+          <option value="1" data-i18n="optFl1"></option>
+          <option value="2" data-i18n="optFl2"></option>
+          <option value="3" data-i18n="optFl3"></option>
+          <option value="4" data-i18n="optFl4"></option>
+          <option value="5" data-i18n="optFl5"></option>
+        </select></div>
+      <div class="row"><label for="cRight" data-i18n="lblRight"></label>
+        <select id="cRight">
+          <option value="" data-i18n="optUnset"></option>
+          <option value="0" data-i18n="optFl0"></option>
+          <option value="1" data-i18n="optFl1"></option>
+          <option value="2" data-i18n="optFl2"></option>
+          <option value="3" data-i18n="optFl3"></option>
+          <option value="4" data-i18n="optFl4"></option>
+          <option value="5" data-i18n="optFl5"></option>
+        </select></div>
+      <div class="hint" data-i18n-html="flipHint"></div>
+    </div>
+
+    <div class="opt">
+      <div class="row"><label for="cMode" data-i18n="lblMode"></label>
+        <select id="cMode">
+          <option value="" data-i18n="optUnset"></option>
+          <option value="0" data-i18n="optFixed"></option>
+          <option value="1" data-i18n="optDynamic"></option>
+        </select></div>
+      <div class="hint" data-i18n-html="modeHint"></div>
+    </div>
+
+    <div class="opt">
+      <div class="row"><label for="cOpenN" data-i18n="lblOpen"></label>
+        <input id="cOpen" type="range" min="60" max="500" step="5" value="300" style="flex:1;min-width:150px" aria-hidden="true" tabindex="-1">
+        <input id="cOpenN" class="num" placeholder="—" type="number" min="60" max="500" step="5" inputmode="numeric"> <span class="val">ms</span></div>
+      <div class="hint" data-i18n-html="openHint"></div>
+    </div>
+
+    <div class="opt">
+      <div class="row"><label for="cAnti" data-i18n="lblAnti"></label>
+        <select id="cAnti">
+          <option value="" data-i18n="optUnset"></option>
+          <option value="0" data-i18n="optAntiOff"></option>
+          <option value="1" data-i18n="optAntiOn"></option>
+        </select></div>
+      <div class="hint" data-i18n-html="antiHint"></div>
+    </div>
+
+    <div class="opt">
+      <div class="row"><label for="cReenN" data-i18n="lblReen"></label>
+        <input id="cReen" type="range" min="50" max="250" step="1" value="75" style="flex:1;min-width:150px" aria-hidden="true" tabindex="-1">
+        <input id="cReenN" class="num" placeholder="—" type="number" min="50" max="250" step="1" inputmode="numeric"> <span class="val">ms</span></div>
+      <div class="hint" data-i18n-html="reenHint"></div>
+    </div>
+
+    <div class="row opt">
+      <button id="btnWriteAll" class="cfg" data-fn="writeall" disabled data-i18n="btnWriteAll"></button>
+      <button class="sec" data-fn="factory" data-i18n="btnFactory"></button>
+    </div>
+    <div class="hint" data-i18n-html="writeHint"></div>
+    <div id="wrMsg" aria-live="polite"></div>
+  </div>
+
+  <!-- ===== Avanzato ===== -->
+  <div class="card">
+    <details><summary style="cursor:pointer;color:var(--mut)" data-i18n="advSummary"></summary>
+      <div class="hint" style="margin-top:8px" data-i18n-html="rawHint"></div>
+      <div class="row" style="margin-top:8px"><label data-i18n="lblReadReg"></label><input id="rReg" size="6" placeholder="0x84">
+        <button class="sec cfg" data-fn="rawread" disabled data-i18n="btnRead"></button></div>
+      <div class="row"><label data-i18n="lblWriteReg"></label><input id="wReg" size="6" placeholder="0x84"><input id="wVal" size="14" data-i18n-attr="placeholder:phWriteVal">
+        <button class="sec cfg" data-fn="rawwrite" disabled data-i18n="btnWrite"></button></div>
+      <div id="rawMsg" class="warnbox" aria-live="polite"></div>
+      <div class="tbwrap"><table id="regtab" style="margin-top:8px"><thead><tr><th data-i18n="thReg"></th><th data-i18n="thName"></th><th data-i18n="thValue"></th><th></th></tr></thead><tbody></tbody></table></div>
+    </details>
+  </div>
+
+  <div class="card"><details><summary style="cursor:pointer;color:var(--mut)" data-i18n="advLog"></summary><div id="log"></div></details></div>
+
+<!-- Il piè di tutte le pagine (ui.css): i18n.js ci mette il disclaimer, in fondo la versione. -->
+<footer><p class="ver">v<span id="appver"></span></p></footer>
+
+<script>
+window.I18N_STRINGS = {
+  sub:{
+    it:"Legge e scrive le opzioni dello <b>scambio oXigen</b> (lane changer XXLC) via Bluetooth: nome, comando dei due flipper, tempi, anticollisione. Chrome/Edge su computer o Chrome su Android. <b>Solo su hardware tuo.</b>",
+    en:"Reads and writes the settings of the <b>oXigen lane changer</b> (XXLC) over Bluetooth: name, control of the two flippers, timings, anti-collision. Chrome/Edge on a computer or Chrome on Android. <b>Only on your own hardware.</b>",
+    es:"Lee y escribe las opciones del <b>cambio de carril oXigen</b> (XXLC) por Bluetooth: nombre, control de los dos flippers, tiempos, anticolisión. Chrome/Edge en ordenador o Chrome en Android. <b>Solo en hardware de tu propiedad.</b>",
+    fr:"Lit et écrit les options de l'<b>aiguillage oXigen</b> (lane changer XXLC) via Bluetooth : nom, commande des deux flippers, temps, anticollision. Chrome/Edge sur ordinateur ou Chrome sur Android. <b>Uniquement sur ton propre matériel.</b>",
+    de:"Liest und schreibt die Optionen der <b>oXigen-Weiche</b> (Lane Changer XXLC) über Bluetooth: Name, Steuerung der beiden Flipper, Zeiten, Kollisionsschutz. Chrome/Edge am Computer oder Chrome auf Android. <b>Nur mit eigener Hardware.</b>"
+  },
+  untestedNote:{
+    it:"🧪 <b>Pagina nuova, mai provata su uno scambio vero.</b> I frame sono quelli che manda l'app ufficiale: se qualcosa non va, il registro in fondo alla pagina mostra cosa è partito e cosa è tornato.",
+    en:"🧪 <b>New page, never tried on a real lane changer.</b> The frames are the ones the official app sends: if something goes wrong, the log at the bottom of the page shows what was sent and what came back.",
+    es:"🧪 <b>Página nueva, nunca probada en un cambio de carril real.</b> Las tramas son las que envía la app oficial: si algo falla, el registro al final de la página muestra qué se envió y qué volvió.",
+    fr:"🧪 <b>Nouvelle page, jamais essayée sur un vrai aiguillage.</b> Les trames sont celles qu'envoie l'app officielle : si quelque chose ne va pas, le journal en bas de la page montre ce qui est parti et ce qui est revenu.",
+    de:"🧪 <b>Neue Seite, nie an einer echten Weiche getestet.</b> Die Frames sind die, die die offizielle App sendet: Wenn etwas nicht klappt, zeigt das Protokoll unten auf der Seite, was gesendet wurde und was zurückkam."
+  },
+  h1title:{it:"Configuratore scambio BLE",en:"Lane changer configurator BLE",es:"Configurador del cambio de carril BLE",fr:"Configurateur d'aiguillage BLE",de:"Weichen-Konfigurator BLE"},
+  stConnected:{it:"connesso",en:"connected",es:"conectado",fr:"connecté",de:"verbunden"},
+  stDisconnected:{it:"non connesso",en:"not connected",es:"no conectado",fr:"non connecté",de:"nicht verbunden"},
+  btnConn:{it:"🔵 Connetti",en:"🔵 Connect",es:"🔵 Conectar",fr:"🔵 Connecter",de:"🔵 Verbinden"},
+  btnDisc:{it:"Disconnetti",en:"Disconnect",es:"Desconectar",fr:"Déconnecter",de:"Trennen"},
+  howTitle:{
+    it:"Come si mette lo scambio in configurazione",
+    en:"How to put the lane changer into configuration mode",
+    es:"Cómo poner el cambio de carril en modo configuración",
+    fr:"Comment mettre l'aiguillage en mode configuration",
+    de:"So bringst du die Weiche in den Konfigurationsmodus"
+  },
+  how1:{
+    it:"Lo scambio accende il Bluetooth <b>solo quando è in configurazione</b>. Da solo lo fa soltanto all'accensione, e solo se <b>non è ancora attivato</b>: nell'elenco Bluetooth compare come <code>LnChg-inactive</code>.",
+    en:"The lane changer turns Bluetooth on <b>only while it is in configuration mode</b>. It does so by itself only at power-on, and only if it is <b>not activated yet</b>: in the Bluetooth list it shows up as <code>LnChg-inactive</code>.",
+    es:"El cambio de carril enciende el Bluetooth <b>solo cuando está en modo configuración</b>. Lo hace por sí solo únicamente al encenderse, y solo si <b>todavía no está activado</b>: en la lista Bluetooth aparece como <code>LnChg-inactive</code>.",
+    fr:"L'aiguillage n'allume le Bluetooth <b>qu'en mode configuration</b>. Il le fait tout seul uniquement à la mise sous tension, et seulement s'il <b>n'est pas encore activé</b> : dans la liste Bluetooth, il apparaît comme <code>LnChg-inactive</code>.",
+    de:"Die Weiche schaltet Bluetooth <b>nur im Konfigurationsmodus</b> ein. Von selbst tut sie das nur beim Einschalten, und nur wenn sie <b>noch nicht aktiviert</b> ist: In der Bluetooth-Liste erscheint sie als <code>LnChg-inactive</code>."
+  },
+  how2:{
+    it:"Se è <b>già attivato</b> serve il suo <b>pulsante</b>, che sta sulla scheda <b>dentro lo scambio</b>: per raggiungerlo lo scambio va <b>smontato</b>. Con lo scambio alimentato, <b>tieni premuto il pulsante per un paio di secondi</b>.",
+    en:"If it is <b>already activated</b> you need its <b>button</b>, which sits on the circuit board <b>inside the lane changer</b>: to reach it the lane changer has to be <b>taken apart</b>. With the lane changer powered, <b>hold the button down for a couple of seconds</b>.",
+    es:"Si <b>ya está activado</b> hace falta su <b>pulsador</b>, que está en la placa <b>dentro del cambio de carril</b>: para llegar a él hay que <b>desmontar</b> el cambio. Con el cambio alimentado, <b>mantén pulsado el pulsador un par de segundos</b>.",
+    fr:"S'il est <b>déjà activé</b>, il faut son <b>bouton</b>, qui se trouve sur la carte <b>à l'intérieur de l'aiguillage</b> : pour l'atteindre, il faut <b>démonter</b> l'aiguillage. Aiguillage alimenté, <b>maintiens le bouton enfoncé pendant environ deux secondes</b>.",
+    de:"Ist sie <b>bereits aktiviert</b>, brauchst du ihren <b>Taster</b>, der auf der Platine <b>im Inneren der Weiche</b> sitzt: Um ihn zu erreichen, muss die Weiche <b>zerlegt</b> werden. Halte bei eingeschalteter Weiche <b>den Taster etwa zwei Sekunden gedrückt</b>."
+  },
+  how3:{
+    it:"Il Bluetooth resta acceso <b>circa 3 minuti</b>: premi <b>Connetti</b> e scegli lo scambio (<code>LnChg-…</code>). Finché è in configurazione lo scambio <b>non cambia corsia</b>.",
+    en:"Bluetooth stays on for <b>about 3 minutes</b>: press <b>Connect</b> and choose the lane changer (<code>LnChg-…</code>). While it is in configuration mode the lane changer <b>does not switch lanes</b>.",
+    es:"El Bluetooth queda encendido <b>unos 3 minutos</b>: pulsa <b>Conectar</b> y elige el cambio de carril (<code>LnChg-…</code>). Mientras está en modo configuración, el cambio <b>no cambia de carril</b>.",
+    fr:"Le Bluetooth reste allumé <b>environ 3 minutes</b> : appuie sur <b>Connecter</b> et choisis l'aiguillage (<code>LnChg-…</code>). Tant qu'il est en mode configuration, l'aiguillage <b>ne change pas de voie</b>.",
+    de:"Bluetooth bleibt <b>etwa 3 Minuten</b> an: Drück auf <b>Verbinden</b> und wähle die Weiche (<code>LnChg-…</code>). Solange sie im Konfigurationsmodus ist, <b>wechselt die Weiche keine Spur</b>."
+  },
+  how4:{
+    it:"Quello che scrivi vale <b>dal riavvio</b>: alla fine <b>togli e ridai corrente</b> allo scambio (alla pista, se lo alimenta lei).",
+    en:"What you write takes effect <b>from the next restart</b>: when you are done, <b>remove and restore power</b> to the lane changer (to the track, if that is what powers it).",
+    es:"Lo que escribes vale <b>desde el próximo reinicio</b>: al terminar, <b>quita y vuelve a dar corriente</b> al cambio de carril (a la pista, si es ella la que lo alimenta).",
+    fr:"Ce que tu écris prend effet <b>au prochain redémarrage</b> : à la fin, <b>coupe puis remets le courant</b> à l'aiguillage (à la piste, si c'est elle qui l'alimente).",
+    de:"Was du schreibst, gilt <b>ab dem nächsten Neustart</b>: Nimm der Weiche am Ende <b>den Strom weg und gib ihn wieder</b> (der Bahn, wenn sie die Weiche versorgt)."
+  },
+  how5:{
+    it:"Per l'<b>attivazione</b> serve l'app ufficiale Slot.it: questa pagina non la fa.",
+    en:"<b>Activation</b> needs the official Slot.it app: this page does not do it.",
+    es:"Para la <b>activación</b> hace falta la app oficial de Slot.it: esta página no la hace.",
+    fr:"Pour l'<b>activation</b>, il faut l'app officielle Slot.it : cette page ne la fait pas.",
+    de:"Für die <b>Aktivierung</b> braucht es die offizielle Slot.it-App: Diese Seite macht sie nicht."
+  },
+  notLc:{
+    it:"⚠️ Il dispositivo <b>non risponde come uno scambio</b> (byte <code>0x0C</code>). Questo configuratore è solo per lo scambio: per un chip auto usa il <a href='../car-config/'>configuratore auto</a>, per un SCP-3 il <a href='../remote-config/'>configuratore controller</a>. Se è uno scambio, forse è già uscito dalla configurazione: il Bluetooth resta acceso circa 3 minuti.",
+    en:"⚠️ The device <b>does not answer like a lane changer</b> (byte <code>0x0C</code>). This configurator is only for the lane changer: for a car chip use the <a href='../car-config/'>car configurator</a>, for an SCP-3 the <a href='../remote-config/'>controller configurator</a>. If it is a lane changer, it may have left configuration mode already: Bluetooth stays on for about 3 minutes.",
+    es:"⚠️ El dispositivo <b>no responde como un cambio de carril</b> (byte <code>0x0C</code>). Este configurador es solo para el cambio de carril: para un chip de coche usa el <a href='../car-config/'>configurador de coche</a>, para un SCP-3 el <a href='../remote-config/'>configurador del mando</a>. Si es un cambio de carril, quizá ya ha salido del modo configuración: el Bluetooth queda encendido unos 3 minutos.",
+    fr:"⚠️ L'appareil <b>ne répond pas comme un aiguillage</b> (octet <code>0x0C</code>). Ce configurateur ne sert qu'à l'aiguillage : pour une puce de voiture, utilise le <a href='../car-config/'>configurateur de voiture</a>, pour une SCP-3 le <a href='../remote-config/'>configurateur de manette</a>. Si c'est un aiguillage, il est peut-être déjà sorti du mode configuration : le Bluetooth reste allumé environ 3 minutes.",
+    de:"⚠️ Das Gerät <b>antwortet nicht wie eine Weiche</b> (Byte <code>0x0C</code>). Dieser Konfigurator ist nur für die Weiche: Für einen Fahrzeugchip nimm den <a href='../car-config/'>Auto-Konfigurator</a>, für einen SCP-3 den <a href='../remote-config/'>Handregler-Konfigurator</a>. Ist es eine Weiche, hat sie den Konfigurationsmodus vielleicht schon verlassen: Bluetooth bleibt etwa 3 Minuten an."
+  },
+  cardInfo:{it:"Informazioni (sola lettura)",en:"Information (read-only)",es:"Información (solo lectura)",fr:"Informations (lecture seule)",de:"Informationen (nur lesbar)"},
+  btnReadAll:{it:"↺ Leggi tutto",en:"↺ Read all",es:"↺ Leer todo",fr:"↺ Tout lire",de:"↺ Alles lesen"},
+  readAllHint:{
+    it:"si fa da sé dopo «Connetti»; premilo per rileggere",
+    en:"it runs by itself after “Connect”; press it to read again",
+    es:"se hace solo tras «Conectar»; púlsalo para volver a leer",
+    fr:"se fait tout seul après « Connecter » ; appuie dessus pour relire",
+    de:"läuft nach „Verbinden“ von selbst; drück darauf, um neu zu lesen"
+  },
+  fldFw:{it:"Firmware",en:"Firmware",es:"Firmware",fr:"Firmware",de:"Firmware"},
+  fldMac:{it:"MAC del chip",en:"Chip MAC",es:"MAC del chip",fr:"MAC de la puce",de:"MAC des Chips"},
+  fldAct:{it:"Attivazione",en:"Activation",es:"Activación",fr:"Activation",de:"Aktivierung"},
+  fldBle:{it:"Nome Bluetooth",en:"Bluetooth name",es:"Nombre Bluetooth",fr:"Nom Bluetooth",de:"Bluetooth-Name"},
+  actNo:{it:"non attivato",en:"not activated",es:"no activado",fr:"non activé",de:"nicht aktiviert"},
+  actOn:{it:"attivato il {d}",en:"activated on {d}",es:"activado el {d}",fr:"activé le {d}",de:"aktiviert am {d}"},
+  actNote:{
+    it:"⚠️ Questo scambio <b>non è attivato</b>: finché non lo attivi con l'app ufficiale Slot.it non cambia corsia. Le opzioni si possono già leggere e scrivere.",
+    en:"⚠️ This lane changer is <b>not activated</b>: until you activate it with the official Slot.it app it does not switch lanes. The settings can already be read and written.",
+    es:"⚠️ Este cambio de carril <b>no está activado</b>: hasta que lo actives con la app oficial de Slot.it no cambia de carril. Las opciones ya se pueden leer y escribir.",
+    fr:"⚠️ Cet aiguillage <b>n'est pas activé</b> : tant que tu ne l'actives pas avec l'app officielle Slot.it, il ne change pas de voie. Les options peuvent déjà être lues et écrites.",
+    de:"⚠️ Diese Weiche ist <b>nicht aktiviert</b>: Bis du sie mit der offiziellen Slot.it-App aktivierst, wechselt sie keine Spur. Die Optionen lassen sich schon lesen und schreiben."
+  },
+  secConfig:{it:"Configurazione",en:"Configuration",es:"Configuración",fr:"Configuration",de:"Konfiguration"},
+  rebootHint:{
+    it:"Lo scambio salva subito ogni scrittura, ma la <b>applica dal riavvio</b>: in configurazione non lavora. Dopo aver scritto aspetta un paio di secondi, poi <b>togli e ridai corrente</b>.",
+    en:"The lane changer saves every write at once, but <b>applies it from the next restart</b>: in configuration mode it does not work. After writing, wait a couple of seconds, then <b>remove and restore power</b>.",
+    es:"El cambio guarda enseguida cada escritura, pero la <b>aplica desde el próximo reinicio</b>: en modo configuración no funciona. Tras escribir, espera un par de segundos y luego <b>quita y vuelve a dar corriente</b>.",
+    fr:"L'aiguillage enregistre chaque écriture tout de suite, mais ne l'<b>applique qu'au prochain redémarrage</b> : en mode configuration, il ne travaille pas. Après l'écriture, attends deux secondes, puis <b>coupe et remets le courant</b>.",
+    de:"Die Weiche speichert jeden Schreibvorgang sofort, <b>übernimmt ihn aber erst beim nächsten Neustart</b>: Im Konfigurationsmodus arbeitet sie nicht. Warte nach dem Schreiben ein paar Sekunden, dann <b>nimm ihr den Strom und gib ihn wieder</b>."
+  },
+  lblName:{it:"Nome",en:"Name",es:"Nombre",fr:"Nom",de:"Name"},
+  phName:{it:"es. Scambio box",en:"e.g. Pit changer",es:"p. ej. Cambio boxes",fr:"ex. Aiguillage stand",de:"z. B. Boxenweiche"},
+  btnSet:{it:"Imposta",en:"Set",es:"Establecer",fr:"Définir",de:"Setzen"},
+  nameHint:{
+    it:"Registro <code>0x83</code>: <b>14 caratteri ASCII</b>, completati con spazi; le lettere accentate perdono l'accento, gli altri simboli si scartano. Dal riavvio lo scambio si annuncia come <code>LnChg-</code> seguito dal nome. «Scrivi nome e opzioni» lo manda solo se è cambiato.",
+    en:"Register <code>0x83</code>: <b>14 ASCII characters</b>, padded with spaces; accented letters lose the accent, other symbols are dropped. From the next restart the lane changer advertises itself as <code>LnChg-</code> followed by the name. “Write name and settings” sends it only if it has changed.",
+    es:"Registro <code>0x83</code>: <b>14 caracteres ASCII</b>, completados con espacios; las letras acentuadas pierden el acento y los demás símbolos se descartan. Desde el próximo reinicio el cambio se anuncia como <code>LnChg-</code> seguido del nombre. «Escribir nombre y opciones» lo envía solo si ha cambiado.",
+    fr:"Registre <code>0x83</code> : <b>14 caractères ASCII</b>, complétés par des espaces ; les lettres accentuées perdent leur accent, les autres symboles sont ignorés. Dès le prochain redémarrage, l'aiguillage s'annonce comme <code>LnChg-</code> suivi du nom. « Écrire nom et options » ne l'envoie que s'il a changé.",
+    de:"Register <code>0x83</code>: <b>14 ASCII-Zeichen</b>, mit Leerzeichen aufgefüllt; Buchstaben mit Akzent oder Umlaut verlieren ihn, andere Zeichen werden verworfen. Ab dem nächsten Neustart meldet sich die Weiche als <code>LnChg-</code> gefolgt vom Namen. „Name und Optionen schreiben“ sendet ihn nur, wenn er sich geändert hat."
+  },
+  lblLeft:{
+    it:"Flipper sinistro: comando dal controller",
+    en:"Left flipper: control from the controller",
+    es:"Flipper izquierdo: control desde el mando",
+    fr:"Flipper gauche : commande depuis la manette",
+    de:"Linker Flipper: Steuerung vom Handregler"
+  },
+  lblRight:{
+    it:"Flipper destro: comando dal controller",
+    en:"Right flipper: control from the controller",
+    es:"Flipper derecho: control desde el mando",
+    fr:"Flipper droit : commande depuis la manette",
+    de:"Rechter Flipper: Steuerung vom Handregler"
+  },
+  optUnset:{it:"— (leggi o scegli)",en:"— (read or choose)",es:"— (lee o elige)",fr:"— (lis ou choisis)",de:"— (lesen oder wählen)"},
+  optFl0:{it:"Disattivato",en:"Disabled",es:"Desactivado",fr:"Désactivé",de:"Deaktiviert"},
+  optFl1:{it:"SU, oppure SU+GIÙ",en:"UP, or UP+DOWN",es:"ARRIBA, o ARRIBA+ABAJO",fr:"HAUT, ou HAUT+BAS",de:"AUF, oder AUF+AB"},
+  optFl2:{it:"Solo SU+GIÙ",en:"UP+DOWN only",es:"Solo ARRIBA+ABAJO",fr:"HAUT+BAS seulement",de:"Nur AUF+AB"},
+  optFl3:{it:"GIÙ, oppure SU+GIÙ",en:"DOWN, or UP+DOWN",es:"ABAJO, o ARRIBA+ABAJO",fr:"BAS, ou HAUT+BAS",de:"AB, oder AUF+AB"},
+  optFl4:{it:"Qualsiasi pulsante",en:"Any button",es:"Cualquier botón",fr:"N'importe quelle touche",de:"Beliebige Taste"},
+  optFl5:{it:"Cambia sempre",en:"Always switch",es:"Cambia siempre",fr:"Change toujours",de:"Immer wechseln"},
+  flipHint:{
+    it:"Lo scambio non riceve il controller via radio: <b>legge il LED a infrarossi dell'auto</b> che gli passa sopra, che lampeggia a una frequenza diversa per freccia SU, freccia GIÙ e le due insieme. Questi due menu dicono, flipper per flipper, quali richieste lo aprono: <b>Disattivato</b> nessuna (resta chiuso); <b>SU, oppure SU+GIÙ</b> la freccia su o le due frecce insieme; <b>Solo SU+GIÙ</b> soltanto le due frecce insieme; <b>GIÙ, oppure SU+GIÙ</b> la freccia giù o le due insieme; <b>Qualsiasi pulsante</b> una qualunque delle tre; <b>Cambia sempre</b> ogni auto che il sensore vede trasmettere, anche senza frecce premute. L'auto deve avere il LED in <b>modo oXigen</b> (puro o ibrido, si imposta nel <a href='../car-config/'>configuratore auto</a>); in oXigen puro il LED trasmette solo mentre premi una freccia. Di fabbrica: sinistro <b>GIÙ, oppure SU+GIÙ</b>, destro <b>SU, oppure SU+GIÙ</b>.",
+    en:"The lane changer does not receive the controller over the radio: it <b>reads the infrared LED of the car</b> passing over it, which blinks at a different frequency for the UP arrow, the DOWN arrow and both together. These two menus say, flipper by flipper, which requests open it: <b>Disabled</b> none (it stays closed); <b>UP, or UP+DOWN</b> the up arrow or both arrows together; <b>UP+DOWN only</b> only both arrows together; <b>DOWN, or UP+DOWN</b> the down arrow or both together; <b>Any button</b> any of the three; <b>Always switch</b> every car the sensor sees transmitting, even with no arrow pressed. The car's LED must be in <b>oXigen mode</b> (pure or hybrid, set it in the <a href='../car-config/'>car configurator</a>); in pure oXigen the LED transmits only while you press an arrow. Factory settings: left <b>DOWN, or UP+DOWN</b>, right <b>UP, or UP+DOWN</b>.",
+    es:"El cambio de carril no recibe el mando por radio: <b>lee el LED infrarrojo del coche</b> que pasa por encima, que parpadea a una frecuencia distinta para la flecha ARRIBA, la flecha ABAJO y las dos juntas. Estos dos menús dicen, flipper por flipper, qué peticiones lo abren: <b>Desactivado</b> ninguna (queda cerrado); <b>ARRIBA, o ARRIBA+ABAJO</b> la flecha arriba o las dos flechas juntas; <b>Solo ARRIBA+ABAJO</b> solo las dos flechas juntas; <b>ABAJO, o ARRIBA+ABAJO</b> la flecha abajo o las dos juntas; <b>Cualquier botón</b> cualquiera de las tres; <b>Cambia siempre</b> cada coche que el sensor ve transmitir, aunque no se pulse ninguna flecha. El coche debe tener el LED en <b>modo oXigen</b> (puro o híbrido, se ajusta en el <a href='../car-config/'>configurador de coche</a>); en oXigen puro el LED solo transmite mientras pulsas una flecha. De fábrica: izquierdo <b>ABAJO, o ARRIBA+ABAJO</b>, derecho <b>ARRIBA, o ARRIBA+ABAJO</b>.",
+    fr:"L'aiguillage ne reçoit pas la manette par radio : il <b>lit la LED infrarouge de la voiture</b> qui passe dessus, et qui clignote à une fréquence différente pour la flèche HAUT, la flèche BAS et les deux ensemble. Ces deux menus disent, flipper par flipper, quelles demandes l'ouvrent : <b>Désactivé</b> aucune (il reste fermé) ; <b>HAUT, ou HAUT+BAS</b> la flèche haut ou les deux flèches ensemble ; <b>HAUT+BAS seulement</b> uniquement les deux flèches ensemble ; <b>BAS, ou HAUT+BAS</b> la flèche bas ou les deux ensemble ; <b>N'importe quelle touche</b> n'importe laquelle des trois ; <b>Change toujours</b> chaque voiture que le capteur voit émettre, même sans flèche appuyée. La LED de la voiture doit être en <b>mode oXigen</b> (pur ou hybride, à régler dans le <a href='../car-config/'>configurateur de voiture</a>) ; en oXigen pur, la LED n'émet que pendant que tu appuies sur une flèche. Réglages d'usine : gauche <b>BAS, ou HAUT+BAS</b>, droit <b>HAUT, ou HAUT+BAS</b>.",
+    de:"Die Weiche empfängt den Handregler nicht per Funk: Sie <b>liest die Infrarot-LED des Autos</b>, das über sie fährt, und die blinkt für Pfeil AUF, Pfeil AB und beide zusammen mit unterschiedlicher Frequenz. Diese beiden Menüs legen für jeden Flipper fest, welche Anforderungen ihn öffnen: <b>Deaktiviert</b> keine (er bleibt zu); <b>AUF, oder AUF+AB</b> Pfeil auf oder beide Pfeile zusammen; <b>Nur AUF+AB</b> nur beide Pfeile zusammen; <b>AB, oder AUF+AB</b> Pfeil ab oder beide zusammen; <b>Beliebige Taste</b> einer der drei; <b>Immer wechseln</b> jedes Auto, das der Sensor senden sieht, auch ohne gedrückten Pfeil. Die LED des Autos muss im <b>oXigen-Modus</b> sein (rein oder hybrid, einstellbar im <a href='../car-config/'>Auto-Konfigurator</a>); in oXigen rein sendet die LED nur, solange du einen Pfeil drückst. Werkseinstellung: links <b>AB, oder AUF+AB</b>, rechts <b>AUF, oder AUF+AB</b>."
+  },
+  lblMode:{it:"Modo di apertura del flipper",en:"Flipper opening mode",es:"Modo de apertura del flipper",fr:"Mode d'ouverture du flipper",de:"Öffnungsmodus des Flippers"},
+  optFixed:{it:"Fisso",en:"Fixed",es:"Fijo",fr:"Fixe",de:"Fest"},
+  optDynamic:{it:"Dinamico",en:"Dynamic",es:"Dinámico",fr:"Dynamique",de:"Dynamisch"},
+  modeHint:{
+    it:"<b>Fisso</b>: il flipper resta aperto ogni volta per tutto il tempo di apertura. <b>Dinamico</b>: lo scambio adatta il tempo alla velocità dell'auto, che misura sul sensore: a un'auto lenta lo tiene aperto più a lungo che a una veloce, partendo da 60 ms e senza mai superare il tempo di apertura. Di fabbrica: <b>Dinamico</b>.",
+    en:"<b>Fixed</b>: the flipper stays open for the full opening time every time. <b>Dynamic</b>: the lane changer adapts the time to the car's speed, which it measures on the sensor: it keeps the flipper open longer for a slow car than for a fast one, starting from 60 ms and never going past the opening time. Factory setting: <b>Dynamic</b>.",
+    es:"<b>Fijo</b>: el flipper queda abierto cada vez durante todo el tiempo de apertura. <b>Dinámico</b>: el cambio adapta el tiempo a la velocidad del coche, que mide en el sensor: a un coche lento lo mantiene abierto más tiempo que a uno rápido, empezando en 60 ms y sin superar nunca el tiempo de apertura. De fábrica: <b>Dinámico</b>.",
+    fr:"<b>Fixe</b> : le flipper reste ouvert à chaque fois pendant tout le temps d'ouverture. <b>Dynamique</b> : l'aiguillage adapte le temps à la vitesse de la voiture, qu'il mesure sur le capteur : pour une voiture lente, il le garde ouvert plus longtemps que pour une rapide, à partir de 60 ms et sans jamais dépasser le temps d'ouverture. Réglage d'usine : <b>Dynamique</b>.",
+    de:"<b>Fest</b>: Der Flipper bleibt jedes Mal die volle Öffnungszeit offen. <b>Dynamisch</b>: Die Weiche passt die Zeit an die Geschwindigkeit des Autos an, die sie am Sensor misst: Bei einem langsamen Auto hält sie ihn länger offen als bei einem schnellen, ab 60 ms und nie länger als die Öffnungszeit. Werkseinstellung: <b>Dynamisch</b>."
+  },
+  lblOpen:{it:"Tempo di apertura del flipper",en:"Flipper opening time",es:"Tiempo de apertura del flipper",fr:"Temps d'ouverture du flipper",de:"Öffnungszeit des Flippers"},
+  openHint:{
+    it:"Quanto resta aperto il flipper: in <b>Fisso</b> è la durata esatta, in <b>Dinamico</b> il massimo. Da <b>60 a 500 ms</b>, a passi di 5: lo scambio lo conta in passi da 5 ms (registro <code>0x87</code> = ms ÷ 5). Di fabbrica: <b>300 ms</b>.",
+    en:"How long the flipper stays open: in <b>Fixed</b> it is the exact duration, in <b>Dynamic</b> the maximum. From <b>60 to 500 ms</b>, in steps of 5: the lane changer counts it in 5 ms steps (register <code>0x87</code> = ms ÷ 5). Factory setting: <b>300 ms</b>.",
+    es:"Cuánto tiempo queda abierto el flipper: en <b>Fijo</b> es la duración exacta, en <b>Dinámico</b> el máximo. De <b>60 a 500 ms</b>, en pasos de 5: el cambio lo cuenta en pasos de 5 ms (registro <code>0x87</code> = ms ÷ 5). De fábrica: <b>300 ms</b>.",
+    fr:"Combien de temps le flipper reste ouvert : en <b>Fixe</b>, c'est la durée exacte, en <b>Dynamique</b> le maximum. De <b>60 à 500 ms</b>, par pas de 5 : l'aiguillage le compte par pas de 5 ms (registre <code>0x87</code> = ms ÷ 5). Réglage d'usine : <b>300 ms</b>.",
+    de:"Wie lange der Flipper offen bleibt: Bei <b>Fest</b> ist es die genaue Dauer, bei <b>Dynamisch</b> das Maximum. Von <b>60 bis 500 ms</b> in 5er-Schritten: Die Weiche zählt in Schritten von 5 ms (Register <code>0x87</code> = ms ÷ 5). Werkseinstellung: <b>300 ms</b>."
+  },
+  lblAnti:{it:"Anticollisione",en:"Anti-collision",es:"Anticolisión",fr:"Anticollision",de:"Kollisionsschutz"},
+  optAntiOff:{it:"Disattivata",en:"Disabled",es:"Desactivada",fr:"Désactivée",de:"Deaktiviert"},
+  optAntiOn:{it:"Attiva",en:"Enabled",es:"Activada",fr:"Activée",de:"Aktiviert"},
+  antiHint:{
+    it:"Con l'anticollisione <b>attiva</b>, se un flipper deve aprirsi mentre l'altro sta lavorando, o ha appena finito, lo scambio <b>chiude tutti e due</b> finché le due corsie non tornano libere: due auto che arrivano insieme non vengono mandate una addosso all'altra. Di fabbrica: <b>Attiva</b>.",
+    en:"With anti-collision <b>enabled</b>, if one flipper has to open while the other is working, or has just finished, the lane changer <b>closes both</b> until the two lanes are free again: two cars arriving together are not sent into each other. Factory setting: <b>Enabled</b>.",
+    es:"Con la anticolisión <b>activada</b>, si un flipper tiene que abrirse mientras el otro está trabajando, o acaba de terminar, el cambio <b>cierra los dos</b> hasta que los dos carriles vuelven a quedar libres: dos coches que llegan juntos no se mandan el uno contra el otro. De fábrica: <b>Activada</b>.",
+    fr:"Avec l'anticollision <b>activée</b>, si un flipper doit s'ouvrir pendant que l'autre travaille, ou vient de finir, l'aiguillage <b>ferme les deux</b> jusqu'à ce que les deux voies soient de nouveau libres : deux voitures qui arrivent ensemble ne sont pas envoyées l'une contre l'autre. Réglage d'usine : <b>Activée</b>.",
+    de:"Mit <b>aktiviertem</b> Kollisionsschutz <b>schließt</b> die Weiche <b>beide Flipper</b>, wenn einer öffnen soll, während der andere arbeitet oder gerade fertig ist, bis beide Spuren wieder frei sind: Zwei Autos, die gleichzeitig ankommen, werden nicht ineinander geschickt. Werkseinstellung: <b>Aktiviert</b>."
+  },
+  lblReen:{
+    it:"Tempo di riabilitazione del cambio corsia",
+    en:"Lane change re-enable time",
+    es:"Tiempo de rehabilitación del cambio de carril",
+    fr:"Temps de réactivation du changement de voie",
+    de:"Wiederfreigabezeit des Spurwechsels"
+  },
+  reenHint:{
+    it:"Dopo un passaggio, per quanto tempo quella corsia non accetta un'altra richiesta: evita che la stessa auto faccia scattare il flipper due volte. Lo scambio accetta <b>da 50 a 250 ms</b> (registro <code>0x8b</code>, in ms). Un valore sotto 50 lo salverebbe lo stesso, ma al riavvio lo rimetterebbe a 75 ms senza avvisare: per questo qui si parte da 50. Di fabbrica: <b>75 ms</b>.",
+    en:"After a pass, how long that lane ignores another request: it keeps the same car from triggering the flipper twice. The lane changer accepts <b>50 to 250 ms</b> (register <code>0x8b</code>, in ms). It would still save a value below 50, but at restart it would put back 75 ms without telling you: that is why this page starts at 50. Factory setting: <b>75 ms</b>.",
+    es:"Tras un paso, cuánto tiempo ese carril no acepta otra petición: evita que el mismo coche dispare el flipper dos veces. El cambio acepta <b>de 50 a 250 ms</b> (registro <code>0x8b</code>, en ms). Un valor por debajo de 50 lo guardaría igualmente, pero al reiniciar volvería a poner 75 ms sin avisar: por eso aquí se empieza en 50. De fábrica: <b>75 ms</b>.",
+    fr:"Après un passage, pendant combien de temps cette voie n'accepte pas d'autre demande : cela évite que la même voiture déclenche le flipper deux fois. L'aiguillage accepte <b>de 50 à 250 ms</b> (registre <code>0x8b</code>, en ms). Une valeur sous 50 serait quand même enregistrée, mais au redémarrage il remettrait 75 ms sans prévenir : c'est pourquoi ici on part de 50. Réglage d'usine : <b>75 ms</b>.",
+    de:"Wie lange diese Spur nach einer Durchfahrt keine weitere Anforderung annimmt: So löst dasselbe Auto den Flipper nicht zweimal aus. Die Weiche akzeptiert <b>50 bis 250 ms</b> (Register <code>0x8b</code>, in ms). Einen Wert unter 50 würde sie trotzdem speichern, beim Neustart aber ohne Hinweis wieder 75 ms einsetzen: Deshalb beginnt diese Seite bei 50. Werkseinstellung: <b>75 ms</b>."
+  },
+  btnWriteAll:{it:"Scrivi nome e opzioni",en:"Write name and settings",es:"Escribir nombre y opciones",fr:"Écrire nom et options",de:"Name und Optionen schreiben"},
+  btnFactory:{it:"Valori di fabbrica nei campi",en:"Factory values into the fields",es:"Valores de fábrica en los campos",fr:"Valeurs d'usine dans les champs",de:"Werkswerte in die Felder"},
+  writeHint:{
+    it:"Come «Scrivi» dell'app ufficiale: il nome solo se è cambiato, poi le sei opzioni in fila, ognuna dopo il «DO» della precedente; al primo rifiuto o silenzio si ferma. «Valori di fabbrica nei campi» non manda niente: riempie soltanto i campi.",
+    en:"Like “Write” in the official app: the name only if it has changed, then the six settings one after another, each after the “DO” of the previous one; it stops at the first rejection or silence. “Factory values into the fields” sends nothing: it only fills the fields.",
+    es:"Como «Escribir» de la app oficial: el nombre solo si ha cambiado, luego las seis opciones en fila, cada una tras el «DO» de la anterior; se detiene al primer rechazo o silencio. «Valores de fábrica en los campos» no envía nada: solo rellena los campos.",
+    fr:"Comme « Écrire » dans l'app officielle : le nom seulement s'il a changé, puis les six options à la suite, chacune après le « DO » de la précédente ; s'arrête au premier refus ou silence. « Valeurs d'usine dans les champs » n'envoie rien : ne fait que remplir les champs.",
+    de:"Wie „Schreiben“ in der offiziellen App: der Name nur, wenn er sich geändert hat, dann die sechs Optionen nacheinander, jede nach dem „DO“ der vorigen; bei der ersten Ablehnung oder Stille ist Schluss. „Werkswerte in die Felder“ sendet nichts: Es füllt nur die Felder."
+  },
+  // --- messaggi della scrittura (riga sotto il pulsante) ---
+  msgNeedOpt:{
+    it:"«{f}»: scegli un valore (o premi «Leggi tutto»). Non ho mandato niente.",
+    en:"“{f}”: choose a value (or press “Read all”). Nothing was sent.",
+    es:"«{f}»: elige un valor (o pulsa «Leer todo»). No se ha enviado nada.",
+    fr:"« {f} » : choisis une valeur (ou appuie sur « Tout lire »). Rien n'a été envoyé.",
+    de:"„{f}“: Wähle einen Wert (oder drück „Alles lesen“). Es wurde nichts gesendet."
+  },
+  msgOpenBad:{
+    it:"Tempo di apertura {v}: va da 60 a 500 ms, a passi di 5. Non ho mandato niente.",
+    en:"Opening time {v}: it goes from 60 to 500 ms, in steps of 5. Nothing was sent.",
+    es:"Tiempo de apertura {v}: va de 60 a 500 ms, en pasos de 5. No se ha enviado nada.",
+    fr:"Temps d'ouverture {v} : il va de 60 à 500 ms, par pas de 5. Rien n'a été envoyé.",
+    de:"Öffnungszeit {v}: von 60 bis 500 ms, in 5er-Schritten. Es wurde nichts gesendet."
+  },
+  msgReenBad:{
+    it:"Tempo di riabilitazione {v}: lo scambio accetta da 50 a 250 ms. Non ho mandato niente.",
+    en:"Re-enable time {v}: the lane changer accepts 50 to 250 ms. Nothing was sent.",
+    es:"Tiempo de rehabilitación {v}: el cambio acepta de 50 a 250 ms. No se ha enviado nada.",
+    fr:"Temps de réactivation {v} : l'aiguillage accepte de 50 à 250 ms. Rien n'a été envoyé.",
+    de:"Wiederfreigabezeit {v}: Die Weiche akzeptiert 50 bis 250 ms. Es wurde nichts gesendet."
+  },
+  msgNoName:{
+    it:"Nome vuoto: scrivi almeno un carattere.",
+    en:"Empty name: type at least one character.",
+    es:"Nombre vacío: escribe al menos un carácter.",
+    fr:"Nom vide : écris au moins un caractère.",
+    de:"Leerer Name: Gib mindestens ein Zeichen ein."
+  },
+  msgDone:{
+    it:"✅ {n} scritture accettate («DO»). Valgono dal prossimo avvio: togli e ridai corrente allo scambio.",
+    en:"✅ {n} writes accepted (“DO”). They take effect from the next start: remove and restore power to the lane changer.",
+    es:"✅ {n} escrituras aceptadas («DO»). Valen desde el próximo arranque: quita y vuelve a dar corriente al cambio.",
+    fr:"✅ {n} écritures acceptées (« DO »). Elles prennent effet au prochain démarrage : coupe et remets le courant à l'aiguillage.",
+    de:"✅ {n} Schreibvorgänge angenommen („DO“). Sie gelten ab dem nächsten Start: Nimm der Weiche den Strom und gib ihn wieder."
+  },
+  msgDoneName:{
+    it:"✅ Nome salvato: dal prossimo avvio lo scambio si annuncia come «LnChg-{nome}».",
+    en:"✅ Name saved: from the next start the lane changer advertises itself as “LnChg-{nome}”.",
+    es:"✅ Nombre guardado: desde el próximo arranque el cambio se anuncia como «LnChg-{nome}».",
+    fr:"✅ Nom enregistré : dès le prochain démarrage, l'aiguillage s'annonce comme « LnChg-{nome} ».",
+    de:"✅ Name gespeichert: Ab dem nächsten Start meldet sich die Weiche als „LnChg-{nome}“."
+  },
+  msgAb:{
+    it:"❌ Lo scambio ha rifiutato {reg} («AB»): mi sono fermato, quello che veniva dopo non è partito.",
+    en:"❌ The lane changer rejected {reg} (“AB”): stopped here, what came after was not sent.",
+    es:"❌ El cambio ha rechazado {reg} («AB»): me he detenido, lo que venía después no se ha enviado.",
+    fr:"❌ L'aiguillage a refusé {reg} (« AB ») : arrêt ici, la suite n'est pas partie.",
+    de:"❌ Die Weiche hat {reg} abgelehnt („AB“): Hier angehalten, der Rest wurde nicht gesendet."
+  },
+  msgSilent:{
+    it:"❌ Nessuna risposta a {reg}: mi sono fermato. Lo scambio è ancora in configurazione? Il Bluetooth resta acceso circa 3 minuti.",
+    en:"❌ No answer to {reg}: stopped here. Is the lane changer still in configuration mode? Bluetooth stays on for about 3 minutes.",
+    es:"❌ Sin respuesta a {reg}: me he detenido. ¿Sigue el cambio en modo configuración? El Bluetooth queda encendido unos 3 minutos.",
+    fr:"❌ Pas de réponse à {reg} : arrêt ici. L'aiguillage est-il toujours en mode configuration ? Le Bluetooth reste allumé environ 3 minutes.",
+    de:"❌ Keine Antwort auf {reg}: Hier angehalten. Ist die Weiche noch im Konfigurationsmodus? Bluetooth bleibt etwa 3 Minuten an."
+  },
+  msgOther:{
+    it:"❌ Risposta inattesa a {reg}: mi sono fermato.",
+    en:"❌ Unexpected answer to {reg}: stopped here.",
+    es:"❌ Respuesta inesperada a {reg}: me he detenido.",
+    fr:"❌ Réponse inattendue à {reg} : arrêt ici.",
+    de:"❌ Unerwartete Antwort auf {reg}: Hier angehalten."
+  },
+  msgFactory:{
+    it:"Valori di fabbrica nei campi; non è partito niente. Premi «Scrivi nome e opzioni» per mandarli.",
+    en:"Factory values in the fields; nothing was sent. Press “Write name and settings” to send them.",
+    es:"Valores de fábrica en los campos; no se ha enviado nada. Pulsa «Escribir nombre y opciones» para enviarlos.",
+    fr:"Valeurs d'usine dans les champs ; rien n'est parti. Appuie sur « Écrire nom et options » pour les envoyer.",
+    de:"Werkswerte in den Feldern; es wurde nichts gesendet. Drück „Name und Optionen schreiben“, um sie zu senden."
+  },
+  // --- console dei registri ---
+  advSummary:{it:"Avanzato — registri grezzi",en:"Advanced — raw registers",es:"Avanzado — registros en bruto",fr:"Avancé — registres bruts",de:"Erweitert — Rohregister"},
+  rawHint:{
+    it:"La console accetta solo i registri della tabella, ciascuno col suo numero di byte e il suo intervallo: lo scambio risponde <b>«DO»</b> anche a un registro che non gestisce, senza scrivere niente; con un frame più corto salva byte a caso; e un valore fuori intervallo lo salva, ma al riavvio lo rimette a quello di fabbrica senza dirlo. Valori in esadecimale: il tempo di apertura <code>0x87</code> va in passi da 5 ms (<code>0c</code>–<code>64</code> = 60–500 ms), la riabilitazione <code>0x8b</code> in ms (<code>32</code>–<code>fa</code> = 50–250 ms); per <code>0x83</code> si scrive il nome in chiaro. Bloccati apposta: <code>0x80</code> (aggiornamento firmware) e la scrittura dei registri di attivazione.",
+    en:"The console only accepts the registers in the table, each with its number of bytes and its range: the lane changer answers <b>\"DO\"</b> even to a register it does not handle, without writing anything; with a shorter frame it saves random bytes; and it saves an out-of-range value, but at restart puts back the factory one without saying so. Values in hex: the opening time <code>0x87</code> is in 5 ms steps (<code>0c</code>–<code>64</code> = 60–500 ms), the re-enable time <code>0x8b</code> in ms (<code>32</code>–<code>fa</code> = 50–250 ms); for <code>0x83</code> type the name as plain text. Blocked on purpose: <code>0x80</code> (firmware update) and writing the activation registers.",
+    es:"La consola solo acepta los registros de la tabla, cada uno con su número de bytes y su rango: el cambio responde <b>«DO»</b> incluso a un registro que no gestiona, sin escribir nada; con una trama más corta guarda bytes al azar; y un valor fuera de rango lo guarda, pero al reiniciar vuelve a poner el de fábrica sin decirlo. Valores en hexadecimal: el tiempo de apertura <code>0x87</code> va en pasos de 5 ms (<code>0c</code>–<code>64</code> = 60–500 ms), la rehabilitación <code>0x8b</code> en ms (<code>32</code>–<code>fa</code> = 50–250 ms); para <code>0x83</code> se escribe el nombre en claro. Bloqueados a propósito: <code>0x80</code> (actualización de firmware) y la escritura de los registros de activación.",
+    fr:"La console n'accepte que les registres du tableau, chacun avec son nombre d'octets et sa plage : l'aiguillage répond <b>« DO »</b> même à un registre qu'il ne gère pas, sans rien écrire ; avec une trame plus courte, il enregistre des octets au hasard ; et il enregistre une valeur hors plage, mais au redémarrage remet celle d'usine sans le dire. Valeurs en hexadécimal : le temps d'ouverture <code>0x87</code> est en pas de 5 ms (<code>0c</code>–<code>64</code> = 60–500 ms), la réactivation <code>0x8b</code> en ms (<code>32</code>–<code>fa</code> = 50–250 ms) ; pour <code>0x83</code>, on écrit le nom en clair. Bloqués exprès : <code>0x80</code> (mise à jour du firmware) et l'écriture des registres d'activation.",
+    de:"Die Konsole nimmt nur die Register aus der Tabelle an, jedes mit seiner Byte-Anzahl und seinem Bereich: Die Weiche antwortet <b>„DO“</b> auch auf ein Register, das sie nicht verarbeitet, ohne etwas zu schreiben; bei einem kürzeren Frame speichert sie zufällige Bytes; und einen Wert außerhalb des Bereichs speichert sie, setzt beim Neustart aber ohne Hinweis den Werkswert ein. Werte hexadezimal: Die Öffnungszeit <code>0x87</code> in 5-ms-Schritten (<code>0c</code>–<code>64</code> = 60–500 ms), die Wiederfreigabe <code>0x8b</code> in ms (<code>32</code>–<code>fa</code> = 50–250 ms); für <code>0x83</code> schreibt man den Namen im Klartext. Absichtlich gesperrt: <code>0x80</code> (Firmware-Update) und das Schreiben der Aktivierungsregister."
+  },
+  lblReadReg:{it:"Leggi reg",en:"Read reg",es:"Leer reg",fr:"Lire reg",de:"Reg lesen"},
+  btnRead:{it:"Leggi",en:"Read",es:"Leer",fr:"Lire",de:"Lesen"},
+  lblWriteReg:{it:"Scrivi reg",en:"Write reg",es:"Escribir reg",fr:"Écrire reg",de:"Reg schreiben"},
+  phWriteVal:{it:"01 / 3c / nome per 0x83",en:"01 / 3c / name for 0x83",es:"01 / 3c / nombre para 0x83",fr:"01 / 3c / nom pour 0x83",de:"01 / 3c / Name für 0x83"},
+  btnWrite:{it:"Scrivi",en:"Write",es:"Escribir",fr:"Écrire",de:"Schreiben"},
+  thReg:{it:"reg",en:"reg",es:"reg",fr:"reg",de:"Reg"},
+  thName:{it:"nome",en:"name",es:"nombre",fr:"nom",de:"Name"},
+  thValue:{it:"valore",en:"value",es:"valor",fr:"valeur",de:"Wert"},
+  btnReadLc:{it:"leggi",en:"read",es:"leer",fr:"lire",de:"lesen"},
+  advLog:{it:"Log",en:"Log",es:"Registro",fr:"Journal",de:"Protokoll"},
+  // --- nomi dei registri (tabella) ---
+  rgVer:{it:"versione firmware (si legge con un frame da 5 byte)",en:"firmware version (read with a 5-byte frame)",es:"versión de firmware (se lee con una trama de 5 bytes)",fr:"version du firmware (se lit avec une trame de 5 octets)",de:"Firmware-Version (wird mit einem 5-Byte-Frame gelesen)"},
+  rgChipMac:{it:"MAC del chip (sola lettura)",en:"chip MAC (read-only)",es:"MAC del chip (solo lectura)",fr:"MAC de la puce (lecture seule)",de:"MAC des Chips (nur lesbar)"},
+  rgActDate:{it:"data di attivazione (qui solo lettura)",en:"activation date (read-only here)",es:"fecha de activación (aquí solo lectura)",fr:"date d'activation (ici en lecture seule)",de:"Aktivierungsdatum (hier nur lesbar)"},
+  rgName:{it:"nome (14 caratteri ASCII)",en:"name (14 ASCII characters)",es:"nombre (14 caracteres ASCII)",fr:"nom (14 caractères ASCII)",de:"Name (14 ASCII-Zeichen)"},
+  rgLeft:{it:"flipper sinistro: comando dal controller (0–5)",en:"left flipper: control from the controller (0–5)",es:"flipper izquierdo: control desde el mando (0–5)",fr:"flipper gauche : commande depuis la manette (0–5)",de:"linker Flipper: Steuerung vom Handregler (0–5)"},
+  rgRight:{it:"flipper destro: comando dal controller (0–5)",en:"right flipper: control from the controller (0–5)",es:"flipper derecho: control desde el mando (0–5)",fr:"flipper droit : commande depuis la manette (0–5)",de:"rechter Flipper: Steuerung vom Handregler (0–5)"},
+  rgMode:{it:"modo di apertura: 0 fisso, 1 dinamico",en:"opening mode: 0 fixed, 1 dynamic",es:"modo de apertura: 0 fijo, 1 dinámico",fr:"mode d'ouverture : 0 fixe, 1 dynamique",de:"Öffnungsmodus: 0 fest, 1 dynamisch"},
+  rgOpen:{it:"tempo di apertura, in passi da 5 ms (0c–64 = 60–500 ms)",en:"opening time, in 5 ms steps (0c–64 = 60–500 ms)",es:"tiempo de apertura, en pasos de 5 ms (0c–64 = 60–500 ms)",fr:"temps d'ouverture, par pas de 5 ms (0c–64 = 60–500 ms)",de:"Öffnungszeit in 5-ms-Schritten (0c–64 = 60–500 ms)"},
+  rgAnti:{it:"anticollisione: 0 disattivata, 1 attiva",en:"anti-collision: 0 disabled, 1 enabled",es:"anticolisión: 0 desactivada, 1 activada",fr:"anticollision : 0 désactivée, 1 activée",de:"Kollisionsschutz: 0 deaktiviert, 1 aktiviert"},
+  rgReen:{it:"tempo di riabilitazione, in ms (32–fa = 50–250)",en:"re-enable time, in ms (32–fa = 50–250)",es:"tiempo de rehabilitación, en ms (32–fa = 50–250)",fr:"temps de réactivation, en ms (32–fa = 50–250)",de:"Wiederfreigabezeit in ms (32–fa = 50–250)"},
+  // --- motivi dei blocchi della console ---
+  blkBadReg:{it:"numero di registro non valido (es. 84).",en:"invalid register number (e.g. 84).",es:"número de registro no válido (p. ej. 84).",fr:"numéro de registre non valide (ex. 84).",de:"Ungültige Registernummer (z. B. 84)."},
+  blkBadVal:{it:"valore non valido: scrivi i byte in esadecimale (es. 01 oppure 3c).",en:"invalid value: write the bytes in hex (e.g. 01 or 3c).",es:"valor no válido: escribe los bytes en hexadecimal (p. ej. 01 o 3c).",fr:"valeur non valide : écris les octets en hexadécimal (ex. 01 ou 3c).",de:"Ungültiger Wert: Schreib die Bytes hexadezimal (z. B. 01 oder 3c)."},
+  blkUnknown:{
+    it:"registro fuori tabella, non lo mando: lo scambio risponderebbe «DO» lo stesso, senza scrivere niente.",
+    en:"register not in the table, not sent: the lane changer would answer \"DO\" anyway, without writing anything.",
+    es:"registro fuera de la tabla, no lo envío: el cambio respondería «DO» igualmente, sin escribir nada.",
+    fr:"registre hors du tableau, je ne l'envoie pas : l'aiguillage répondrait quand même « DO », sans rien écrire.",
+    de:"Register nicht in der Tabelle, wird nicht gesendet: Die Weiche würde trotzdem „DO“ antworten, ohne etwas zu schreiben."
+  },
+  blkUnknownR:{
+    it:"registro fuori tabella, non lo leggo: questa pagina legge solo i registri che conosce.",
+    en:"register not in the table, not read: this page only reads the registers it knows.",
+    es:"registro fuera de la tabla, no lo leo: esta página solo lee los registros que conoce.",
+    fr:"registre hors du tableau, je ne le lis pas : cette page ne lit que les registres qu'elle connaît.",
+    de:"Register nicht in der Tabelle, wird nicht gelesen: Diese Seite liest nur die Register, die sie kennt."
+  },
+  blkRO:{it:"registro di sola lettura.",en:"read-only register.",es:"registro de solo lectura.",fr:"registre en lecture seule.",de:"Nur lesbares Register."},
+  blkDfu:{
+    it:"0x80 avvia l'aggiornamento firmware: questa app non lo manda.",
+    en:"0x80 starts the firmware update: this app does not send it.",
+    es:"0x80 inicia la actualización de firmware: esta app no lo envía.",
+    fr:"0x80 lance la mise à jour du firmware : cette app ne l'envoie pas.",
+    de:"0x80 startet das Firmware-Update: Diese App sendet es nicht."
+  },
+  blkAct:{
+    it:"registro dell'attivazione: qui non si scrive. L'attivazione si fa con l'app ufficiale Slot.it.",
+    en:"activation register: it is not written from here. Activation is done with the official Slot.it app.",
+    es:"registro de activación: aquí no se escribe. La activación se hace con la app oficial de Slot.it.",
+    fr:"registre d'activation : on ne l'écrit pas d'ici. L'activation se fait avec l'app officielle Slot.it.",
+    de:"Aktivierungsregister: Wird hier nicht geschrieben. Die Aktivierung erfolgt mit der offiziellen Slot.it-App."
+  },
+  blkLen:{
+    it:"{reg} vuole {n} byte, ne hai dati {m}: con un frame di lunghezza diversa lo scambio salva byte a caso.",
+    en:"{reg} wants {n} bytes, you gave {m}: with a frame of a different length the lane changer saves random bytes.",
+    es:"{reg} quiere {n} bytes, has dado {m}: con una trama de otra longitud el cambio guarda bytes al azar.",
+    fr:"{reg} veut {n} octets, tu en as donné {m} : avec une trame d'une autre longueur, l'aiguillage enregistre des octets au hasard.",
+    de:"{reg} erwartet {n} Bytes, du hast {m} angegeben: Bei einem Frame anderer Länge speichert die Weiche zufällige Bytes."
+  },
+  blkRange:{it:"valore fuori intervallo ({min}–{max}).",en:"value out of range ({min}–{max}).",es:"valor fuera de rango ({min}–{max}).",fr:"valeur hors plage ({min}–{max}).",de:"Wert außerhalb des Bereichs ({min}–{max})."},
+  blkRangeOpen:{
+    it:"tempo di apertura fuori intervallo: da 0c a 64 in esadecimale (60–500 ms, passi da 5 ms).",
+    en:"opening time out of range: 0c to 64 in hex (60–500 ms, 5 ms steps).",
+    es:"tiempo de apertura fuera de rango: de 0c a 64 en hexadecimal (60–500 ms, pasos de 5 ms).",
+    fr:"temps d'ouverture hors plage : de 0c à 64 en hexadécimal (60–500 ms, pas de 5 ms).",
+    de:"Öffnungszeit außerhalb des Bereichs: 0c bis 64 hexadezimal (60–500 ms, 5-ms-Schritte)."
+  },
+  blkRangeReen:{
+    it:"tempo di riabilitazione fuori intervallo: da 32 a fa in esadecimale (50–250 ms). Sotto 50 lo scambio, al riavvio, torna a 75 ms.",
+    en:"re-enable time out of range: 32 to fa in hex (50–250 ms). Below 50 the lane changer goes back to 75 ms at restart.",
+    es:"tiempo de rehabilitación fuera de rango: de 32 a fa en hexadecimal (50–250 ms). Por debajo de 50 el cambio, al reiniciar, vuelve a 75 ms.",
+    fr:"temps de réactivation hors plage : de 32 à fa en hexadécimal (50–250 ms). Sous 50, l'aiguillage revient à 75 ms au redémarrage.",
+    de:"Wiederfreigabezeit außerhalb des Bereichs: 32 bis fa hexadezimal (50–250 ms). Unter 50 kehrt die Weiche beim Neustart zu 75 ms zurück."
+  },
+  // --- stringhe del registro (JS) ---
+  logNoBt:{
+    it:"[!] Web Bluetooth non supportato: usa Chrome/Edge su computer o Chrome su Android. Non iOS né Firefox.",
+    en:"[!] Web Bluetooth not supported: use Chrome/Edge on a computer or Chrome on Android. Not iOS or Firefox.",
+    es:"[!] Web Bluetooth no compatible: usa Chrome/Edge en ordenador o Chrome en Android. Ni iOS ni Firefox.",
+    fr:"[!] Web Bluetooth non pris en charge : utilise Chrome/Edge sur ordinateur ou Chrome sur Android. Ni iOS ni Firefox.",
+    de:"[!] Web Bluetooth wird nicht unterstützt: Nutze Chrome/Edge am Computer oder Chrome auf Android. Weder iOS noch Firefox."
+  },
+  logDisconnected:{it:"disconnesso",en:"disconnected",es:"desconectado",fr:"déconnecté",de:"getrennt"},
+  logConnectedTo:{it:"connesso a",en:"connected to",es:"conectado a",fr:"connecté à",de:"verbunden mit"},
+  logError:{it:"errore",en:"error",es:"error",fr:"erreur",de:"Fehler"},
+  logBlocked:{it:"non inviato",en:"not sent",es:"no enviado",fr:"non envoyé",de:"nicht gesendet"},
+  logDo:{it:"(DO: frame accettato)",en:"(DO: frame accepted)",es:"(DO: trama aceptada)",fr:"(DO : trame acceptée)",de:"(DO: Frame angenommen)"},
+  logAb:{it:"(AB: frame rifiutato)",en:"(AB: frame rejected)",es:"(AB: trama rechazada)",fr:"(AB : trame refusée)",de:"(AB: Frame abgelehnt)"},
+  noResp:{it:"(nessuna risp.)",en:"(no resp)",es:"(sin resp.)",fr:"(pas de rép.)",de:"(keine Antw.)"},
+  logNotLnChg:{
+    it:"[il nome «{n}» non comincia con LnChg-: forse non è uno scambio, lo verifico con la versione]",
+    en:"[the name “{n}” does not start with LnChg-: it may not be a lane changer, checking with the version]",
+    es:"[el nombre «{n}» no empieza por LnChg-: puede que no sea un cambio de carril, lo compruebo con la versión]",
+    fr:"[le nom « {n} » ne commence pas par LnChg- : ce n'est peut-être pas un aiguillage, je vérifie avec la version]",
+    de:"[Der Name „{n}“ beginnt nicht mit LnChg-: Vielleicht ist es keine Weiche, ich prüfe es mit der Version]"
+  },
+  logNotLc:{
+    it:"[nessuna risposta alla versione col byte 0x0C: non è uno scambio, o non è più in configurazione. Non leggo altro.]",
+    en:"[no answer to the version with byte 0x0C: not a lane changer, or no longer in configuration mode. Reading nothing else.]",
+    es:"[sin respuesta a la versión con el byte 0x0C: no es un cambio de carril, o ya no está en modo configuración. No leo nada más.]",
+    fr:"[pas de réponse à la version avec l'octet 0x0C : ce n'est pas un aiguillage, ou il n'est plus en mode configuration. Je ne lis rien d'autre.]",
+    de:"[Keine Antwort auf die Version mit Byte 0x0C: keine Weiche, oder nicht mehr im Konfigurationsmodus. Ich lese nichts weiter.]"
+  },
+  logNameSame:{it:"[nome invariato: non lo riscrivo]",en:"[name unchanged: not writing it again]",es:"[nombre sin cambios: no lo reescribo]",fr:"[nom inchangé : je ne le réécris pas]",de:"[Name unverändert: wird nicht neu geschrieben]"},
+  logOddVal:{
+    it:"[{reg} letto = {v}: fuori da quello che questa pagina propone; prima di scrivere scegli un valore nel campo]",
+    en:"[{reg} read = {v}: outside what this page offers; choose a value in the field before writing]",
+    es:"[{reg} leído = {v}: fuera de lo que ofrece esta página; elige un valor en el campo antes de escribir]",
+    fr:"[{reg} lu = {v} : en dehors de ce que propose cette page ; choisis une valeur dans le champ avant d'écrire]",
+    de:"[{reg} gelesen = {v}: außerhalb dessen, was diese Seite anbietet; wähle vor dem Schreiben einen Wert im Feld]"
+  },
+  logReenLow:{
+    it:"[0x8b letto = {v} ms: sotto 50 lo scambio, al riavvio, torna a 75 ms]",
+    en:"[0x8b read = {v} ms: below 50 the lane changer goes back to 75 ms at restart]",
+    es:"[0x8b leído = {v} ms: por debajo de 50 el cambio, al reiniciar, vuelve a 75 ms]",
+    fr:"[0x8b lu = {v} ms : sous 50, l'aiguillage revient à 75 ms au redémarrage]",
+    de:"[0x8b gelesen = {v} ms: Unter 50 kehrt die Weiche beim Neustart zu 75 ms zurück]"
+  }
+};
+</script>
+<script src="../i18n.js"></script>
+<script>
+const APP="lane-config",APP_VERSION="1.0.0";
+const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const DEV=0x0C;          // byte del dispositivo in BLE: 0x0C = scambio (0x09 auto, 0x0a controller)
+/* I registri dello scambio. Solo questi si leggono e si scrivono, ciascuno con
+ * la sua lunghezza e il suo intervallo. Il motivo è il comportamento dello
+ * scambio, che il client deve evitare da sé:
+ *   - copia sempre N byte, qualunque sia la lunghezza del frame: un frame corto
+ *     salva byte sporchi;
+ *   - a un registro che non gestisce risponde "DO" senza scrivere niente;
+ *   - un valore fuori intervallo lo salva e risponde "DO", ma al riavvio lo
+ *     rimette a quello di fabbrica senza avvisare.
+ *   r  = byte restituiti in lettura      w  = byte da mandare in scrittura
+ *   noR / noW = chiave del motivo per cui quel verso è bloccato
+ *   min / max = intervallo ammesso (in unità del registro)
+ *   hide = non compare in tabella (serve solo a spiegare il blocco) */
+const REGS=[
+  {reg:0x00,k:"rgVer",r:3,noW:"blkRO"},
+  {reg:0x01,k:"rgChipMac",r:6,noW:"blkRO"},
+  {reg:0x81,k:"rgActDate",r:5,noW:"blkAct"},
+  {reg:0x83,k:"rgName",r:14,w:14},
+  {reg:0x84,k:"rgLeft",r:1,w:1,min:0,max:5},
+  {reg:0x85,k:"rgRight",r:1,w:1,min:0,max:5},
+  {reg:0x86,k:"rgMode",r:1,w:1,min:0,max:1},
+  {reg:0x87,k:"rgOpen",r:1,w:1,min:12,max:100,rangeK:"blkRangeOpen"},   // × 5 ms: 60..500 ms
+  {reg:0x89,k:"rgAnti",r:1,w:1,min:0,max:1},
+  {reg:0x8b,k:"rgReen",r:1,w:1,min:50,max:250,rangeK:"blkRangeReen"},   // ms; sotto 50 torna a 75 al riavvio
+  {reg:0x82,noR:"blkUnknownR",noW:"blkAct",hide:true},                 // attivazione: qui non si scrive
+  {reg:0x80,noR:"blkDfu",noW:"blkDfu",hide:true}                       // aggiornamento firmware: non esposto
+];
+const REG={};for(const d of REGS)REG[d.reg]=d;
+/* Le sei opzioni, nell'ordine in cui le scrive l'app ufficiale, e i valori di
+   fabbrica (in unità del registro). */
+const OPZ=[
+  {reg:0x84,id:"cLeft",k:"lblLeft",tipo:"menu"},
+  {reg:0x85,id:"cRight",k:"lblRight",tipo:"menu"},
+  {reg:0x86,id:"cMode",k:"lblMode",tipo:"menu"},
+  {reg:0x87,id:"cOpenN",cur:"cOpen",k:"lblOpen",tipo:"apertura"},
+  {reg:0x89,id:"cAnti",k:"lblAnti",tipo:"menu"},
+  {reg:0x8b,id:"cReenN",cur:"cReen",k:"lblReen",tipo:"riabilitazione"}
+];
+const FABBRICA={0x84:3,0x85:1,0x86:1,0x87:60,0x89:1,0x8b:75};
+let dev,rxc,txc,waiter=null,busy=false,lastName=null;
+const $=id=>document.getElementById(id);
+const hx=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
+const asc=b=>[...b].map(x=>x>=32&&x<127?String.fromCharCode(x):".").join("");
+const log=s=>{const l=$("log");l.textContent+=s+"\n";l.scrollTop=l.scrollHeight;};
+const xorsum=a=>{let x=0;for(const b of a)x^=b;return x&0xff;};
+const h2=n=>"0x"+n.toString(16).padStart(2,"0");
+const p2=n=>String(n).padStart(2,"0");
+const pausa=ms=>new Promise(r=>setTimeout(r,ms));
+const isDO=v=>!!v&&v.length>=2&&v[0]===0x44&&v[1]===0x4f;
+const isAB=v=>!!v&&v.length>=2&&v[0]===0x41&&v[1]===0x42;
+
+/* I due tempi: l'apertura si salva in passi da 5 ms (60..500 ms = 12..100),
+   la riabilitazione direttamente in ms (50..250). Qui sono i limiti della
+   PAGINA, quelli che lo scambio applica davvero al riavvio. */
+function aperturaOk(ms){return Number.isInteger(ms)&&ms>=60&&ms<=500&&ms%5===0;}
+function riabilitazioneOk(ms){return Number.isInteger(ms)&&ms>=50&&ms<=250;}
+const msInRegistro=ms=>ms/5, registroInMs=r=>r*5;
+
+/* Perché un registro non si può leggere o scrivere da qui (chiave i18n +
+   parametri), oppure null se si può. Lo usano sia la console sia readReg e
+   writeReg: un frame vietato non parte da nessuna strada. */
+function vietaLettura(reg){const d=REG[reg];if(!d)return["blkUnknownR"];if(d.noR)return[d.noR];if(!d.r)return["blkUnknownR"];return null;}
+function vietaScrittura(reg,val){const d=REG[reg];if(!d)return["blkUnknown"];if(d.noW)return[d.noW];if(!d.w)return["blkRO"];
+  if(val.length!==d.w)return["blkLen",{reg:h2(reg),n:d.w,m:val.length}];
+  if(d.min!=null&&(val[0]<d.min||val[0]>d.max))return[d.rangeK||"blkRange",{min:d.min,max:d.max}];
+  return null;}
+
+/* Il nome (0x83) è di 14 caratteri ASCII esatti, completati con spazi: lo
+   scambio copia comunque 14 byte. Le lettere accentate perdono l'accento
+   (à → a), il resto che non è ASCII stampabile si scarta. */
+const NAME_LEN=14;
+const pulisciNome=s=>(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\x20-\x7e]/g,"").slice(0,NAME_LEN);
+function byteNome(s){const p=pulisciNome(s);if(!p.trim())return null;return[...p.padEnd(NAME_LEN," ")].map(c=>c.charCodeAt(0));}
+/* In rilettura: via il riempimento in coda (spazi, e 0xff/0x00 se il nome non è mai stato scritto). */
+function leggiNome(v){const b=[...v];while(b.length&&[0x20,0xff,0x00].includes(b[b.length-1]))b.pop();
+  return b.map(x=>x>=32&&x<127?String.fromCharCode(x):"?").join("");}
+const stessiByte=(a,b)=>!!a&&!!b&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+
+/* ---- stato del collegamento e dei pulsanti ---- */
+let _conn=false;
+function renderStatus(){$("st").textContent=I18N.t(_conn?"stConnected":"stDisconnected");$("st").className="pill"+(_conn?" on":"");}
+/* Una sequenza alla volta: le risposte non dicono a quale richiesta appartengono,
+   quindi due letture o scritture sovrapposte si ruberebbero la risposta. */
+function aggiornaPulsanti(){
+  $("btnConn").disabled=_conn||!navigator.bluetooth;$("btnDisc").disabled=!_conn;
+  document.querySelectorAll(".cfg,#btnReadAll").forEach(b=>b.disabled=!_conn||busy);}
+function setConn(on){_conn=on;renderStatus();aggiornaPulsanti();}
+async function esclusivo(fn){if(busy||!_conn)return;busy=true;aggiornaPulsanti();
+  try{return await fn();}finally{busy=false;aggiornaPulsanti();}}
+
+async function connect(){
+  if(!navigator.bluetooth){log(I18N.t("logNoBt"));return;}
+  try{
+    /* Filtro sul servizio NUS e non sul nome: lo scambio annuncia il NUS, e un
+       filtro sul nome (LnChg-…) nasconderebbe senza spiegazioni uno scambio che
+       si chiama diversamente. Se non è uno scambio lo si capisce dopo, dalla
+       versione, e lo si dice. */
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});
+    dev.addEventListener("gattserverdisconnected",()=>{setConn(false);$("devname").textContent="";log("["+I18N.t("logDisconnected")+"]");});
+    const g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
+    rxc=await s.getCharacteristic(RX);txc=await s.getCharacteristic(TX);
+    await txc.startNotifications();txc.addEventListener("characteristicvaluechanged",onNotify);
+    setConn(true);const nome=dev.name||dev.id;$("devname").textContent=nome;$("fBle").textContent=dev.name||"—";
+    log("["+I18N.t("logConnectedTo")+" "+nome+"]");
+    if(dev.name&&!/^LnChg-/i.test(dev.name))log(I18N.t("logNotLnChg",{n:dev.name}));
+  }catch(e){log("["+I18N.t("logError")+": "+e+"]");return;}
+  /* Come «Connetti» dell'app ufficiale: si legge subito tutto. */
+  await readAll();
+}
+function onNotify(e){
+  const v=new Uint8Array(e.target.value.buffer);
+  /* "DO" dice che il frame è stato accettato, non che il registro esista né
+     che il valore resterà: per questo la pagina controlla tutto prima. */
+  const ann=isDO(v)?"  "+I18N.t("logDo"):isAB(v)?"  "+I18N.t("logAb"):"";
+  log("  <- "+hx(v)+"  |"+asc(v)+"|"+ann);
+  if(waiter)waiter(v);
+}
+/* Ogni attesa ha il SUO gestore e il SUO timer: il timer di un'attesa già
+   risolta non deve poter chiudere quella della richiesta successiva. */
+const wait=(ms=1200)=>new Promise(r=>{
+  const w=v=>{clearTimeout(t);if(waiter===w)waiter=null;r(v);};
+  waiter=w;const t=setTimeout(()=>w(null),ms);});
+const send=b=>rxc.writeValueWithoutResponse(new Uint8Array(b));
+async function readReg(reg){
+  const no=vietaLettura(reg);
+  if(no){log("READ "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
+  log("READ "+h2(reg));
+  /* La versione risponde solo al frame da 5 byte '0c 12 00 00 02' (con 3 byte
+     tace); il MAC del chip si chiede come l'app ufficiale, '0c 12 01 00 06'. */
+  await send(reg===0x00?[DEV,0x12,0x00,0x00,0x02]:reg===0x01?[DEV,0x12,0x01,0x00,0x06]:[DEV,0x12,reg]);
+  return await wait();
+}
+async function writeReg(reg,val){
+  const no=vietaScrittura(reg,val);
+  if(no){log("WRITE "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
+  const body=[DEV,0x02,reg,...val];body.push(xorsum(body));
+  log("WRITE "+h2(reg)+" = "+hx(val)+(asc(val).match(/^[ -~]+$/)?" |"+asc(val)+"|":""));await send(body);return await wait();}
+
+/* ---- come si mostrano i valori ---- */
+/* Versione: 3 byte, principale, secondaria e lettera (04 03 62 = 4.03b). */
+function verStr(v){return v&&v.length>=3?v[0]+"."+p2(v[1])+(v[2]>=32&&v[2]<127?String.fromCharCode(v[2]):""):"—";}
+/* MAC del chip: arriva dal byte meno significativo; si mostra come lo mostra
+   l'app ufficiale, dal più significativo. Si legge dal vivo e non si salva. */
+function macStr(v){return v&&v.length>=6?[...v.slice(0,6)].reverse().map(x=>x.toString(16).padStart(2,"0")).join(":").toUpperCase():"—";}
+/* Attivazione: giorno, mese, anno-2000, ora, minuti. Finché lo scambio non è
+   attivato il registro vale ff ff ff ff ff. */
+const attivato=v=>!!v&&v.length>=5&&v[0]!==0xff&&v[1]!==0xff&&v[2]!==0xff;
+function actStr(v){if(!v||v.length<5)return"—";if(!attivato(v))return I18N.t("actNo");
+  return I18N.t("actOn",{d:p2(v[0])+"/"+p2(v[1])+"/"+(2000+v[2])+" "+p2(v[3])+":"+p2(v[4])});}
+function fmt(reg,v){if(!v)return I18N.t("noResp");
+  if(reg===0x00)return hx(v)+" → "+verStr(v);
+  if(reg===0x87&&v.length===1)return hx(v)+" → "+registroInMs(v[0])+" ms";
+  if(reg===0x8b&&v.length===1)return hx(v)+" → "+v[0]+" ms";
+  if(reg===0x83)return hx(v)+" |"+asc(v)+"|";
+  return hx(v);}
+/* L'ultima lettura, per ridisegnare le informazioni al cambio lingua. */
+const info={fw:null,mac:null,act:null};
+function renderInfo(){$("fFw").textContent=info.fw?verStr(info.fw):"—";$("fMac").textContent=info.mac?macStr(info.mac):"—";
+  $("fAct").textContent=info.act?actStr(info.act):"—";$("actNote").hidden=!info.act||attivato(info.act);}
+const cella=(reg,v)=>{const c=$("v"+reg);if(c)c.textContent=fmt(reg,v);};
+
+/* Un numero nel campo dei tempi: bordo rosso se non è un valore che si può mandare. */
+function marca(o){const c=$(o.id),s=c.value.trim();if(!s){c.style.borderColor="";return;}
+  const n=Number(s),buono=o.tipo==="apertura"?aperturaOk(n):riabilitazioneOk(n);c.style.borderColor=buono?"":"var(--err)";}
+/* Mette un valore (in unità del registro) nel campo della sua opzione. */
+function aCampo(o,r){
+  if(o.tipo==="menu"){const c=$(o.id),ok=[...c.options].some(x=>x.value===String(r));
+    c.value=ok?String(r):"";if(!ok)log(I18N.t("logOddVal",{reg:h2(o.reg),v:r}));return;}
+  const ms=o.tipo==="apertura"?registroInMs(r):r;
+  $(o.id).value=String(ms);$(o.cur).value=String(ms);marca(o);
+  if(o.tipo==="riabilitazione"&&ms<50)log(I18N.t("logReenLow",{v:ms}));
+  else if(!(o.tipo==="apertura"?aperturaOk(ms):riabilitazioneOk(ms)))log(I18N.t("logOddVal",{reg:h2(o.reg),v:ms+" ms"}));}
+/* Il valore da scrivere per un'opzione: {val:[byte]} oppure {err:[chiave,parametri]}.
+   Tutti i controlli prima di trasmettere: lo scambio accetterebbe tutto. */
+function daCampo(o){const s=$(o.id).value.trim();
+  if(s==="")return{err:["msgNeedOpt",{f:I18N.t(o.k)}]};
+  if(o.tipo==="menu")return{val:[parseInt(s,10)]};
+  const n=Number(s);
+  if(o.tipo==="apertura")return aperturaOk(n)?{val:[msInRegistro(n)]}:{err:["msgOpenBad",{v:s+" ms"}]};
+  return riabilitazioneOk(n)?{val:[n]}:{err:["msgReenBad",{v:s+" ms"}]};}
+
+/* Leggi tutto: prima la versione, che dice anche se è uno scambio. Se tace, ci
+   si ferma: non si mandano altre letture a un dispositivo che non è uno scambio. */
+async function readAll(){return esclusivo(async()=>{
+  const v0=await readReg(0x00);info.fw=v0;cella(0x00,v0);renderInfo();
+  $("notLc").hidden=!!v0;
+  if(!v0){log(I18N.t("logNotLc"));return;}
+  for(const d of REGS){if(d.reg===0x00||!d.r||d.noR)continue;const r=d.reg;
+    await pausa(110);
+    const v=await readReg(r);cella(r,v);if(!v)continue;
+    if(r===0x01)info.mac=v;
+    if(r===0x81)info.act=v;
+    if(r===0x83){$("cName").value=leggiNome(v);lastName=[...v];}
+    const o=OPZ.find(x=>x.reg===r);if(o&&v.length===1)aCampo(o,v[0]);
+    renderInfo();
+  }});}
+
+/* Riga sotto «Scrivi»: chiave e parametri, per ridisegnarla al cambio lingua. */
+let wrMsg=null;
+function setWrMsg(m){wrMsg=m;renderWrMsg();}
+function renderWrMsg(){const e=$("wrMsg");e.textContent=wrMsg?I18N.t(wrMsg.k,wrMsg.p):"";e.className=wrMsg&&wrMsg.cls||"";}
+/* Una scrittura dentro una sequenza: true se è andata ("DO"), altrimenti dice
+   perché si ferma. */
+async function passo(reg,val){const v=await writeReg(reg,val);
+  if(isDO(v))return true;
+  setWrMsg({k:v==null?"msgSilent":isAB(v)?"msgAb":"msgOther",p:{reg:h2(reg)},cls:"bad"});return false;}
+
+/* «Scrivi nome e opzioni», come «Scrivi» dell'app ufficiale: il nome solo se è
+   cambiato, poi le sei opzioni in fila, ognuna dopo il "DO" della precedente.
+   Prima si controllano TUTTI i campi: se uno non va, non parte niente. */
+async function writeAll(){
+  const piano=[];
+  const nb=byteNome($("cName").value);
+  if(nb&&!stessiByte(nb,lastName))piano.push({reg:0x83,val:nb});
+  for(const o of OPZ){const x=daCampo(o);if(x.err)return setWrMsg({k:x.err[0],p:x.err[1],cls:"bad"});piano.push({reg:o.reg,val:x.val});}
+  return esclusivo(async()=>{
+    setWrMsg(null);
+    if(!piano.some(p=>p.reg===0x83))log(I18N.t("logNameSame"));
+    let n=0;
+    for(const p of piano){
+      if(!await passo(p.reg,p.val))return;
+      if(p.reg===0x83)lastName=p.val;
+      n++;await pausa(150);
+    }
+    setWrMsg({k:"msgDone",p:{n},cls:"ok"});});
+}
+async function writeName(){
+  const nb=byteNome($("cName").value);
+  if(!nb)return setWrMsg({k:"msgNoName",cls:"bad"});
+  return esclusivo(async()=>{setWrMsg(null);
+    if(await passo(0x83,nb)){lastName=nb;setWrMsg({k:"msgDoneName",p:{nome:pulisciNome($("cName").value).trim()},cls:"ok"});}});
+}
+function factory(){for(const o of OPZ)aCampo(o,FABBRICA[o.reg]);setWrMsg({k:"msgFactory"});}
+
+/* Byte in esadecimale: "32", "0x32", "1a 2b", "1a:2b". Una cifra sola vale un byte ("5" → 05). */
+function parseHex(s){s=(s||"").trim().replace(/0x/gi,"").replace(/[\s:,.-]/g,"");
+  if(!s||!/^[0-9a-f]+$/i.test(s))return null;if(s.length%2)s="0"+s;
+  return[...s.matchAll(/../g)].map(m=>parseInt(m[0],16));}
+function parseReg(s){const m=(s||"").trim().replace(/^0x/i,"");return/^[0-9a-f]{1,2}$/i.test(m)?parseInt(m,16):null;}
+
+/* Messaggio della console: si ricorda chiave e parametri per ridisegnarsi al cambio lingua. */
+let rawMsg=null;
+function setRawMsg(m){rawMsg=m;renderRawMsg();}
+function renderRawMsg(){$("rawMsg").textContent=rawMsg?(rawMsg.reg!=null?h2(rawMsg.reg)+": ":"")+I18N.t(rawMsg.k,rawMsg.p):"";}
+const fns={
+  name:writeName,
+  writeall:writeAll,
+  factory:factory,
+  rawread:()=>{const r=parseReg($("rReg").value);
+    if(r==null)return setRawMsg({k:"blkBadReg"});
+    const no=vietaLettura(r);if(no)return setRawMsg({reg:r,k:no[0],p:no[1]});
+    setRawMsg(null);return esclusivo(async()=>{const v=await readReg(r);cella(r,v);});},
+  rawwrite:()=>{const r=parseReg($("wReg").value);
+    if(r==null)return setRawMsg({k:"blkBadReg"});
+    const s=$("wVal").value;
+    const val=r===0x83?(byteNome(s)||[]):parseHex(s);   // il nome si scrive in chiaro
+    if(!val)return setRawMsg({reg:r,k:"blkBadVal"});
+    const no=vietaScrittura(r,val);if(no)return setRawMsg({reg:r,k:no[0],p:no[1]});
+    setRawMsg(null);
+    return esclusivo(async()=>{const v=await writeReg(r,val);
+      /* Accettata: il campo della pagina segue, così «Scrivi» non la disfa. */
+      if(isDO(v)){if(r===0x83){lastName=val;$("cName").value=leggiNome(val);}
+        const o=OPZ.find(x=>x.reg===r);if(o)aCampo(o,val[0]);}});},
+};
+document.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>fns[b.dataset.fn]&&fns[b.dataset.fn]());
+
+/* Cursore e numero dei due tempi vanno insieme: il cursore scatta a passi
+   giusti, il numero si può anche digitare (e allora si controlla). */
+for(const o of OPZ){if(!o.cur)continue;
+  $(o.cur).addEventListener("input",()=>{$(o.id).value=$(o.cur).value;marca(o);});
+  $(o.id).addEventListener("input",()=>{const n=Number($(o.id).value);if($(o.id).value!==""&&Number.isFinite(n))$(o.cur).value=String(n);marca(o);});}
+
+/* Tabella dei registri. Il pulsante "leggi" c'è solo dove leggere è lecito. */
+(function(){const tb=$("regtab").querySelector("tbody");for(const d of REGS){if(d.hide)continue;const r=d.reg;
+  const tr=document.createElement("tr");
+  tr.innerHTML=`<td><code>${h2(r)}</code></td><td data-i18n="${d.k}"></td><td class="val" id="v${r}"></td><td></td>`;tb.appendChild(tr);
+  if(!d.r||d.noR)continue;
+  const bt=document.createElement("button");bt.className="sec cfg";bt.disabled=true;bt.setAttribute("data-i18n","btnReadLc");
+  bt.onclick=()=>esclusivo(async()=>{const v=await readReg(r);cella(r,v);});tr.lastElementChild.appendChild(bt);}})();
+
+/* Nome: si ripulisce mentre lo scrivi, così vedi subito cosa partirà. */
+(function(){const c=$("cName");c.addEventListener("input",()=>{const v=c.value,p=pulisciNome(v);if(p===v)return;
+  const pos=Math.max(0,(c.selectionStart||0)-(v.length-p.length));c.value=p;try{c.setSelectionRange(pos,pos);}catch(e){}});})();
+
+$("btnConn").onclick=connect;
+$("btnDisc").onclick=()=>{if(dev&&dev.gatt.connected)dev.gatt.disconnect();};
+$("btnReadAll").onclick=readAll;
+// fascia di compatibilità Web Bluetooth
+if(!navigator.bluetooth){$("nobt").hidden=false;$("btnConn").disabled=true;}
+// service worker network-first: sempre l'ultima versione
+if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(()=>{});
+
+/* Stringhe dinamiche: render iniziale DOPO l'init di i18n (prima del
+   DOMContentLoaded il dizionario è vuoto e a video finirebbe la chiave), poi
+   di nuovo a ogni cambio lingua. */
+function initDynamic(){renderStatus();renderInfo();if(!navigator.bluetooth)log(I18N.t("logNoBt"));}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initDynamic);
+else initDynamic();
+document.addEventListener("i18n:changed",()=>{renderStatus();renderInfo();renderRawMsg();renderWrMsg();});
+
+/* versione: nel piè, e la fascia «Aggiorna» se quella pubblicata è un'altra */
+document.getElementById("appver").textContent=APP_VERSION;
+function reloadFresh(){location.href=location.pathname+"?v="+Date.now();}
+fetch("../version.json?_="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(j=>{
+  if(j.apps&&j.apps[APP]&&j.apps[APP]!==APP_VERSION)document.getElementById("upd").hidden=false;}).catch(()=>{});
+</script>
+<script src="../tema.js"></script>
+</body>
+</html>

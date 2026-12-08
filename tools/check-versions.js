@@ -26,6 +26,7 @@ let visti = 0;
 const sorgenti = [
   ['car-config/index.html', /const APP="([^"]+)",APP_VERSION="([^"]+)"/],
   ['remote-config/index.html', /const APP="([^"]+)",APP_VERSION="([^"]+)"/],
+  ['lane-config/index.html', /const APP="([^"]+)",APP_VERSION="([^"]+)"/],
   ['chron02/index.html', /const APP="([^"]+)",APP_VERSION="([^"]+)"/],
   ['o2-bootloader/index.html', /const APP="([^"]+)",APP_VERSION="([^"]+)"/],
   ['guida-oxigen/index.html', /const APP="([^"]+)",APP_VERSION="([^"]+)"/],

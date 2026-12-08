@@ -127,6 +127,8 @@ jobs:
         run: node tools/test-chron02.js
       - name: Configuratori Bluetooth (auto e controller)
         run: node tools/test-ble-config.js
+      - name: Configuratore dello scambio (frame, limiti, blocchi)
+        run: node tools/test-lane-config.js
       - name: Dongle via WebUSB (la strada di Android)
         run: node tools/test-seriale-usb.js
 

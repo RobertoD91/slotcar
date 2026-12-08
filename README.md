@@ -47,6 +47,7 @@ La pagina iniziale (`web/index.html`) è un **indice** che porta a tutte le app.
 | [`cronometro/`](web/cronometro/) | **Cronometro web**: gestione gara su qualsiasi sistema — modalità *pratica* e *GP a giri*, guidatori con nome, classifica live, giro veloce, distacchi, annunci vocali, 5 lingue. Sistemi: **pista simulata** (niente hardware) e **DS200/DS300**. PWA, funziona offline | Web Serial (o niente) |
 | [`car-config/`](web/car-config/) | Configuratore del **chip auto** oXigen: nome, ID, modalità, velocità, freno, limiti, clone MAC, test motore/luci/sensore hall | Web Bluetooth |
 | [`remote-config/`](web/remote-config/) | Configuratore del **controller SCP-3**: nome, brake setting, ID, MAC; legge firmware e data di attivazione. *Lettura e cambio ID confermati su hardware, scrittura del MAC no* | Web Bluetooth |
+| [`lane-config/`](web/lane-config/) | Configuratore dello **scambio** oXigen (lane changer XXLC): nome, quando aprire ciascun flipper in base alle frecce del controller, modo e tempo di apertura, anticollisione, tempo di riabilitazione; legge firmware, MAC del chip e data di attivazione. Spiega come mettere lo scambio in configurazione. *Mai provato su hardware* | Web Bluetooth |
 | [`chron02/`](web/chron02/) | **Contagiri e gestione gara** oXigen via dongle: classifica live, giri, tempi e pit dalla telemetria `rf_data_x[13]`; start/pausa/stop e comandi per singola auto con `race_status[10]` | Web Serial (WebUSB su Android) |
 | [`o2-bootloader/`](web/o2-bootloader/) | **Configuratore oXigen** via dongle: modalità boot su dongle/chip/controller, lettura info (versione firmware, MAC) e console a registri sperimentale | Web Serial (WebUSB su Android) |
 | [`guida-oxigen/`](web/guida-oxigen/) | **Guida rapida oXigen**: cosa fa ogni combinazione di tasti e cosa vuol dire ogni lampeggio — accensione, guida, LED, pairing e DFU, dai manuali. Con ricerca | niente, è statica |
@@ -126,7 +127,7 @@ danneggia se collegato direttamente. Serve un convertitore tipo MAX3232.
 
 Le API usate esistono solo su browser basati su Chromium:
 
-- **Web Bluetooth** (`car-config`, `remote-config`): Chrome/Edge su desktop, Chrome su
+- **Web Bluetooth** (`car-config`, `remote-config`, `lane-config`): Chrome/Edge su desktop, Chrome su
   Android. **Non** su Safari/iOS né Firefox.
 - **Dongle oXigen** (`chron02`, `o2-bootloader`): Web Serial con Chrome/Edge/Opera su
   computer; su **Android** Chrome con il **WebUSB** (dongle attaccato con un cavo USB OTG):
@@ -189,7 +190,7 @@ web/                  → è QUESTA cartella che finisce su GitHub Pages
   version.json          versione del sito e delle singole app
   cronometro/           il cronometro: motore (race.js) + sistemi (sistemi/) + interfaccia
   guida-oxigen/         guida rapida tasti/LED/pairing (era modes/, che ora rimanda qui)
-  car-config/ remote-config/ modes/                  app oXigen (Web Bluetooth + riferimento)
+  car-config/ remote-config/ lane-config/ modes/     app oXigen (Web Bluetooth + riferimento)
   chron02/ o2-bootloader/                            app oXigen via dongle (Web Serial / WebUSB)
   ds200-ds300/          contagiri DS200/DS300 (PWA autonoma, i18n e sw propri)
   esp32-installer/      installer del firmware ESP32 (app a sé, molto acerba)

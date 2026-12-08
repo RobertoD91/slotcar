@@ -260,6 +260,25 @@
   <p class="cap" data-i18n-html="chip_pair_note"></p>
 </div>
 
+<!-- ============================ SCAMBIO ============================ -->
+<!-- Non è nei manuali: il comportamento è quello verificato sullo scambio, e la
+     configurazione vera e propria si fa con ../lane-config/. -->
+<div class="card sect" id="scambio">
+  <h2 data-i18n="lc_h2"></h2>
+
+  <p class="cardtitle" data-i18n="lc_cfg_title"></p>
+  <div class="tbwrap"><table>
+    <thead><tr><th data-i18n="lc_th1"></th><th data-i18n="th_action"></th><th data-i18n="th_source"></th></tr></thead>
+    <tbody>
+      <tr><td data-i18n-html="lc_r1_sit"></td><td data-i18n-html="lc_r1_action"></td><td class="src" data-i18n="src_nodoc"></td></tr>
+      <tr><td data-i18n-html="lc_r2_sit"></td><td data-i18n-html="lc_r2_action"></td><td class="src" data-i18n="src_nodoc"></td></tr>
+      <tr><td data-i18n-html="lc_r3_sit"></td><td data-i18n-html="lc_r3_action"></td><td class="src" data-i18n="src_nodoc"></td></tr>
+      <tr><td data-i18n-html="lc_r4_sit"></td><td data-i18n-html="lc_r4_action"></td><td class="src" data-i18n="src_nodoc"></td></tr>
+    </tbody>
+  </table></div>
+  <p class="cap" data-i18n-html="lc_note"></p>
+</div>
+
 <!-- ============================ ARC PRO ============================ -->
 <div class="card sect" id="arc">
   <h2 data-i18n="arc_h2"></h2>
@@ -300,11 +319,11 @@
 window.I18N_STRINGS = {
   h1:{it:`Guida rapida oXigen`,en:`oXigen quick guide`,es:`Guía rápida oXigen`,fr:`Guide rapide oXigen`,de:`oXigen-Kurzanleitung`},
   sub:{
-    it:`Cosa fa ogni combinazione di tasti, cosa vuol dire ogni lampeggio. Accensione, modalità di guida, LED, pairing e DFU di controller <b>SCP-3</b> e <b>chip auto</b> (B2/C/C1), presi dai manuali ufficiali Slot.it. Si consulta col controller in mano.`,
-    en:`What every button combination does, what every blink means. Power-on, driving modes, LEDs, pairing and DFU for the <b>SCP-3</b> controller and <b>car chip</b> (B2/C/C1), taken from the official Slot.it manuals. Made to be read with the controller in your hand.`,
-    es:`Qué hace cada combinación de botones, qué significa cada parpadeo. Encendido, modos de conducción, LED, emparejamiento y DFU del mando <b>SCP-3</b> y del <b>chip del coche</b> (B2/C/C1), tomados de los manuales oficiales de Slot.it. Para consultar con el mando en la mano.`,
-    fr:`Ce que fait chaque combinaison de touches, ce que veut dire chaque clignotement. Allumage, modes de pilotage, LED, appairage et DFU de la manette <b>SCP-3</b> et de la <b>puce de la voiture</b> (B2/C/C1), d'après les manuels officiels Slot.it. À consulter la manette en main.`,
-    de:`Was jede Tastenkombination bewirkt, was jedes Blinken bedeutet. Einschalten, Fahrmodi, LEDs, Pairing und DFU für den Handregler <b>SCP-3</b> und den <b>Fahrzeugchip</b> (B2/C/C1), aus den offiziellen Slot.it-Handbüchern. Zum Nachschlagen mit dem Handregler in der Hand.`
+    it:`Cosa fa ogni combinazione di tasti, cosa vuol dire ogni lampeggio. Accensione, modalità di guida, LED, pairing e DFU di controller <b>SCP-3</b> e <b>chip auto</b> (B2/C/C1), presi dai manuali ufficiali Slot.it; e come si mette in configurazione lo <b>scambio</b>. Si consulta col controller in mano.`,
+    en:`What every button combination does, what every blink means. Power-on, driving modes, LEDs, pairing and DFU for the <b>SCP-3</b> controller and <b>car chip</b> (B2/C/C1), taken from the official Slot.it manuals; and how to put the <b>lane changer</b> into configuration mode. Made to be read with the controller in your hand.`,
+    es:`Qué hace cada combinación de botones, qué significa cada parpadeo. Encendido, modos de conducción, LED, emparejamiento y DFU del mando <b>SCP-3</b> y del <b>chip del coche</b> (B2/C/C1), tomados de los manuales oficiales de Slot.it; y cómo poner el <b>cambio de carril</b> en modo configuración. Para consultar con el mando en la mano.`,
+    fr:`Ce que fait chaque combinaison de touches, ce que veut dire chaque clignotement. Allumage, modes de pilotage, LED, appairage et DFU de la manette <b>SCP-3</b> et de la <b>puce de la voiture</b> (B2/C/C1), d'après les manuels officiels Slot.it ; et comment mettre l'<b>aiguillage</b> en mode configuration. À consulter la manette en main.`,
+    de:`Was jede Tastenkombination bewirkt, was jedes Blinken bedeutet. Einschalten, Fahrmodi, LEDs, Pairing und DFU für den Handregler <b>SCP-3</b> und den <b>Fahrzeugchip</b> (B2/C/C1), aus den offiziellen Slot.it-Handbüchern; dazu, wie man die <b>Weiche</b> in den Konfigurationsmodus bringt. Zum Nachschlagen mit dem Handregler in der Hand.`
   },
   searchPh:{
     it:`🔎 Cerca (es. DFU, calamita, freccia, ghost, LED, pairing, luci…)`,
@@ -611,6 +630,50 @@ window.I18N_STRINGS = {
     de:`Ein <b>noch nicht aktivierter</b> Chip (ohne Aktivierungsdatum) verwendet die ID 20 und lässt sich <b>nur als ID 20</b> koppeln: Stell den Handregler zum Pairing auf ID 20.`
   },
 
+  lc_h2:{it:`🔀 Scambio oXigen (lane changer)`,en:`🔀 oXigen lane changer`,es:`🔀 Cambio de carril oXigen`,fr:`🔀 Aiguillage oXigen`,de:`🔀 oXigen-Weiche`},
+  lc_cfg_title:{it:`🔵 Entrare in configurazione (Bluetooth)`,en:`🔵 Entering configuration mode (Bluetooth)`,es:`🔵 Entrar en modo configuración (Bluetooth)`,fr:`🔵 Entrer en mode configuration (Bluetooth)`,de:`🔵 In den Konfigurationsmodus wechseln (Bluetooth)`},
+  lc_th1:{it:`Situazione`,en:`Situation`,es:`Situación`,fr:`Situation`,de:`Situation`},
+  src_nodoc:{it:`non documentato`,en:`not documented`,es:`no documentado`,fr:`non documenté`,de:`nicht dokumentiert`},
+  lc_r1_sit:{it:`Scambio <b>non ancora attivato</b>`,en:`Lane changer <b>not activated yet</b>`,es:`Cambio de carril <b>todavía no activado</b>`,fr:`Aiguillage <b>pas encore activé</b>`,de:`Weiche <b>noch nicht aktiviert</b>`},
+  lc_r1_action:{
+    it:`Accendilo: il Bluetooth si accende da solo, col nome <span class="disp">LnChg-inactive</span>. Si attiva con l'app ufficiale Slot.it.`,
+    en:`Power it on: Bluetooth turns on by itself, with the name <span class="disp">LnChg-inactive</span>. It is activated with the official Slot.it app.`,
+    es:`Enciéndelo: el Bluetooth se enciende solo, con el nombre <span class="disp">LnChg-inactive</span>. Se activa con la app oficial de Slot.it.`,
+    fr:`Allume-le : le Bluetooth s'allume tout seul, avec le nom <span class="disp">LnChg-inactive</span>. Il s'active avec l'app officielle Slot.it.`,
+    de:`Schalte sie ein: Bluetooth geht von selbst an, mit dem Namen <span class="disp">LnChg-inactive</span>. Aktiviert wird sie mit der offiziellen Slot.it-App.`
+  },
+  lc_r2_sit:{it:`Scambio <b>già attivato</b>`,en:`Lane changer <b>already activated</b>`,es:`Cambio de carril <b>ya activado</b>`,fr:`Aiguillage <b>déjà activé</b>`,de:`Weiche <b>bereits aktiviert</b>`},
+  lc_r2_action:{
+    it:`Il Bluetooth è spento. Il pulsante sta sulla scheda <b>dentro lo scambio</b>: per raggiungerlo lo scambio va <b>smontato</b>. Con lo scambio alimentato, <b>tieni premuto il pulsante per un paio di secondi</b>.`,
+    en:`Bluetooth is off. The button sits on the circuit board <b>inside the lane changer</b>: to reach it the lane changer has to be <b>taken apart</b>. With the lane changer powered, <b>hold the button down for a couple of seconds</b>.`,
+    es:`El Bluetooth está apagado. El pulsador está en la placa <b>dentro del cambio de carril</b>: para llegar a él hay que <b>desmontar</b> el cambio. Con el cambio alimentado, <b>mantén pulsado el pulsador un par de segundos</b>.`,
+    fr:`Le Bluetooth est éteint. Le bouton se trouve sur la carte <b>à l'intérieur de l'aiguillage</b> : pour l'atteindre, il faut <b>démonter</b> l'aiguillage. Aiguillage alimenté, <b>maintiens le bouton enfoncé pendant environ deux secondes</b>.`,
+    de:`Bluetooth ist aus. Der Taster sitzt auf der Platine <b>im Inneren der Weiche</b>: Um ihn zu erreichen, muss die Weiche <b>zerlegt</b> werden. Halte bei eingeschalteter Weiche <b>den Taster etwa zwei Sekunden gedrückt</b>.`
+  },
+  lc_r3_sit:{it:`In configurazione`,en:`In configuration mode`,es:`En modo configuración`,fr:`En mode configuration`,de:`Im Konfigurationsmodus`},
+  lc_r3_action:{
+    it:`Il Bluetooth resta acceso <b>circa 3 minuti</b>, e intanto lo scambio <b>non cambia corsia</b>. Collegati col <a href="../lane-config/">configuratore scambio</a> (nome <span class="disp">LnChg-…</span>).`,
+    en:`Bluetooth stays on for <b>about 3 minutes</b>, and meanwhile the lane changer <b>does not switch lanes</b>. Connect with the <a href="../lane-config/">lane changer configurator</a> (name <span class="disp">LnChg-…</span>).`,
+    es:`El Bluetooth queda encendido <b>unos 3 minutos</b>, y mientras tanto el cambio <b>no cambia de carril</b>. Conéctate con el <a href="../lane-config/">configurador del cambio de carril</a> (nombre <span class="disp">LnChg-…</span>).`,
+    fr:`Le Bluetooth reste allumé <b>environ 3 minutes</b>, et pendant ce temps l'aiguillage <b>ne change pas de voie</b>. Connecte-toi avec le <a href="../lane-config/">configurateur d'aiguillage</a> (nom <span class="disp">LnChg-…</span>).`,
+    de:`Bluetooth bleibt <b>etwa 3 Minuten</b> an, und so lange <b>wechselt die Weiche keine Spur</b>. Verbinde dich mit dem <a href="../lane-config/">Weichen-Konfigurator</a> (Name <span class="disp">LnChg-…</span>).`
+  },
+  lc_r4_sit:{it:`Dopo aver scritto`,en:`After writing`,es:`Después de escribir`,fr:`Après l'écriture`,de:`Nach dem Schreiben`},
+  lc_r4_action:{
+    it:`Le impostazioni valgono <b>dal riavvio</b>: togli e ridai corrente allo scambio. Anche il nome nuovo compare solo dopo.`,
+    en:`The settings take effect <b>from the next restart</b>: remove and restore power to the lane changer. The new name also shows up only afterwards.`,
+    es:`Los ajustes valen <b>desde el próximo reinicio</b>: quita y vuelve a dar corriente al cambio. También el nombre nuevo aparece solo después.`,
+    fr:`Les réglages prennent effet <b>au prochain redémarrage</b> : coupe et remets le courant à l'aiguillage. Le nouveau nom n'apparaît lui aussi qu'après.`,
+    de:`Die Einstellungen gelten <b>ab dem nächsten Neustart</b>: Nimm der Weiche den Strom und gib ihn wieder. Auch der neue Name erscheint erst danach.`
+  },
+  lc_note:{
+    it:`Lo scambio legge le frecce del controller dal <b>LED a infrarossi dell'auto</b>: l'auto deve avere il LED in modo oXigen, puro o ibrido (<code>0x91</code> = 2 o 3, vedi «Modalità operative del chip» qui sopra). Quali frecce aprono ciascun flipper, per quanto tempo e con quali protezioni si sceglie nel <a href="../lane-config/">configuratore scambio</a>.`,
+    en:`The lane changer reads the controller's arrows from the <b>car's infrared LED</b>: the car's LED must be in oXigen mode, pure or hybrid (<code>0x91</code> = 2 or 3, see “Chip operating modes” above). Which arrows open each flipper, for how long and with which safeguards is chosen in the <a href="../lane-config/">lane changer configurator</a>.`,
+    es:`El cambio de carril lee las flechas del mando a través del <b>LED infrarrojo del coche</b>: el coche debe tener el LED en modo oXigen, puro o híbrido (<code>0x91</code> = 2 o 3, mira «Modos de funcionamiento del chip» más arriba). Qué flechas abren cada flipper, durante cuánto tiempo y con qué protecciones se elige en el <a href="../lane-config/">configurador del cambio de carril</a>.`,
+    fr:`L'aiguillage lit les flèches de la manette grâce à la <b>LED infrarouge de la voiture</b> : la LED de la voiture doit être en mode oXigen, pur ou hybride (<code>0x91</code> = 2 ou 3, voir « Modes de fonctionnement de la puce » plus haut). Quelles flèches ouvrent chaque flipper, pendant combien de temps et avec quelles protections, cela se choisit dans le <a href="../lane-config/">configurateur d'aiguillage</a>.`,
+    de:`Die Weiche liest die Pfeile des Handreglers über die <b>Infrarot-LED des Autos</b>: Die LED des Autos muss im oXigen-Modus sein, rein oder hybrid (<code>0x91</code> = 2 oder 3, siehe „Betriebsmodi des Chips“ weiter oben). Welche Pfeile welchen Flipper öffnen, wie lange und mit welchen Schutzfunktionen, wählt man im <a href="../lane-config/">Weichen-Konfigurator</a>.`
+  },
+
   arc_h2:{it:`🕹️ Scalextric ARC AIR/PRO come controller oXigen`,en:`🕹️ Scalextric ARC AIR/PRO as an oXigen controller`,es:`🕹️ Scalextric ARC AIR/PRO como mando oXigen`,fr:`🕹️ Scalextric ARC AIR/PRO comme manette oXigen`,de:`🕹️ Scalextric ARC AIR/PRO als oXigen-Handregler`},
   arc_note:{it:`Pulsanti: <kbd>X = Brake</kbd> · <kbd>Y = Lane Change</kbd> · grilletto. (Base p.23-24)`,en:`Buttons: <kbd>X = Brake</kbd> · <kbd>Y = Lane Change</kbd> · trigger. (Base p.23-24)`,es:`Botones: <kbd>X = Brake</kbd> · <kbd>Y = Lane Change</kbd> · gatillo. (Base p.23-24)`,fr:`Touches : <kbd>X = Brake</kbd> · <kbd>Y = Lane Change</kbd> · gâchette. (Base p.23-24)`,de:`Tasten: <kbd>X = Brake</kbd> · <kbd>Y = Lane Change</kbd> · Abzug. (Base p.23-24)`},
   arc_dfu_title:{it:`🔌 Entrare in DFU (ARC PRO)`,en:`🔌 Enter DFU (ARC PRO)`,es:`🔌 Entrar en DFU (ARC PRO)`,fr:`🔌 Entrer en DFU (ARC PRO)`,de:`🔌 In den DFU-Modus wechseln (ARC PRO)`},
@@ -636,7 +699,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="../i18n.js"></script>
 <script>
-const APP="guida-oxigen",APP_VERSION="1.7.1";
+const APP="guida-oxigen",APP_VERSION="1.8.0";
 
 /* --- indice sezioni --- */
 (function(){

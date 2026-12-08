@@ -104,6 +104,13 @@
       <p data-i18n-html="ctrlDesc"></p>
       <div class="tech"><span>Web Bluetooth</span></div>
     </a>
+    <a class="card" href="lane-config/">
+      <span class="badge untested" data-i18n="badgeUntested"></span>
+      <div class="ico">🔀</div>
+      <h3 class="bt" data-i18n="laneTitle"></h3>
+      <p data-i18n-html="laneDesc"></p>
+      <div class="tech"><span>Web Bluetooth</span></div>
+    </a>
     <a class="card" href="chron02/">
       <span class="badge untested" data-i18n="badgeUntested"></span>
       <div class="ico">🏁</div>
@@ -213,11 +220,11 @@ window.I18N_STRINGS = {
        "weißt, was du tust."
   },
   secOxigen:{
-    it:"oXigen — Slot.it <small>(controller SCP-3, chip auto, dongle)</small>",
-    en:"oXigen — Slot.it <small>(SCP-3 controller, car chip, dongle)</small>",
-    es:"oXigen — Slot.it <small>(mando SCP-3, chip del coche, dongle)</small>",
-    fr:"oXigen — Slot.it <small>(manette SCP-3, puce de voiture, dongle)</small>",
-    de:"oXigen — Slot.it <small>(Handregler SCP-3, Fahrzeugchip, Dongle)</small>"
+    it:"oXigen — Slot.it <small>(controller SCP-3, chip auto, dongle, scambio)</small>",
+    en:"oXigen — Slot.it <small>(SCP-3 controller, car chip, dongle, lane changer)</small>",
+    es:"oXigen — Slot.it <small>(mando SCP-3, chip del coche, dongle, cambio de carril)</small>",
+    fr:"oXigen — Slot.it <small>(manette SCP-3, puce de voiture, dongle, aiguillage)</small>",
+    de:"oXigen — Slot.it <small>(Handregler SCP-3, Fahrzeugchip, Dongle, Weiche)</small>"
   },
   secDs:{
     it:"DS Electronic <small>(centraline DS200 / DS300)</small>",
@@ -280,6 +287,14 @@ window.I18N_STRINGS = {
     fr:"Configuration de la manette SCP-3 via BLE : nom, réglage du frein, ID, MAC ; lit le firmware, la version et la date d'activation. <b>Lecture et changement d'ID confirmés sur le matériel ; l'écriture du MAC a été corrigée et doit être réessayée.</b>",
     de:"Konfiguration des Handreglers SCP-3 über BLE: Name, Bremseinstellung, ID, MAC; liest Firmware, Version und Aktivierungsdatum. <b>Lesen und Ändern der ID sind auf Hardware bestätigt; das Schreiben der MAC wurde korrigiert und muss erneut getestet werden.</b>"
   },
+  laneTitle:{it:"Configuratore scambio BLE",en:"Lane changer configurator BLE",es:"Configurador del cambio de carril BLE",fr:"Configurateur d'aiguillage BLE",de:"Weichen-Konfigurator BLE"},
+  laneDesc:{
+    it:"Legge/scrive le opzioni dello scambio (lane changer XXLC) via BLE: nome, quando aprire ciascun flipper in base alle frecce del controller, modo e tempo di apertura, anticollisione, tempo di riabilitazione. Spiega anche come mettere lo scambio in configurazione.",
+    en:"Reads/writes the lane changer's settings (XXLC) over BLE: name, when each flipper opens according to the controller's arrows, opening mode and time, anti-collision, re-enable time. It also explains how to put the lane changer into configuration mode.",
+    es:"Lee/escribe las opciones del cambio de carril (XXLC) por BLE: nombre, cuándo abrir cada flipper según las flechas del mando, modo y tiempo de apertura, anticolisión, tiempo de rehabilitación. También explica cómo poner el cambio en modo configuración.",
+    fr:"Lit/écrit les options de l'aiguillage (lane changer XXLC) via BLE : nom, quand ouvrir chaque flipper selon les flèches de la manette, mode et temps d'ouverture, anticollision, temps de réactivation. Explique aussi comment mettre l'aiguillage en mode configuration.",
+    de:"Liest/schreibt die Optionen der Weiche (Lane Changer XXLC) über BLE: Name, wann jeder Flipper je nach Pfeilen des Handreglers öffnet, Öffnungsmodus und -zeit, Kollisionsschutz, Wiederfreigabezeit. Erklärt auch, wie man die Weiche in den Konfigurationsmodus bringt."
+  },
   modesTitle:{it:"Guida rapida oXigen",en:"oXigen quick guide",es:"Guía rápida oXigen",fr:"Guide rapide oXigen",de:"oXigen-Kurzanleitung"},
   modesDesc:{
     it:"Cosa fa ogni combinazione di tasti e cosa vuol dire ogni lampeggio: accensione, guida, LED, pairing e DFU di controller e chip auto. Si consulta col controller in mano.",
@@ -326,7 +341,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="i18n.js"></script>
 <script>
-const SITE_VERSION="2.32.1";
+const SITE_VERSION="2.33.0";
 function reloadFresh(){location.href=location.pathname+"?v="+Date.now();}
 // Il selettore lingua sta in alto a sinistra su tutte le pagine (vedi i18n.js):
 // qui non serve nessuna eccezione, il nastro "Fork me on GitHub" è dall'altra parte.

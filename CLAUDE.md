@@ -29,6 +29,17 @@ L'utente è italiano: **rispondere in italiano**.
       scrivi «Roberto Scp3 A» e rileggi dopo il riavvio (deve tornare «Roberto Scp3.A»: il
       controller trasforma in punti gli spazi in posizione pari, contando da 0); modo freno 0 e 1 devono
       restare dopo il riavvio. Dopo ogni scrittura aspetta un paio di secondi prima di spegnere.
+- [ ] ⭐ **Configuratore scambio** (`lane-config/` 1.0.0, BLE sullo scambio XXLC P090, nuovo
+      dell'08/12/2026, **mai provato**): metti lo scambio in configurazione (da attivato: il
+      pulsante sta sulla scheda dentro lo scambio, che va smontato; tienilo premuto un paio di
+      secondi) e premi «Connetti». La lettura deve partire da sola e mostrare firmware **4.03b**,
+      il MAC del chip (lo stesso dell'app ufficiale) e la data di attivazione, e riempire nome e
+      sei opzioni. Cambia un'opzione (per esempio il flipper sinistro), «Scrivi nome e opzioni»,
+      togli e ridai corrente, rientra in configurazione e rileggi: deve essere rimasta. Prova a
+      mettere 40 nel tempo di riabilitazione: la pagina non deve mandarlo (sotto 50 non scende).
+      Scrivi un nome nuovo: dopo il riavvio, nell'elenco Bluetooth lo scambio deve chiamarsi
+      `LnChg-<nome>`. Se va, la targhetta passa da «non testato» a «funziona». Già che ci sei:
+      quanto va tenuto il pulsante, e cosa fanno i LED.
 - [ ] ⭐ **`o2-bootloader` 1.7.0 — reset prima del BOOT**: apri `chron02`, chiudilo **senza
       staccare il dongle**, poi entra in boot da `o2-bootloader`. Nel registro deve comparire
       STOPBOOT → «aspetto che il dongle ricompaia» → porta riaperta → BOOT → BOOTOK, e **nessuna
@@ -472,6 +483,7 @@ node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simu
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
 node tools/test-ble-config.js                 # configuratori BLE auto e controller: frame e blocchi
+node tools/test-lane-config.js                # configuratore scambio: frame, ms ↔ registro, limiti, blocchi
 node tools/test-ds200-ui.js                   # contagiri DS200: il numero NON avanza da solo
 node tools/test-seriale-usb.js                # dongle via WebUSB (Android): driver CDC, DTR, riavvio
 ```

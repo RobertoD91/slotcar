@@ -16,6 +16,7 @@ cronometro/       ⭐ Cronometro web: gara su qualsiasi sistema — PWA autonoma
                   ⚠️ carica ../ds200-ds300/ds200.js: il decoder è uno solo, non copiato
 car-config/       chip auto oXigen — Web Bluetooth
 remote-config/    controller SCP-3 oXigen — Web Bluetooth
+lane-config/      scambio oXigen (lane changer XXLC) — Web Bluetooth
 chron02/          contagiri e gestione gara oXigen — Web Serial (WebUSB su Android)
 o2-bootloader/    configuratore oXigen (boot, info, registri) — Web Serial (WebUSB su Android)
 guida-oxigen/     guida rapida tasti/LED/pairing — pagina statica con ricerca
