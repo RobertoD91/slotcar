@@ -7,7 +7,7 @@
        due fondi di ui.css stanno qui scritti per esteso. -->
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f9">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0f17">
-  <title>Installer ESP32 — Slot Car Web Tools</title>
+  <title>Ponte DS200/DS300 su ESP32 (Wi-Fi e Bluetooth) — Slot Car Web Tools</title>
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="../ui.css" />
   <style>
@@ -40,11 +40,15 @@
        pagine. Il testo è solo italiano come il resto dell'installer. -->
   <div id="upd" class="banner upd" hidden>🔄 Nuova versione disponibile. <button onclick="reloadFresh()">Aggiorna</button></div>
   <a class="back" href="../">← Slot Car Web Tools</a>
-  <h1>Installer ESP32</h1>
-  <p class="sub">Firmware del <b>ponte ESP32</b> per le centraline <b>DS200 / DS300</b>: le porta senza
-  cavo al <b>Cronometro web</b> — in rete (WebSocket) o via <b>Bluetooth</b> — e pubblica i dati su
-  MQTT. Per vedere la gara serve il Cronometro web. Installalo e configura la rete dal browser.
-  ⚠️ La parte più acerba del sito.</p>
+  <!-- Il titolo è quello della card nell'indice: dice cos'è il firmware (un ponte),
+       non lo strumento che lo installa. «Installer ESP32» faceva pensare a un
+       contagiri completo per ESP32. -->
+  <h1>Ponte DS200/DS300 su ESP32 (Wi-Fi e Bluetooth)</h1>
+  <p class="sub">Da qui installi sull'ESP32 il firmware del <b>ponte</b> per le centraline
+  <b>DS200 / DS300</b>: legge la centralina dal cavo seriale e rimanda gli stessi frame senza
+  cavo al <b>Cronometro web</b> — in rete (WebSocket) o via <b>Bluetooth</b> — e li pubblica su
+  MQTT. <b>Non è un contagiri</b>: per vedere la gara serve il Cronometro web. Installalo e
+  configura la rete dal browser. ⚠️ La parte più acerba del sito.</p>
 
   <div class="wrap">
     <p id="unsupported" class="banner error" hidden>
@@ -146,7 +150,7 @@
 
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
   <script>
-    const APP="esp32-installer",APP_VERSION="1.1.1";
+    const APP="esp32-installer",APP_VERSION="1.1.2";
     if (!('serial' in navigator)) document.getElementById('unsupported').hidden = false;
     /* versione: nel piè, e la fascia «Aggiorna» se quella pubblicata è un'altra */
     document.getElementById("appver").textContent=APP_VERSION;

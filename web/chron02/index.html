@@ -36,7 +36,9 @@
   <div id="nover" class="banner error" hidden data-i18n-html="noVerBanner"></div>
   <div id="upd" class="banner upd" hidden><span data-i18n="updateAvail"></span> <button onclick="reloadFresh()" data-i18n="updateBtn"></button></div>
   <a class="back" href="../">← Slot Car Web Tools</a>
-  <div class="note" data-i18n-html="oxigenUntested"></div>
+  <!-- Beta (08/12/2026): provata poco, va. Non più la nota condivisa «mai provata»,
+       che resta per o2-bootloader. -->
+  <div class="note" data-i18n-html="betaNote"></div>
   <h1><span data-i18n="h1title"></span> <span id="st" class="pill"></span></h1>
   <p class="sub" data-i18n-html="sub"></p>
 
@@ -200,6 +202,13 @@ window.I18N_STRINGS = {
     es:"Cuentavueltas y gestor de carrera oXigen con el dongle USB Slot.it (<b>Web Serial</b>, en Android <b>WebUSB</b>; VID 1FEE/PID 0002): manda la carrera, envía los límites a los mandos y muestra telemetría y clasificación en vivo. <b>Solo en tu propio hardware.</b>",
     fr:"Compte-tours et gestion de course oXigen avec le dongle USB Slot.it (<b>Web Serial</b>, <b>WebUSB</b> sur Android ; VID 1FEE/PID 0002) : il dirige la course, envoie les limites aux manettes et affiche en direct la télémétrie et le classement. <b>Uniquement sur ton propre matériel.</b>",
     de:"Rundenzähler und Rennsteuerung für oXigen mit dem USB-Dongle von Slot.it (<b>Web Serial</b>, auf Android <b>WebUSB</b>; VID 1FEE/PID 0002): steuert das Rennen, schickt die Limits an die Handregler und zeigt Telemetrie und Wertung live. <b>Nur mit eigener Hardware.</b>"
+  },
+  betaNote:{
+    it:"🧪 <b>Beta: provata poco su hardware vero, e funziona.</b> Nel registro grezzo (in fondo, «Avanzate e registro grezzo») possono comparire messaggi che l'app non sa ancora interpretare («messaggio non riconosciuto»): se li vedi, copiali (testo o screenshot) e segnalali, servono a capirli.",
+    en:"🧪 <b>Beta: lightly tested on real hardware, and it works.</b> The raw log (at the bottom, «Advanced and raw log») may show messages the app cannot interpret yet («unrecognised message»): if you see them, copy them (text or screenshot) and report them, they help us understand them.",
+    es:"🧪 <b>Beta: probada poco en hardware real, y funciona.</b> En el registro en bruto (al final, «Avanzado y registro en bruto») pueden aparecer mensajes que la app aún no sabe interpretar («mensaje no reconocido»): si los ves, cópialos (texto o captura) y avísanos, sirven para entenderlos.",
+    fr:"🧪 <b>Bêta : peu essayée sur du vrai matériel, et elle fonctionne.</b> Le journal brut (en bas, « Avancé et journal brut ») peut afficher des messages que l'app ne sait pas encore interpréter (« message non reconnu ») : si tu en vois, copie-les (texte ou capture d'écran) et signale-les, ils nous aident à les comprendre.",
+    de:"🧪 <b>Beta: kaum auf echter Hardware getestet, und sie funktioniert.</b> Im Rohprotokoll (unten, „Erweitert und Rohprotokoll“) können Nachrichten erscheinen, die die App noch nicht deuten kann („unbekannte Nachricht“): Wenn du welche siehst, kopiere sie (Text oder Screenshot) und melde sie, damit wir sie verstehen."
   },
   h1title:{it:"Contagiri gara (chron02)",en:"Race lap counter (chron02)",es:"Cuentavueltas de carrera (chron02)",fr:"Compte-tours de course (chron02)",de:"Renn-Rundenzähler (chron02)"},
   btnConnectDongle:{it:"🔌 Connetti dongle",en:"🔌 Connect dongle",es:"🔌 Conectar dongle",fr:"🔌 Connecter le dongle",de:"🔌 Dongle verbinden"},
@@ -504,7 +513,7 @@ window.I18N_STRINGS = {
 <script src="../i18n.js"></script>
 <script src="../seriale.js"></script>
 <script>
-const APP="chron02",APP_VERSION="1.6.0";
+const APP="chron02",APP_VERSION="1.6.1";
 const VID=0x1fee,PID=0x0002;
 
 /* ===== Protocollo, per quello che serve a questa pagina =====

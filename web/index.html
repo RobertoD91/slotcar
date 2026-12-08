@@ -112,7 +112,7 @@
       <div class="tech"><span>Web Bluetooth</span></div>
     </a>
     <a class="card" href="chron02/">
-      <span class="badge untested" data-i18n="badgeUntested"></span>
+      <span class="badge partial" data-i18n="badgeBeta"></span>
       <div class="ico">🏁</div>
       <h3 data-i18n="lapsTitle"></h3>
       <p data-i18n-html="lapsDesc"></p>
@@ -252,6 +252,9 @@ window.I18N_STRINGS = {
   badgeWip:{it:"in sviluppo",en:"in progress",es:"en desarrollo",fr:"en développement",de:"in Entwicklung"},
   badgePartial:{it:"funziona in parte",en:"partly working",es:"funciona en parte",fr:"fonctionne en partie",de:"funktioniert teilweise"},
   badgeUntested:{it:"non testato",en:"untested",es:"sin probar",fr:"non testé",de:"ungetestet"},
+  /* Gialla come «funziona in parte» (classe partial): provata poco, va, ma non
+     sappiamo ancora tutto. È il nome che ha chiesto l'utente per chron02. */
+  badgeBeta:{it:"beta",en:"beta",es:"beta",fr:"bêta",de:"Beta"},
   badgeAlpha:{it:"molto acerbo",en:"very rough",es:"muy verde",fr:"très brut",de:"sehr unausgereift"},
   chronoTitle:{it:"Cronometro web",en:"Web lap timer",es:"Cronómetro web",fr:"Chronomètre web",de:"Web-Zeitmessung"},
   chronoDesc:{
@@ -327,13 +330,22 @@ window.I18N_STRINGS = {
     fr:"Lit la centrale via <b>RS-232</b> et montre ce qu'elle transmet : chaque trame décodée champ par champ, tours et temps par couloir, événements, journal brut et export CSV. Installable et fonctionne hors ligne. <b>La course se gère depuis le Chronomètre web</b> : celui-ci reste l'outil pour lire les trames.",
     de:"Liest die Zentrale über <b>RS-232</b> und zeigt, was sie sendet: jeden Frame Feld für Feld dekodiert, Runden und Zeiten pro Spur, Ereignisse, Rohprotokoll und CSV-Export. Installierbar und funktioniert offline. <b>Das Rennen wird über die Web-Zeitmessung verwaltet</b>: Dies bleibt das Werkzeug zum Lesen der Frames."
   },
-  dsFlashTitle:{it:"Installer ESP32",en:"ESP32 installer",es:"Instalador ESP32",fr:"Installateur ESP32",de:"ESP32-Installer"},
+  /* Il titolo dice cos'è il firmware, non lo strumento che lo installa: con
+     «Installer ESP32» sembrava un contagiri completo per ESP32, e invece è un
+     ponte che rimanda i frame della centralina. La gara resta nel Cronometro. */
+  dsFlashTitle:{
+    it:"Ponte DS200/DS300 su ESP32 (Wi-Fi e Bluetooth)",
+    en:"DS200/DS300 bridge on ESP32 (Wi-Fi and Bluetooth)",
+    es:"Puente DS200/DS300 en ESP32 (Wi-Fi y Bluetooth)",
+    fr:"Pont DS200/DS300 sur ESP32 (Wi-Fi et Bluetooth)",
+    de:"DS200/DS300-Brücke auf ESP32 (WLAN und Bluetooth)"
+  },
   dsFlashDesc:{
-    it:"Installa dal browser il firmware del <b>ponte ESP32</b> e configura il WiFi, senza toolchain. Il ponte legge la centralina DS200/DS300 e la porta senza cavo al <b>Cronometro web</b>, che serve per vedere la gara: in rete (pagina servita dal ponte, WebSocket) o via <b>Bluetooth</b>, e pubblica i dati su MQTT. <b>È la cosa più acerba del sito</b>: provalo solo se sai cosa stai facendo.",
-    en:"Install the <b>ESP32 bridge</b> firmware straight from the browser and set up WiFi, no toolchain needed. The bridge reads the DS200/DS300 timer box and brings it, with no cable, to the <b>Web lap timer</b>, which you need to follow the race: over the network (page served by the bridge, WebSocket) or over <b>Bluetooth</b>; it also publishes the data on MQTT. <b>It is the roughest thing here</b>: only try it if you know what you are doing.",
-    es:"Instala desde el navegador el firmware del <b>puente ESP32</b> y configura el WiFi, sin toolchain. El puente lee la central DS200/DS300 y la lleva sin cable al <b>Cronómetro web</b>, que hace falta para seguir la carrera: por red (página servida por el puente, WebSocket) o por <b>Bluetooth</b>, y publica los datos por MQTT. <b>Es lo más verde del sitio</b>: pruébalo solo si sabes lo que haces.",
-    fr:"Installe depuis le navigateur le firmware du <b>pont ESP32</b> et configure le WiFi, sans toolchain. Le pont lit la centrale DS200/DS300 et l'amène sans câble au <b>Chronomètre web</b>, qui sert à suivre la course : en réseau (page servie par le pont, WebSocket) ou via <b>Bluetooth</b> ; il publie aussi les données sur MQTT. <b>C'est la partie la plus brute du site</b> : ne l'essaie que si tu sais ce que tu fais.",
-    de:"Installiert die Firmware der <b>ESP32-Brücke</b> direkt aus dem Browser und richtet das WLAN ein, ohne Toolchain. Die Brücke liest die Zentrale DS200/DS300 und bringt sie ohne Kabel zur <b>Web-Zeitmessung</b>, mit der du das Rennen verfolgst: übers Netzwerk (von der Brücke ausgelieferte Seite, WebSocket) oder über <b>Bluetooth</b>; außerdem veröffentlicht sie die Daten über MQTT. <b>Das ist das Unausgereifteste auf dieser Website</b>: Probier es nur aus, wenn du weißt, was du tust."
+    it:"Installa dal browser, su un ESP32, il firmware del <b>ponte</b> e configura il Wi-Fi, senza toolchain. Il ponte legge la centralina DS200/DS300 dal cavo seriale e rimanda <b>gli stessi frame</b> senza fili: in rete (WebSocket e MQTT) e via <b>Bluetooth</b>; ospita anche le pagine del Cronometro web. <b>Non è un contagiri</b>: la gara si segue nel <b>Cronometro web</b>. <b>È la cosa più acerba del sito</b>: provalo solo se sai cosa stai facendo.",
+    en:"Installs the <b>bridge</b> firmware on an ESP32 straight from the browser and sets up Wi-Fi, no toolchain needed. The bridge reads the DS200/DS300 timer box from the serial cable and passes on <b>the same frames</b> wirelessly: over the network (WebSocket and MQTT) and over <b>Bluetooth</b>; it also hosts the Web lap timer pages. <b>It is not a lap counter</b>: you follow the race in the <b>Web lap timer</b>. <b>It is the roughest thing here</b>: only try it if you know what you are doing.",
+    es:"Instala desde el navegador, en un ESP32, el firmware del <b>puente</b> y configura el Wi-Fi, sin toolchain. El puente lee la central DS200/DS300 por el cable serie y reenvía <b>las mismas tramas</b> sin cables: por red (WebSocket y MQTT) y por <b>Bluetooth</b>; también aloja las páginas del Cronómetro web. <b>No es un cuentavueltas</b>: la carrera se sigue en el <b>Cronómetro web</b>. <b>Es lo más verde del sitio</b>: pruébalo solo si sabes lo que haces.",
+    fr:"Installe depuis le navigateur, sur un ESP32, le firmware du <b>pont</b> et configure le Wi-Fi, sans toolchain. Le pont lit la centrale DS200/DS300 par le câble série et renvoie <b>les mêmes trames</b> sans fil : en réseau (WebSocket et MQTT) et via <b>Bluetooth</b> ; il héberge aussi les pages du Chronomètre web. <b>Ce n'est pas un compte-tours</b> : la course se suit dans le <b>Chronomètre web</b>. <b>C'est la partie la plus brute du site</b> : ne l'essaie que si tu sais ce que tu fais.",
+    de:"Installiert die Firmware der <b>Brücke</b> direkt aus dem Browser auf einem ESP32 und richtet das WLAN ein, ohne Toolchain. Die Brücke liest die Zentrale DS200/DS300 über das serielle Kabel und gibt <b>dieselben Frames</b> kabellos weiter: übers Netzwerk (WebSocket und MQTT) und über <b>Bluetooth</b>; außerdem stellt sie die Seiten der Web-Zeitmessung bereit. <b>Sie ist kein Rundenzähler</b>: Das Rennen verfolgst du in der <b>Web-Zeitmessung</b>. <b>Das ist das Unausgereifteste auf dieser Website</b>: Probier es nur aus, wenn du weißt, was du tust."
   },
   footSite:{it:"sito v",en:"site v",es:"sitio v",fr:"site v",de:"Website v"},
   footUpd:{it:"aggiornato",en:"updated",es:"actualizado",fr:"mis à jour",de:"aktualisiert"}
@@ -341,7 +353,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="i18n.js"></script>
 <script>
-const SITE_VERSION="2.33.0";
+const SITE_VERSION="2.34.0";
 function reloadFresh(){location.href=location.pathname+"?v="+Date.now();}
 // Il selettore lingua sta in alto a sinistra su tutte le pagine (vedi i18n.js):
 // qui non serve nessuna eccezione, il nastro "Fork me on GitHub" è dall'altra parte.

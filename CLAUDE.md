@@ -59,6 +59,14 @@ L'utente è italiano: **rispondere in italiano**.
       libera, non più STOP). Prova poi Avvia, Pausa, Stop e Gara libera: da Stop o Pausa, «Gara
       libera» deve rimettere le auto a velocità piena (passa 0,6 s in pace car, perché il
       controller da solo le lascerebbe ferme).
+      *08/12/2026*: l'utente l'ha provato poco e **sembra funzionare** → targhetta **beta**
+      (gialla, classe `partial`) e nota «beta» in cima alla pagina (v1.6.1). Le prove di Stop,
+      Pausa e Gara libera qui sopra restano da fare per esteso.
+- [ ] ⭐ **Mandare il registro di `chron02`** (nuovo, 08/12/2026): nel registro grezzo
+      («Avanzate e registro grezzo», in fondo alla pagina) compaiono righe che l'app non
+      riconosce («messaggio non riconosciuto»). Copia il testo del registro (o fai uno
+      screenshot) durante una sessione con auto e controller accesi e mandalo, così si capisce
+      cosa sono e l'app impara a interpretarle.
 - [ ] **Comandi per auto in `chron02`**: «una sola auto, ID 1», comando «Velocità in pit-lane»,
       un valore basso, «Invia» → l'auto deve rallentare in corsia box. Poi Stop e Avvia: il
       limite deve restare (l'app lo rimanda da sola).
@@ -448,7 +456,7 @@ stanno in `web/ui.css`, non ricopiarle.
 | classe | colore | significa |
 |---|---|---|
 | `ok` | verde | provata su hardware vero, **funziona** |
-| `partial` | giallo | provata: qualcosa va, qualcosa no |
+| `partial` | giallo | provata: qualcosa va, qualcosa no. Col testo **«beta»** (`badgeBeta`): provata poco, va, ma non sappiamo ancora tutto (`chron02`) |
 | `untested` | giallo | **mai** provata su hardware: non lo sappiamo |
 | `broken` | rosso | provata, e **non** funziona |
 | `wip` | blu | in costruzione, ci stiamo lavorando adesso |
