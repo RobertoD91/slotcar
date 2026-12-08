@@ -177,8 +177,9 @@
 <div class="card sect" id="chip">
   <h2 data-i18n="chip_h2"></h2>
 
-  <!-- Le calamite servono a giri, pit lane, magnet trick e relinking: il verso si
-       spiega qui una volta, e le righe di DFU e relinking lo richiamano. -->
+  <!-- Le calamite servono a giri, pit lane e magnet trick (il relinking del manuale,
+       sui chip attuali, porta in DFU): il verso si spiega qui una volta, e le righe
+       di DFU e relinking lo richiamano. -->
   <p class="cardtitle" data-i18n="chip_mag_title"></p>
   <p class="cap" data-i18n-html="chip_mag_note"></p>
 
@@ -614,13 +615,13 @@ window.I18N_STRINGS = {
     fr:`En maintenant <kbd>▼</kbd>+<kbd>●</kbd>, <b>tire la gâchette à fond</b> et pose la voiture sur la piste alimentée → la LED « tourne » puis clignote = c'est fait. (Changement de système : appuie sur <kbd>▲</kbd>+<kbd>▼</kbd>+<kbd>●</kbd> puis tire la gâchette)`,
     de:`Halte <kbd>▼</kbd>+<kbd>●</kbd> gedrückt, <b>zieh den Abzug ganz durch</b> und setz das Auto auf die Bahn unter Strom → die LED „dreht sich“ und blinkt dann = fertig. (Systemwechsel: drücke <kbd>▲</kbd>+<kbd>▼</kbd>+<kbd>●</kbd>, dann zieh den Abzug)`
   },
-  chip_pair_r6_op:{it:`<span class="tag dfu">CALAMITA</span> Relinking (magnet trick, fw ≥2.07)`,en:`<span class="tag dfu">MAGNET</span> Relinking (magnet trick, fw ≥2.07)`,es:`<span class="tag dfu">IMÁN</span> Reenlace (magnet trick, fw ≥2.07)`,fr:`<span class="tag dfu">AIMANT</span> Nouvelle liaison (magnet trick, fw ≥2.07)`,de:`<span class="tag dfu">MAGNET</span> Neu verbinden (magnet trick, fw ≥2.07)`},
+  chip_pair_r6_op:{it:`<span class="tag dfu">CALAMITA</span> Relinking (magnet trick del manuale): <b>non funziona</b>`,en:`<span class="tag dfu">MAGNET</span> Relinking (the manual's magnet trick): <b>does not work</b>`,es:`<span class="tag dfu">IMÁN</span> Reenlace (magnet trick del manual): <b>no funciona</b>`,fr:`<span class="tag dfu">AIMANT</span> Nouvelle liaison (magnet trick du manuel) : <b>ne marche pas</b>`,de:`<span class="tag dfu">MAGNET</span> Neu verbinden (Magnet-Trick aus dem Handbuch): <b>funktioniert nicht</b>`},
   chip_pair_r6_seq:{
-    it:`Metti il nuovo controller in programmazione (ID + grilletto), poi appoggia l'auto in pista <b>sopra una calamita</b> (pallino bianco in giù, vedi «Calamite in pista») → il chip si sveglia "vergine", ignora il vecchio controller e accetta il nuovo pairing`,
-    en:`Put the new controller in programming (ID + trigger), then place the car on the track <b>over a magnet</b> (white dot down, see “Track magnets”) → the chip wakes up "virgin", ignores the old controller and accepts the new pairing`,
-    es:`Pon el nuevo mando en programación (ID + gatillo), luego coloca el coche en la pista <b>sobre un imán</b> (punto blanco abajo, mira «Imanes en la pista») → el chip despierta "virgen", ignora el mando antiguo y acepta el nuevo emparejamiento`,
-    fr:`Mets la nouvelle manette en programmation (ID + gâchette), puis pose la voiture sur la piste <b>au-dessus d'un aimant</b> (pastille blanche en bas, voir « Aimants sur la piste ») → la puce se réveille « vierge », ignore l'ancienne manette et accepte le nouvel appairage`,
-    de:`Bring den neuen Handregler in den Programmiermodus (ID + Abzug), dann setz das Auto <b>über einem Magneten</b> (weißer Punkt nach unten, siehe „Magnete in der Bahn“) auf die Bahn → der Chip wacht „jungfräulich“ auf, ignoriert den alten Handregler und akzeptiert das neue Pairing`
+    it:`Il manuale (fw ≥2.07) dice: controller nuovo in programmazione, poi auto in pista <b>sopra una calamita</b>, e il chip si sveglia "vergine" e accetta il nuovo controller. <b>Sui chip attuali non funziona</b> (provato con il firmware 4.12): un'auto che si accende sopra la calamita entra in <b>DFU</b> (aggiornamento firmware, <span class="disp">DfuO2Car</span>) e non si abbina; per uscire togli corrente e rimettila in pista lontano dalla calamita. Per abbinare l'auto a un altro controller <b>spegni il controller che la possiede</b> e programma come nella riga sopra. In alternativa, sempre con quel controller spento, cambia l'abbinamento dal <a href="../car-config/">Configuratore auto</a> via Bluetooth: anche il Bluetooth dell'auto parte solo se non trova il suo controller.`,
+    en:`The manual (fw ≥2.07) says: put the new controller in programming, then place the car on the track <b>over a magnet</b>, and the chip wakes up "virgin" and accepts the new controller. <b>It does not work on current chips</b> (tested with firmware 4.12): a car that powers up over a magnet enters <b>DFU</b> (firmware update, <span class="disp">DfuO2Car</span>) and does not pair; to get out, remove power and put it back on the track away from the magnet. To pair the car with another controller, <b>turn off the controller that owns it</b> and program as in the row above. Alternatively, still with that controller off, change the binding from the <a href="../car-config/">Car configurator</a> over Bluetooth: the car's Bluetooth also starts only if it does not find its controller.`,
+    es:`El manual (fw ≥2.07) dice: pon el mando nuevo en programación, luego coloca el coche en la pista <b>sobre un imán</b>, y el chip despierta "virgen" y acepta el mando nuevo. <b>En los chips actuales no funciona</b> (probado con el firmware 4.12): un coche que se enciende sobre un imán entra en <b>DFU</b> (actualización de firmware, <span class="disp">DfuO2Car</span>) y no se vincula; para salir, quita la corriente y vuelve a ponerlo en la pista lejos del imán. Para vincular el coche a otro mando, <b>apaga el mando que lo tiene vinculado</b> y programa como en la fila de arriba. También puedes, siempre con ese mando apagado, cambiar la vinculación desde el <a href="../car-config/">Configurador de coche</a> por Bluetooth: el Bluetooth del coche también arranca solo si no encuentra su mando.`,
+    fr:`Le manuel (fw ≥2.07) dit : mets la nouvelle manette en programmation, puis pose la voiture sur la piste <b>au-dessus d'un aimant</b>, et la puce se réveille « vierge » et accepte la nouvelle manette. <b>Sur les puces actuelles, ça ne marche pas</b> (essayé avec le firmware 4.12) : une voiture qui s'allume au-dessus d'un aimant passe en <b>DFU</b> (mise à jour du firmware, <span class="disp">DfuO2Car</span>) et ne s'appaire pas ; pour en sortir, coupe le courant et remets-la sur la piste loin de l'aimant. Pour appairer la voiture à une autre manette, <b>éteins la manette à laquelle elle est appairée</b> et programme comme à la ligne au-dessus. Sinon, toujours avec cette manette éteinte, change l'appairage depuis le <a href="../car-config/">Configurateur de voiture</a> en Bluetooth : le Bluetooth de la voiture ne démarre lui aussi que si elle ne trouve pas sa manette.`,
+    de:`Laut Handbuch (fw ≥2.07): neuen Handregler in den Programmiermodus bringen, dann das Auto <b>über einem Magneten</b> auf die Bahn setzen, und der Chip wacht „jungfräulich“ auf und akzeptiert den neuen Handregler. <b>Bei aktuellen Chips funktioniert das nicht</b> (getestet mit Firmware 4.12): Ein Auto, das über einem Magneten eingeschaltet wird, geht in den <b>DFU</b>-Modus (Firmware-Update, <span class="disp">DfuO2Car</span>) und wird nicht gekoppelt; zum Verlassen den Strom wegnehmen und das Auto abseits des Magneten wieder auf die Bahn setzen. Um das Auto mit einem anderen Handregler zu koppeln, <b>schalte den Handregler aus, an den es gekoppelt ist</b>, und programmiere wie in der Zeile darüber. Alternativ, ebenfalls mit diesem Handregler aus, änderst du die Kopplung über Bluetooth im <a href="../car-config/">Auto-Konfigurator</a>: Auch das Bluetooth des Autos startet nur, wenn es seinen Handregler nicht findet.`
   },
   chip_pair_note:{
     it:`Un chip <b>non ancora attivato</b> (senza data di attivazione) usa l'ID 20 e si abbina <b>solo come ID 20</b>: per il pairing metti il controller su ID 20.`,
@@ -699,7 +700,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="../i18n.js"></script>
 <script>
-const APP="guida-oxigen",APP_VERSION="1.8.0";
+const APP="guida-oxigen",APP_VERSION="1.8.1";
 
 /* --- indice sezioni --- */
 (function(){
