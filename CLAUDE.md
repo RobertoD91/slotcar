@@ -20,6 +20,23 @@ L'utente è italiano: **rispondere in italiano**.
 > codice che l'ha resa necessaria.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
+- [ ] ⭐ **Verso delle calamite** (nuovo, 20/12/2026; guida oXigen 1.9.0, configuratore auto
+      1.7.3, `chron02` 1.7.0): le pagine non dicono più «pallino bianco verso il pavimento» ma
+      «da verificare», perché su alcune calamite i due pallini stanno sulla stessa faccia. Con
+      un'app che riconosce il polo (per esempio «Pole Detector») guarda quale polo sta verso
+      l'alto nella configurazione che sembra funzionare (sensore Hall con la parte nera verso
+      la pista, calamita col pallino bianco verso l'alto) e se è il **Sud**, come dice il
+      manuale. Poi controlla che con quel verso l'auto **conti i passaggi** (impulsi nel test
+      Hall del configuratore auto, giri in `chron02`) e che con la calamita girata smetta.
+      Se torna, si toglie «da verificare» e si scrive il verso col polo.
+- [ ] **Procedura Bluetooth in `remote-config`** (1.8.0, nuovo del 20/12/2026): accanto a
+      «Connetti» ora c'è come si mette l'SCP-3 in Bluetooth (due frecce all'accensione, ▼ =
+      `hAndLE -`, conferma col tondo, display `hn`; se non è attivato, messaggio
+      `LAUnCH tHE APP…` e un tasto qualsiasi per 2 s; modulo PA con ▲ = `PA CHIP -`, nome
+      `SCP3A-…`). Controlla che ogni passo corrisponda a quello che fa il controller e misura
+      **per quanto tempo resta raggiungibile** (il manuale non lo dice: la pagina lo scrive «da
+      verificare»). Già che ci sei, guarda se in `chron02` l'elenco «Perché il dongle veda il
+      controller» torna con quello che vedi.
 - [ ] ⭐ **Configuratore controller** (`remote-config/`, BLE sull'SCP-3) — **TROVATO IL PERCHÉ
       il MAC non funzionava** (14/10/2026): l'app scriveva `0x90` e subito dopo `0x9f` come
       "commit", ma `0x9f` è il **ripristino del MAC di fabbrica** → annullava la scrittura appena
@@ -752,6 +769,13 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   `ds200-`) e cerca solo nella **propria** cache. E `version.json` non si mette mai in cache:
   la radice ne salvava una copia per ogni pagina aperta (`?_=<ora>`), senza limite.
   Lo smoke test apre le due PWA una dopo l'altra e conta le cache.
+- **Un'ancora sotto una barra appiccicata.** La guida oXigen tiene ricerca e indice fermi in
+  alto, e quella barra cambia altezza con la larghezza: a 320 px le etichette vanno a capo e
+  supera i 200 px. Con `scroll-margin-top` fisso (96 px) un link da un'altra pagina
+  (`#calamite`) atterrava col titolo nascosto sotto la barra. Ora lo script misura la barra
+  in `--finder-h` e, a pagina caricata, rifà lo scorrimento all'ancora: i testi li scrive
+  i18n.js dopo, e il `ResizeObserver` risponde solo al disegno successivo, quindi al `load`
+  la misura va ripresa a mano.
 - **Rientranza nel simulatore**: nel ciclo che spara gli eventi scaduti, un evento può far
   finire la gara → chi ascolta ferma il simulatore → il piano diventa `null` **mentre siamo
   ancora dentro il ciclo**. Il controllo all'ingresso non basta: va rifatto ad ogni giro.

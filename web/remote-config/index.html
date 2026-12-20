@@ -34,6 +34,19 @@
     </div>
     <!-- si accende se il dispositivo scelto è il modulo Power Amplifier (nome SCP3A-…) -->
     <p class="note" id="paNote" hidden data-i18n-html="paNote"></p>
+    <!-- Come si mette il controller in Bluetooth: accanto a «Connetti», perché senza
+         questo passo la finestra del browser resta vuota. Dal manuale dell'SCP-3
+         (accensione e attivazione) e dalla guida oXigen; quello che nessuno dei due
+         dice è scritto «da verificare». -->
+    <p class="cardtitle" style="margin-top:12px" data-i18n="howTitle"></p>
+    <ol class="how">
+      <li data-i18n-html="how1"></li>
+      <li data-i18n-html="how2"></li>
+      <li data-i18n-html="how3"></li>
+      <li data-i18n-html="how4"></li>
+      <li data-i18n-html="how5"></li>
+      <li data-i18n-html="how6"></li>
+    </ol>
   </div>
 
   <!-- ===== Informazioni (sola lettura) ===== -->
@@ -118,6 +131,55 @@ window.I18N_STRINGS = {
   },
   btnConn:{it:"🔵 Connetti",en:"🔵 Connect",es:"🔵 Conectar",fr:"🔵 Connecter",de:"🔵 Verbinden"},
   btnDisc:{it:"Disconnetti",en:"Disconnect",es:"Desconectar",fr:"Déconnecter",de:"Trennen"},
+  howTitle:{
+    it:"Prima di «Connetti»: metti il controller in Bluetooth",
+    en:"Before “Connect”: put the controller in Bluetooth mode",
+    es:"Antes de «Conectar»: pon el mando en Bluetooth",
+    fr:"Avant « Connecter » : mets la manette en Bluetooth",
+    de:"Vor „Verbinden“: den Handregler in den Bluetooth-Modus bringen"
+  },
+  how1:{
+    it:"<b>Controller già attivato.</b> Con il selettore dietro su <b>OFF</b>, tieni premute <b>le due frecce</b> (▲ e ▼) e accendilo (selettore su LIN o CRV). Il display mostra <code>APP - SELECt hAndLE or PA CHIP</code> (con i primissimi firmware solo <code>AP</code>).",
+    en:"<b>Controller already activated.</b> With the rear selector on <b>OFF</b>, hold <b>both arrows</b> (▲ and ▼) and switch it on (selector on LIN or CRV). The display shows <code>APP - SELECt hAndLE or PA CHIP</code> (only <code>AP</code> on the very first firmware versions).",
+    es:"<b>Mando ya activado.</b> Con el selector trasero en <b>OFF</b>, mantén pulsadas <b>las dos flechas</b> (▲ y ▼) y enciéndelo (selector en LIN o CRV). La pantalla muestra <code>APP - SELECt hAndLE or PA CHIP</code> (con los primerísimos firmware solo <code>AP</code>).",
+    fr:"<b>Manette déjà activée.</b> Sélecteur arrière sur <b>OFF</b>, maintiens <b>les deux flèches</b> (▲ et ▼) et allume-la (sélecteur sur LIN ou CRV). L'écran affiche <code>APP - SELECt hAndLE or PA CHIP</code> (seulement <code>AP</code> avec les tout premiers firmwares).",
+    de:"<b>Handregler schon aktiviert.</b> Hinterer Wahlschalter auf <b>OFF</b>, <b>beide Pfeile</b> (▲ und ▼) gedrückt halten und einschalten (Schalter auf LIN oder CRV). Das Display zeigt <code>APP - SELECt hAndLE or PA CHIP</code> (bei den allerersten Firmwares nur <code>AP</code>)."
+  },
+  how2:{
+    it:"Premi <b>▼</b> (freccia giù): compare <code>hAndLE -</code>. Conferma col tondo <b>●</b> (il freno): il display resta fisso su <code>hn</code>. Ora premi <b>Connetti</b> e scegli il controller nell'elenco.",
+    en:"Press <b>▼</b> (down arrow): <code>hAndLE -</code> appears. Confirm with the round button <b>●</b> (the brake): the display stays on <code>hn</code>. Now press <b>Connect</b> and pick the controller from the list.",
+    es:"Pulsa <b>▼</b> (flecha abajo): aparece <code>hAndLE -</code>. Confirma con el botón redondo <b>●</b> (el freno): la pantalla se queda fija en <code>hn</code>. Ahora pulsa <b>Conectar</b> y elige el mando en la lista.",
+    fr:"Appuie sur <b>▼</b> (flèche bas) : <code>hAndLE -</code> apparaît. Confirme avec la touche ronde <b>●</b> (le frein) : l'écran reste fixe sur <code>hn</code>. Appuie alors sur <b>Connecter</b> et choisis la manette dans la liste.",
+    de:"Drück <b>▼</b> (Pfeil ab): <code>hAndLE -</code> erscheint. Bestätige mit der runden Taste <b>●</b> (der Bremse): Das Display zeigt fest <code>hn</code>. Jetzt <b>Verbinden</b> drücken und den Handregler aus der Liste wählen."
+  },
+  how3:{
+    it:"<b>Non ancora attivato?</b> Accendilo senza premere nulla: scorre <code>LAUnCH tHE APP And Add tHE SCP3 – PreSS AnY button to StArt</code>. Tieni premuto un tasto qualsiasi per circa 2 secondi: compare <code>hn</code> e il controller si fa trovare. Questa pagina legge i dati ma <b>non lo attiva</b>: l'attivazione si fa con l'app ufficiale Slot.it, e senza attivazione il controller non funziona.",
+    en:"<b>Not activated yet?</b> Switch it on without pressing anything: <code>LAUnCH tHE APP And Add tHE SCP3 – PreSS AnY button to StArt</code> scrolls by. Hold any button for about 2 seconds: <code>hn</code> appears and the controller can be found. This page reads its data but <b>does not activate it</b>: activation is done with the official Slot.it app, and without activation the controller does not work.",
+    es:"<b>¿Todavía no está activado?</b> Enciéndelo sin pulsar nada: pasa el mensaje <code>LAUnCH tHE APP And Add tHE SCP3 – PreSS AnY button to StArt</code>. Mantén pulsado cualquier botón unos 2 segundos: aparece <code>hn</code> y el mando ya se puede encontrar. Esta página lee sus datos pero <b>no lo activa</b>: la activación se hace con la app oficial de Slot.it, y sin activación el mando no funciona.",
+    fr:"<b>Pas encore activée ?</b> Allume-la sans appuyer sur rien : le message <code>LAUnCH tHE APP And Add tHE SCP3 – PreSS AnY button to StArt</code> défile. Maintiens n'importe quelle touche environ 2 secondes : <code>hn</code> apparaît et la manette peut être trouvée. Cette page lit ses données mais <b>ne l'active pas</b> : l'activation se fait avec l'app officielle Slot.it, et sans activation la manette ne fonctionne pas.",
+    de:"<b>Noch nicht aktiviert?</b> Schalte ihn ein, ohne etwas zu drücken: Die Laufschrift <code>LAUnCH tHE APP And Add tHE SCP3 – PreSS AnY button to StArt</code> erscheint. Halte eine beliebige Taste etwa 2 Sekunden: <code>hn</code> erscheint, und der Handregler ist auffindbar. Diese Seite liest seine Daten, <b>aktiviert ihn aber nicht</b>: Die Aktivierung erfolgt mit der offiziellen Slot.it-App, und ohne Aktivierung funktioniert der Handregler nicht."
+  },
+  how4:{
+    it:"<b>Per quanto tempo</b> resti raggiungibile il manuale non lo dice: <b>da verificare</b>. Se non compare più nell'elenco, spegnilo e rifai l'accensione con le due frecce. Per tornare a guidare spegnilo e riaccendilo senza premere nulla.",
+    en:"<b>How long</b> it stays reachable is not in the manual: <b>to be verified</b>. If it no longer shows up in the list, switch it off and power it on again with both arrows. To drive again, switch it off and back on without pressing anything.",
+    es:"<b>Cuánto tiempo</b> sigue localizable no lo dice el manual: <b>por verificar</b>. Si deja de aparecer en la lista, apágalo y vuelve a encenderlo con las dos flechas. Para volver a conducir, apágalo y enciéndelo sin pulsar nada.",
+    fr:"<b>Combien de temps</b> elle reste joignable, le manuel ne le dit pas : <b>à vérifier</b>. Si elle n'apparaît plus dans la liste, éteins-la et rallume-la avec les deux flèches. Pour piloter à nouveau, éteins-la et rallume-la sans appuyer sur rien.",
+    de:"<b>Wie lange</b> er erreichbar bleibt, steht nicht im Handbuch: <b>noch zu prüfen</b>. Taucht er nicht mehr in der Liste auf, schalte ihn aus und mit beiden Pfeilen wieder ein. Zum Fahren schalte ihn aus und wieder ein, ohne etwas zu drücken."
+  },
+  how5:{
+    it:"<b>Modulo Power Amplifier</b> (se è montato): nello stesso menu premi <b>▲</b> (freccia su), compare <code>PA CHIP -</code>; conferma con <b>●</b> e il display resta su <code>PA</code>. In Bluetooth il modulo si chiama <code>SCP3A-…</code>: questa pagina lo riconosce ma non lo configura, e anche il modulo si attiva con l'app ufficiale.",
+    en:"<b>Power Amplifier module</b> (if fitted): in the same menu press <b>▲</b> (up arrow), <code>PA CHIP -</code> appears; confirm with <b>●</b> and the display stays on <code>PA</code>. Over Bluetooth the module is called <code>SCP3A-…</code>: this page recognises it but does not configure it, and the module is also activated with the official app.",
+    es:"<b>Módulo Power Amplifier</b> (si está montado): en el mismo menú pulsa <b>▲</b> (flecha arriba), aparece <code>PA CHIP -</code>; confirma con <b>●</b> y la pantalla se queda en <code>PA</code>. Por Bluetooth el módulo se llama <code>SCP3A-…</code>: esta página lo reconoce pero no lo configura, y el módulo también se activa con la app oficial.",
+    fr:"<b>Module Power Amplifier</b> (s'il est monté) : dans le même menu, appuie sur <b>▲</b> (flèche haut), <code>PA CHIP -</code> apparaît ; confirme avec <b>●</b> et l'écran reste sur <code>PA</code>. En Bluetooth le module s'appelle <code>SCP3A-…</code> : cette page le reconnaît mais ne le configure pas, et le module aussi s'active avec l'app officielle.",
+    de:"<b>Power-Amplifier-Modul</b> (falls eingebaut): Im selben Menü <b>▲</b> (Pfeil auf) drücken, <code>PA CHIP -</code> erscheint; mit <b>●</b> bestätigen, das Display zeigt dann <code>PA</code>. Über Bluetooth heißt das Modul <code>SCP3A-…</code>: Diese Seite erkennt es, konfiguriert es aber nicht, und auch das Modul wird mit der offiziellen App aktiviert."
+  },
+  how6:{
+    it:"Tutte le combinazioni all'accensione: <a href='../guida-oxigen/#scp3'>Guida rapida oXigen</a>.",
+    en:"All the power-on combinations: <a href='../guida-oxigen/#scp3'>oXigen quick guide</a>.",
+    es:"Todas las combinaciones de encendido: <a href='../guida-oxigen/#scp3'>Guía rápida oXigen</a>.",
+    fr:"Toutes les combinaisons à l'allumage : <a href='../guida-oxigen/#scp3'>Guide rapide oXigen</a>.",
+    de:"Alle Einschaltkombinationen: <a href='../guida-oxigen/#scp3'>oXigen-Kurzanleitung</a>."
+  },
   ctrlHeading:{it:"Configuratore controller BLE",en:"Controller configurator BLE",es:"Configurador del mando BLE",fr:"Configurateur de manette BLE",de:"Handregler-Konfigurator BLE"},
   cardInfo:{it:"Informazioni (sola lettura)",en:"Information (read-only)",es:"Información (solo lectura)",fr:"Informations (lecture seule)",de:"Informationen (nur lesbar)"},
   btnReadAll:{it:"↺ Leggi configurazione",en:"↺ Read configuration",es:"↺ Leer configuración",fr:"↺ Lire la configuration",de:"↺ Konfiguration lesen"},
@@ -375,7 +437,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="../i18n.js"></script>
 <script>
-const APP="remote-config",APP_VERSION="1.7.0";
+const APP="remote-config",APP_VERSION="1.8.0";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 const PFX=0x0a;                                  // byte del dispositivo in BLE: 0x0a = telecomando (l'auto usa 0x09)
 const TYPE_STR="SCP3 Handle", VER_STR="O2 / Analog";   // display fissi della schermata SCP3

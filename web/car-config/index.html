@@ -253,24 +253,34 @@ window.I18N_STRINGS = {
   hallHint:{
     it:"Il pallino lampeggia verde a ogni passaggio calamita (impulso <code>09 02 9c 00</code>). " +
       "Serve che il chip stia emettendo gli impulsi (test sensore / passaggio sul traguardo).<br>" +
-      "🧲 Sulle calamite Slot.it il <b>pallino bianco va verso il pavimento</b> (quello nero, verso l'auto, " +
-      "si stacca facilmente: se manca, bianco in giù). Girata al contrario, il sensore non vede il passaggio.",
+      "🧲 ⚠️ <b>Il verso della calamita è da verificare.</b> Sembra funzionare così: sensore Hall con la <b>parte nera verso il basso</b>, " +
+      "verso la pista, e calamita col <b>pallino bianco verso l'alto</b>, verso l'auto; ma su alcune calamite i due pallini stanno sulla stessa faccia. " +
+      "Il manuale dice polo <b>Sud</b> della calamita verso l'alto e faccia smussata del sensore verso il basso. " +
+      "Se non arrivano impulsi, per prima cosa gira la calamita. Dettagli: <a href='../guida-oxigen/#calamite'>Guida rapida oXigen, «Calamite in pista»</a>.",
     en:"The dot flashes green on each magnet pass (pulse <code>09 02 9c 00</code>). " +
       "The chip must be emitting the pulses (sensor test / passing over the finish line).<br>" +
-      "🧲 On Slot.it magnets the <b>white dot faces the floor</b> (the black one, facing the car, " +
-      "comes off easily: if it is missing, white down). The wrong way up, the sensor does not see the pass.",
+      "🧲 ⚠️ <b>Which way up the magnet goes is still to be verified.</b> This seems to work: Hall sensor with its <b>black part facing down</b>, " +
+      "towards the track, and magnet with the <b>white dot facing up</b>, towards the car; but on some magnets both dots are on the same face. " +
+      "The manual says magnet <b>South</b> pole up and the sensor's bevelled face down. " +
+      "If no pulses arrive, first flip the magnet. Details: <a href='../guida-oxigen/#calamite'>oXigen quick guide, “Track magnets”</a>.",
     es:"El punto parpadea en verde en cada paso del imán (impulso <code>09 02 9c 00</code>). " +
       "El chip debe estar emitiendo los impulsos (prueba del sensor / paso por la meta).<br>" +
-      "🧲 En los imanes Slot.it el <b>punto blanco va hacia el suelo</b> (el negro, hacia el coche, " +
-      "se despega fácilmente: si falta, blanco abajo). Al revés, el sensor no ve el paso.",
+      "🧲 ⚠️ <b>La orientación del imán está por verificar.</b> Parece funcionar así: sensor Hall con la <b>parte negra hacia abajo</b>, " +
+      "hacia la pista, e imán con el <b>punto blanco hacia arriba</b>, hacia el coche; pero en algunos imanes los dos puntos están en la misma cara. " +
+      "El manual dice polo <b>Sur</b> del imán hacia arriba y cara biselada del sensor hacia abajo. " +
+      "Si no llegan impulsos, lo primero es dar la vuelta al imán. Detalles: <a href='../guida-oxigen/#calamite'>Guía rápida oXigen, «Imanes en la pista»</a>.",
     fr:"Le point clignote en vert à chaque passage d'aimant (impulsion <code>09 02 9c 00</code>). " +
       "Il faut que la puce émette les impulsions (test du capteur / passage sur la ligne d'arrivée).<br>" +
-      "🧲 Sur les aimants Slot.it, la <b>pastille blanche va vers le sol</b> (la noire, côté voiture, " +
-      "se décolle facilement : si elle manque, blanche en bas). À l'envers, le capteur ne voit pas le passage.",
+      "🧲 ⚠️ <b>Le sens de l'aimant reste à vérifier.</b> Ceci semble marcher : capteur Hall avec la <b>partie noire vers le bas</b>, " +
+      "vers la piste, et aimant avec la <b>pastille blanche vers le haut</b>, vers la voiture ; mais sur certains aimants les deux pastilles sont sur la même face. " +
+      "Le manuel dit pôle <b>Sud</b> de l'aimant vers le haut et face biseautée du capteur vers le bas. " +
+      "Si aucune impulsion n'arrive, commence par retourner l'aimant. Détails : <a href='../guida-oxigen/#calamite'>Guide rapide oXigen, « Aimants sur la piste »</a>.",
     de:"Der Punkt blinkt bei jedem Magnetdurchgang grün (Impuls <code>09 02 9c 00</code>). " +
       "Dafür muss der Chip die Impulse senden (Sensortest / Fahrt über die Ziellinie).<br>" +
-      "🧲 Bei Slot.it-Magneten <b>zeigt der weiße Punkt zum Boden</b> (der schwarze, zum Auto hin, " +
-      "lässt sich leicht abziehen: Fehlt er, weiß nach unten). Falsch herum erkennt der Sensor die Durchfahrt nicht."
+      "🧲 ⚠️ <b>Wie herum der Magnet liegt, ist noch zu prüfen.</b> So scheint es zu funktionieren: Hall-Sensor mit dem <b>schwarzen Teil nach unten</b>, " +
+      "zur Bahn, und Magnet mit dem <b>weißen Punkt nach oben</b>, zum Auto; bei manchen Magneten sitzen beide Punkte aber auf derselben Seite. " +
+      "Das Handbuch sagt: <b>Südpol</b> des Magneten nach oben und abgeschrägte Seite des Sensors nach unten. " +
+      "Kommen keine Impulse an, dreh zuerst den Magneten um. Details: <a href='../guida-oxigen/#calamite'>oXigen-Kurzanleitung, „Magnete in der Bahn“</a>."
   },
   secClone:{
     it:"Abbinamento al controller (ex \"clonazione MAC\")",
@@ -463,7 +473,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="../i18n.js"></script>
 <script>
-const APP="car-config",APP_VERSION="1.7.2";
+const APP="car-config",APP_VERSION="1.7.3";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 const DEV=0x09;          // byte del dispositivo in BLE: 0x09 = auto (0x0a = telecomando)
 /* I registri dell'auto. Solo questi si leggono e si scrivono, e ciascuno con la
