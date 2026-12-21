@@ -35,8 +35,9 @@ L'utente è italiano: **rispondere in italiano**.
       `LAUnCH tHE APP…` e un tasto qualsiasi per 2 s; modulo PA con ▲ = `PA CHIP -`, nome
       `SCP3A-…`). Controlla che ogni passo corrisponda a quello che fa il controller e misura
       **per quanto tempo resta raggiungibile** (il manuale non lo dice: la pagina lo scrive «da
-      verificare»). Già che ci sei, guarda se in `chron02` l'elenco «Perché il dongle veda il
-      controller» torna con quello che vedi.
+      verificare»). Resta da provare anche che la pagina **si colleghi a un SCP-3 non ancora
+      attivato** dopo `hn` (serve l'SCP-3 nuovo non attivato; «poi verifichiamo», 21/12/2026).
+      L'elenco «Perché il dongle veda il controller» di `chron02` è confermato (vedi «Fatto»).
 - [ ] ⭐ **Configuratore controller** (`remote-config/`, BLE sull'SCP-3) — **TROVATO IL PERCHÉ
       il MAC non funzionava** (14/10/2026): l'app scriveva `0x90` e subito dopo `0x9f` come
       "commit", ma `0x9f` è il **ripristino del MAC di fabbrica** → annullava la scrittura appena
@@ -288,6 +289,11 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   su un chip vero, funziona. Targhetta dell'indice promossa da `untested` a `ok` e tolta
   dalla pagina la nota «mai provata su hardware vero» (v1.7.1, sito 2.31.0). Era la voce
   «targhetta mai provata» di «In carico all'utente».
+- ✅ **`chron02`, «Perché il dongle veda il controller»** (1.7.0) — 21/12/2026, confermato
+  dall'utente: con la cartuccia analogica l'SCP-3 lavora in analogico (basta inserirla, non
+  serve cambiare firmware), quindi per oXigen va tolta; e due controller in pista non devono
+  avere lo stesso ID. La frase del manuale «analog and digital cartridges require different
+  firmware» riguarda con ogni probabilità le cartucce **digitali** (Carrera, SSD).
 
 ---
 
