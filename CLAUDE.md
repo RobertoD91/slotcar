@@ -20,7 +20,7 @@ L'utente è italiano: **rispondere in italiano**.
 > codice che l'ha resa necessaria.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
-- [ ] ⭐ **oXigen nel Cronometro web** (cronometro **0.6.1**). La 0.6.0 l'hai provata il
+- [ ] ⭐ **oXigen nel Cronometro web** (cronometro **0.6.2**). La 0.6.0 l'hai provata il
       24/12/2026 col dongle ufficiale e il tuo SCP-3 (4.18g): «pare funzionare», ma dopo Stop
       diceva «non attivato» e la Pausa non fermava le auto. Con ogni probabilità erano la
       stessa cosa: un dato arrivato in due letture veniva preso per la versione di un
@@ -48,7 +48,8 @@ L'utente è italiano: **rispondere in italiano**.
          come in Stop), e un passaggio fatto in pausa non conta. **Riprendi**: le auto
          ripartono, **i giri restano quelli di prima** e il giro fatto in pausa non compare.
          Nel registro non deve comparire «controller N: … non sta fermando l'auto»: se
-         compare, copiala, vuol dire che lo stato non è arrivato a quel controller.
+         compare, copiala, vuol dire che lo stato non è arrivato a quel controller (con il
+         modulo PA può comparire se tieni premuto il grilletto da fermo: lì non conta).
       7. **Fine gara**: quando il primo arriva ai giri stabiliti tutte le auto si fermano e
          compare 🏁. Prova anche «Stop» a metà gara. **Dopo lo Stop lo stato accanto a
          «Connetti» deve restare «agganciato» (era il bug: diceva «non attivato»)**: guardalo
@@ -316,7 +317,7 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       il dongle è agganciato** (`pronto()`): altrimenti il comando non partirebbe, e la
       pagina direbbe «In pausa» con le auto che girano. Provato una volta (0.6.0, 24/12/2026):
       «pare funzionare», coi due bug corretti in 0.6.1 (vedi la trappola sulle letture
-      spezzate); la 0.6.1 è da riprovare.
+      spezzate); da riprovare con la versione corretta.
 - [ ] **GP a tempo** e **qualifiche** — dopo il GP a giri. La regola vive tutta in
       `MODES` dentro `race.js`.
 - [ ] **guidatori con database, punti e classifica di campionato** — richiesta dell'utente,

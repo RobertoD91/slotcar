@@ -115,13 +115,15 @@ window.OXIGEN_TESTI = {
   logNoVer:{it:"nessuna versione entro 1 s",en:"no version within 1 s",es:"ninguna versión en 1 s",fr:"aucune version en 1 s",de:"keine Version innerhalb von 1 s"},
   logStopOnDisc:{it:"Stop inviato prima di chiudere: il dongle non ha timeout",en:"Stop sent before closing: the dongle has no timeout",es:"Stop enviado antes de cerrar: el dongle no tiene timeout",fr:"Stop envoyé avant de fermer : le dongle n'a pas de délai d'expiration",de:"Stop vor dem Schließen gesendet: Der Dongle hat kein Timeout"},
   /* Il controller in Stop e in Pausa frena e nei dati manda potenza 0: se dopo
-     un secondo e mezzo ne manda ancora, lo stato non gli è arrivato. */
+     un secondo e mezzo ne manda ancora, lo stato non gli è arrivato. Il modulo
+     Power Amplifier invece riporta il grilletto anche da fermo, e il PC non può
+     sapere se un controller ce l'ha: per questo l'avviso lo dice. */
   logNotHalted:{
-    it:"controller {id}: a 1,5 s da Stop o Pausa manda ancora potenza ({p}), quindi non sta fermando l'auto (in Stop e in Pausa frena e manda 0). Lo stato non gli è arrivato?",
-    en:"controller {id}: 1.5 s after Stop or Pause it still reports power ({p}), so it is not stopping the car (in Stop and Pause it brakes and reports 0). Did the state not reach it?",
-    es:"mando {id}: 1,5 s después de Stop o Pausa todavía envía potencia ({p}), así que no está parando el coche (en Stop y en Pausa frena y envía 0). ¿No le ha llegado el estado?",
-    fr:"manette {id} : 1,5 s après Stop ou Pause, elle envoie encore de la puissance ({p}), donc elle n'arrête pas la voiture (en Stop et en Pause elle freine et envoie 0). L'état ne lui est-il pas parvenu ?",
-    de:"Handregler {id}: 1,5 s nach Stop oder Pause meldet er noch Leistung ({p}), hält das Auto also nicht an (bei Stop und Pause bremst er und meldet 0). Ist der Zustand nicht bei ihm angekommen?"
+    it:"controller {id}: a 1,5 s da Stop o Pausa manda ancora potenza ({p}), quindi non sta fermando l'auto (in Stop e in Pausa frena e manda 0). Lo stato non gli è arrivato? (Con il modulo Power Amplifier nell'SCP-3 questo dato segue il grilletto anche da fermo, e allora non vuol dire niente.)",
+    en:"controller {id}: 1.5 s after Stop or Pause it still reports power ({p}), so it is not stopping the car (in Stop and Pause it brakes and reports 0). Did the state not reach it? (With the Power Amplifier module in the SCP-3 this value follows the trigger even when halted, and then it means nothing.)",
+    es:"mando {id}: 1,5 s después de Stop o Pausa todavía envía potencia ({p}), así que no está parando el coche (en Stop y en Pausa frena y envía 0). ¿No le ha llegado el estado? (Con el módulo Power Amplifier en el SCP-3 este dato sigue al gatillo también parado, y entonces no significa nada.)",
+    fr:"manette {id} : 1,5 s après Stop ou Pause, elle envoie encore de la puissance ({p}), donc elle n'arrête pas la voiture (en Stop et en Pause elle freine et envoie 0). L'état ne lui est-il pas parvenu ? (Avec le module Power Amplifier dans la SCP-3, cette valeur suit la gâchette même à l'arrêt, et alors elle ne veut rien dire.)",
+    de:"Handregler {id}: 1,5 s nach Stop oder Pause meldet er noch Leistung ({p}), hält das Auto also nicht an (bei Stop und Pause bremst er und meldet 0). Ist der Zustand nicht bei ihm angekommen? (Mit dem Power-Amplifier-Modul im SCP-3 folgt dieser Wert auch im Stand dem Gasdrücker und bedeutet dann nichts.)"
   },
   logUnknown:{it:"messaggio non riconosciuto ({n} byte): {hex}",en:"unrecognised message ({n} bytes): {hex}",es:"mensaje no reconocido ({n} bytes): {hex}",fr:"message non reconnu ({n} octets) : {hex}",de:"unbekannte Nachricht ({n} Byte): {hex}"},
   logToken:{it:"risposta testuale: {s}",en:"text answer: {s}",es:"respuesta de texto: {s}",fr:"réponse texte : {s}",de:"Textantwort: {s}"},

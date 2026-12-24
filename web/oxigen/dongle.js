@@ -660,7 +660,9 @@
     /* In Stop e in Pausa il controller frena e nel byte 7 manda 0 (con l'auto
        collegata, 80h). Se dopo un po' manda ancora potenza, lo stato non gli è
        arrivato: è proprio il caso «ho premuto Pausa e le auto vanno», e qui si
-       vede dal PC. Una riga nel registro, una volta per auto e per fermata. */
+       vede dal PC. Una riga nel registro, una volta per auto e per fermata. Con il
+       modulo Power Amplifier il byte 7 segue il grilletto anche da fermo, e dal PC
+       non si distingue: la riga lo dice, invece di tacere per tutti. */
     if (HALTED.has(this.st) && d.connected && d.power > 0 && now - this.blockedSince > T.HALT_CHECK_MS &&
         c.fermoAvvisato !== this.blockedSince) {
       c.fermoAvvisato = this.blockedSince;
