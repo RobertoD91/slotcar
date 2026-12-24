@@ -55,9 +55,12 @@
       "prog.kind.f1": "modalità F1",
       "prog.other": "La centralina sta correndo: {prog}. Quella regola non la sappiamo arbitrare, quindi l'app registra e basta — giri, tempi e classifica —, e la bandiera la sventola lei.",
       "sys.noBus": "non disponibile in questo browser",
+      "sys.filter.unknown": "sistemi nell'indirizzo: «{v}» non è un sistema di questo cronometro, lo ignoro",
+      "sys.filter.on": "sistemi nell'indirizzo: il menu mostra solo {v}",
+      "sys.filter.none": "sistemi nell'indirizzo: nessun nome valido, il menu mostra tutti i sistemi",
 
       "sys.oxigen": "oXigen (dongle USB)",
-      "sys.oxigen.desc": "Il dongle USB Slot.it e i controller SCP-3: la gara la comanda l'app (semaforo, pausa, stop), giri e tempi li calcolano i controller. Web Serial su computer, WebUSB su Android con un cavo OTG; non su iPhone/iPad. Se il dongle è aperto in un'altra pagina (chron02), chiudila prima: la porta la usa una pagina alla volta.",
+      "sys.oxigen.desc": "Il dongle USB Slot.it e i controller SCP-3: la gara la comanda l'app (semaforo, pausa, stop), giri e tempi li calcolano i controller. Web Serial su computer, WebUSB su Android con un cavo OTG. Su iPhone e iPad Safari non ha né l'uno né l'altro: lì funziona solo se la pagina la serve un dispositivo collegato che fa da porta verso il dongle. Se il dongle è aperto in un'altra pagina (chron02), chiudila prima: la porta la usa una pagina alla volta.",
       "sys.oxigen.lights": "Semaforo",
       "sys.oxigen.end": "A fine gara",
       "sys.oxigen.endStop": "Stop: tutte le auto ferme",
@@ -79,6 +82,7 @@
       "sys.st.error": "errore",
       "badge.ok": "provato su hardware",
       "badge.untested": "mai provato su hardware",
+      "badge.beta": "beta",
 
       "mode.pratica": "Pratica",
       "mode.pratica.desc": "Si gira e basta: nessun traguardo, il cronometro parte al primo passaggio.",
@@ -145,6 +149,9 @@
       "tts.lead": "{who} in testa",
       "tts.winner": "Vince {who}!",
       "tts.finished": "Gara finita",
+      "tts.stuck": "voce: il sintetizzatore non rispondeva da più di 12 s, svuoto la coda e riparto",
+      "tts.ignored": "voce: la frase non è partita (su iPhone e iPad il browser accende la voce solo dopo un tocco): tocca 🔊 o un pulsante e riprova",
+      "tts.error": "voce: errore {e}",
       "time.min": "{n} minuti",
       "time.secAnd": "{s} secondi e {cc}",
 
@@ -153,7 +160,7 @@
       "install": "Installa questa pagina offline",
       "upd.text": "🔄 Nuova versione disponibile.",
       "upd.btn": "Aggiorna",
-      "wip": "In costruzione. Funzionano la <b>simulazione</b> e il <b>DS200/DS300 via cavo</b>, provato su una centralina vera. Il <b>ponte ESP32</b> (rete e Bluetooth) e <b>oXigen col dongle USB</b> non sono ancora stati provati su hardware. <b>Ninco</b> arriva dopo."
+      "wip": "In costruzione. Funzionano la <b>simulazione</b> e il <b>DS200/DS300 via cavo</b>, provato su una centralina vera, e <b>oXigen col dongle USB</b>, in beta: provato poco su hardware vero, e va. Il <b>ponte ESP32</b> (rete e Bluetooth) non è ancora stato provato su hardware. <b>Ninco</b> arriva dopo."
     },
 
     en: {
@@ -195,9 +202,12 @@
       "prog.kind.f1": "F1 mode",
       "prog.other": "The timer box is running: {prog}. We cannot arbitrate that rule, so the app just records — laps, times and standings — and the timer box waves the flag.",
       "sys.noBus": "not available in this browser",
+      "sys.filter.unknown": "systems in the address: “{v}” is not a system of this lap timer, ignored",
+      "sys.filter.on": "systems in the address: the menu shows only {v}",
+      "sys.filter.none": "systems in the address: no valid name, the menu shows every system",
 
       "sys.oxigen": "oXigen (USB dongle)",
-      "sys.oxigen.desc": "The Slot.it USB dongle and the SCP-3 controllers: the app runs the race (start lights, pause, stop), laps and times are worked out by the controllers. Web Serial on a computer, WebUSB on Android with an OTG cable; not on iPhone/iPad. If the dongle is open in another page (chron02), close it first: only one page at a time can use the port.",
+      "sys.oxigen.desc": "The Slot.it USB dongle and the SCP-3 controllers: the app runs the race (start lights, pause, stop), laps and times are worked out by the controllers. Web Serial on a computer, WebUSB on Android with an OTG cable. On iPhone and iPad Safari has neither: there it only works if the page is served by a connected device that acts as the port to the dongle. If the dongle is open in another page (chron02), close it first: only one page at a time can use the port.",
       "sys.oxigen.lights": "Start lights",
       "sys.oxigen.end": "At the end of the race",
       "sys.oxigen.endStop": "Stop: all cars halted",
@@ -219,6 +229,7 @@
       "sys.st.error": "error",
       "badge.ok": "tried on hardware",
       "badge.untested": "never tried on hardware",
+      "badge.beta": "beta",
 
       "mode.pratica": "Practice",
       "mode.pratica.desc": "Just driving: no finish line, the clock starts on the first crossing.",
@@ -285,6 +296,9 @@
       "tts.lead": "{who} leads",
       "tts.winner": "{who} wins!",
       "tts.finished": "Race over",
+      "tts.stuck": "voice: the synthesizer had not answered for more than 12 s, clearing the queue and starting again",
+      "tts.ignored": "voice: the sentence did not start (on iPhone and iPad the browser only turns the voice on after a tap): tap 🔊 or a button and try again",
+      "tts.error": "voice: error {e}",
       "time.min": "{n} minutes",
       "time.secAnd": "{s} seconds and {cc}",
 
@@ -293,7 +307,7 @@
       "install": "Install this page offline",
       "upd.text": "🔄 A new version is available.",
       "upd.btn": "Update",
-      "wip": "Work in progress. The <b>simulation</b> and the <b>DS200/DS300 over the cable</b> work, the latter tried on a real timer box. The <b>ESP32 bridge</b> (network and Bluetooth) and <b>oXigen with the USB dongle</b> have not been tried on hardware yet. <b>Ninco</b> comes next."
+      "wip": "Work in progress. The <b>simulation</b> and the <b>DS200/DS300 over the cable</b> work, the latter tried on a real timer box, and so does <b>oXigen with the USB dongle</b>, in beta: lightly tried on real hardware, and it works. The <b>ESP32 bridge</b> (network and Bluetooth) has not been tried on hardware yet. <b>Ninco</b> comes next."
     },
 
     es: {
@@ -335,9 +349,12 @@
       "prog.kind.f1": "modo F1",
       "prog.other": "La central está corriendo: {prog}. Esa regla no sabemos arbitrarla, así que la app solo registra — vueltas, tiempos y clasificación — y la bandera la saca ella.",
       "sys.noBus": "no disponible en este navegador",
+      "sys.filter.unknown": "sistemas en la dirección: «{v}» no es un sistema de este cronómetro, lo ignoro",
+      "sys.filter.on": "sistemas en la dirección: el menú muestra solo {v}",
+      "sys.filter.none": "sistemas en la dirección: ningún nombre válido, el menú muestra todos los sistemas",
 
       "sys.oxigen": "oXigen (dongle USB)",
-      "sys.oxigen.desc": "El dongle USB Slot.it y los mandos SCP-3: la carrera la manda la app (semáforo, pausa, stop), vueltas y tiempos los calculan los mandos. Web Serial en ordenador, WebUSB en Android con un cable OTG; no en iPhone/iPad. Si el dongle está abierto en otra página (chron02), ciérrala antes: el puerto solo lo puede usar una página a la vez.",
+      "sys.oxigen.desc": "El dongle USB Slot.it y los mandos SCP-3: la carrera la manda la app (semáforo, pausa, stop), vueltas y tiempos los calculan los mandos. Web Serial en ordenador, WebUSB en Android con un cable OTG. En iPhone y iPad Safari no tiene ni lo uno ni lo otro: allí solo funciona si la página la sirve un dispositivo conectado que hace de puerto hacia el dongle. Si el dongle está abierto en otra página (chron02), ciérrala antes: el puerto solo lo puede usar una página a la vez.",
       "sys.oxigen.lights": "Semáforo",
       "sys.oxigen.end": "Al final de la carrera",
       "sys.oxigen.endStop": "Stop: todos los coches parados",
@@ -359,6 +376,7 @@
       "sys.st.error": "error",
       "badge.ok": "probado en hardware",
       "badge.untested": "nunca probado en hardware",
+      "badge.beta": "beta",
 
       "mode.pratica": "Práctica",
       "mode.pratica.desc": "Solo rodar: sin meta, el cronómetro arranca en el primer paso.",
@@ -425,6 +443,9 @@
       "tts.lead": "{who} en cabeza",
       "tts.winner": "¡Gana {who}!",
       "tts.finished": "Carrera terminada",
+      "tts.stuck": "voz: el sintetizador no respondía desde hacía más de 12 s, vacío la cola y vuelvo a empezar",
+      "tts.ignored": "voz: la frase no ha salido (en iPhone y iPad el navegador solo activa la voz después de un toque): toca 🔊 o un botón y vuelve a probar",
+      "tts.error": "voz: error {e}",
       "time.min": "{n} minutos",
       "time.secAnd": "{s} segundos y {cc}",
 
@@ -433,7 +454,7 @@
       "install": "Instalar esta página sin conexión",
       "upd.text": "🔄 Hay una nueva versión disponible.",
       "upd.btn": "Actualizar",
-      "wip": "En construcción. Funcionan la <b>simulación</b> y el <b>DS200/DS300 por cable</b>, probado con una central real. El <b>puente ESP32</b> (red y Bluetooth) y <b>oXigen con el dongle USB</b> todavía no se han probado en hardware. <b>Ninco</b> viene después."
+      "wip": "En construcción. Funcionan la <b>simulación</b> y el <b>DS200/DS300 por cable</b>, probado con una central real, y <b>oXigen con el dongle USB</b>, en beta: probado poco en hardware real, y funciona. El <b>puente ESP32</b> (red y Bluetooth) todavía no se ha probado en hardware. <b>Ninco</b> viene después."
     },
 
     fr: {
@@ -475,9 +496,12 @@
       "prog.kind.f1": "mode F1",
       "prog.other": "La centrale fait courir : {prog}. Nous ne savons pas arbitrer cette règle, donc l'app se contente d'enregistrer — tours, temps et classement — et c'est elle qui agite le drapeau.",
       "sys.noBus": "indisponible dans ce navigateur",
+      "sys.filter.unknown": "systèmes dans l'adresse : « {v} » n'est pas un système de ce chronomètre, ignoré",
+      "sys.filter.on": "systèmes dans l'adresse : le menu ne montre que {v}",
+      "sys.filter.none": "systèmes dans l'adresse : aucun nom valide, le menu montre tous les systèmes",
 
       "sys.oxigen": "oXigen (dongle USB)",
-      "sys.oxigen.desc": "Le dongle USB Slot.it et les manettes SCP-3 : c'est l'app qui dirige la course (feux, pause, stop), tours et temps sont calculés par les manettes. Web Serial sur ordinateur, WebUSB sur Android avec un câble OTG ; pas sur iPhone/iPad. Si le dongle est ouvert dans une autre page (chron02), ferme-la d'abord : le port ne peut servir qu'à une page à la fois.",
+      "sys.oxigen.desc": "Le dongle USB Slot.it et les manettes SCP-3 : c'est l'app qui dirige la course (feux, pause, stop), tours et temps sont calculés par les manettes. Web Serial sur ordinateur, WebUSB sur Android avec un câble OTG. Sur iPhone et iPad, Safari n'a ni l'un ni l'autre : là, cela ne fonctionne que si la page est servie par un appareil branché qui sert de port vers le dongle. Si le dongle est ouvert dans une autre page (chron02), ferme-la d'abord : le port ne peut servir qu'à une page à la fois.",
       "sys.oxigen.lights": "Feux de départ",
       "sys.oxigen.end": "En fin de course",
       "sys.oxigen.endStop": "Stop : toutes les voitures arrêtées",
@@ -499,6 +523,7 @@
       "sys.st.error": "erreur",
       "badge.ok": "essayé sur du matériel",
       "badge.untested": "jamais essayé sur du matériel",
+      "badge.beta": "bêta",
 
       "mode.pratica": "Essais",
       "mode.pratica.desc": "On roule, c'est tout : pas d'arrivée, le chrono part au premier passage.",
@@ -565,6 +590,9 @@
       "tts.lead": "{who} en tête",
       "tts.winner": "{who} gagne !",
       "tts.finished": "Course terminée",
+      "tts.stuck": "voix : le synthétiseur ne répondait plus depuis plus de 12 s, je vide la file et je repars",
+      "tts.ignored": "voix : la phrase n'est pas partie (sur iPhone et iPad, le navigateur n'active la voix qu'après un toucher) : touche 🔊 ou un bouton et réessaie",
+      "tts.error": "voix : erreur {e}",
       "time.min": "{n} minutes",
       "time.secAnd": "{s} secondes et {cc}",
 
@@ -573,7 +601,7 @@
       "install": "Installer cette page hors ligne",
       "upd.text": "🔄 Une nouvelle version est disponible.",
       "upd.btn": "Mettre à jour",
-      "wip": "En construction. La <b>simulation</b> et le <b>DS200/DS300 par câble</b> fonctionnent, ce dernier essayé sur une vraie centrale. Le <b>pont ESP32</b> (réseau et Bluetooth) et <b>oXigen avec le dongle USB</b> n'ont pas encore été essayés sur du matériel. <b>Ninco</b> arrive ensuite."
+      "wip": "En construction. La <b>simulation</b> et le <b>DS200/DS300 par câble</b> fonctionnent, ce dernier essayé sur une vraie centrale, ainsi qu'<b>oXigen avec le dongle USB</b>, en bêta : peu essayé sur du vrai matériel, et il fonctionne. Le <b>pont ESP32</b> (réseau et Bluetooth) n'a pas encore été essayé sur du matériel. <b>Ninco</b> arrive ensuite."
     },
 
     de: {
@@ -615,9 +643,12 @@
       "prog.kind.f1": "F1-Modus",
       "prog.other": "Die Zentrale fährt: {prog}. Diese Regel können wir nicht anwenden, also zeichnet die App nur auf — Runden, Zeiten und Wertung — und die Zentrale schwenkt die Flagge.",
       "sys.noBus": "in diesem Browser nicht verfügbar",
+      "sys.filter.unknown": "Systeme in der Adresse: „{v}“ ist kein System dieser Zeitmessung, ignoriert",
+      "sys.filter.on": "Systeme in der Adresse: Das Menü zeigt nur {v}",
+      "sys.filter.none": "Systeme in der Adresse: kein gültiger Name, das Menü zeigt alle Systeme",
 
       "sys.oxigen": "oXigen (USB-Dongle)",
-      "sys.oxigen.desc": "Der USB-Dongle von Slot.it und die Handregler SCP-3: Das Rennen steuert die App (Startampel, Pause, Stop), Runden und Zeiten berechnen die Handregler. Web Serial am Computer, WebUSB auf Android mit OTG-Kabel; nicht auf iPhone/iPad. Ist der Dongle in einer anderen Seite (chron02) geöffnet, schließe sie zuerst: Den Port kann immer nur eine Seite nutzen.",
+      "sys.oxigen.desc": "Der USB-Dongle von Slot.it und die Handregler SCP-3: Das Rennen steuert die App (Startampel, Pause, Stop), Runden und Zeiten berechnen die Handregler. Web Serial am Computer, WebUSB auf Android mit OTG-Kabel. Auf iPhone und iPad hat Safari keins von beiden: Dort geht es nur, wenn die Seite von einem angeschlossenen Gerät kommt, das als Port zum Dongle dient. Ist der Dongle in einer anderen Seite (chron02) geöffnet, schließe sie zuerst: Den Port kann immer nur eine Seite nutzen.",
       "sys.oxigen.lights": "Startampel",
       "sys.oxigen.end": "Am Rennende",
       "sys.oxigen.endStop": "Stop: alle Autos angehalten",
@@ -639,6 +670,7 @@
       "sys.st.error": "Fehler",
       "badge.ok": "auf Hardware erprobt",
       "badge.untested": "nie auf Hardware erprobt",
+      "badge.beta": "Beta",
 
       "mode.pratica": "Training",
       "mode.pratica.desc": "Einfach fahren: kein Ziel, die Uhr startet beim ersten Durchfahren.",
@@ -705,6 +737,9 @@
       "tts.lead": "{who} führt",
       "tts.winner": "{who} gewinnt!",
       "tts.finished": "Rennen beendet",
+      "tts.stuck": "Stimme: Die Sprachausgabe hat seit über 12 s nicht reagiert, Warteschlange geleert, neuer Anlauf",
+      "tts.ignored": "Stimme: Der Satz wurde nicht gesprochen (auf iPhone und iPad schaltet der Browser die Stimme erst nach einer Berührung ein): Tippe auf 🔊 oder eine Taste und versuche es erneut",
+      "tts.error": "Stimme: Fehler {e}",
       "time.min": "{n} Minuten",
       "time.secAnd": "{s} Sekunden und {cc}",
 
@@ -713,7 +748,7 @@
       "install": "Diese Seite offline installieren",
       "upd.text": "🔄 Eine neue Version ist verfügbar.",
       "upd.btn": "Aktualisieren",
-      "wip": "Im Aufbau. <b>Simulation</b> und <b>DS200/DS300 per Kabel</b> laufen, letzteres an einer echten Zentrale erprobt. Die <b>ESP32-Brücke</b> (Netzwerk und Bluetooth) und <b>oXigen mit dem USB-Dongle</b> wurden noch nicht an Hardware erprobt. <b>Ninco</b> folgt."
+      "wip": "Im Aufbau. <b>Simulation</b> und <b>DS200/DS300 per Kabel</b> laufen, letzteres an einer echten Zentrale erprobt, ebenso <b>oXigen mit dem USB-Dongle</b>, als Beta: kaum an echter Hardware erprobt, und es läuft. Die <b>ESP32-Brücke</b> (Netzwerk und Bluetooth) wurde noch nicht an Hardware erprobt. <b>Ninco</b> folgt."
     }
   };
 

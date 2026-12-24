@@ -44,7 +44,7 @@ La pagina iniziale (`web/index.html`) è un **indice** che porta a tutte le app.
 
 | App | Cosa fa | Serve |
 |---|---|---|
-| [`cronometro/`](web/cronometro/) | **Cronometro web**: gestione gara su qualsiasi sistema — modalità *pratica* e *GP a giri*, guidatori con nome, classifica live, giro veloce, distacchi, annunci vocali, 5 lingue. Sistemi: **pista simulata** (niente hardware), **DS200/DS300** e **oXigen** col dongle USB (*mai provato su hardware*). PWA, funziona offline | Web Serial (WebUSB su Android per oXigen; o niente) |
+| [`cronometro/`](web/cronometro/) | **Cronometro web**: gestione gara su qualsiasi sistema — modalità *pratica* e *GP a giri*, guidatori con nome, classifica live, giro veloce, distacchi, annunci vocali, 5 lingue. Sistemi: **pista simulata** (niente hardware), **DS200/DS300** e **oXigen** col dongle USB (*beta: provato poco su hardware, funziona*). PWA, funziona offline | Web Serial (WebUSB su Android per oXigen; o niente) |
 | [`car-config/`](web/car-config/) | Configuratore del **chip auto** oXigen: nome, ID, modalità, velocità, freno, limiti, clone MAC, test motore/luci/sensore hall | Web Bluetooth |
 | [`remote-config/`](web/remote-config/) | Configuratore del **controller SCP-3**: nome, brake setting, ID, MAC; legge firmware e data di attivazione. *Lettura e cambio ID confermati su hardware, scrittura del MAC no* | Web Bluetooth |
 | [`lane-config/`](web/lane-config/) | Configuratore dello **scambio** oXigen (lane changer XXLC): nome, quando aprire ciascun flipper in base alle frecce del controller, modo e tempo di apertura, anticollisione, tempo di riabilitazione; legge firmware, MAC del chip e data di attivazione. Spiega come mettere lo scambio in configurazione. *Mai provato su hardware* | Web Bluetooth |
@@ -92,7 +92,16 @@ voce e traduzioni, PWA. Tre sistemi: la **pista simulata** (che non serve solo a
 è ciò che rende il motore verificabile in CI), il **DS200/DS300**, che riusa il decoder già
 collaudato di `web/ds200-ds300/ds200.js` invece di duplicarlo, e **oXigen** col dongle USB,
 che riusa allo stesso modo il protocollo del dongle di `web/oxigen/dongle.js` (lo stesso di
-`chron02`) ed è **mai provato su hardware**. Ninco arriva dopo.
+`chron02`) ed è in **beta**: provato poco su hardware vero, e funziona. Ninco arriva dopo.
+
+**Solo alcuni sistemi**: `cronometro/?sistemi=oxigen` mostra nel menu solo oXigen, già
+scelto; più nomi si separano con la virgola (`?sistemi=oxigen,sim`). I nomi sono `sim`,
+`ds200`, `ds300`, `esp32`, `ble` e `oxigen`. Serve a un dispositivo che serve il sito: può
+aprire il cronometro limitato ai sistemi che offre, invece di proporre cavi e Bluetooth che
+da lì non funzionerebbero. Un nome sconosciuto si ignora (e il registro lo dice); se non ne
+resta nessuno valido il menu li mostra tutti. Il filtro non si salva fra le preferenze:
+vale per l'indirizzo da cui si apre la pagina, e resta nella ricarica e nella fascia
+«Aggiorna».
 
 Con oXigen la gara la **comanda l'app**: «Via!» accende un semaforo con tutte le auto ferme
 (il dongle in Stop) e al verde manda la gara, e solo allora partono cronometro e voce;
@@ -141,7 +150,8 @@ Le API usate esistono solo su browser basati su Chromium:
 - **Dongle oXigen** (`chron02`, `o2-bootloader`, `cronometro` con oXigen): Web Serial con Chrome/Edge/Opera su
   computer; su **Android** Chrome con il **WebUSB** (dongle attaccato con un cavo USB OTG):
   il dongle è una seriale USB standard e la pagina la apre da sé (`web/seriale.js`).
-  **Non** su Safari/iOS né Firefox.
+  **Non** su Safari/iOS né Firefox: su iPhone e iPad il dongle si usa solo se la pagina la
+  serve un dispositivo collegato che fa da porta verso il dongle.
 - **Cavi seriali** (`ds200-ds300`, `ninco`, `cronometro` con il cavo, installer ESP32): Web
   Serial con Chrome/Edge/Opera su computer. Su Android il Web Serial c'è da Chrome 148 con
   Android 17, e il cavo compare solo sui telefoni che espongono le porte seriali. Per il

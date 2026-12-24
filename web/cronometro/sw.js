@@ -12,28 +12,34 @@
  * apriva piu'. Per lo stesso motivo si cerca solo nella propria cache.
  *
  * `version.json` non passa di qui: serve a sapere se c'e' una versione nuova, e
- * una copia in cache risponderebbe sempre «no». */
+ * una copia in cache risponderebbe sempre «no».
+ *
+ * ⚠️ La PAGINA si cerca ignorando la query: il cronometro si può aprire con
+ * `?sistemi=…` (il menu limitato ai sistemi chiesti), e senza `ignoreSearch`
+ * quell'indirizzo non trovava `./` in cache — offline si apriva solo se era già
+ * stato visitato così com'è. Solo per le pagine: nei file la query `?v=` è la
+ * versione, e ignorarla darebbe la copia vecchia. */
 const PREFISSO = 'cronometro-';
-const CACHE = PREFISSO + 'v0.6.2';
+const CACHE = PREFISSO + 'v0.6.3';
 const ASSETS = [
   './',
   './index.html',
-  '../ui.css?v=0.6.2',
-  '../tema.js?v=0.6.2',
-  './styles.css?v=0.6.2',
-  './i18n.js?v=0.6.2',
-  './race.js?v=0.6.2',
-  './sistemi/registry.js?v=0.6.2',
-  './sistemi/sim.js?v=0.6.2',
-  '../ds200-ds300/ds200.js?v=0.6.2',
-  './sistemi/ds200.js?v=0.6.2',
-  './sistemi/esp32.js?v=0.6.2',
-  './sistemi/ble.js?v=0.6.2',
-  '../seriale.js?v=0.6.2',
-  '../oxigen/testi.js?v=0.6.2',
-  '../oxigen/dongle.js?v=0.6.2',
-  './sistemi/oxigen.js?v=0.6.2',
-  './app.js?v=0.6.2',
+  '../ui.css?v=0.6.3',
+  '../tema.js?v=0.6.3',
+  './styles.css?v=0.6.3',
+  './i18n.js?v=0.6.3',
+  './race.js?v=0.6.3',
+  './sistemi/registry.js?v=0.6.3',
+  './sistemi/sim.js?v=0.6.3',
+  '../ds200-ds300/ds200.js?v=0.6.3',
+  './sistemi/ds200.js?v=0.6.3',
+  './sistemi/esp32.js?v=0.6.3',
+  './sistemi/ble.js?v=0.6.3',
+  '../seriale.js?v=0.6.3',
+  '../oxigen/testi.js?v=0.6.3',
+  '../oxigen/dongle.js?v=0.6.3',
+  './sistemi/oxigen.js?v=0.6.3',
+  './app.js?v=0.6.3',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -59,8 +65,9 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/version.json')) return;   // sempre dalla rete
+  const pagina = req.mode === 'navigate';
   e.respondWith(
-    caches.open(CACHE).then((cache) => cache.match(req).then((cached) =>
+    caches.open(CACHE).then((cache) => cache.match(req, { ignoreSearch: pagina }).then((cached) =>
       cached ||
       fetch(req).then((res) => {
         if (res.ok) cache.put(req, res.clone()).catch(() => {});

@@ -34,7 +34,9 @@
  *                  'raw'    → testo grezzo, per il registro
  *
  * Nella definizione, oltre a caps e opzioni, un sistema può dichiarare:
- *   fiducia   la targhetta di stato (ok, untested, …: vedi ui.css)
+ *   fiducia   la targhetta di stato: ok, untested, … (le classi di ui.css), oppure
+ *             beta = classe partial col testo «beta», come nell'indice: provato
+ *             poco, va, ma non sappiamo ancora tutto
  *   help      {titleKey, items:[chiavi], noteKey}: cosa serve perché funzioni,
  *             mostrato accanto a «Connetti» appena lo scegli
  *   ctrlKey   due righe su cosa fanno i pulsanti di gara con quel sistema
@@ -144,9 +146,37 @@
     if (def.bus === "serial") return typeof navigator !== "undefined" && "serial" in navigator;
     if (def.bus === "bluetooth") return typeof navigator !== "undefined" && "bluetooth" in navigator;
     /* Il dongle oXigen: Web Serial su computer, WebUSB su Android, attraverso
-       ../seriale.js. Mai su iOS: Safari non ha né l'uno né l'altro. */
+       ../seriale.js. Safari su iPhone e iPad non ha né l'uno né l'altro: lì
+       c'è solo se la pagina la serve un dispositivo che le dà la porta. */
     if (def.bus === "dongle") return !!(global.Seriale && global.Seriale.via);
     return true;
+  }
+
+  /* ⭐ Quali sistemi mostrare nel menu, dal parametro `sistemi` dell'indirizzo:
+   *   cronometro/?sistemi=oxigen          solo oXigen (ed è già scelto)
+   *   cronometro/?sistemi=oxigen,sim      oXigen e la simulazione
+   * Serve a un dispositivo che serve il sito: apre il cronometro limitato ai
+   * sistemi che offre, invece di proporre cavi e Bluetooth che da lì non possono
+   * funzionare. Senza parametro il menu ha tutto, come sempre.
+   *
+   * Funzione pura (si prova da node): `testo` è il valore del parametro, o null
+   * se non c'è; `ids` gli id conosciuti, per i test (di norma quelli registrati).
+   * Torna {elenco, ignoti}: `elenco` gli id da mostrare, nell'ordine del
+   * registro e non in quello dell'indirizzo, oppure null = nessun filtro;
+   * `ignoti` i nomi chiesti che non sono sistemi, da dire nel registro.
+   * ⚠️ Se non resta nessun nome valido (`?sistemi=`, `?sistemi=pippo`) il filtro
+   * non vale: un menu vuoto lascerebbe la pagina senza niente da collegare. */
+  function ammessi(testo, ids) {
+    var noti = ids || defs.map(function (d) { return d.id; });
+    if (testo == null) return { elenco: null, ignoti: [] };
+    /* Virgole e spazi: URLSearchParams trasforma un «+» in spazio. */
+    var chiesti = String(testo).toLowerCase().split(/[\s,;]+/).filter(Boolean);
+    var ignoti = [];
+    chiesti.forEach(function (x) {
+      if (noti.indexOf(x) < 0 && ignoti.indexOf(x) < 0) ignoti.push(x);
+    });
+    var elenco = noti.filter(function (id) { return chiesti.indexOf(id) >= 0; });
+    return { elenco: elenco.length ? elenco : null, ignoti: ignoti };
   }
 
   function create(id, opts) {
@@ -170,7 +200,7 @@
     STATUS: STATUS,
     CAPS_DEFAULT: CAPS_DEFAULT,
     register: register, list: list, get: get, create: create,
-    available: available, authority: authority
+    available: available, authority: authority, ammessi: ammessi
   };
 
   global.SISTEMI = SISTEMI;

@@ -325,6 +325,26 @@ eq(RACE.formatClock(3661500), '1:01:01.50', 'oltre l\'ora compaiono le ore');
   assert.throws(() => SISTEMI.create('inesistente'), /sconosciuto/);
 }
 
+/* ---------- ?sistemi= : quali sistemi mostrare nel menu ---------- */
+{
+  /* Gli id del cronometro, nell'ordine in cui la pagina li registra. Qui in node
+     c'è solo la simulazione: la funzione prende l'elenco da fuori apposta. */
+  const IDS = ['sim', 'ds200', 'ds300', 'esp32', 'ble', 'oxigen'];
+  const f = (x) => SISTEMI.ammessi(x, IDS);
+  eq(f(null), { elenco: null, ignoti: [] }, 'senza parametro nessun filtro: il menu ha tutto');
+  eq(f('oxigen').elenco, ['oxigen']);
+  eq(f('OXIGEN').elenco, ['oxigen'], 'maiuscole o minuscole non contano');
+  eq(f('oxigen,ds200').elenco, ['ds200', 'oxigen'], "l'ordine è quello del menu, non quello dell'indirizzo");
+  eq(f('oxigen sim').elenco, ['sim', 'oxigen'], 'anche separati da spazi (un «+» nell\'indirizzo diventa spazio)');
+  eq(f('oxigen oxigen').elenco, ['oxigen'], 'un doppione vale una volta');
+  eq(f('oxigen,,pippo'), { elenco: ['oxigen'], ignoti: ['pippo'] }, 'un nome sconosciuto si ignora, e si sa quale');
+  eq(f(''), { elenco: null, ignoti: [] }, '?sistemi= vuoto: nessun filtro, non un menu vuoto');
+  eq(f('pippo,pluto,pippo'), { elenco: null, ignoti: ['pippo', 'pluto'] },
+     'nessun nome valido: nessun filtro (un menu vuoto lascerebbe la pagina senza niente)');
+  eq(SISTEMI.ammessi('sim').elenco, ['sim'], 'di norma gli id sono quelli registrati');
+  eq(SISTEMI.ammessi('oxigen').elenco, null, 'un sistema che la pagina non ha caricato non c\'è');
+}
+
 /* ---------- simulatore: stesso seme, stessa gara ---------- */
 {
   const a = SIM.plan({ seed: 7, cars: 4, maxLaps: 10 });

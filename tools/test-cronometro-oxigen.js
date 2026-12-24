@@ -15,7 +15,12 @@
  *   - i giri dei controller in classifica, coi tempi del fattore; quelli arrivati
  *     durante il semaforo, in pausa o alla ripresa scartati;
  *   - Disconnetti durante una gara, la riconnessione, il dongle che non risponde,
- *     quello non attivato, quello vecchio, quello staccato a porta aperta.
+ *     quello non attivato, quello vecchio, quello staccato a porta aperta;
+ *   - `?sistemi=oxigen`: il menu col solo oXigen, già scelto, che resta dopo la
+ *     ricarica e dopo «Aggiorna» e non si salva fra le preferenze;
+ *   - la voce con una sintesi vocale finta che fa come Safari su iPhone e iPad
+ *     (frasi buttate in silenzio finché non ne parte una dentro un tocco), e un
+ *     sintetizzatore che si pianta.
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
@@ -66,13 +71,21 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
       value: { async requestPort() { return fake; }, addEventListener() {} }
     });
     /* Finta sintesi vocale: registra quello che l'app AVREBBE detto, per sapere
-       QUANDO dice «Via!». */
-    window.__detto = [];
+       QUANDO dice «Via!». Risponde come un browser che la voce la dà sempre
+       (inizio e fine della frase), e conta a parte le frasi vuote e mute con cui
+       l'app la accende su iPhone e iPad: qui ne deve partire una sola. */
+    window.__detto = []; window.__mute = 0;
     Object.defineProperty(window, 'speechSynthesis', {
       configurable: true,
-      value: { pending: false, speaking: false, getVoices: () => [], cancel() {}, speak(u) { window.__detto.push(String(u.text)); } }
+      value: {
+        pending: false, speaking: false, paused: false, getVoices: () => [], cancel() {}, resume() {},
+        speak(u) {
+          if (u.volume === 0 && !u.text) window.__mute++; else window.__detto.push(String(u.text));
+          setTimeout(() => { if (u.onstart) u.onstart({}); if (u.onend) u.onend({}); }, 0);
+        }
+      }
     });
-    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; this.volume = 1; };
   });
   await page.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
   await page.selectOption('#lang', 'it');
@@ -102,8 +115,8 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(opt && !opt.off, 'oXigen nel menu dei sistemi, disponibile con la Web Serial: ' + (opt && opt.t));
   await page.selectOption('#sys', 'oxigen');
   await page.waitForTimeout(100);
-  ok((await page.getAttribute('#sysBadge', 'class')).includes('untested') && /mai provato/.test(await txt('#sysBadge')),
-     'targhetta gialla «mai provato su hardware»: ' + await txt('#sysBadge'));
+  ok((await page.getAttribute('#sysBadge', 'class')).includes('partial') && (await txt('#sysBadge')).trim() === 'beta',
+     'targhetta gialla «beta» (classe partial, come chron02): ' + await txt('#sysBadge'));
   ok(await page.locator('#sysHelp details[open]').count() === 1, 'il riquadro «Perché il dongle veda il controller» è aperto');
   ok(/Perché il dongle veda il controller/.test(await txt('#sysHelp summary')), 'col titolo di chron02: ' + await txt('#sysHelp summary'));
   ok(await page.locator('#sysHelp li').count() === 4, 'le quattro condizioni di chron02');
@@ -401,6 +414,206 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   await wait(150);
   ok(/Handregler/.test(await txt('#sysHelp summary')), 'il riquadro in tedesco: ' + await txt('#sysHelp summary'));
   ok(/Achtung|aktiviert/.test(await page.locator('#sysNote').innerText()), 'anche l\'avviso: ' + (await page.locator('#sysNote').innerText()).slice(0, 50));
+
+  console.log('\n== VOCE: ALTROVE NON CAMBIA NIENTE ==');
+  /* Su un browser che la voce la dà sempre, l'accensione per iPhone e iPad è una
+     frase vuota e muta, una volta per pagina, e nient'altro. */
+  ok((await page.evaluate(() => window.__mute)) === 1, 'una sola frase muta in tutta la pagina: ' + await page.evaluate(() => window.__mute));
+  ok(!/non rispondeva|non è partita/.test(await logTxt()), 'e nel registro niente sulla voce');
+
+  /* ------------------------------------------------------------------------
+   * ?sistemi=oxigen — il menu limitato ai sistemi chiesti dall'indirizzo.
+   * Contesto nuovo e senza service worker: la fascia «Aggiorna» ricarica
+   * subito, e le preferenze partono da quelle scritte qui.
+   * ---------------------------------------------------------------------- */
+  console.log('\n== ?sistemi=oxigen: SOLO OXIGEN, GIÀ SCELTO ==');
+  const ctx2 = await browser.newContext({ serviceWorkers: 'block' });
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', e => errors.push(String(e)));
+  p2.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await p2.addInitScript(() => {
+    if (!sessionStorage.getItem('__pulito')) {
+      localStorage.clear();
+      localStorage.setItem('lang', 'it');
+      localStorage.setItem('cronometro.cfg', JSON.stringify({ sys: 'sim' }));   // l'ultima scelta: la simulazione
+      sessionStorage.setItem('__pulito', '1');
+    }
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true, value: { async requestPort() { throw new Error('non serve qui'); }, addEventListener() {} }
+    });
+  });
+  await p2.goto(BASE + '/cronometro/?sistemi=oxigen', { waitUntil: 'networkidle' });
+  const menu = () => p2.evaluate(() => ({
+    voci: [...document.querySelectorAll('#sys option')].map(o => o.value + (o.disabled ? '(spento)' : '')),
+    scelto: document.getElementById('sys').value,
+    salvato: (JSON.parse(localStorage.getItem('cronometro.cfg') || '{}')).sys,
+    cerca: location.search
+  }));
+  let mn = await menu();
+  ok(mn.voci.join() === 'oxigen' && mn.scelto === 'oxigen', 'nel menu solo oXigen, già scelto: ' + mn.voci.join(', ') + ' → ' + mn.scelto);
+  ok((await p2.getAttribute('#sysBadge', 'class')).includes('partial') && (await p2.locator('#sysBadge').innerText()).trim() === 'beta',
+     'con la sua targhetta «beta»');
+  ok(await p2.locator('#sysHelp details').count() === 1 && /semaforo/i.test(await p2.locator('#ctrlNote').innerText()),
+     'il riquadro «Perché il dongle veda il controller» e cosa fanno i pulsanti');
+  ok(!(await p2.locator('#connect').isDisabled()), '«Connetti» acceso');
+  ok(mn.salvato === 'sim', 'la scelta salvata resta la simulazione: il filtro non è una preferenza (' + mn.salvato + ')');
+  ok(/il menu mostra solo oxigen/.test(await p2.evaluate(() => document.getElementById('log').textContent)),
+     'il registro dice perché il menu è corto');
+  await p2.selectOption('#lang', 'de');
+  await p2.waitForTimeout(150);
+  mn = await menu();
+  ok(mn.voci.join() === 'oxigen' && mn.scelto === 'oxigen', 'cambiando lingua resta solo oXigen: ' + mn.voci.join(', '));
+  ok((await p2.locator('#sysBadge').innerText()).trim() === 'Beta', 'targhetta in tedesco: ' + await p2.locator('#sysBadge').innerText());
+  await p2.selectOption('#lang', 'it');
+  await p2.reload({ waitUntil: 'networkidle' });
+  mn = await menu();
+  ok(mn.cerca === '?sistemi=oxigen' && mn.voci.join() === 'oxigen' && mn.scelto === 'oxigen', 'dopo la ricarica: ancora solo oXigen');
+  /* La fascia «Aggiorna»: ricarica lo stesso indirizzo, query compresa. */
+  await p2.route('**/version.json*', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ site: '0.0.0', apps: { cronometro: '0.0.0' } }) }));
+  await p2.reload({ waitUntil: 'networkidle' });
+  ok(await p2.locator('#upd').isVisible(), 'con una versione nuova pubblicata compare «Aggiorna»');
+  await Promise.all([p2.waitForEvent('load'), p2.click('#updBtn')]);
+  await p2.waitForLoadState('networkidle');
+  mn = await menu();
+  ok(mn.cerca === '?sistemi=oxigen' && mn.voci.join() === 'oxigen', 'dopo «Aggiorna» il filtro c\'è ancora: ' + mn.cerca);
+  await p2.unroute('**/version.json*');
+  await p2.close();
+
+  /* ------------------------------------------------------------------------
+   * La voce su iPhone e iPad (ipotesi da confermare sull'iPad). La sintesi
+   * finta fa come quella di Safari: finché in quella visita non è partita una
+   * frase DENTRO un tocco vero (un click o un tasto, non un .click() da
+   * programma), le frasi chieste fuori da un tocco si buttano senza nessun
+   * evento. «Via!» parte dal timer del semaforo e i giri dai dati della pista:
+   * fuori da un tocco, tutti e due. E la voce torna accesa da sola, dalle
+   * preferenze, senza che nessuno la tocchi.
+   * ---------------------------------------------------------------------- */
+  const paginaVoce = async () => {
+    const pv = await ctx2.newPage();
+    pv.on('pageerror', e => errors.push(String(e)));
+    pv.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await pv.addInitScript(() => {
+      localStorage.setItem('lang', 'it');
+      localStorage.setItem('cronometro.cfg', JSON.stringify({
+        sys: 'oxigen', mode: 'gp', laps: 5, tts: true, slots: [1], opts: { oxigen: { semaforo: 2 } } }));
+      let ctrl = null;
+      const fake = {
+        _rs: null,
+        async open() { this._rs = new ReadableStream({ start(c) { ctrl = c; } }); },
+        async close() {}, async setSignals() {},
+        getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
+        get writable() { return { getWriter: () => ({ async write() {}, releaseLock() {} }) }; },
+        get readable() { return this._rs; },
+      };
+      window.__push = arr => ctrl && ctrl.enqueue(new Uint8Array(arr));
+      Object.defineProperty(navigator, 'serial', { configurable: true, value: { async requestPort() { return fake; }, addEventListener() {} } });
+      /* L'orologio si può far saltare in avanti (per il sintetizzatore piantato). */
+      const adesso = Date.now.bind(Date);
+      window.__salto = 0;
+      Date.now = () => adesso() + window.__salto;
+      /* Il tocco come lo intende Safari: la parte sincrona di un click o di un tasto VERO. */
+      window.__gesto = false;
+      ['click', 'keydown'].forEach(k => window.addEventListener(k, e => {
+        if (!e.isTrusted) return;
+        window.__gesto = true; setTimeout(() => { window.__gesto = false; }, 0);
+      }, true));
+      window.__detto = []; window.__scartate = []; window.__annullate = 0; window.__blocca = false;
+      const synth = {
+        _ristretta: true, _coda: [], _cur: null, paused: false,
+        get speaking() { return !!this._cur; },
+        get pending() { return this._coda.length > 0; },
+        getVoices() { return []; }, onvoiceschanged: null,
+        speak(u) {
+          if (window.__gesto) this._ristretta = false;
+          else if (this._ristretta) { window.__scartate.push(String(u.text)); return; }   // niente eventi, niente coda
+          this._coda.push(u); this._avanti();
+        },
+        _avanti() {
+          if (this._cur || !this._coda.length) return;
+          const u = this._cur = this._coda.shift();
+          window.__detto.push(u.volume === 0 ? '(muta)' : String(u.text));
+          if (u.onstart) u.onstart({});
+          if (window.__blocca) { window.__blocca = false; return; }    // questa non finisce mai
+          setTimeout(() => { if (this._cur !== u) return; this._cur = null; if (u.onend) u.onend({}); this._avanti(); }, 40);
+        },
+        cancel() { window.__annullate++; this._coda = []; this._cur = null; },
+        pause() {}, resume() {},
+      };
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synth });
+      window.SpeechSynthesisUtterance = function (t) { this.text = t; this.volume = 1; };
+    });
+    await pv.goto(BASE + '/cronometro/?sistemi=oxigen', { waitUntil: 'networkidle' });
+    return pv;
+  };
+  /* Connetti, versione, un controller, Via!, verde, un giro. `tocca` = click veri. */
+  const garaVoce = async (pv, tocca) => {
+    const clicca = sel => tocca ? pv.click(sel) : pv.evaluate(s => document.querySelector(s).click(), sel);
+    const pp = arr => pv.evaluate(a => window.__push(a), arr);
+    ok(await pv.locator('#tts').isChecked() && (await pv.inputValue('#sys')) === 'oxigen', 'voce accesa dalla visita prima, oXigen già scelto');
+    await clicca('#connect');
+    await pv.waitForTimeout(300);
+    await pp(VERSION);
+    await pv.waitForTimeout(300);
+    await pp(rec({ id: 1 }));
+    await pv.waitForTimeout(150);
+    await clicca('#start');
+    await pv.waitForTimeout(2500);
+    await pp(rec({ id: 1, laps: 0 }));
+    await pv.waitForTimeout(50);
+    await pp(rec({ id: 1, laps: 1, cnt: 4000 }));
+    await pv.waitForTimeout(400);
+  };
+  const leggiVoce = pv => pv.evaluate(() => ({
+    detto: window.__detto.slice(), scartate: window.__scartate.slice(), annullate: window.__annullate,
+    log: document.getElementById('log').textContent }));
+
+  console.log('\n== VOCE (iPhone/iPad): IL PRIMO TOCCO LA ACCENDE ==');
+  const v1 = await paginaVoce();
+  await garaVoce(v1, true);
+  let vv = await leggiVoce(v1);
+  ok(vv.detto.some(x => /^Via!, gara a 5 giri$/.test(x)), 'al verde si sente «Via!»: ' + JSON.stringify(vv.detto));
+  ok(vv.detto.some(x => /^Auto 1, giro 1, 40 secondi e 30/.test(x)), 'e il primo giro');
+  ok(vv.scartate.length === 0, 'nessuna frase buttata: ' + JSON.stringify(vv.scartate));
+  ok(vv.detto.filter(x => x === '(muta)').length === 1 && vv.detto[0] === '(muta)',
+     'una frase muta sola, al primo tocco («Connetti»), prima di tutto il resto');
+  ok(vv.annullate === 0, 'e nessuna coda svuotata');
+
+  console.log('\n== VOCE: UN SINTETIZZATORE CHE SI PIANTA ==');
+  /* Una frase che comincia e non finisce mai (un'interruzione dell'audio a metà):
+     da lì `speaking` resta vero e la voce tacerebbe per sempre. */
+  await v1.evaluate(() => { window.__blocca = true; });
+  await v1.evaluate(a => window.__push(a), rec({ id: 1, laps: 2, cnt: 4100 }));
+  await v1.waitForTimeout(300);
+  ok(await v1.evaluate(() => speechSynthesis.speaking), 'la frase del giro 2 è piantata: il sintetizzatore resta «occupato»');
+  await v1.evaluate(a => window.__push(a), rec({ id: 1, laps: 3, cnt: 4200 }));
+  await v1.waitForTimeout(300);
+  vv = await leggiVoce(v1);
+  ok(!vv.detto.some(x => /giro 3/.test(x)) && vv.annullate === 0, 'subito dopo il giro 3 aspetta in coda: si potrebbe ancora sbloccare da sé');
+  await v1.evaluate(() => { window.__salto = 13000; });          // passano 13 s senza un evento
+  await v1.evaluate(a => window.__push(a), rec({ id: 1, laps: 4, cnt: 4300 }));
+  await v1.waitForTimeout(400);
+  vv = await leggiVoce(v1);
+  ok(vv.annullate === 1, 'dopo 12 s senza segni di vita la coda si svuota: ' + vv.annullate);
+  ok(/non rispondeva/.test(vv.log), 'e il registro lo dice');
+  ok(vv.detto.some(x => /^Auto 1, giro 4/.test(x)), 'e il giro 4 si sente: ' + JSON.stringify(vv.detto.slice(-2)));
+  await v1.close();
+
+  console.log('\n== VOCE: SENZA UN TOCCO VERO NON PARTE, E LO DICE ==');
+  const v2 = await paginaVoce();
+  await garaVoce(v2, false);
+  vv = await leggiVoce(v2);
+  ok(!vv.detto.some(x => /Via!/.test(x)) && vv.scartate.some(x => /^Via!, gara a 5 giri$/.test(x)),
+     '«Via!» buttato in silenzio, come fa Safari: ' + JSON.stringify(vv.scartate));
+  await v2.waitForTimeout(1600);
+  vv = await leggiVoce(v2);
+  ok(/la frase non è partita/.test(vv.log) && (vv.log.match(/la frase non è partita/g) || []).length === 1,
+     'il registro lo dice, una volta: ' + ((vv.log.match(/voce:[^\n]*/) || [''])[0]).slice(0, 80) + '…');
+  await v2.click('#pause');                                    // il primo tocco vero
+  await v2.waitForTimeout(300);
+  vv = await leggiVoce(v2);
+  ok(vv.detto.some(x => /^Gara in pausa$/.test(x)), 'al primo tocco vero (Pausa) la voce riparte: ' + JSON.stringify(vv.detto));
+  await v2.close();
+  await ctx2.close();
 
   console.log('\n== ERRORI JS ==');
   const veri = errors.filter(e => !/Failed to load resource/.test(e));

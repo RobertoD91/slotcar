@@ -521,6 +521,66 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
      'e lo stesso giro veloce, agli stessi diecimillesimi: ' + boardBle[0][4]);
   await blePage.close();
 
+  /* ⭐ ?sistemi= — un dispositivo che serve il sito apre il cronometro coi soli
+     sistemi che offre. Qui le regole del menu: senza parametro tutto come
+     prima; un nome sbagliato non lascia mai il menu vuoto; l'ordine è quello
+     del menu. Il percorso completo (oXigen scelto, ricarica, «Aggiorna», voce)
+     sta in test-cronometro-oxigen.js. */
+  console.log('\n== ?sistemi= : SOLO ALCUNI SISTEMI ==');
+  const fp = await ctx.newPage();
+  fp.on('pageerror', e => errors.push(String(e)));
+  fp.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await fp.addInitScript(() => { try { localStorage.clear(); } catch (e) {} });
+  const menuDi = async (q) => {
+    await fp.goto(BASE + '/cronometro/' + q, { waitUntil: 'networkidle' });
+    return fp.evaluate(() => ({
+      voci: [...document.querySelectorAll('#sys option')].map(o => o.value),
+      scelto: document.getElementById('sys').value,
+      log: document.getElementById('log').textContent,
+      connetti: document.getElementById('connect').disabled
+    }));
+  };
+  const TUTTI = 'sim,ds200,ds300,esp32,ble,oxigen';
+  let fm = await menuDi('');
+  ok(fm.voci.join() === TUTTI && fm.scelto === 'sim', 'senza parametro: tutti i sistemi, la simulazione scelta (' + fm.voci.join(', ') + ')');
+  ok(fm.log === '', 'e niente nel registro');
+  fm = await menuDi('?sistemi=pippo');
+  ok(fm.voci.join() === TUTTI && fm.scelto === 'sim', '?sistemi=pippo: nessun nome valido, il menu resta intero');
+  ok(/pippo/.test(fm.log) && fm.log.split('\n').length === 2, 'e il registro dice quale nome è sbagliato e che li mostra tutti');
+  fm = await menuDi('?sistemi=');
+  ok(fm.voci.join() === TUTTI, '?sistemi= vuoto: il menu resta intero');
+  fm = await menuDi('?sistemi=oxigen,sim');
+  ok(fm.voci.join() === 'sim,oxigen', '?sistemi=oxigen,sim: due voci, nell\'ordine del menu (' + fm.voci.join(', ') + ')');
+  fm = await menuDi('?sistemi=OXIGEN,pippo');
+  ok(fm.voci.join() === 'oxigen' && fm.scelto === 'oxigen' && /pippo/.test(fm.log),
+     'maiuscole che non contano, il nome sbagliato ignorato e detto');
+  await fp.close();
+
+  /* Un browser senza Web Serial né WebUSB (Safari su iPhone, per esempio) aperto
+     su ?sistemi=oxigen: la voce c'è, scelta ma grigia, e «Connetti» spento
+     invece di non fare niente in silenzio. */
+  const ns = await ctx.newPage();
+  ns.on('pageerror', e => errors.push(String(e)));
+  ns.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await ns.addInitScript(() => {
+    try { localStorage.clear(); } catch (e) {}
+    delete Navigator.prototype.serial; delete Navigator.prototype.usb;
+  });
+  await ns.goto(BASE + '/cronometro/?sistemi=oxigen', { waitUntil: 'networkidle' });
+  const nsv = await ns.evaluate(() => ({
+    serial: 'serial' in navigator || 'usb' in navigator,
+    voci: [...document.querySelectorAll('#sys option')].map(o => o.value + (o.disabled ? '(spento)' : '')),
+    scelto: document.getElementById('sys').value,
+    connetti: document.getElementById('connect').disabled,
+    via: document.getElementById('start').disabled,
+    desc: document.getElementById('sysDesc').textContent
+  }));
+  ok(!nsv.serial, 'questo browser non ha né Web Serial né WebUSB');
+  ok(nsv.voci.join() === 'oxigen(spento)' && nsv.scelto === 'oxigen', 'oXigen resta scelto, grigio: ' + nsv.voci.join());
+  ok(nsv.connetti && nsv.via, '«Connetti» e «Via!» spenti');
+  ok(nsv.desc.length > 20, 'la descrizione del sistema c\'è: ' + nsv.desc.slice(0, 50) + '…');
+  await ns.close();
+
   console.log('\n== ERRORI JS ==');
   const real = errors.filter(e => !/Failed to load resource/.test(e));
   if (real.length) { real.slice(0, 8).forEach(e => console.log('  ⚠️  ' + e)); fail += real.length; }

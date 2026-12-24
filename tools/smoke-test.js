@@ -127,6 +127,8 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   console.log('\n== APP ==');
   const apps = [
     ['cronometro/', 'Slot Car Web Tools'],
+    // il menu limitato da chi serve il sito: la targhetta e l'aiuto di oXigen a video
+    ['cronometro/?sistemi=oxigen', 'Slot Car Web Tools'],
     ['car-config/', 'Slot Car Web Tools'],
     ['remote-config/', 'Slot Car Web Tools'],
     ['lane-config/', 'Slot Car Web Tools'],
@@ -160,7 +162,7 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
     // Due famiglie, perché le app usano due convenzioni: camelCase ("stDisc",
     // le app oXigen) e puntata ("hdr.pos", DS200 e cronometro).
     const camel = txt.match(/(^|\s)(st[A-Z]\w+|no[A-Z]\w+|hdr[A-Z]\w+|col[A-Z]\w+|btn[A-Z]\w+|title[A-Z]\w+|v[A-Z]\w+)(\s|$)/g) || [];
-    const dotted = txt.match(/(^|\s)(app|setup|btn|hdr|state|info|tbl|mode|sys|foot|log|gap|slot|tts|time|cmd|func|lb|events|status)\.[a-zA-Z][\w.]*(\s|$)/g) || [];
+    const dotted = txt.match(/(^|\s)(app|setup|btn|hdr|state|info|tbl|mode|sys|foot|log|gap|slot|tts|time|cmd|func|lb|events|status|badge)\.[a-zA-Z][\w.]*(\s|$)/g) || [];
     const raw = camel.concat(dotted).map(x => x.trim());
     ok(raw.length === 0, `${path.padEnd(18)} nessuna chiave i18n grezza${raw.length ? ' → ' + raw.join(', ') : ''}`);
   }
@@ -373,6 +375,18 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
     (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope.replace(location.origin, '')));
   ok(c.nomi.some((k) => k.startsWith('cronometro-')) && scope.includes('/cronometro/'),
     'lo stub ds200/ non tocca il cronometro (cache: ' + c.nomi.join(', ') + ' · sw: ' + scope.join(' ') + ')');
+  /* Offline, il cronometro si apre anche con una query che non ha mai visto
+     (`?sistemi=…`, il menu limitato da chi serve il sito): la pagina in cache si
+     cerca ignorando la query. Prima offline si apriva solo l'indirizzo esatto. */
+  await swCtx.setOffline(true);
+  let offline = null;
+  try {
+    await sw.goto(BASE + '/cronometro/?sistemi=oxigen', { waitUntil: 'load' });
+    await sw.waitForTimeout(300);
+    offline = await sw.evaluate(() => [...document.querySelectorAll('#sys option')].map((o) => o.value).join());
+  } catch (e) { offline = 'non si apre: ' + String(e).split('\n')[0]; }
+  await swCtx.setOffline(false);
+  ok(offline === 'oxigen', 'offline, cronometro/?sistemi=oxigen si apre dalla cache, col solo oXigen: ' + offline);
   await swCtx.close();
 
   console.log('\n== ERRORI CONSOLE ==');

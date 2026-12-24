@@ -1,8 +1,8 @@
 {
-  "site": "2.37.1",
+  "site": "2.37.2",
   "updated": "2026-12-24",
   "apps": {
-    "cronometro": "0.6.2",
+    "cronometro": "0.6.3",
     "car-config": "1.7.3",
     "remote-config": "1.8.0",
     "lane-config": "1.0.0",

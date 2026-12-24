@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.6.2";
+  var APP_VERSION = "0.6.3";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -61,8 +61,55 @@
   }
   if (ttsOk) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
+  /* ⭐ Safari su iPhone e iPad (ipotesi da confermare sull'iPad, vedi CLAUDE.md):
+     la sintesi vocale si accende solo con una frase pronunciata DENTRO un tocco,
+     e vale per quella visita della pagina. Prima di allora, una frase chiesta
+     fuori da un tocco viene buttata senza dire niente: nessun errore, nessun
+     evento. Qui quasi tutto parla fuori da un tocco — «Via!» al verde del
+     semaforo, i giri che arrivano dalla pista — e la voce torna accesa da sola
+     alla riapertura, senza che nessuno la tocchi: la gara poteva restare muta
+     fino alla prima Pausa. Allora al primo tocco qualunque (Connetti, Via!, …),
+     con la voce accesa e il sintetizzatore fermo, si pronuncia una frase vuota e
+     muta, che basta ad accenderla. Si riprova a ogni tocco finché il browser non
+     dà un segno di vita (onstart/onend/onerror). Altrove è una frase vuota in
+     più, una volta per pagina, che non si sente. */
+  var voceViva = 0;          // ultimo segno di vita del sintetizzatore (Date.now())
+  var voceRisponde = false;  // ne ha mai dato uno, in questa visita
+  var voceAvvisata = false;  // «la voce non è partita» già scritto nel registro
+  function segnoDiVita() { voceViva = Date.now(); voceRisponde = true; }
+  function sbloccaVoce() {
+    if (voceRisponde || !ttsOk || !els.tts.checked) return;
+    if (speechSynthesis.speaking || speechSynthesis.pending) return;
+    var u = new SpeechSynthesisUtterance("");
+    u.volume = 0;
+    u.onstart = u.onend = u.onerror = segnoDiVita;
+    voceViva = Date.now();
+    speechSynthesis.speak(u);
+  }
+  if (ttsOk) {
+    /* In cattura, sul documento: arriva prima di chiunque altro, ancora dentro il
+       tocco. `click` basta (su iPhone un tocco su un pulsante è un click). */
+    document.addEventListener("click", sbloccaVoce, true);
+    document.addEventListener("keydown", sbloccaVoce, true);
+  }
+
+  /* Il sintetizzatore che non dà più segni di vita: una frase la cui fine non
+     arriva mai (può succedere quando il sistema interrompe l'audio a metà: una
+     chiamata, un'altra app, lo schermo che si spegne). Da lì `speaking` e
+     `pending` restano veri, la regola sulla coda qui sotto salta tutte le frasi
+     e le urgenti si accodano dietro: silenzio. Le nostre frasi durano pochi
+     secondi, quindi dopo 12 s senza un evento si svuota la coda e si riparte. */
+  var VOCE_FERMA_MS = 12000;
+
   function speak(text, urgente) {
     if (!ttsOk || !els.tts.checked) return;
+    var occupata = speechSynthesis.speaking || speechSynthesis.pending;
+    if (occupata && Date.now() - voceViva > VOCE_FERMA_MS) {
+      speechSynthesis.cancel();
+      logga(t("tts.stuck"));
+      occupata = false;
+    }
+    if (speechSynthesis.paused) speechSynthesis.resume();
     /* A simulazione accelerata gli eventi arrivano molto piu' in fretta di
        quanto si riesca a pronunciarli: se c'e' gia' coda si salta, altrimenti
        la voce resta indietro di minuti. Partenza e vincitore passano sempre. */
@@ -71,7 +118,25 @@
     u.lang = I18N.bcp47();
     if (voce) u.voice = voce;
     u.rate = 1.05;
+    u.onstart = u.onend = segnoDiVita;
+    u.onerror = function (e) {
+      segnoDiVita();
+      /* «interrupted» e «canceled» li provochiamo noi (voce spenta, coda svuotata). */
+      var err = e && e.error;
+      if (err && err !== "interrupted" && err !== "canceled") logga(t("tts.error", { e: err }));
+    };
+    if (!occupata) voceViva = Date.now();
     speechSynthesis.speak(u);
+    /* La frase buttata in silenzio (sopra): non c'è un evento da aspettare, ma
+       si vede che non è successo niente. Lo si dice una volta, nel registro. */
+    if (!voceRisponde && !voceAvvisata) {
+      setTimeout(function () {
+        if (voceRisponde || voceAvvisata || !els.tts.checked) return;
+        if (speechSynthesis.speaking || speechSynthesis.pending) return;
+        voceAvvisata = true;
+        logga(t("tts.ignored"));
+      }, 1500);
+    }
   }
 
   function spokenTime(ms) {
@@ -119,9 +184,38 @@
     els.lang.value = I18N.current;
   }
 
+  /* ⭐ Solo alcuni sistemi: `?sistemi=oxigen` (o più nomi con la virgola) lascia
+     nel menu solo quelli. Lo usa un dispositivo che serve il sito, per aprire il
+     cronometro coi soli sistemi che offre; le regole stanno in
+     SISTEMI.ammessi. Si legge una volta, dall'indirizzo, e NON si salva: non è
+     una preferenza, è il posto da cui hai aperto la pagina (e resta nella
+     ricarica e nella fascia «Aggiorna», che ricaricano lo stesso indirizzo). */
+  var filtro = (function () {
+    var testo = null;
+    try { testo = new URLSearchParams(location.search).get("sistemi"); } catch (e) {}
+    var f = SISTEMI.ammessi(testo);
+    f.presente = testo != null;
+    return f;
+  })();
+
+  function sistemiDelMenu() {
+    var tutti = SISTEMI.list();
+    if (!filtro.elenco) return tutti;
+    return tutti.filter(function (d) { return filtro.elenco.indexOf(d.id) >= 0; });
+  }
+
+  /* Cosa dice il registro del filtro, una volta all'avvio: chi legge deve sapere
+     perché il menu è corto, e un nome sbagliato non deve sparire in silenzio. */
+  function registraFiltro() {
+    if (filtro.ignoti.length) logga(t("sys.filter.unknown", { v: filtro.ignoti.join(", ") }));
+    if (filtro.elenco) logga(t("sys.filter.on", { v: filtro.elenco.join(", ") }));
+    else if (filtro.presente) logga(t("sys.filter.none"));
+  }
+
   function fillSystems() {
     els.sys.innerHTML = "";
-    SISTEMI.list().forEach(function (d) {
+    var voci = sistemiDelMenu();
+    voci.forEach(function (d) {
       var o = document.createElement("option");
       o.value = d.id;
       var ok = SISTEMI.available(d);
@@ -130,8 +224,19 @@
       els.sys.appendChild(o);
     });
     var wanted = SISTEMI.get(cfg.sys);
-    els.sys.value = (wanted && SISTEMI.available(wanted)) ? cfg.sys : "sim";
+    var scelto;
+    if (wanted && voci.indexOf(wanted) >= 0 && SISTEMI.available(wanted)) scelto = wanted;
+    else if (!filtro.elenco) scelto = SISTEMI.get("sim");
+    /* Col filtro la simulazione può non esserci: il primo che questo browser sa
+       usare, altrimenti il primo e basta (grigio: «Connetti» resta spento e il
+       menu dice perché). */
+    else scelto = voci.find(function (d) { return SISTEMI.available(d); }) || voci[0];
+    els.sys.value = scelto ? scelto.id : "";
   }
+
+  /* Il sistema scelto si può usare in questo browser? Senza filtro c'è sempre
+     almeno la simulazione; col filtro no. */
+  function sceltoUsabile() { return SISTEMI.available(SISTEMI.get(els.sys.value)); }
 
   function fillModes() {
     els.mode.innerHTML = "";
@@ -323,9 +428,14 @@
        spenti, con scritto perche'. "Azzera" resta acceso: e' locale, e serve
        anche a tirarsi fuori se la centralina non annuncia mai la fine. */
     var comandaSistema = race.authority === "sistema";
+    /* Un sistema che questo browser non sa usare resta scelto solo quando
+       l'indirizzo limita il menu (?sistemi=…): «Connetti» e «Via!» allora si
+       spengono, invece di non fare niente in silenzio. */
+    var inutilizzabile = !sistema && !sceltoUsabile();
+    els.connect.disabled = inutilizzabile;
     /* Durante il semaforo «Via!» è già stato premuto: un secondo click non
        rifà il semaforo. Per annullarlo c'è «Azzera». */
-    els.start.disabled = comandaSistema || inGara || inPausa || inSemaforo;
+    els.start.disabled = comandaSistema || inGara || inPausa || inSemaforo || inutilizzabile;
     els.pause.disabled = comandaSistema || (!inGara && !inPausa);
     els.pause.textContent = inPausa ? t("btn.resume") : t("btn.pause");
     els.stop.disabled = comandaSistema || (!inGara && !inPausa);
@@ -455,10 +565,11 @@
     els.sysOpts.innerHTML = "";
     els.sysDesc.textContent = def ? t(def.descKey) : "";
     /* La targhetta di stato del sistema (le classi di ui.css): quanto ci si può
-       fidare. Gialla «mai provato» finché nessuno l'ha provato su hardware. */
+       fidare. Gialla «mai provato» finché nessuno l'ha provato su hardware;
+       «beta» è la gialla di «funziona in parte» col suo testo, come nell'indice. */
     els.sysBadge.hidden = !(def && def.fiducia);
     if (def && def.fiducia) {
-      els.sysBadge.className = "badge " + def.fiducia;
+      els.sysBadge.className = "badge " + (def.fiducia === "beta" ? "partial" : def.fiducia);
       els.sysBadge.textContent = t("badge." + def.fiducia);
     }
     renderAiuto(def);
@@ -932,6 +1043,7 @@
   function avvio() {
     I18N.init();
     fillLang(); fillSystems(); fillModes();
+    registraFiltro();
 
     els.laps.value = cfg.laps;
     els.tts.checked = !!cfg.tts && ttsOk;

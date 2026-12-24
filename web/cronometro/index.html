@@ -18,8 +18,8 @@
      (era `?v=2`) restava fermo mentre il foglio cambiava. Lo controlla
      check-versions.js. Le altre app passano dal service worker di radice, che è
      network-first. -->
-<link rel="stylesheet" href="../ui.css?v=0.6.2">
-<link rel="stylesheet" href="styles.css?v=0.6.2">
+<link rel="stylesheet" href="../ui.css?v=0.6.3">
+<link rel="stylesheet" href="styles.css?v=0.6.3">
 </head>
 <body>
 <!-- La fascia «Aggiorna» di tutte le pagine (ui.css). Qui il pulsante chiede al
@@ -156,27 +156,27 @@
   <p><button id="install" class="ghost" hidden data-i18n="install"></button></p>
   <p data-i18n="foot.text"></p>
   <p class="disc" data-i18n="foot.disc"></p>
-  <p class="ver">v<span id="appver">0.6.2</span></p>
+  <p class="ver">v<span id="appver">0.6.3</span></p>
 </footer>
 
-<script src="i18n.js?v=0.6.2"></script>
-<script src="race.js?v=0.6.2"></script>
-<script src="sistemi/registry.js?v=0.6.2"></script>
-<script src="sistemi/sim.js?v=0.6.2"></script>
+<script src="i18n.js?v=0.6.3"></script>
+<script src="race.js?v=0.6.3"></script>
+<script src="sistemi/registry.js?v=0.6.3"></script>
+<script src="sistemi/sim.js?v=0.6.3"></script>
 <!-- Il decoder dei frame DS200/DS300 è quello del contagiri: un file solo,
      un solo posto dove correggerlo. -->
-<script src="../ds200-ds300/ds200.js?v=0.6.2"></script>
-<script src="sistemi/ds200.js?v=0.6.2"></script>
+<script src="../ds200-ds300/ds200.js?v=0.6.3"></script>
+<script src="sistemi/ds200.js?v=0.6.3"></script>
 <!-- Il ponte ESP32 eredita da ds200.js: va caricato dopo. -->
-<script src="sistemi/esp32.js?v=0.6.2"></script>
-<script src="sistemi/ble.js?v=0.6.2"></script>
+<script src="sistemi/esp32.js?v=0.6.3"></script>
+<script src="sistemi/ble.js?v=0.6.3"></script>
 <!-- oXigen: la porta da seriale.js (Web Serial su computer, WebUSB su Android),
      testi e protocollo del dongle da ../oxigen/, gli stessi di chron02. -->
-<script src="../seriale.js?v=0.6.2"></script>
-<script src="../oxigen/testi.js?v=0.6.2"></script>
-<script src="../oxigen/dongle.js?v=0.6.2"></script>
-<script src="sistemi/oxigen.js?v=0.6.2"></script>
-<script src="app.js?v=0.6.2"></script>
-<script src="../tema.js?v=0.6.2"></script>
+<script src="../seriale.js?v=0.6.3"></script>
+<script src="../oxigen/testi.js?v=0.6.3"></script>
+<script src="../oxigen/dongle.js?v=0.6.3"></script>
+<script src="sistemi/oxigen.js?v=0.6.3"></script>
+<script src="app.js?v=0.6.3"></script>
+<script src="../tema.js?v=0.6.3"></script>
 </body>
 </html>
