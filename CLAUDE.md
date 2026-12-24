@@ -21,30 +21,54 @@ L'utente è italiano: **rispondere in italiano**.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
 - [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.6.3**, targhetta
-      **beta** da questa versione). *Confermato il 24/12/2026*: su **iPad**, con la pagina
-      servita in http da un dispositivo collegato via USB, «funziona bene» (vedi «Fatto»).
-      Da computer col dongle hai provato solo la 0.6.0: «pare funzionare», ma dopo Stop
-      diceva «non attivato» e la Pausa non fermava le auto. Con ogni probabilità era un bug
-      solo, i messaggi del dongle spezzati in due letture dal browser (corretto in 0.6.1,
-      insieme a `chron02`: il protocollo è in comune); conta soprattutto con la Web Serial
-      del computer, quindi l'iPad non lo prova. Resta da provare, **da computer**, col dongle
-      ufficiale (annota se è quello di fabbrica, 4.14, o la pennetta, 4.15, e il sistema
-      operativo; chiudi `chron02`: la porta la usa una pagina alla volta):
-      1. **Stop resta agganciato**: una gara corta in «GP a giri» fino al traguardo, e una
-         fermata a metà con «Stop». Dopo, lo stato accanto a «Connetti» deve restare
-         «agganciato» (era il bug: diceva «non attivato»); guardalo una decina di secondi,
-         poi fai un'altra gara con «Via!».
-      2. **Pausa ferma le auto**, in gara e in «Pratica»: Riprendi le rimette com'erano e i
-         giri restano quelli di prima; il giro fatto in pausa non conta. Nel registro non
-         deve comparire «controller N: … non sta fermando l'auto»: se compare, copiala (col
+      **beta** da questa versione). *24/12/2026*: su **iPad**, con la pagina servita in http
+      da un dispositivo collegato via USB, «funziona bene» (vedi «Fatto»). Non hai detto quali
+      passi hai guardato, quindi l'elenco qui sotto resta **intero**: se qualcuno l'hai già
+      visto sull'iPad, dimmelo e lo spostiamo in «Fatto». Da computer col dongle hai provato
+      solo la 0.6.0: «pare funzionare», ma dopo Stop diceva «non attivato» e la Pausa non
+      fermava le auto. Con ogni probabilità era un bug solo, i messaggi del dongle spezzati
+      in due letture dal browser (corretto in 0.6.1, insieme a `chron02`: il protocollo è in
+      comune); conta soprattutto con la Web Serial del computer, quindi l'iPad non lo prova.
+      Prova col dongle ufficiale e **annota** se è quello di fabbrica (4.14) o la pennetta
+      (4.15), il sistema operativo, e se eri in «GP a giri» o in «Pratica». Chiudi `chron02`
+      se è aperto: la porta del dongle la usa una pagina alla volta. Nel cronometro scegli
+      «oXigen (dongle USB)»: accanto a «Connetti» devono comparire la targhetta gialla
+      «beta» e il riquadro «Perché il dongle veda il controller», con le stesse condizioni di
+      `chron02`. Poi, passo per passo:
+      1. **Connetti**: lo stato accanto al pulsante passa da «attendo la versione…» a
+         «dongle v4.15 · agganciato» (o la versione del tuo dongle).
+      2. **Guidatori**: accendi due o più controller con ID diversi; ognuno deve comparire
+         come «Auto N» entro mezzo secondo. Dai un nome a uno.
+      3. **Prima del via** (modalità «GP a giri», per esempio 5 giri): il dongle è in gara
+         libera, le auto guidano, e i passaggi sul traguardo **non** contano.
+      4. **Via!**: le auto si devono **fermare subito** e restare ferme per tutto il semaforo
+         (3 s, con la riga che conta alla rovescia), cronometro fermo a 0:00.00. Al verde le
+         auto ripartono, il cronometro parte e la voce (se accesa) dice «Via!».
+      5. **Giri e tempi**: fai qualche giro e confronta numero di giri e tempi con quelli che
+         vedresti in `chron02`: i tempi sono i conteggi del controller divisi per lo stesso
+         fattore (nelle avanzate di tutti e due, ed è uno solo: cambiato in uno, cambia
+         nell'altro). Se un'auto entra in pit-lane, accanto al nome compare «box».
+      6. **Pausa** (era il bug): tutte le auto si **fermano** (in Pausa il controller frena
+         come in Stop), e un passaggio fatto in pausa non conta. **Riprendi**: le auto
+         ripartono, **i giri restano quelli di prima** e il giro fatto in pausa non compare.
+         Nel registro non deve comparire «controller N: … non sta fermando l'auto»: se
+         compare, copiala, vuol dire che lo stato non è arrivato a quel controller (con il
          modulo PA può comparire se tieni premuto il grilletto da fermo: lì non conta).
-      3. **Giri e tempi come in `chron02`**: fai qualche giro e confronta numero di giri e
-         tempi con quelli di `chron02` (lo stesso fattore, nelle avanzate di tutti e due).
-      4. **Riconnessione**: Disconnetti durante una gara (le auto si fermano, la gara risulta
-         «Interrotta»), poi Connetti senza staccare il dongle → «nessuna risposta» con
-         l'avviso di staccarlo e riattaccarlo; fallo, Connetti, e deve tornare agganciato.
-      5. Se capita: **Android** col cavo OTG (WebUSB, come `chron02`), il **modulo PA** negli
-         SCP-3, un dongle precedente alla 4.13a (avviso sotto lo stato).
+      7. **Fine gara**: quando il primo arriva ai giri stabiliti tutte le auto si fermano e
+         compare 🏁. Prova anche «Stop» a metà gara. **Dopo lo Stop lo stato accanto a
+         «Connetti» deve restare «agganciato» (era il bug: diceva «non attivato»)**: guardalo
+         per una decina di secondi, poi fai un'altra gara con «Via!». Nelle avanzate, «A fine
+         gara: Gara libera» deve invece lasciarle guidare.
+      8. **Azzera**: le auto tornano in gara libera e la classifica a zero.
+      9. **Pratica**: senza premere «Via!», il primo passaggio fa partire il cronometro;
+         **Pausa deve fermare le auto anche qui**, e Riprendi le rimette in gara libera senza
+         azzerare i giri.
+      10. **Disconnetti** durante una gara: le auto si fermano e la gara risulta
+          «Interrotta». **Riconnessione**: Connetti di nuovo senza staccare il dongle → deve
+          dire «nessuna risposta», con l'avviso di staccarlo e riattaccarlo; fallo, Connetti,
+          e deve tornare agganciato.
+      11. Se capita: su **Android** col cavo OTG (WebUSB, come `chron02`), col **modulo PA**
+          negli SCP-3, o con un dongle precedente alla 4.13a (avviso sotto lo stato).
       Se va anche da computer, decidi tu se la targhetta passa da «beta» a «provato su
       hardware» (`fiducia: "ok"` in `sistemi/oxigen.js`; la nota in cima al cronometro e la
       card dell'indice vanno aggiornate insieme).
@@ -64,10 +88,13 @@ L'utente è italiano: **rispondere in italiano**.
          «Pratica», dove il cronometro parte al primo passaggio.
       3. **Quando non parte**: annota quando succede — dopo la prima gara? dopo che lo schermo
          si è spento? dopo un cambio di app (musica, Siri, una chiamata)? — e guarda il
-         registro: «la frase non è partita» (il tocco) o «il sintetizzatore non rispondeva»
-         (piantato). Poi annota quale rimedio basta, nell'ordine: un tocco su 🔊, ricaricare
-         la pagina, una scheda nuova, il riavvio di Safari. Già che ci sei: modalità
-         silenziosa accesa o spenta, volume, versione di iPadOS.
+         registro: «la frase non è partita» (il tocco), «il sintetizzatore non rispondeva»
+         (piantato) o «voce: errore …» (lo scrive una volta per tipo di errore: se si ripete
+         non compare di nuovo). Poi annota quale rimedio basta, nell'ordine: un tocco su un
+         pulsante (Connetti, Via!, Pausa…), spegnere e riaccendere 🔊 (un tocco solo su 🔊 la
+         **spegne**: è una casella), ricaricare la pagina, una scheda nuova, il riavvio di
+         Safari. Già che ci sei: modalità silenziosa accesa o spenta, volume, versione di
+         iPadOS.
 - [ ] **Il menu limitato `?sistemi=`** (nuovo, 24/12/2026, cronometro 0.6.3): apri
       `cronometro/?sistemi=oxigen` (dal sito, o dal dispositivo che serve le pagine quando
       gli carichi questa versione e il suo collegamento porta il parametro): nel menu dei
@@ -76,8 +103,14 @@ L'utente è italiano: **rispondere in italiano**.
       «Aggiorna»; aperto senza parametro, il menu deve tornare con tutti i sistemi e con
       l'ultimo che avevi scelto. Su un iPhone o iPad **dal sito pubblicato** oXigen resta
       grigio («non disponibile in questo browser») e «Connetti» spento: è giusto, lì non c'è
-      la porta. Se hai messo il cronometro sulla schermata Home, guarda se l'icona riapre il
-      menu limitato o quello intero (dipende da quale indirizzo ricorda iOS) e annotalo.
+      la porta. ⚠️ Il collegamento va scritto **con la barra**, `/cronometro/?sistemi=oxigen`:
+      un server che rimanda `/cronometro` a `/cronometro/` può perdere il parametro per
+      strada. **Schermata Home**: il manifest del cronometro fa partire un'icona installata
+      sempre da `index.html`, senza parametro, e il filtro non si salva: con ogni probabilità
+      l'icona riapre il menu **intero** (e le sue preferenze possono non essere quelle di
+      Safari, quindi anche con la simulazione scelta). Se lo metti sulla schermata Home,
+      guarda se è così; se ti serve un'icona col solo oXigen dimmelo, è una scelta da fare
+      (vedi «Cronometro web — com'è fatto»).
 - [ ] ⭐ **Verso delle calamite** (nuovo, 20/12/2026; guida oXigen 1.9.0, configuratore auto
       1.7.3, `chron02` 1.7.0): le pagine non dicono più «pallino bianco verso il pavimento» ma
       «da verificare», perché su alcune calamite i due pallini stanno sulla stessa faccia. Con
@@ -363,7 +396,8 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
 ### Fatto (per non riaprirlo)
 - ✅ **oXigen nel Cronometro web su iPad** — 24/12/2026, confermato dall'utente: col
   cronometro servito in http da un dispositivo collegato via USB, su iPad «funziona bene»
-  (con la 0.6.0 e con la 0.6.2). Da lì la targhetta del sistema è passata da «mai provato»
+  (con la 0.6.0 e con la 0.6.2). Detto in generale, senza un elenco dei passi visti: per
+  questo i passi della voce «da computer» restano tutti. Da lì la targhetta del sistema è passata da «mai provato»
   a **beta** (0.6.3), e la nota in cima al cronometro e la card dell'indice dicono «beta».
   Restano la prova da computer (voce «oXigen nel Cronometro web, da computer») e la voce
   che ogni tanto non parte (voce a parte).
@@ -698,6 +732,17 @@ questa repo si scrive così, senza nomi). Regole, in `SISTEMI.ammessi`:
   sceglie il primo sistema che il browser sa usare, altrimenti il primo e basta, grigio. In
   quel caso «Connetti» e «Via!» sono **spenti**, invece di non fare niente in silenzio;
 - niente collegamento automatico: «Connetti» resta un gesto (la Web Serial lo pretende);
+- il collegamento si scrive **con la barra** (`/cronometro/?sistemi=…`): un server che
+  rimanda `/cronometro` a `/cronometro/` può buttare la query nel rinvio;
+- ⚠️ **un'icona installata perde il filtro**: `manifest.webmanifest` ha `start_url`
+  fisso (`./index.html`), e un'app installata parte da lì, senza query (Chrome e Android di
+  sicuro, con ogni probabilità anche la schermata Home di iOS); il filtro non si salva,
+  quindi l'icona riapre il menu intero. Lasciato così **di proposito**, finché non serve:
+  ricordarlo in `localStorage` lo farebbe diventare una preferenza (e un'app della
+  schermata Home di iOS può non vedere le preferenze di Safari); togliere `start_url`
+  (per lo standard il predefinito è l'indirizzo da cui la installi, query compresa)
+  cambierebbe l'identità delle copie già installate con Chrome. Se l'utente vuole l'icona
+  limitata, la scelta è fra queste due;
 - il service worker cerca la **pagina** ignorando la query (`ignoreSearch` solo per le
   navigazioni: nei file `?v=` è la versione), altrimenti offline si apriva solo l'indirizzo
   già visitato così com'è.
@@ -814,7 +859,16 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   si riparte. Le due cose si dicono nel registro. Il test lo prende con una sintesi finta
   che butta le frasi fuori da un tocco **vero**: un `.click()` da programma non è un tocco
   (`isTrusted` falso), un `page.click()` di Playwright sì. Con la sintesi finta «educata»
-  dei test di prima (che dice tutto, sempre) il difetto non si vedeva.
+  dei test di prima (che dice tutto, sempre) il difetto non si vedeva. Due lezioni in più,
+  dalla revisione della 0.6.3:
+  - gli errori della voce vanno nel registro **una volta per codice**: un browser dove la
+    sintesi non funziona dà lo stesso errore a ogni frase, e una riga per frase (152 su 154
+    in 15 s, con la simulazione veloce su un Chromium senza voci) spingeva fuori dal
+    registro proprio le righe da copiare;
+  - un consiglio scritto nel registro va seguito **alla lettera** prima di scriverlo:
+    «tocca 🔊» su una casella già accesa la spegne (e il messaggio compare solo con la voce
+    accesa). Quello giusto è «tocca un pulsante, oppure spegni e riaccendi 🔊», e il test
+    fa esattamente quello che dice.
 - **i18n**: `i18n.js` costruisce il dizionario su `DOMContentLoaded`. Chi disegna prima
   vede la **chiave** al posto del testo, e agganciarsi solo a `i18n:changed` non basta
   (nessuno cambia lingua per leggere lo stato). Ri-disegna anche su `DOMContentLoaded`.

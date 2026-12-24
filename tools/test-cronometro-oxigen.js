@@ -19,8 +19,9 @@
  *   - `?sistemi=oxigen`: il menu col solo oXigen, già scelto, che resta dopo la
  *     ricarica e dopo «Aggiorna» e non si salva fra le preferenze;
  *   - la voce con una sintesi vocale finta che fa come Safari su iPhone e iPad
- *     (frasi buttate in silenzio finché non ne parte una dentro un tocco), e un
- *     sintetizzatore che si pianta.
+ *     (frasi buttate in silenzio finché non ne parte una dentro un tocco), un
+ *     sintetizzatore che si pianta, il rimedio che il registro consiglia (seguito
+ *     alla lettera) e un errore a ogni frase (una riga sola nel registro).
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
@@ -518,6 +519,7 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
         window.__gesto = true; setTimeout(() => { window.__gesto = false; }, 0);
       }, true));
       window.__detto = []; window.__scartate = []; window.__annullate = 0; window.__blocca = false;
+      window.__fallisce = null; window.__fallite = 0;
       const synth = {
         _ristretta: true, _coda: [], _cur: null, paused: false,
         get speaking() { return !!this._cur; },
@@ -531,6 +533,16 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
         _avanti() {
           if (this._cur || !this._coda.length) return;
           const u = this._cur = this._coda.shift();
+          /* Ogni frase fallisce, con il codice in __fallisce: come Chromium senza
+             nessuna voce installata («synthesis-failed»), o un audio occupato. */
+          if (window.__fallisce) {
+            window.__fallite++;
+            setTimeout(() => {
+              if (this._cur !== u) return;
+              this._cur = null; if (u.onerror) u.onerror({ error: window.__fallisce }); this._avanti();
+            }, 5);
+            return;
+          }
           window.__detto.push(u.volume === 0 ? '(muta)' : String(u.text));
           if (u.onstart) u.onstart({});
           if (window.__blocca) { window.__blocca = false; return; }    // questa non finisce mai
@@ -613,6 +625,67 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   vv = await leggiVoce(v2);
   ok(vv.detto.some(x => /^Gara in pausa$/.test(x)), 'al primo tocco vero (Pausa) la voce riparte: ' + JSON.stringify(vv.detto));
   await v2.close();
+
+  console.log('\n== VOCE: IL RIMEDIO CHE IL REGISTRO CONSIGLIA FUNZIONA ==');
+  /* Il registro dice cosa fare quando la frase non parte, e il consiglio va
+     seguito alla lettera: 🔊 è una casella, e con la voce accesa (è l'unico caso
+     in cui compare il messaggio) un tocco solo la SPEGNE. «Tocca 🔊» era quindi
+     un consiglio sbagliato; spegnerla e riaccenderla, invece, la accende dentro
+     un tocco. */
+  const v3 = await paginaVoce();
+  await garaVoce(v3, false);
+  await v3.waitForTimeout(1600);
+  vv = await leggiVoce(v3);
+  const consiglio = (vv.log.match(/voce: la frase non è partita[^\n]*/) || [''])[0];
+  ok(/spegni e riaccendi 🔊/.test(consiglio) && !/tocca 🔊/.test(consiglio),
+     'il consiglio è «spegni e riaccendi 🔊», non «tocca 🔊»: ' + consiglio.slice(-70));
+  await v3.click('#tts');
+  await v3.waitForTimeout(150);
+  ok(!(await v3.locator('#tts').isChecked()), 'un tocco solo su 🔊 spegne la voce (ecco perché non va consigliato)');
+  await v3.click('#tts');
+  await v3.waitForTimeout(300);
+  vv = await leggiVoce(v3);
+  ok(await v3.locator('#tts').isChecked() && vv.detto.some(x => /^Annuncio vocale attivo$/.test(x)),
+     'spenta e riaccesa, la voce parla: ' + JSON.stringify(vv.detto));
+  await v3.evaluate(a => window.__push(a), rec({ id: 1, laps: 2, cnt: 4100 }));
+  await v3.waitForTimeout(400);
+  vv = await leggiVoce(v3);
+  ok(vv.detto.some(x => /^Auto 1, giro 2/.test(x)), 'e da lì anche i giri che arrivano dalla pista: ' + JSON.stringify(vv.detto.slice(-1)));
+  await v3.close();
+
+  console.log('\n== VOCE: UN ERRORE A OGNI FRASE, UNA RIGA SOLA NEL REGISTRO ==');
+  /* Un browser dove la sintesi non funziona dà lo stesso errore a ogni frase.
+     Prima della correzione ogni errore era una riga: con la simulazione veloce
+     il registro (400 righe) si riempiva in pochi secondi e spingeva fuori le
+     righe da copiare (quelle dei controller, i giri scartati). */
+  const v4 = await paginaVoce();
+  await v4.evaluate(() => { window.__fallisce = 'synthesis-failed'; });
+  await garaVoce(v4, true);
+  for (let g = 2; g <= 7; g++) {
+    await v4.evaluate(a => window.__push(a), rec({ id: 1, laps: g, cnt: 4000 + g * 10 }));
+    await v4.waitForTimeout(120);
+  }
+  await v4.waitForTimeout(200);
+  vv = await leggiVoce(v4);
+  let fallite = await v4.evaluate(() => window.__fallite);
+  const righe = re => (vv.log.match(re) || []).length;
+  ok(fallite >= 6, 'le frasi sono fallite davvero, una dopo l\'altra: ' + fallite);
+  ok(righe(/voce: errore synthesis-failed/g) === 1, 'ma nel registro l\'errore compare una volta sola: ' + righe(/voce: errore synthesis-failed/g));
+  ok(!/la frase non è partita/.test(vv.log), 'e niente «la frase non è partita»: il browser ha risposto, con un errore');
+  /* Un codice diverso è un'informazione nuova: si scrive, anche lui una volta.
+     La gara a 5 giri è finita, quindi si fa parlare la pagina spegnendo e
+     riaccendendo 🔊 («Annuncio vocale attivo»), due volte. */
+  await v4.evaluate(() => { window.__fallisce = 'audio-busy'; });
+  for (let k = 0; k < 2; k++) {
+    await v4.click('#tts'); await v4.waitForTimeout(80);
+    await v4.click('#tts'); await v4.waitForTimeout(120);
+  }
+  await v4.waitForTimeout(200);
+  fallite = await v4.evaluate(() => window.__fallite) - fallite;
+  vv = await leggiVoce(v4);
+  ok(fallite >= 2 && righe(/voce: errore audio-busy/g) === 1 && righe(/voce: errore synthesis-failed/g) === 1,
+     'un codice diverso si scrive, una volta (' + fallite + ' frasi fallite): ' + righe(/voce: errore audio-busy/g));
+  await v4.close();
   await ctx2.close();
 
   console.log('\n== ERRORI JS ==');

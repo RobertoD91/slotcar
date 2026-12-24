@@ -101,6 +101,12 @@
      secondi, quindi dopo 12 s senza un evento si svuota la coda e si riparte. */
   var VOCE_FERMA_MS = 12000;
 
+  /* Gli errori della voce già scritti nel registro, per codice. Si scrivono una
+     volta per pagina: un browser dove la sintesi non funziona (nessuna voce
+     installata, l'audio occupato) dà lo stesso errore a OGNI frase, e il
+     registro si riempiva di righe uguali che spingevano fuori quelle utili. */
+  var erroriVoce = {};
+
   function speak(text, urgente) {
     if (!ttsOk || !els.tts.checked) return;
     var occupata = speechSynthesis.speaking || speechSynthesis.pending;
@@ -123,7 +129,9 @@
       segnoDiVita();
       /* «interrupted» e «canceled» li provochiamo noi (voce spenta, coda svuotata). */
       var err = e && e.error;
-      if (err && err !== "interrupted" && err !== "canceled") logga(t("tts.error", { e: err }));
+      if (!err || err === "interrupted" || err === "canceled" || erroriVoce[err]) return;
+      erroriVoce[err] = true;
+      logga(t("tts.error", { e: err }));
     };
     if (!occupata) voceViva = Date.now();
     speechSynthesis.speak(u);
