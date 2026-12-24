@@ -23,6 +23,9 @@
  *   disconnect()   Promise
  *   command(cmd)   solo se caps.control: 'start' | 'pause' | 'resume' | 'stop' |
  *                  'reset'. Torna false se adesso non lo può eseguire.
+ *   pronto()       facoltativo, solo se caps.control: false quando i comandi
+ *                  adesso non arriverebbero alla pista (oXigen: dongle non
+ *                  agganciato). Pausa e Riprendi allora non cambiano il motore.
  *   on/off/emit    'event'  → evento normalizzato per il motore
  *                  'status' → {state, detail, detailKey?, detailParams?,
  *                              noteKey?, noteParams?} per lo stato accanto a

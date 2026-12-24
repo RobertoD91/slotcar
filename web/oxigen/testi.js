@@ -114,7 +114,15 @@ window.OXIGEN_TESTI = {
   logShortVer:{it:"versione {v} da dongle non attivato",en:"version {v} from a dongle that is not activated",es:"versión {v} de un dongle no activado",fr:"version {v} d'un dongle non activé",de:"Version {v} von einem nicht aktivierten Dongle"},
   logNoVer:{it:"nessuna versione entro 1 s",en:"no version within 1 s",es:"ninguna versión en 1 s",fr:"aucune version en 1 s",de:"keine Version innerhalb von 1 s"},
   logStopOnDisc:{it:"Stop inviato prima di chiudere: il dongle non ha timeout",en:"Stop sent before closing: the dongle has no timeout",es:"Stop enviado antes de cerrar: el dongle no tiene timeout",fr:"Stop envoyé avant de fermer : le dongle n'a pas de délai d'expiration",de:"Stop vor dem Schließen gesendet: Der Dongle hat kein Timeout"},
-  logBadId:{it:"dati con ID {id}, fuori da 1..24: ignorati",en:"data with ID {id}, outside 1..24: ignored",es:"datos con ID {id}, fuera de 1..24: ignorados",fr:"données avec l'ID {id}, hors de 1..24 : ignorées",de:"Daten mit ID {id}, außerhalb von 1..24: ignoriert"},
+  /* Il controller in Stop e in Pausa frena e nei dati manda potenza 0: se dopo
+     un secondo e mezzo ne manda ancora, lo stato non gli è arrivato. */
+  logNotHalted:{
+    it:"controller {id}: a 1,5 s da Stop o Pausa manda ancora potenza ({p}), quindi non sta fermando l'auto (in Stop e in Pausa frena e manda 0). Lo stato non gli è arrivato?",
+    en:"controller {id}: 1.5 s after Stop or Pause it still reports power ({p}), so it is not stopping the car (in Stop and Pause it brakes and reports 0). Did the state not reach it?",
+    es:"mando {id}: 1,5 s después de Stop o Pausa todavía envía potencia ({p}), así que no está parando el coche (en Stop y en Pausa frena y envía 0). ¿No le ha llegado el estado?",
+    fr:"manette {id} : 1,5 s après Stop ou Pause, elle envoie encore de la puissance ({p}), donc elle n'arrête pas la voiture (en Stop et en Pause elle freine et envoie 0). L'état ne lui est-il pas parvenu ?",
+    de:"Handregler {id}: 1,5 s nach Stop oder Pause meldet er noch Leistung ({p}), hält das Auto also nicht an (bei Stop und Pause bremst er und meldet 0). Ist der Zustand nicht bei ihm angekommen?"
+  },
   logUnknown:{it:"messaggio non riconosciuto ({n} byte): {hex}",en:"unrecognised message ({n} bytes): {hex}",es:"mensaje no reconocido ({n} bytes): {hex}",fr:"message non reconnu ({n} octets) : {hex}",de:"unbekannte Nachricht ({n} Byte): {hex}"},
   logToken:{it:"risposta testuale: {s}",en:"text answer: {s}",es:"respuesta de texto: {s}",fr:"réponse texte : {s}",de:"Textantwort: {s}"},
   logTooLong:{it:"scrittura di {n} byte rifiutata: il dongle ne accetta al massimo 32",en:"write of {n} bytes refused: the dongle accepts at most 32",es:"escritura de {n} bytes rechazada: el dongle acepta como máximo 32",fr:"écriture de {n} octets refusée : le dongle en accepte 32 au maximum",de:"Schreiben von {n} Byte abgelehnt: Der Dongle akzeptiert höchstens 32"},

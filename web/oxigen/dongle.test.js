@@ -32,6 +32,16 @@ m = OX.parse([0x41, 0x43, 0x54, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
 ok(m[0].t === "token" && m[0].s === "ACT 01 02 03 04 05 06", "ACT con byte non stampabili: in esadecimale");
 m = OX.parse([0x99, 1, 2]);
 ok(m[0].t === "unknown" && m[0].bytes.length === 3, "dati di un'auto troppo corti: non riconosciuti");
+m = OX.parse(rec({ id: 25 }));
+ok(m.length === 1 && m[0].t === "unknown", "ID 25: non sono dati di un'auto (fuori allineamento), si scartano");
+m = OX.parse([...rec({ id: 3 }).slice(0, 4), 0x37, ...rec({ id: 3 }).slice(5)]);
+ok(m.length === 1 && m[0].t === "unknown", "byte 4 diverso da zero: nessun dongle lo manda, si scarta");
+let tg = OX.taglia([...rec({ id: 3 }), ...rec({ id: 4 }).slice(0, 7)]);
+ok(tg.msgs.length === 1 && tg.resto.length === 7, "flusso: un'auto intera, e 7 byte della seconda che aspettano il resto");
+tg = OX.taglia([..."ACTIV"].map(c => c.charCodeAt(0)));
+ok(tg.msgs.length === 0 && tg.resto.length === 5, "anche «ACTIV» aspetta il resto");
+tg = OX.taglia([0x05, 0xdc, ...rec({ id: 8 })]);
+ok(tg.msgs.length === 2 && tg.msgs[0].t === "shortver" && tg.msgs[1].t === "car", "due byte seguiti da altro: versione corta (la sessione decide se crederci), poi l'auto");
 
 console.log("\n== I 13 BYTE DI UN'AUTO ==");
 const d = OX.decodeCar(rec({ id: 7, laps: 300, cnt: 4000, b0: 0x13, ver: 0x8c, b9: 0xa4 }));
@@ -140,6 +150,82 @@ ok(OX.fattore.salva(97.7) === 97.7 && OX.fattore.leggi() === 97.7, "97,7 sì, e 
   const fermate = await s.chiudi();
   ok(fermate && scritti[scritti.length - 1][0] === 0x61, "chiudere durante una gara manda prima uno Stop");
   ok(fasi[fasi.length - 1] === "idle" && !s.connesso, "e la sessione si chiude");
+
+  /* ---- letture spezzate ----
+   * Il dongle manda messaggi interi (versione da 5 byte, dati da 13 o 26), ma il
+   * browser non promette di consegnarli interi: una lettura può finire a metà di
+   * un messaggio, e la successiva cominciare dal resto. Dopo una gara gli ultimi
+   * tre byte dei dati di ogni auto sono il tempo di gara del dongle, in centesimi
+   * (dopo lo Stop: il tempo di gara allo Stop), e per una gara fra 2,56 e 41 s il
+   * penultimo vale da 1 a 15. Spezzati gli ultimi due byte, «05 DC» da soli
+   * avevano la forma della versione di un dongle NON attivato. */
+  console.log("\n== LETTURE SPEZZATE: IL BROWSER NON RISPETTA I CONFINI DEI MESSAGGI ==");
+  const porta2 = () => {
+    const p = { scritti: [], ctl: null };
+    p.porta = {
+      async open() {}, async close() {}, async setSignals() {},
+      getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
+      writable: { getWriter: () => ({ async write(b) { p.scritti.push([...b]); }, releaseLock() {} }) },
+      readable: new ReadableStream({ start(c) { p.ctl = c; } })
+    };
+    p.arriva = async (b) => { p.ctl.enqueue(new Uint8Array(b)); await tick(); };
+    return p;
+  };
+  /* Dati di un'auto con il tempo di gara del dongle in coda, come dopo uno Stop. */
+  const recT = (o, cs) => { const r = rec(o); r[10] = (cs >> 16) & 255; r[11] = (cs >> 8) & 255; r[12] = cs & 255; return r; };
+  const p2 = porta2(), s2 = new OX.Sessione({}), auto2 = [], fasi2 = [];
+  s2.on("auto", e => auto2.push(e));
+  s2.on("fase", f => fasi2.push(f));
+  await s2.apri(p2.porta);
+  await p2.arriva([0x04, 0x0f]);
+  ok(s2.fase === "version", "«04 0F» da solo non vuol dire ancora «non attivato»: può essere metà della versione");
+  await p2.arriva([0x00, 0x00, 0x00]);
+  ok(s2.fase === "synced" && s2.ver === "4.15" && !fasi2.includes("notact"), "col resto («00 00 00») è la versione 4.15: agganciato");
+  s2.lastTxAt = 0; s2.stato("run"); await tick();
+  await p2.arriva(recT({ id: 2, laps: 0 }, 0));
+  await p2.arriva(recT({ id: 2, laps: 1, cnt: 4000 }, 1000));
+  ora += 5000; s2.lastTxAt = 0; s2.stato("stop"); await tick();
+  const dopoStop = recT({ id: 2, laps: 1, cnt: 4000 }, 1500);      // gara fermata a 15,00 s: … 00 05 DC
+  ok(dopoStop[11] === 0x05, "dopo lo Stop il penultimo byte dei dati vale 05");
+  const primaDi = auto2.length;
+  await p2.arriva(dopoStop.slice(0, 11));
+  await p2.arriva(dopoStop.slice(11));
+  ok(s2.fase === "synced", "13 byte arrivati come 11 + 2: il dongle resta agganciato, niente «non attivato» (fase: " + s2.fase + ")");
+  ok(auto2.length === primaDi + 1 && auto2[auto2.length - 1].d.id === 2 && auto2[auto2.length - 1].d.raceT === 1500,
+     "e i due pezzi tornano un dato solo, con l'ID e il tempo giusti");
+  const due = [...recT({ id: 3, laps: 0 }, 1500), ...recT({ id: 4, laps: 0 }, 1500)];
+  await p2.arriva(due.slice(0, 5)); await p2.arriva(due.slice(5, 20)); await p2.arriva(due.slice(20));
+  ok(auto2.slice(-2).map(e => e.d.id).join() === "3,4", "26 byte in tre pezzi (5 + 15 + 6): due auto, 3 e 4");
+  await p2.arriva([...recT({ id: 5, laps: 0 }, 0), ...recT({ id: 6, laps: 0 }, 0), ...recT({ id: 7, laps: 0 }, 0)]);
+  ok(auto2.slice(-3).map(e => e.d.id).join() === "5,6,7", "tre messaggi arrivati attaccati: tre auto");
+  s2.lastTxAt = 0; s2.stato("pause"); await tick();
+  ok(p2.scritti[p2.scritti.length - 1][0] === 0x64, "e i comandi continuano a partire: Pausa → 64");
+  /* In Stop e in Pausa il controller frena e nel byte 7 manda 80h (potenza 0). */
+  const log2 = []; s2.on("log", l => log2.push(l));
+  ora += 500;
+  await p2.arriva(recT({ id: 2, laps: 1, trig: 0xa8 }, 1500));
+  ok(!log2.some(l => l === "logNotHalted"), "potenza dopo 0,5 s dalla Pausa: il controller può non aver ancora ricevuto lo stato");
+  ora += 1200;
+  await p2.arriva(recT({ id: 3, laps: 0, trig: 0x80 }, 1500));
+  await p2.arriva(recT({ id: 2, laps: 1, trig: 0xa8 }, 1500));
+  await p2.arriva(recT({ id: 2, laps: 1, trig: 0xa8 }, 1500));
+  ok(log2.filter(l => l === "logNotHalted").length === 1,
+     "dopo 1,5 s il controller 2 manda ancora potenza: una riga nel registro (non sta fermando l'auto), una volta sola");
+  await p2.arriva([0x05, 0xdc]);
+  await p2.arriva([..."ACTIVENOT"].map(c => c.charCodeAt(0)));
+  ok(s2.fase === "synced", "dopo l'aggancio anche un «05 DC» isolato o un ACTIVENOT non lo staccano: si annotano e basta");
+  await p2.arriva(recT({ id: 9, laps: 0 }, 0));
+  ok(auto2[auto2.length - 1].d.id === 9, "e il dato dopo si legge di nuovo");
+  await s2.chiudi();
+
+  /* Il dongle non attivato manda ACTIVENOT all'apertura e poi due byte di
+     versione: senza l'ACTIVENOT, i due byte bastano, ma solo se non arriva altro. */
+  const p3 = porta2(), s3 = new OX.Sessione({});
+  await s3.apri(p3.porta);
+  await p3.arriva([0x04, 0x0f]);
+  await new Promise(r => setTimeout(r, OX.T.VER_TIMEOUT_MS + 100));
+  ok(s3.fase === "notact", "«04 0F» e poi più niente: dongle non attivato (fase: " + s3.fase + ")");
+  await s3.chiudi();
 
   Date.now = DateNow;
   console.log(fail ? `\n❌ ${fail} su ${n} controlli falliti` : `\n✅ ${n} controlli, tutto ok`);

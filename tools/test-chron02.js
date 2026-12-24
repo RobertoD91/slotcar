@@ -18,9 +18,12 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
 const hex = a => a.map(x => x.toString(16).padStart(2, '0')).join(' ');
 const ascii = s => [...new TextEncoder().encode(s)];
 
-/* Dati di un'auto, 13 byte, come li manda il dongle. */
-function rec({ id, laps = 0, cnt = 0, trig = 0x80 | 40, ver = 0x12, b0 = 0x80, b4 = 0, b9 = 0 }) {
-  return [b0 | 0x80, id, (cnt >> 8) & 255, cnt & 255, b4, laps & 255, (laps >> 8) & 255, trig, ver, b9, 0, 0, 0];
+/* Dati di un'auto, 13 byte, come li manda il dongle. In coda (byte 10-12) il
+   tempo di gara del dongle in centesimi: dopo uno Stop, quello del momento dello
+   Stop. Il byte 4 vale sempre 0 (tutti i dongle rilasciati). */
+function rec({ id, laps = 0, cnt = 0, trig = 0x80 | 40, ver = 0x12, b0 = 0x80, b4 = 0, b9 = 0, t = 0 }) {
+  return [b0 | 0x80, id, (cnt >> 8) & 255, cnt & 255, b4, laps & 255, (laps >> 8) & 255, trig, ver, b9,
+          (t >> 16) & 255, (t >> 8) & 255, t & 255];
 }
 const VERSION = [0x04, 0x0f, 0x00, 0x00, 0x00];   // dongle 4.15
 const st = b => b[0] & 0x1f;                       // stato gara: bit 0..4 del byte 0
@@ -75,9 +78,13 @@ async function openPage(ctx, errors) {
   const txt = s => page.locator(s).innerText();
   const raceBtnsOff = () => page.evaluate(() => [...document.querySelectorAll('.rs')].every(b => b.disabled));
   const lapsOf = id => page.locator(`#boardRows tr[data-id="${id}"] td.laps`).innerText();
+  const logTxt = () => page.evaluate(() => document.getElementById('log').textContent);
 
   console.log('\n== PRIMA DI CONNETTERSI ==');
   ok(await raceBtnsOff(), 'pulsanti di gara spenti');
+  /* Un debugger non inventa dati: niente cronometro che scorre da solo. */
+  ok(await page.locator('#timerVal, .timer').count() === 0, 'nessun cronometro di gara nella pagina');
+  ok((await txt('#linkP')) === '—', 'dati dai controller: «—» finché non è connesso');
   ok(await page.locator('#syncHint').isVisible(), 'e c\'è scritto perché: ' + (await txt('#syncHint')).slice(0, 50) + '…');
 
   console.log('\n== AVVIO: DTR, POI 0x06, POI ATTESA DELLA VERSIONE ==');
@@ -110,6 +117,7 @@ async function openPage(ctx, errors) {
   ok(!(await page.locator('#oldDongle').isVisible()), 'dongle 4.15: nessun avviso «dongle vecchio»');
   ok(!(await raceBtnsOff()), 'pulsanti di gara accesi dopo l\'aggancio');
   ok((await page.getAttribute('.rs[data-st="free"]', 'aria-pressed')) === 'true', 'stato evidenziato: gara libera');
+  ok((await txt('#linkP')) === 'nessun dato ricevuto', 'dati dai controller: ' + await txt('#linkP'));
 
   console.log('\n== UN COMANDO PER AUTO NON FERMA LA GARA ==');
   let m = await count();
@@ -170,8 +178,9 @@ async function openPage(ctx, errors) {
   await push(rec({ id: 2, laps: 0 }));
   await wait(100);
   await push(rec({ id: 2, laps: 1, cnt: 4000 }));
-  await wait(350);
+  await wait(550);
   ok((await lapsOf(2)).trim() === '1', 'giro in gara libera contato: ' + await lapsOf(2));
+  ok((await txt('#linkP')) === 'in arrivo', 'dati dai controller: ' + await txt('#linkP'));
   ok((await page.locator('#boardRows tr[data-id="2"] td.best').innerText()) === '40.30', 'tempo 4000 / 99,25 = 40.30');
 
   m = await count();
@@ -185,6 +194,25 @@ async function openPage(ctx, errors) {
   ok(/^1\b/.test((await lapsOf(2)).trim()) && (await lapsOf(2)).includes('(1)'),
      'giro arrivato in STOP scartato: ' + await lapsOf(2));
   ok(await page.locator('#lapRows tr.lapx').count() === 1, 'e nel log giri è segnato come scartato');
+
+  console.log('\n== DOPO LO STOP: UN DATO SPEZZATO IN DUE LETTURE ==');
+  /* Il dongle manda ogni messaggio intero, ma il browser può consegnarlo in due
+     letture. Dopo lo Stop in coda ai dati c'è il tempo di gara allo Stop (15 s =
+     00 05 DC): spezzato, restavano «05 DC», cioè la forma della versione di un
+     dongle non attivato. La pagina ci credeva e smetteva di mandare frame. */
+  const r = rec({ id: 2, laps: 2, cnt: 3800, trig: 0x80, t: 1500 });
+  await push(r.slice(0, 11)); await wait(30); await push(r.slice(11));
+  await wait(150);
+  ok(!(await page.locator('#notact').isVisible()) && /agganciato/.test(await txt('#hs')), 'niente «non attivato»: ' + await txt('#hs'));
+  ok(!(await raceBtnsOff()), 'i pulsanti di gara restano accesi');
+  ok(!/messaggio non riconosciuto/.test(await logTxt()), 'e i due pezzi tornano un dato solo');
+  m = await count();
+  await page.click('.rs[data-st="pause"]');
+  await wait(150);
+  ok((await since(m)).some(b => b[0] === 0x64), 'e Pausa parte: 64 …');
+  await page.click('.rs[data-st="stop"]');
+  await wait(150);
+  ok(!(await page.evaluate(() => document.getElementById('log').textContent)).includes('non sta fermando'), 'controller fermo (byte 7 = 80h): niente avvisi');
 
   console.log('\n== AVVIA DA STOP: LE CODE SONO VUOTE, I LIMITI SI RIMANDANO ==');
   m = await count();
@@ -233,10 +261,11 @@ async function openPage(ctx, errors) {
   ok((await page.locator('#boardRows tr[data-id="2"] td.best').innerText()) === '39.00', 'con 100: 3900 → 39.00');
 
   console.log('\n== DATI IN ARRIVO ==');
-  await push([...rec({ id: 5, ver: 0x12, b4: 0x37, b9: 0x20 }), ...rec({ id: 6, ver: 0x8c, trig: 0x00 })]);
+  await push([...rec({ id: 5, ver: 0x12, b9: 0x20 }), ...rec({ id: 6, ver: 0x8c, trig: 0x00 })]);
   await push(rec({ id: 7, ver: 0x80 }));
   await push(rec({ id: 25 }));
   await push(rec({ id: 0 }));
+  await push(rec({ id: 10, b4: 0x37 }));
   await wait(350);
   const r5 = await page.locator('#boardRows tr[data-id="5"]').innerText().catch(() => '');
   const r6 = await page.locator('#boardRows tr[data-id="6"]').innerText().catch(() => '');
@@ -246,10 +275,12 @@ async function openPage(ctx, errors) {
   ok(r6.includes('4.12'), 'versione auto 0x8c → 4.12');
   ok(/non nota/.test(r7), 'versione auto 0x80 → non nota: ' + r7.replace(/\s+/g, ' '));
   ok(!/spd|\b55\b/.test(r5), 'il byte [4] non si mostra come velocità');
+  ok(await page.locator('#boardRows tr[data-id="10"]').count() === 0, 'col byte [4] diverso da zero non sono dati di un dongle: scartati');
   ok(await page.locator('#boardRows tr[data-id="6"] .tbar').count() === 0 && /nessuna auto/.test(r6),
      'grilletto senza bit 7: nessuna auto collegata');
   ok(r5.includes('↑'), 'freccia su dal byte [9]');
   ok(await page.locator('#boardRows tr[data-id="25"], #boardRows tr[data-id="0"]').count() === 0, 'ID 0 e 25 ignorati');
+  ok(/messaggio non riconosciuto \(13 byte\): 80 19/.test(await logTxt()), 'e annotati nel registro come non riconosciuti');
 
   console.log('\n== RIAVVII E COLLEGAMENTI PERSI: SI CONTANO PER FRONTI ==');
   /* Con il modulo Power Amplifier i bit 0 e 1 del byte 0 restano accesi per circa
@@ -330,6 +361,16 @@ async function openPage(ctx, errors) {
   ok(/auto 3: 2 su 5/.test(await txt('#ccQueue')),
      'coda dell\'auto 3: la sua velocità massima più la minima per tutte, che il dongle mette in ogni coda: ' + await txt('#ccQueue'));
 
+  console.log('\n== SILENZIO DEI CONTROLLER ==');
+  /* Scorre solo da quanto non arriva un dato: è un fatto sul collegamento. */
+  await wait(600);
+  const sil = await txt('#linkP');
+  ok(/^nessun dato da \d+ s$/.test(sil) && (await page.getAttribute('#linkP', 'class')).includes('warn'), 'dati dai controller: ' + sil);
+  await page.click('.rs[data-st="run"]');
+  await wait(1500);
+  ok(await page.locator('#timerVal, .timer').count() === 0 && !/\d\d:\d\d\.\d\d/.test(await page.locator('.card').nth(1).innerText()),
+     'in GARA nessun orologio compare nel controllo gara');
+
   console.log('\n== DISCONNETTI DURANTE UNA GARA ==');
   await page.click('.rs[data-st="run"]');
   await wait(400);
@@ -340,6 +381,7 @@ async function openPage(ctx, errors) {
   const last = nuovi[nuovi.length - 1] || [];
   ok(st(last) === 0x01, 'ultimo frame prima di chiudere = STOP: ' + hex(last));
   ok((await page.evaluate(() => window.__ev)).includes('close'), 'porta chiusa');
+  ok((await txt('#linkP')) === '—', 'dati dai controller: di nuovo «—»');
 
   console.log('\n== NESSUNA SCRITTURA OLTRE 32 BYTE ==');
   s = await sent();

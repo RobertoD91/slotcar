@@ -308,11 +308,11 @@ window.I18N_STRINGS = {
   },
   lapsTitle:{it:"Contagiri gara (chron02)",en:"Race lap counter (chron02)",es:"Cuentavueltas de carrera (chron02)",fr:"Compte-tours de course (chron02)",de:"Renn-Rundenzähler (chron02)"},
   lapsDesc:{
-    it:"Gestione gara via dongle: classifica live, giri, tempi e pit dalla telemetria <code>rf_data_x</code>; start/pausa/stop e comandi per singola auto con <code>race_status</code>. <b>→ confluirà nel Cronometro web.</b>",
-    en:"Race management over the dongle: live standings, laps, times and pit from <code>rf_data_x</code> telemetry; start/pause/stop and per-car commands with <code>race_status</code>. <b>→ will be folded into the Web lap timer.</b>",
-    es:"Gestión de carrera vía dongle: clasificación en vivo, vueltas, tiempos y pit desde la telemetría <code>rf_data_x</code>; start/pausa/stop y comandos por coche con <code>race_status</code>. <b>→ se integrará en el Cronómetro web.</b>",
-    fr:"Gestion de course via le dongle : classement en direct, tours, temps et stands depuis la télémétrie <code>rf_data_x</code> ; départ/pause/stop et commandes par voiture avec <code>race_status</code>. <b>→ sera intégré au Chronomètre web.</b>",
-    de:"Rennverwaltung über den Dongle: Live-Wertung, Runden, Zeiten und Box aus der Telemetrie <code>rf_data_x</code>; Start/Pause/Stop und Befehle pro Auto mit <code>race_status</code>. <b>→ wird in die Web-Zeitmessung übernommen.</b>"
+    it:"Gestione gara via dongle: classifica live, giri, tempi e pit dalla telemetria <code>rf_data_x</code>; start/pausa/stop e comandi per singola auto con <code>race_status</code>. <b>Per la gara c'è il Cronometro web, che parla col dongle allo stesso modo: questo resta lo strumento per guardare i dati.</b>",
+    en:"Race management over the dongle: live standings, laps, times and pit from <code>rf_data_x</code> telemetry; start/pause/stop and per-car commands with <code>race_status</code>. <b>For racing there is the Web lap timer, which talks to the dongle the same way: this one stays the tool to look at the data.</b>",
+    es:"Gestión de carrera vía dongle: clasificación en vivo, vueltas, tiempos y pit desde la telemetría <code>rf_data_x</code>; start/pausa/stop y comandos por coche con <code>race_status</code>. <b>Para la carrera está el Cronómetro web, que habla con el dongle igual: este sigue siendo la herramienta para mirar los datos.</b>",
+    fr:"Gestion de course via le dongle : classement en direct, tours, temps et stands depuis la télémétrie <code>rf_data_x</code> ; départ/pause/stop et commandes par voiture avec <code>race_status</code>. <b>Pour la course, il y a le Chronomètre web, qui parle au dongle de la même façon : celui-ci reste l'outil pour regarder les données.</b>",
+    de:"Rennverwaltung über den Dongle: Live-Wertung, Runden, Zeiten und Box aus der Telemetrie <code>rf_data_x</code>; Start/Pause/Stop und Befehle pro Auto mit <code>race_status</code>. <b>Für Rennen gibt es die Web-Zeitmessung, die genauso mit dem Dongle spricht: Dieses Werkzeug bleibt zum Ansehen der Daten.</b>"
   },
   bootTitle:{it:"Configuratore dongle",en:"Dongle configurator",es:"Configurador del dongle",fr:"Configurateur du dongle",de:"Dongle-Konfigurator"},
   bootDesc:{
@@ -353,7 +353,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="i18n.js"></script>
 <script>
-const SITE_VERSION="2.36.0";
+const SITE_VERSION="2.37.0";
 function reloadFresh(){location.href=location.pathname+"?v="+Date.now();}
 // Il selettore lingua sta in alto a sinistra su tutte le pagine (vedi i18n.js):
 // qui non serve nessuna eccezione, il nastro "Fork me on GitHub" è dall'altra parte.

@@ -22,7 +22,10 @@
  *             motore partisse al click, cronometro e voce anticiperebbero il via.
  *             Passare per lo Stop serve anche al dongle: «Avvia» dopo uno Stop
  *             azzera i suoi giri e tempi, quindi ogni gara riparte da zero.
- *   Pausa     PAUSA (auto ferme).
+ *   Pausa     PAUSA (auto ferme: il controller frena come in STOP, ma non azzera
+ *             i giri). Vale solo se arriva: col dongle non agganciato il comando
+ *             non parte, e il motore non va «In pausa» (`pronto`, e `comando` in
+ *             app.js).
  *   Riprendi  si torna allo stato di prima della pausa: GARA, oppure gara libera
  *             se si stava girando in pratica senza aver dato il via (andare in
  *             GARA da lì farebbe azzerare il dongle a metà pratica).
@@ -190,6 +193,11 @@
       self.send({ type: "state", state: "running" });
     }, 1000);
   };
+
+  /* I comandi arrivano alle auto solo col dongle agganciato. Il cronometro lo
+     chiede prima di Pausa e Riprendi: se non è così, il motore non cambia stato
+     (vedi `comando` in app.js). */
+  OxigenSistema.prototype.pronto = function () { return !!this.sess && this.sess.fase === "synced"; };
 
   OxigenSistema.prototype.command = function (cmd) {
     var s = this.sess;

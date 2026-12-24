@@ -15,8 +15,9 @@
  *   - il frame di gara (11 byte, il dongle ne legge 8) e quando mandarlo;
  *   - gli stati di gara e i passaggi fra uno e l'altro (gara libera dopo Stop o
  *     Pausa, Avvia dopo Stop che azzera il dongle);
- *   - i dati che arrivano (auto, versione, risposte testuali) e quali giri non
- *     vanno contati;
+ *   - i dati che arrivano (auto, versione, risposte testuali), letti come un
+ *     flusso perché il browser può spezzare un messaggio in due letture, e quali
+ *     giri non vanno contati;
  *   - le code dei comandi ai controller (5 codici per destinatario);
  *   - il fattore che trasforma i conteggi del controller in secondi.
  *
@@ -65,7 +66,8 @@
     VER_TIMEOUT_MS: 1000, // la versione arriva in pochi ms; dopo 1 s qualcosa non va
     FREE_HOLD_MS: 600,    // pace car a velocità piena prima di tornare in gara libera
     GRACE_MS: 600,        // tolleranza dopo Stop/Pausa per il giro appena chiuso
-    RESUME_MS: 1000       // il primo dato dopo la ripresa porta i giri fatti in pausa
+    RESUME_MS: 1000,      // il primo dato dopo la ripresa porta i giri fatti in pausa
+    HALT_CHECK_MS: 1500   // dopo Stop/Pausa ogni controller ha mandato almeno un dato da fermo
   };
   var ID_MIN = 1, ID_MAX = 24;
   var PIT_DEF = 0x60;      // giri in pit-lane: non contati (il primo valore del menu di chron02)
@@ -160,33 +162,76 @@
    *  5 byte      = versione «MAIN SUB 00 00 00»
    *  2 byte      = versione da un dongle non attivato
    *  9 byte      = risposta testuale (ACTIVENOT, …)
-   * Ogni lettura è trattata come un messaggio a sé; se due arrivano attaccati si
-   * separano col primo byte, e quello che non si riconosce si scarta, senza
-   * trascinarlo nella lettura dopo. Pura: torna l'elenco di quello che c'era. */
-  function parse(u8) {
-    var a = Array.prototype.slice.call(u8), out = [];
+   *  6 byte      = BOOTOK
+   *
+   * ⭐ Il dongle manda ogni messaggio in un trasferimento USB, ma il browser NON
+   * li consegna così: una lettura della Web Serial può contenerne due attaccati,
+   * o finire a metà di uno e lasciare il resto alla lettura dopo (succede, per
+   * esempio, quando la pagina resta indietro). Prima ogni lettura era un
+   * messaggio a sé, e il resto di un messaggio spezzato veniva letto come un
+   * messaggio nuovo: gli ultimi due byte dei dati di un'auto (il tempo di gara
+   * del dongle, dopo una gara corta «00 05 DC» e simili) diventavano «05 DC»,
+   * cioè la forma della versione di un dongle non attivato, e la pagina smetteva
+   * di comandare la gara. Quindi i byte si leggono come un FLUSSO: quello che
+   * resta in fondo a una lettura e può ancora diventare un messaggio aspetta la
+   * lettura dopo (`taglia` lo rende come `resto`).
+   *
+   * Un dato di un'auto vero ha l'ID da 1 a 24 e il byte 4 a zero (tutti i
+   * dongle rilasciati lo mandano così). Se non torna, la lettura è fuori
+   * allineamento: si scarta tutta, invece di inventare un'auto. */
+  function comincia(a, s) {          // i byte di `a` sono l'inizio della parola `s`?
+    for (var i = 0; i < a.length && i < s.length; i++) if (a[i] !== s.charCodeAt(i)) return false;
+    return true;
+  }
+  function datoValido(f) { return f[1] >= ID_MIN && f[1] <= ID_MAX && f[4] === 0; }
+
+  /* -> {msgs: [...], resto: [byte che aspettano la lettura dopo]}. Pura. */
+  function taglia(u8) {
+    var a = Array.prototype.slice.call(u8), out = [], resto = [];
+    var ignoto = function () { out.push({ t: "unknown", bytes: a }); };
     while (a.length) {
-      if (a[0] & 0x80) {
-        if (a.length < 13) { out.push({ t: "unknown", bytes: a }); break; }
+      var x = a[0];
+      if (x & 0x80) {
+        if (a.length < 13) { resto = a; break; }
+        if (!datoValido(a)) { ignoto(); break; }
         out.push({ t: "car", f: a.slice(0, 13) }); a = a.slice(13); continue;
       }
-      if (a[0] === 0x41 && a.length >= 9) {                 // 'A': ACTIVENOT, ACTIVDONE, ACT+6…
-        var tok = a.slice(0, 9), s = String.fromCharCode.apply(null, tok.slice(0, 3));
-        var bin = tok.slice(3).some(function (x) { return x < 32 || x > 126; });
-        var txt = s === "ACT" && bin ? "ACT " + hex(tok.slice(3)) : String.fromCharCode.apply(null, tok);
-        out.push(txt === "ACTIVENOT" ? { t: "activenot" } : { t: "token", s: txt });
+      if (x === 0x41) {                                     // 'A': ACTIVENOT, ACTIVDONE, ACT+6…
+        if (!comincia(a, "ACT")) { ignoto(); break; }
+        if (a.length < 9) { resto = a; break; }
+        var tok = a.slice(0, 9);
+        var bin = tok.slice(3).some(function (c) { return c < 32 || c > 126; });
+        var txt = bin ? "ACT " + hex(tok.slice(3)) : String.fromCharCode.apply(null, tok);
+        out.push(txt === "ACTIVENOT" ? { t: "activenot", bytes: tok } : { t: "token", s: txt, bytes: tok });
         a = a.slice(9); continue;
       }
-      if (a[0] === 0x42 && a.length >= 6 && String.fromCharCode.apply(null, a.slice(0, 6)) === "BOOTOK") {
-        out.push({ t: "token", s: "BOOTOK" }); a = a.slice(6); continue;
+      if (x === 0x42) {                                     // 'B': BOOTOK
+        if (!comincia(a, "BOOTOK")) { ignoto(); break; }
+        if (a.length < 6) { resto = a; break; }
+        out.push({ t: "token", s: "BOOTOK", bytes: a.slice(0, 6) }); a = a.slice(6); continue;
       }
-      if (a[0] >= 1 && a[0] <= 15 && a.length >= 5 && a[2] === 0 && a[3] === 0 && a[4] === 0) {
-        out.push({ t: "version", main: a[0], sub: a[1] }); a = a.slice(5); continue;
+      if (x >= 1 && x <= 15) {
+        var zeri = true;
+        for (var i = 2; i < a.length && i < 5; i++) if (a[i] !== 0) zeri = false;
+        if (zeri && a.length >= 5) { out.push({ t: "version", main: x, sub: a[1], bytes: a.slice(0, 5) }); a = a.slice(5); continue; }
+        /* Da 1 a 4 byte con gli zeri al loro posto: metà della versione, oppure la
+           versione corta di un dongle non attivato. Lo dice quello che arriva
+           dopo; se non arriva niente, decide la sessione allo scadere dell'attesa
+           della versione. */
+        if (zeri) { resto = a; break; }
+        out.push({ t: "shortver", main: x, sub: a[1], bytes: a.slice(0, 2) }); a = a.slice(2); continue;
       }
-      if (a[0] >= 1 && a[0] <= 15 && a.length === 2) { out.push({ t: "shortver", main: a[0], sub: a[1] }); a = []; continue; }
-      out.push({ t: "unknown", bytes: a }); break;
+      ignoto(); break;
     }
-    return out;
+    return { msgs: out, resto: resto };
+  }
+  /* Una lettura sola, presa per intera: quello che resterebbe in attesa si decide
+     subito (due byte da 1..15 = versione corta, il resto non riconosciuto). */
+  function parse(u8) {
+    var r = taglia(u8), a = r.resto;
+    if (a.length === 2 && a[0] >= 1 && a[0] <= 15) r.msgs.push({ t: "shortver", main: a[0], sub: a[1], bytes: a });
+    else if (a.length) r.msgs.push({ t: "unknown", bytes: a });
+    return r.msgs;
   }
 
   /* Dati di un'auto, 13 byte:
@@ -272,6 +317,7 @@
     this.dongleRacing = false;     // il dongle ha già avuto un Avvia dopo l'ultimo Stop
     this.blockedSince = 0; this.resumeAt = 0;
     this.ver = ""; this.verMain = 0; this.verSub = 0;
+    this._rx = [];                 // inizio di un messaggio arrivato a metà (vedi `taglia`)
     this.outQ = [];                // comandi da mandare: {scope,id,code,arg,neutral}
     this.queued = { g: new Set(), cars: {} };   // codici che il dongle ha in coda, per destinatario
   };
@@ -316,7 +362,18 @@
     await this.write([0x06, 0x06, 0x06, 0x06]);
     this._log("-> 06 06 06 06");
     this._verTimer = setTimeout(function () {
-      if (self.fase === "version") { self._fase("nover"); self._log(self.t("logNoVer")); }
+      self._verTimer = null;
+      if (self.fase !== "version") return;
+      /* Rimasti in attesa due byte da 1..15 e nient'altro: è la versione corta di
+         un dongle non attivato (che di solito si è già presentato con ACTIVENOT).
+         Un pezzo di versione più lungo che non si è mai completato non si sa cos'è. */
+      var r = self._rx;
+      if (r.length && r[0] >= 1 && r[0] <= 15) {
+        self._rx = [];
+        if (r.length === 2) { self._nonAttivo(self.t("logShortVer", { v: r[0] + "." + pad2(r[1]) })); return; }
+        self._log(self.t("logUnknown", { n: r.length, hex: hex(r) }));
+      }
+      self._fase("nover"); self._log(self.t("logNoVer"));
     }, T.VER_TIMEOUT_MS);
   };
 
@@ -544,17 +601,31 @@
     return scope === "g" ? this.queued.g.size : (this.queued.cars[id] || new Set()).size;
   };
 
-  /* ---- RX ---- */
+  /* ---- RX ----
+   * I byte si leggono come un flusso (vedi `taglia`): l'inizio di un messaggio
+   * arrivato a metà aspetta la lettura dopo. */
   Sessione.prototype._ricevi = function (u8) {
     var self = this;
-    parse(u8).forEach(function (m) {
-      if (m.t === "car") self._auto(m.f);
-      else if (m.t === "activenot") self._nonAttivo(self.t("logNotAct"));
-      else if (m.t === "token") self._log(self.t("logToken", { s: m.s }));
-      else if (m.t === "version") self._versione(m.main, m.sub);
-      else if (m.t === "shortver") self._nonAttivo(self.t("logShortVer", { v: m.main + "." + pad2(m.sub) }));
-      else self._log(self.t("logUnknown", { n: m.bytes.length, hex: hex(m.bytes) }));
-    });
+    var r = taglia(this._rx.concat(Array.prototype.slice.call(u8)));
+    this._rx = r.resto;
+    r.msgs.forEach(function (m) { self._messaggio(m); });
+  };
+  Sessione.prototype._messaggio = function (m) {
+    var ignoto = function (self) { self._log(self.t("logUnknown", { n: m.bytes.length, hex: hex(m.bytes) })); };
+    if (m.t === "car") return this._auto(m.f);
+    if (m.t === "token") return this._log(this.t("logToken", { s: m.s }));
+    /* ⭐ Versione, versione corta e ACTIVENOT arrivano solo all'avvio, in risposta
+       ai quattro 0x06. Dopo l'aggancio con la versione da 5 byte il dongle manda
+       soltanto dati delle auto (lo 0x06 non lo cerca più fino alla prossima
+       apertura della porta): una «versione» o un «non attivato» a quel punto non
+       possono essere veri, e cambiare fase vorrebbe dire smettere di mandare i
+       frame di gara — Pausa e Stop compresi — mentre il dongle continua a
+       trasmettere l'ultimo stato. Si annotano nel registro, e basta. */
+    if (this.fase === "synced") return ignoto(this);
+    if (m.t === "activenot") return this._nonAttivo(this.t("logNotAct"));
+    if (m.t === "shortver") return this._nonAttivo(this.t("logShortVer", { v: m.main + "." + pad2(m.sub) }));
+    if (m.t === "version") return this._versione(m.main, m.sub);
+    ignoto(this);
   };
   Sessione.prototype._versione = function (main, sub) {
     /* Solo numeri: la lettera della versione non viene trasmessa (4.15a e 4.15b
@@ -582,11 +653,19 @@
      scartati, nuovoRif (questo dato fa da nuovo punto di partenza), giro (null,
      oppure {n, cnt, why} con why = null | "Stop" | "Pause" | "Resume")}. */
   Sessione.prototype._auto = function (f) {
-    var d = decodeCar(f);
-    if (d.id < ID_MIN || d.id > ID_MAX) { this._log(this.t("logBadId", { id: d.id })); return; }
+    var d = decodeCar(f);                  // l'ID da 1 a 24 l'ha già controllato `taglia`
     var now = Date.now();
     var c = this.auto[d.id];
     if (!c) { c = { raw: undefined, discard: 0, resumePending: false }; this.auto[d.id] = c; }
+    /* In Stop e in Pausa il controller frena e nel byte 7 manda 0 (con l'auto
+       collegata, 80h). Se dopo un po' manda ancora potenza, lo stato non gli è
+       arrivato: è proprio il caso «ho premuto Pausa e le auto vanno», e qui si
+       vede dal PC. Una riga nel registro, una volta per auto e per fermata. */
+    if (HALTED.has(this.st) && d.connected && d.power > 0 && now - this.blockedSince > T.HALT_CHECK_MS &&
+        c.fermoAvvisato !== this.blockedSince) {
+      c.fermoAvvisato = this.blockedSince;
+      this._log(this.t("logNotHalted", { id: d.id, p: d.power }));
+    }
     var resumeHit = c.resumePending && (now - this.resumeAt <= T.RESUME_MS); c.resumePending = false;
     var giro = null, nuovoRif = false;
     if (c.raw === undefined || d.laps < c.raw) { c.raw = d.laps; c.discard = 0; nuovoRif = true; }
@@ -605,7 +684,7 @@
     VID: VID, PID: PID, ST: ST, KEY_OF: KEY_OF, RUNNING: RUNNING, HALTED: HALTED, T: T,
     ID_MIN: ID_MIN, ID_MAX: ID_MAX, CMD: CMD, QUEUE_MAX: QUEUE_MAX,
     fattore: fattore, vecchio: vecchio, versioneDato: versioneDato,
-    buildFrame: buildFrame, parse: parse, decodeCar: decodeCar, hex: hex, limKey: limKey,
+    buildFrame: buildFrame, parse: parse, taglia: taglia, decodeCar: decodeCar, hex: hex, limKey: limKey,
     Sessione: Sessione
   };
   global.OXIGEN = OXIGEN;

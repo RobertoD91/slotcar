@@ -25,9 +25,13 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
 const hex = a => a.map(x => x.toString(16).padStart(2, '0')).join(' ');
 const ascii = s => [...new TextEncoder().encode(s)];
 
-/* Dati di un'auto, 13 byte, come li manda il dongle. */
-function rec({ id, laps = 0, cnt = 0, trig = 0x80 | 40, ver = 0x12, b0 = 0x80, b9 = 0 }) {
-  return [b0 | 0x80, id, (cnt >> 8) & 255, cnt & 255, 0, laps & 255, (laps >> 8) & 255, trig, ver, b9, 0, 0, 0];
+/* Dati di un'auto, 13 byte, come li manda il dongle. In coda (byte 10-12) il
+   tempo di gara del dongle in centesimi: quello dell'ultimo giro, e dopo uno Stop
+   quello del momento dello Stop. Nel byte 7 il controller in Stop e in Pausa
+   manda 80h (potenza 0); fuori, 80h + grilletto. */
+function rec({ id, laps = 0, cnt = 0, trig = 0x80 | 40, ver = 0x12, b0 = 0x80, b9 = 0, t = 0 }) {
+  return [b0 | 0x80, id, (cnt >> 8) & 255, cnt & 255, 0, laps & 255, (laps >> 8) & 255, trig, ver, b9,
+          (t >> 16) & 255, (t >> 8) & 255, t & 255];
 }
 const VERSION = [0x04, 0x0f, 0x00, 0x00, 0x00];   // dongle 4.15
 const st = b => b[0] & 0x1f;                       // stato gara: bit 0..4 del byte 0
@@ -79,6 +83,9 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   const count = async () => (await sent()).length;
   const since = async i => (await sent()).slice(i);
   const push = arr => page.evaluate(a => window.__push(a), arr);
+  /* Il dongle manda ogni messaggio intero, ma il browser può consegnarlo in due
+     letture: qui le due letture, separate da un attimo. */
+  const spezza = async (arr, k) => { await push(arr.slice(0, k)); await wait(30); await push(arr.slice(k)); };
   const wait = ms => page.waitForTimeout(ms);
   const txt = s => page.locator(s).innerText();
   const logTxt = () => page.evaluate(() => document.getElementById('log').textContent);
@@ -201,6 +208,16 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(/box/.test((await riga(2))[1]), 'auto 2 in pit-lane: targhetta «box» accanto al nome');
   await push(rec({ id: 2, laps: 1, cnt: 4100 }));
 
+  console.log('\n== UN DATO SPEZZATO IN DUE LETTURE NON STACCA IL DONGLE ==');
+  /* Gli ultimi due byte da soli («00 05» qui, «05 DC» dopo una gara di 15 s)
+     hanno la forma della versione di un dongle NON attivato. Prima la pagina ci
+     credeva: «non attivato», e da lì nessun frame partiva più — Pausa e Stop
+     compresi, mentre il dongle continuava a mandare GARA. */
+  await spezza(rec({ id: 2, laps: 1, cnt: 4100, t: 0x0005 * 256 + 0xdc }), 11);
+  await wait(150);
+  ok(/dongle v4\.15 · agganciato/.test(await txt('#sysState')), 'dato arrivato in 11 + 2 byte: ' + await txt('#sysState'));
+  ok(!/non attivato/.test(await txt('#sysState')) && await page.locator('#sysNote').isHidden(), 'niente «non attivato»');
+
   console.log('\n== PAUSA E RIPRESA ==');
   m = await count();
   await page.click('#pause');
@@ -212,6 +229,12 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   await push(rec({ id: 1, laps: 2, cnt: 9000 }));
   await wait(200);
   ok((await riga(1))[2] === '1', 'giro arrivato in pausa: scartato');
+  ok(!/non sta fermando/.test(await logTxt()), 'a meno di 1,5 s dalla Pausa un controller che manda ancora potenza non è un problema');
+  await wait(800);
+  await push(rec({ id: 2, laps: 1, cnt: 4100 }));
+  await wait(150);
+  ok(/controller 2: .*non sta fermando l'auto/.test(await logTxt()),
+     'dopo 1,5 s il controller 2 manda ancora potenza: il registro lo dice (lo stato non gli è arrivato)');
   m = await count();
   await page.click('#pause');                          // ora dice «Riprendi»
   await wait(60);
@@ -239,6 +262,15 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   await push(rec({ id: 2, laps: 2, cnt: 4000 }));
   await wait(250);
   ok((await riga(2))[2] === '1', 'a gara finita i giri non contano più');
+  /* Il caso della prova in pista: dopo lo Stop il dongle mette in coda ai dati di
+     ogni auto il tempo di gara allo Stop. Una gara di 15 s = 1500 centesimi =
+     00 05 DC, e spezzato il dato restano «05 DC». */
+  await spezza(rec({ id: 1, laps: 5, cnt: 4000, trig: 0x80, t: 1500 }), 11);
+  await spezza(rec({ id: 2, laps: 2, cnt: 4000, trig: 0x80, t: 1500 }), 11);
+  await wait(200);
+  ok(/agganciato/.test(await txt('#sysState')) && !/non attivato/.test(await txt('#sysState')),
+     'dopo lo Stop, dati spezzati col tempo di gara in coda: resta agganciato → ' + await txt('#sysState'));
+  ok(/messaggio non riconosciuto/.test(await logTxt()) === false, 'e i pezzi si ricompongono: nessun «messaggio non riconosciuto»');
 
   console.log('\n== AZZERA: GARA LIBERA ==');
   m = await count();
@@ -270,6 +302,8 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   await wait(250);
   ok(/In gara/.test(await stato()), 'il primo passaggio fa partire la pratica: ' + await stato());
   ok((await riga(3))[2] === '1' && (await riga(3))[3] === '0:50.00', 'col fattore nuovo: 5000 / 100 = 0:50.00 → ' + (await riga(3)).slice(2, 4).join(' '));
+  await spezza(rec({ id: 3, laps: 1, cnt: 5000, t: 0x0312 }), 11);   // in coda «03 12»
+  await wait(100);
   m = await count();
   await page.click('#pause');
   await wait(300);
@@ -315,6 +349,19 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   await wait(200);
   ok((await since(m)).length === 1, '«Via!» senza aggancio non manda niente');
   ok(/non è pronto/.test(await txt('#raceNote')), 'e lo dice: ' + await txt('#raceNote'));
+  /* Il dongle non ha risposto alla versione, ma i dati delle auto arrivano lo
+     stesso (era rimasto agganciato alla sessione di prima): in pratica il primo
+     passaggio fa partire il cronometro. Pausa però non può arrivare alle auto. */
+  await push(rec({ id: 4, laps: 7 }));
+  await wait(50);
+  await push(rec({ id: 4, laps: 8, cnt: 4000 }));
+  await wait(250);
+  ok(/In gara/.test(await stato()), 'pratica partita coi dati di un dongle non agganciato: ' + await stato());
+  await page.click('#pause');
+  await wait(200);
+  ok((await since(m)).length === 1, 'Pausa senza aggancio: nessun frame (il dongle non è agganciato)');
+  ok(/In gara/.test(await stato()), 'e il cronometro NON dice «In pausa», perché le auto non si sono fermate: ' + await stato());
+  ok(/non è arrivato alle auto/.test(await txt('#raceNote')), 'lo dice: ' + await txt('#raceNote'));
   await push([0x04, 0x0a, 0x00, 0x00, 0x00]);         // arriva in ritardo, ed è un 4.10
   await wait(250);
   nuovi = await since(m);

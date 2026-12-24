@@ -11,7 +11,6 @@
   :root{--wrap:920px}
   label{min-width:120px}
   select{max-width:100%}
-  .timer{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:1px}
   /* La tabella della gara ha molte colonne strette: scorre nel suo riquadro,
      altrimenti a scorrere di lato è tutta la pagina. */
   table{font-size:12.5px;min-width:560px}
@@ -86,10 +85,10 @@
     <div class="row"><label for="rsMax" data-i18n="lblMaxSpeed"></label>
       <input id="rsMax" type="range" min="0" max="255" value="255" style="flex:1;min-width:150px">
       <span id="rsMaxV" class="val">255</span></div>
-    <div class="row">
-      <span class="timer" id="timerVal">00:00.00</span>
-      <span class="val" data-i18n="lblTimer"></span>
-    </div>
+    <!-- Niente cronometro: chron02 è un debugger, e un orologio che scorre da solo
+         racconta una gara che nessuno gli ha detto. Qui c'è solo da quanto non
+         arriva un dato dai controller, che è un fatto sul collegamento. -->
+    <div class="row"><span class="val" data-i18n="lblLink"></span> <span id="linkP" class="pill"></span></div>
     <div class="row"><span class="val"><span data-i18n="txLabel"></span> <code id="txHex">–</code></span></div>
     <div class="warnbox" data-i18n-html="raceHint"></div>
   </div>
@@ -230,7 +229,10 @@ window.I18N_STRINGS = {
   optPit00:{it:"contati all'entrata",en:"counted at the entry",es:"contadas a la entrada",fr:"comptés à l'entrée",de:"bei der Einfahrt gezählt"},
   optPit20:{it:"contati all'uscita",en:"counted at the exit",es:"contadas a la salida",fr:"comptés à la sortie",de:"bei der Ausfahrt gezählt"},
   lblMaxSpeed:{it:"Velocità max (gara e pace car)",en:"Max speed (race and pace car)",es:"Velocidad máx. (carrera y pace car)",fr:"Vitesse max (course et pace car)",de:"Höchstgeschwindigkeit (Rennen und Pace-Car)"},
-  lblTimer:{it:"Cronometro",en:"Race timer",es:"Cronómetro",fr:"Chronomètre",de:"Rennuhr"},
+  lblLink:{it:"Dati dai controller:",en:"Data from the controllers:",es:"Datos de los mandos:",fr:"Données des manettes :",de:"Daten von den Handreglern:"},
+  linkNone:{it:"nessun dato ricevuto",en:"no data received",es:"ningún dato recibido",fr:"aucune donnée reçue",de:"keine Daten empfangen"},
+  linkLive:{it:"in arrivo",en:"coming in",es:"llegando",fr:"en arrivée",de:"kommen an"},
+  linkSilent:{it:"nessun dato da {n} s",en:"no data for {n} s",es:"ningún dato desde hace {n} s",fr:"aucune donnée depuis {n} s",de:"seit {n} s keine Daten"},
   txLabel:{it:"ultimo frame inviato:",en:"last frame sent:",es:"última trama enviada:",fr:"dernière trame envoyée :",de:"zuletzt gesendeter Frame:"},
   raceHint:{
     it:"All'avvio il dongle è in <b>gara libera</b>: i controller guidano senza limiti e la velocità max qui sopra non conta. <b>Stop</b> e <b>Pausa</b> fermano tutte le auto. <b>Avvia</b> dopo uno Stop (o la prima volta) azzera giri, tempi e comandi nel dongle: l'app rimanda da sola i limiti che hai impostato. In gara libera i controller tengono la velocità che avevano, che dopo Stop o Pausa è zero: per questo, tornando in gara libera da lì, l'app passa per mezzo secondo da pace car a velocità piena. Il dongle non ha timeout: <b>Disconnetti</b> durante una gara manda prima uno Stop.",
@@ -476,7 +478,7 @@ for (const k in window.OXIGEN_TESTI) if (!(k in window.I18N_STRINGS)) window.I18
 <script src="../seriale.js"></script>
 <script src="../oxigen/dongle.js"></script>
 <script>
-const APP="chron02",APP_VERSION="1.7.1";
+const APP="chron02",APP_VERSION="1.8.0";
 
 /* ===== Il protocollo sta in ../oxigen/dongle.js =====
  *
@@ -490,7 +492,7 @@ const OX=window.OXIGEN, ST=OX.ST, CMD=OX.CMD;
 const ID_MIN=OX.ID_MIN, ID_MAX=OX.ID_MAX, QUEUE_MAX=OX.QUEUE_MAX;
 
 let connState=false, timers=[];
-let raceCs=0, lastTickMs=0, boardDirty=false;
+let lastRxAt=0, boardDirty=false;   // lastRxAt: Date.now() dell'ultimo dato di un'auto (0 = nessuno)
 const cars={};                       // id -> stato classifica
 let lapLog=[];                       // {id,at,n,cnt,why}
 let lapK=OX.fattore.leggi();         // conteggi al secondo, in comune col cronometro
@@ -557,10 +559,11 @@ sess.on("aperta",a=>{
   const idtxt=a.id||I18N.t("portNoId");
   $("devname").textContent=idtxt;
   $("txHex").textContent="–";
+  lastRxAt=0;
   setConn(true);log(I18N.t("logConnected"));
   if(Seriale.via==="usb")log(I18N.t("logViaUsb"));
   log(a.atteso?I18N.t("portOk",{id:idtxt}):I18N.t("portOther",{id:idtxt}));
-  startTimers();
+  startTimers();renderLink();
 });
 /* Disconnetti durante una gara: il dongle non ha timeout, e il modulo manda uno
    Stop prima di chiudere. */
@@ -568,19 +571,30 @@ async function disconnect(){
   await sess.chiudi();
   log(I18N.t("logDisconnected"));
 }
-sess.on("chiusa",()=>{stopTimers();setConn(false);$("devname").textContent="";});
+sess.on("chiusa",()=>{stopTimers();setConn(false);$("devname").textContent="";renderLink();});
 
-/* ---------- timer: cronometro e classifica (i frame li manda il modulo) ---------- */
+/* ---------- timer: classifica e collegamento (i frame li manda il modulo) ----------
+ * ⭐ Niente cronometro di gara: c'era, e scorreva da solo mentre lo stato era GARA
+ * — cioè contava una gara che nessuno gli aveva raccontato, e a dongle muto
+ * continuava. Un debugger non inventa dati (come il contagiri DS200): il tempo
+ * vero di una gara oXigen lo misurano i controller e arriva nei giri. L'unica
+ * cosa che scorre qui è da quanto non arriva un dato, che è un fatto. */
 function startTimers(){
-  stopTimers();lastTickMs=Date.now();
-  timers=[setInterval(tickClock,100),
+  stopTimers();
+  timers=[setInterval(renderLink,500),
           setInterval(()=>{if(boardDirty){boardDirty=false;renderBoard();}},250)];
 }
 function stopTimers(){timers.forEach(t=>clearInterval(t));timers=[];}
-function tickClock(){const now=Date.now();const dt=now-lastTickMs;lastTickMs=now;
-  if(OX.RUNNING.has(sess.st))raceCs+=dt/10;
-  $("timerVal").textContent=fmtCs(raceCs);}
-function fmtCs(cs){cs=Math.floor(cs);const c=cs%100,s=Math.floor(cs/100)%60,m=Math.floor(cs/6000);return pad2(m)+":"+pad2(s)+"."+pad2(c);}
+/* Con un controller acceso il dongle ne manda un dato ogni ~0,3 s: due secondi di
+   silenzio vogliono dire che nessun controller gli risponde. */
+function renderLink(){
+  const p=$("linkP");
+  if(!connState){p.textContent="—";p.className="pill";return;}
+  if(!lastRxAt){p.textContent=I18N.t("linkNone");p.className="pill";return;}
+  const s=(Date.now()-lastRxAt)/1000;
+  if(s<2){p.textContent=I18N.t("linkLive");p.className="pill on";return;}
+  p.textContent=I18N.t("linkSilent",{n:s<60?Math.floor(s):Math.floor(s/60)+" min"});p.className="pill warn";
+}
 
 /* ---------- stato di gara ---------- */
 sess.on("stato",()=>renderRaceState());
@@ -712,11 +726,11 @@ sess.on("auto",e=>{
   c.batt=d.batt;c.call=d.call;c.up=d.up;c.dn=d.dn;c.round=d.round;
   c.raceT=d.raceT;
   c.at=e.at;
+  lastRxAt=e.at;
   boardDirty=true;
 });
 function pushLap(e){lapLog.push(e);if(lapLog.length>300)lapLog=lapLog.slice(-300);renderLapLog();}
 function newRace(){
-  raceCs=0;
   for(const k in cars){const c=cars[k];c.contati=0;c.scartati=0;c.lastCnt=0;c.bestCnt=undefined;}
   boardDirty=true;
 }
@@ -786,7 +800,7 @@ function renderLapLog(){
 }
 /* «Azzera dati»: anche il modulo dimentica le auto, così il prossimo dato di
    ognuna fa da punto di partenza invece di contare un giro. */
-function resetData(){for(const k in cars)delete cars[k];sess.dimenticaAuto();lapLog=[];raceCs=0;$("timerVal").textContent=fmtCs(0);renderBoard();renderLapLog();}
+function resetData(){for(const k in cars)delete cars[k];sess.dimenticaAuto();lapLog=[];renderBoard();renderLapLog();}
 
 /* ---------- wiring ---------- */
 $("btnConn").onclick=connect;$("btnDisc").onclick=disconnect;
@@ -810,9 +824,9 @@ $("lapK").onchange=()=>{const v=parseFloat($("lapK").value);
    gestisce il modulo, per tutte le pagine che lo usano. */
 
 /* ri-render del dinamico al cambio lingua */
-function renderAll(){renderStatus();renderPhase();renderBoard();renderLapLog();}
+function renderAll(){renderStatus();renderPhase();renderBoard();renderLapLog();renderLink();}
 document.addEventListener("i18n:changed",renderAll);
-function boot(){renderAll();$("timerVal").textContent=fmtCs(0);}
+function boot(){renderAll();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 
 /* compat + sw + versione */

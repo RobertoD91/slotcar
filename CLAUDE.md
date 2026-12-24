@@ -20,9 +20,15 @@ L'utente è italiano: **rispondere in italiano**.
 > codice che l'ha resa necessaria.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
-- [ ] ⭐ **oXigen nel Cronometro web** (cronometro 0.6.0, nuovo del 24/12/2026, **mai provato
-      su hardware**). Chiudi `chron02` se è aperto: la porta del dongle la usa una pagina alla
-      volta. Nel cronometro scegli «oXigen (dongle USB)»: accanto a «Connetti» devono comparire
+- [ ] ⭐ **oXigen nel Cronometro web** (cronometro **0.6.1**). La 0.6.0 l'hai provata il
+      24/12/2026 col dongle ufficiale e il tuo SCP-3 (4.18g): «pare funzionare», ma dopo Stop
+      diceva «non attivato» e la Pausa non fermava le auto. Con ogni probabilità erano la
+      stessa cosa: un dato arrivato in due letture veniva preso per la versione di un
+      dongle non attivato, e da lì la pagina non mandava più frame (corretto in 0.6.1,
+      insieme a `chron02` 1.8.0: il protocollo è in comune). **Annota** se è il dongle di
+      fabbrica (4.14) o la pennetta (4.15), il sistema operativo del computer, e se eri in
+      «GP a giri» o in «Pratica». Chiudi `chron02` se è aperto: la porta del dongle la usa
+      una pagina alla volta. Nel cronometro scegli «oXigen (dongle USB)»: accanto a «Connetti» devono comparire
       la targhetta gialla «mai provato su hardware» e il riquadro «Perché il dongle veda il
       controller», con le stesse condizioni di `chron02`. Poi, passo per passo:
       1. **Connetti**: lo stato accanto al pulsante passa da «attendo la versione…» a
@@ -38,14 +44,20 @@ L'utente è italiano: **rispondere in italiano**.
          vedresti in `chron02`: i tempi sono i conteggi del controller divisi per lo stesso
          fattore (nelle avanzate di tutti e due, ed è uno solo: cambiato in uno, cambia
          nell'altro). Se un'auto entra in pit-lane, accanto al nome compare «box».
-      6. **Pausa**: tutte le auto si fermano, e un passaggio fatto in pausa non conta.
-         **Riprendi**: le auto ripartono, e il giro fatto in pausa non compare.
+      6. **Pausa** (era il bug): tutte le auto si **fermano** (in Pausa il controller frena
+         come in Stop), e un passaggio fatto in pausa non conta. **Riprendi**: le auto
+         ripartono, **i giri restano quelli di prima** e il giro fatto in pausa non compare.
+         Nel registro non deve comparire «controller N: … non sta fermando l'auto»: se
+         compare, copiala, vuol dire che lo stato non è arrivato a quel controller.
       7. **Fine gara**: quando il primo arriva ai giri stabiliti tutte le auto si fermano e
-         compare 🏁. Prova anche «Stop» a metà gara. Nelle avanzate, «A fine gara: Gara
-         libera» deve invece lasciarle guidare.
+         compare 🏁. Prova anche «Stop» a metà gara. **Dopo lo Stop lo stato accanto a
+         «Connetti» deve restare «agganciato» (era il bug: diceva «non attivato»)**: guardalo
+         per una decina di secondi, poi fai un'altra gara con «Via!». Nelle avanzate, «A fine
+         gara: Gara libera» deve invece lasciarle guidare.
       8. **Azzera**: le auto tornano in gara libera e la classifica a zero.
       9. **Pratica**: senza premere «Via!», il primo passaggio fa partire il cronometro;
-         Pausa e Riprendi devono tornare in gara libera senza azzerare i giri.
+         **Pausa deve fermare le auto anche qui**, e Riprendi le rimette in gara libera senza
+         azzerare i giri.
       10. **Disconnetti** durante una gara: le auto si fermano e la gara risulta
           «Interrotta». **Riconnessione**: Connetti di nuovo senza staccare il dongle → deve
           dire «nessuna risposta», con l'avviso di staccarlo e riattaccarlo; fallo, Connetti,
@@ -114,11 +126,19 @@ L'utente è italiano: **rispondere in italiano**.
       *08/12/2026*: l'utente l'ha provato poco e **sembra funzionare** → targhetta **beta**
       (gialla, classe `partial`) e nota «beta» in cima alla pagina (v1.6.1). Le prove di Stop,
       Pausa e Gara libera qui sopra restano da fare per esteso.
-- [ ] ⭐ **Mandare il registro di `chron02`** (nuovo, 08/12/2026): nel registro grezzo
-      («Avanzate e registro grezzo», in fondo alla pagina) compaiono righe che l'app non
-      riconosce («messaggio non riconosciuto»). Copia il testo del registro (o fai uno
-      screenshot) durante una sessione con auto e controller accesi e mandalo, così si capisce
-      cosa sono e l'app impara a interpretarle.
+- [ ] ⭐ **`chron02` 1.8.0 — niente cronometro, e Stop/Pausa dopo una gara** (nuovo,
+      24/12/2026): il cronometro che scorreva da solo non c'è più (decisione tua: è un
+      debugger). Al suo posto «Dati dai controller»: «nessun dato ricevuto» appena connesso,
+      «in arrivo» con un controller acceso, «nessun dato da N s» (giallo) se spegni tutti i
+      controller. Poi fai una gara corta (Avvia, qualche giro, Stop): lo stato accanto a
+      «Connetti» deve restare «agganciato» e i pulsanti accesi (prima poteva dire «non
+      attivato» e spegnerli), e Pausa deve fermare le auto. Se nel registro compare
+      «controller N: … non sta fermando l'auto», copiala.
+- [ ] **Registro di `chron02`** (08/12/2026, aggiornato il 24/12/2026): le righe «messaggio
+      non riconosciuto» che vedevi erano con ogni probabilità **pezzi di dati spezzati** fra
+      due letture del browser (il dongle in gara manda solo versione e dati delle auto). Dalla
+      1.8.0 i pezzi si ricompongono, quindi **non dovrebbero più comparire**. Se ne vedi
+      ancora, copia il registro con auto e controller accesi e mandalo.
 - [ ] **Comandi per auto in `chron02`**: «una sola auto, ID 1», comando «Velocità in pit-lane»,
       un valore basso, «Invia» → l'auto deve rallentare in corsia box. Poi Stop e Avvia: il
       limite deve restare (l'app lo rimanda da sola).
@@ -292,7 +312,11 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       = STOP (o gara libera, nelle avanzate); Azzera = gara libera. Posti: **20**, gli ID di un
       SCP-3 (il dongle ne gestisce 24, e chron02 li mostra tutti; qui un ID oltre il 20 va
       solo nel registro). Al motore arrivano i giri del controller, contati da quando il
-      motore guarda, quindi comanda quello. **Mai provato su hardware.**
+      motore guarda, quindi comanda quello. Pausa e Riprendi cambiano il motore **solo se
+      il dongle è agganciato** (`pronto()`): altrimenti il comando non partirebbe, e la
+      pagina direbbe «In pausa» con le auto che girano. Provato una volta (0.6.0, 24/12/2026):
+      «pare funzionare», coi due bug corretti in 0.6.1 (vedi la trappola sulle letture
+      spezzate); la 0.6.1 è da riprovare.
 - [ ] **GP a tempo** e **qualifiche** — dopo il GP a giri. La regola vive tutta in
       `MODES` dentro `race.js`.
 - [ ] **guidatori con database, punti e classifica di campionato** — richiesta dell'utente,
@@ -310,13 +334,12 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
 - [ ] **Dipendenza esterna da unpkg** in `web/esp32-installer/index.html` (esp-web-tools).
       Per un sito 100% autonomo va incorporata: serve un bundler, è un modulo ES con
       dipendenze sue. Finché resta, quella pagina **non funziona offline** — ed è l'unica.
-- [ ] **Il timer di `chron02` scorre da solo** — come quello che abbiamo tolto dal DS200, ma
-      il caso NON è lo stesso e per questo è rimasto: lì la gara la comanda **l'app** (manda
-      `race_status`), quindi il tempo misura una cosa che ha causato lei, non un dato che si
-      inventa su un dispositivo muto. Da decidere quando il cronometro avrà il sistema
-      oXigen: allora `chron02` diventa un debugger puro e il timer se ne va con lui.
-
 ### Fatto (per non riaprirlo)
+- ✅ **Il timer di `chron02` tolto** (decisione dell'utente, 24/12/2026, `chron02` 1.8.0):
+  col sistema oXigen nel cronometro, `chron02` è un debugger puro. Scorreva da solo mentre
+  lo stato era GARA, cioè raccontava una gara che nessuno gli aveva detto; il tempo vero lo
+  misurano i controller e arriva nei giri. Al suo posto «Dati dai controller», da quanto
+  non arriva un dato: un fatto sul collegamento, come nel contagiri DS200.
 - ✅ Pages attivo, con dominio personalizzato → `https://robertodisanto.it/slotcar/`
 - ✅ **Enforce HTTPS** attivato dall'utente (senza, Web Serial/Bluetooth non esistono)
 - ✅ GitHub Secret `SECRET_SCAN_EXTRA` caricato dall'utente
@@ -385,7 +408,8 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   tempo sul giro). Lo usano `chron02` e il sistema oXigen del cronometro, e i testi che
   dicono tutti e due stanno in `web/oxigen/testi.js`. Una regola nuova del dongle si scrive
   lì, una volta; le pagine fanno solo interfaccia. Il fattore si salva sotto la chiave
-  storica `chron02.lapK`, così vale per entrambe.
+  storica `chron02.lapK`, così vale per entrambe. I byte del dongle si leggono come un
+  **flusso** (`taglia`), mai lettura per lettura: vedi la trappola delle letture spezzate.
 - ⚠️ **I TRE PARSER DEL DS200 devono restare equivalenti**: `web/ds200-ds300/ds200.js` (JS),
   `cli/ds_slot_serial.py` (Python) ed `esp32/src/ds200.h` (C++). Se cambia il protocollo si
   aggiornano tutti e tre insieme ai test. Ora stanno nella stessa repo e li verifica un
@@ -843,6 +867,21 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   in `--finder-h` e, a pagina caricata, rifà lo scorrimento all'ancora: i testi li scrive
   i18n.js dopo, e il `ResizeObserver` risponde solo al disegno successivo, quindi al `load`
   la misura va ripresa a mano.
+- ⭐ **Una lettura della Web Serial non è un messaggio.** Il dongle manda ogni messaggio in
+  un trasferimento USB, e la porta finta dei test consegnava ogni messaggio in una lettura:
+  tutto tornava. Il browser invece può spezzare un messaggio in due letture (o attaccarne
+  due), e `dongle.js` prendeva ogni lettura per un messaggio a sé. Gli ultimi due byte dei
+  dati di un'auto sono il tempo di gara del dongle: dopo una gara corta «05 DC», cioè la
+  forma della versione di un dongle **non attivato**. La pagina ci credeva, passava a «non
+  attivato» e smetteva di mandare frame: Pausa e Stop non partivano più, e il dongle, che
+  non ha timeout, continuava a trasmettere GARA. Con ogni probabilità era il «dopo Stop
+  dice non attivato» e il «la Pausa non ferma le auto» della prima prova col cronometro: un
+  bug solo. Tre difese: i byte si leggono come un flusso (`taglia` tiene in attesa
+  l'inizio di un messaggio);
+  dopo l'aggancio niente cambia la fase, perché versione e «non attivato» arrivano solo
+  all'avvio; e un comando che non parte non cambia quello che la pagina dice (Pausa senza
+  dongle agganciato non mette il cronometro «In pausa»). I test ora spezzano apposta i
+  messaggi: una porta finta troppo educata nasconde proprio questo.
 - **Rientranza nel simulatore**: nel ciclo che spara gli eventi scaduti, un evento può far
   finire la gara → chi ascolta ferma il simulatore → il piano diventa `null` **mentre siamo
   ancora dentro il ciclo**. Il controllo all'ingresso non basta: va rifatto ad ogni giro.

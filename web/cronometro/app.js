@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.6.0";
+  var APP_VERSION = "0.6.1";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -736,10 +736,21 @@
        partisse qui, al click, il cronometro girerebbe e la voce direbbe «Via!»
        mentre le auto sono ancora ferme al rosso. */
     var viaDelSistema = cmd === "start" && sistema && caps.control && caps.startSequence;
+    /* ⭐ Pausa e Riprendi, con un sistema che comanda la gara, valgono solo se
+       arrivano alle auto. Se il sistema non è pronto (il dongle non è agganciato)
+       il comando non parte: il motore NON cambia stato, altrimenti la pagina
+       direbbe «In pausa» con le auto che continuano a girare — il dongle non ha
+       timeout e ripete l'ultimo stato che ha ricevuto. Stop e Azzera invece
+       restano anche locali (la gara qui si deve poter chiudere), ma lo si dice. */
+    var nonPronto = sistema && caps.control && sistema.pronto && !sistema.pronto();
+    if (nonPronto && (cmd === "pause" || cmd === "resume")) {
+      nota(t("ctrl.notSent")); renderState(); return;
+    }
     if (!viaDelSistema) race.command(cmd);
     if (sistema && caps.control) {
       var fatto = sistema.command(cmd);
       if (viaDelSistema && !fatto) nota(t("ctrl.notReady"));
+      else if (!fatto && nonPronto) nota(t("ctrl.notSent"));
     }
     renderState();
     renderBoard();
@@ -832,7 +843,7 @@
   });
 
   race.on("end", function (e) {
-    if (sistema && caps.control) sistema.command("stop");
+    if (sistema && caps.control && !sistema.command("stop") && sistema.pronto && !sistema.pronto()) nota(t("ctrl.notSent"));
     speak(e.winner ? t("tts.winner", { who: nomeDi(e.winner) }) : t("tts.finished"), true);
     renderState(); renderBoard();
   });
