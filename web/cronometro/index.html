@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cronometro web — Slot Car Web Tools</title>
-<meta name="description" content="Cronometro e gestione gara per slot car digitali: pratica e GP a giri, classifica live, annunci vocali, multilingua. Funziona offline.">
+<meta name="description" content="Cronometro e gestione gara per slot car digitali (oXigen, DS200/DS300): pratica e GP a giri, classifica live, annunci vocali, multilingua. Funziona offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <!-- La barra del browser segue il tema: non legge le variabili CSS, quindi i
      due fondi di ui.css stanno qui scritti per esteso. -->
@@ -18,8 +18,8 @@
      (era `?v=2`) restava fermo mentre il foglio cambiava. Lo controlla
      check-versions.js. Le altre app passano dal service worker di radice, che è
      network-first. -->
-<link rel="stylesheet" href="../ui.css?v=0.5.6">
-<link rel="stylesheet" href="styles.css?v=0.5.6">
+<link rel="stylesheet" href="../ui.css?v=0.6.0">
+<link rel="stylesheet" href="styles.css?v=0.6.0">
 </head>
 <body>
 <!-- La fascia «Aggiorna» di tutte le pagine (ui.css). Qui il pulsante chiede al
@@ -73,12 +73,22 @@
       <input id="laps" type="number" min="1" max="999" step="1" value="20" autocomplete="off">
     </label>
     <button id="connect" class="primary" data-i18n="btn.connect"></button>
+    <!-- Lo stato del collegamento: lo scrive il sistema («dongle v4.15 ·
+         agganciato», «nessuna risposta»…). -->
+    <span id="sysState" class="syspill" hidden></span>
   </div>
   <p class="hint" id="sysDesc"></p>
+  <!-- Quanto ci si può fidare del sistema scelto (targhette di ui.css). -->
+  <p class="sysbadge"><span id="sysBadge" class="badge" hidden></span></p>
+  <!-- Avviso lungo del sistema (dongle non attivato, nessuna versione…). -->
+  <p class="note" id="sysNote" hidden></p>
 
   <!-- Le opzioni del sistema scelto le disegna app.js da `def.options`: ogni
        sistema dichiara le sue e qui non c'è niente di cablato. -->
   <div class="row sub-row" id="sysOpts" hidden></div>
+  <!-- Cosa serve perché il sistema funzioni: lo dichiara lui (`def.help`). Dopo
+       le opzioni, che sono corte: il riquadro è lungo e le spingerebbe giù. -->
+  <div id="sysHelp" hidden></div>
 
   <h3 data-i18n="setup.drivers"></h3>
   <div id="roster" class="roster"></div>
@@ -146,21 +156,27 @@
   <p><button id="install" class="ghost" hidden data-i18n="install"></button></p>
   <p data-i18n="foot.text"></p>
   <p class="disc" data-i18n="foot.disc"></p>
-  <p class="ver">v<span id="appver">0.5.6</span></p>
+  <p class="ver">v<span id="appver">0.6.0</span></p>
 </footer>
 
-<script src="i18n.js?v=0.5.6"></script>
-<script src="race.js?v=0.5.6"></script>
-<script src="sistemi/registry.js?v=0.5.6"></script>
-<script src="sistemi/sim.js?v=0.5.6"></script>
+<script src="i18n.js?v=0.6.0"></script>
+<script src="race.js?v=0.6.0"></script>
+<script src="sistemi/registry.js?v=0.6.0"></script>
+<script src="sistemi/sim.js?v=0.6.0"></script>
 <!-- Il decoder dei frame DS200/DS300 è quello del contagiri: un file solo,
      un solo posto dove correggerlo. -->
-<script src="../ds200-ds300/ds200.js?v=0.5.6"></script>
-<script src="sistemi/ds200.js?v=0.5.6"></script>
+<script src="../ds200-ds300/ds200.js?v=0.6.0"></script>
+<script src="sistemi/ds200.js?v=0.6.0"></script>
 <!-- Il ponte ESP32 eredita da ds200.js: va caricato dopo. -->
-<script src="sistemi/esp32.js?v=0.5.6"></script>
-<script src="sistemi/ble.js?v=0.5.6"></script>
-<script src="app.js?v=0.5.6"></script>
-<script src="../tema.js?v=0.5.6"></script>
+<script src="sistemi/esp32.js?v=0.6.0"></script>
+<script src="sistemi/ble.js?v=0.6.0"></script>
+<!-- oXigen: la porta da seriale.js (Web Serial su computer, WebUSB su Android),
+     testi e protocollo del dongle da ../oxigen/, gli stessi di chron02. -->
+<script src="../seriale.js?v=0.6.0"></script>
+<script src="../oxigen/testi.js?v=0.6.0"></script>
+<script src="../oxigen/dongle.js?v=0.6.0"></script>
+<script src="sistemi/oxigen.js?v=0.6.0"></script>
+<script src="app.js?v=0.6.0"></script>
+<script src="../tema.js?v=0.6.0"></script>
 </body>
 </html>

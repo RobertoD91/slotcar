@@ -21,10 +21,20 @@
  *   id, caps
  *   connect()      Promise — apre la porta / avvia
  *   disconnect()   Promise
- *   command(cmd)   solo se caps.control: 'start' | 'pause' | 'resume' | 'stop'
+ *   command(cmd)   solo se caps.control: 'start' | 'pause' | 'resume' | 'stop' |
+ *                  'reset'. Torna false se adesso non lo può eseguire.
  *   on/off/emit    'event'  → evento normalizzato per il motore
- *                  'status' → {state, detail} per la barra di stato
+ *                  'status' → {state, detail, detailKey?, detailParams?,
+ *                              noteKey?, noteParams?} per lo stato accanto a
+ *                              «Connetti»: detailKey/noteKey sono chiavi di
+ *                              traduzione, la nota è un avviso più lungo
  *                  'raw'    → testo grezzo, per il registro
+ *
+ * Nella definizione, oltre a caps e opzioni, un sistema può dichiarare:
+ *   fiducia   la targhetta di stato (ok, untested, …: vedi ui.css)
+ *   help      {titleKey, items:[chiavi], noteKey}: cosa serve perché funzioni,
+ *             mostrato accanto a «Connetti» appena lo scegli
+ *   ctrlKey   due righe su cosa fanno i pulsanti di gara con quel sistema
  */
 (function (global) {
   "use strict";
@@ -37,6 +47,11 @@
     OFF: "off",             // mai connesso / disconnesso
     CONNECTING: "connecting",
     ON: "on",
+    /* Collegato, ma qualcosa non va e c'è da dirlo: il dongle oXigen che non
+       risponde alla richiesta di versione, o che non è attivato. La porta resta
+       aperta (una versione in ritardo rimette tutto a posto), quindi non è un
+       errore che chiude il collegamento. */
+    WARN: "warn",
     ERROR: "error"
   };
 
@@ -56,6 +71,12 @@
     battery: false,
     raceState: false,   // annuncia partenza/pausa/fine
     control: false,     // accetta comandi di gara
+    /* Il via lo dà il sistema, col semaforo: «Via!» va a lui e non al motore, e
+       lui annuncia 'newrace' (auto ferme, si conta alla rovescia) e poi
+       'running' al verde. Serve a oXigen, dove prima del verde le auto devono
+       restare ferme davvero: se il motore partisse al click, cronometro e voce
+       anticiperebbero il via di qualche secondo. */
+    startSequence: false,
     needsUserGesture: true  // l'apertura della porta va fatta da un click
   };
 
@@ -71,9 +92,9 @@
   Sistema.prototype = Object.create(Emitter.prototype);
   Sistema.prototype.constructor = Sistema;
 
-  Sistema.prototype.setStatus = function (state, detail) {
+  Sistema.prototype.setStatus = function (state, detail, extra) {
     this.status = state;
-    this.emit("status", { state: state, detail: detail || null });
+    this.emit("status", Object.assign({ state: state, detail: detail || null }, extra || {}));
   };
   /* Alcune cose si sanno solo dopo esserci collegati: il DS200 e il DS300
      parlano lo stesso protocollo ma gestiscono 2 corsie contro 8, e chi dei due
@@ -119,6 +140,9 @@
     if (!def) return false;
     if (def.bus === "serial") return typeof navigator !== "undefined" && "serial" in navigator;
     if (def.bus === "bluetooth") return typeof navigator !== "undefined" && "bluetooth" in navigator;
+    /* Il dongle oXigen: Web Serial su computer, WebUSB su Android, attraverso
+       ../seriale.js. Mai su iOS: Safari non ha né l'uno né l'altro. */
+    if (def.bus === "dongle") return !!(global.Seriale && global.Seriale.via);
     return true;
   }
 

@@ -44,7 +44,7 @@ La pagina iniziale (`web/index.html`) è un **indice** che porta a tutte le app.
 
 | App | Cosa fa | Serve |
 |---|---|---|
-| [`cronometro/`](web/cronometro/) | **Cronometro web**: gestione gara su qualsiasi sistema — modalità *pratica* e *GP a giri*, guidatori con nome, classifica live, giro veloce, distacchi, annunci vocali, 5 lingue. Sistemi: **pista simulata** (niente hardware) e **DS200/DS300**. PWA, funziona offline | Web Serial (o niente) |
+| [`cronometro/`](web/cronometro/) | **Cronometro web**: gestione gara su qualsiasi sistema — modalità *pratica* e *GP a giri*, guidatori con nome, classifica live, giro veloce, distacchi, annunci vocali, 5 lingue. Sistemi: **pista simulata** (niente hardware), **DS200/DS300** e **oXigen** col dongle USB (*mai provato su hardware*). PWA, funziona offline | Web Serial (WebUSB su Android per oXigen; o niente) |
 | [`car-config/`](web/car-config/) | Configuratore del **chip auto** oXigen: nome, ID, modalità, velocità, freno, limiti, clone MAC, test motore/luci/sensore hall | Web Bluetooth |
 | [`remote-config/`](web/remote-config/) | Configuratore del **controller SCP-3**: nome, brake setting, ID, MAC; legge firmware e data di attivazione. *Lettura e cambio ID confermati su hardware, scrittura del MAC no* | Web Bluetooth |
 | [`lane-config/`](web/lane-config/) | Configuratore dello **scambio** oXigen (lane changer XXLC): nome, quando aprire ciascun flipper in base alle frecce del controller, modo e tempo di apertura, anticollisione, tempo di riabilitazione; legge firmware, MAC del chip e data di attivazione. Spiega come mettere lo scambio in configurazione. *Mai provato su hardware* | Web Bluetooth |
@@ -88,9 +88,18 @@ Quindi "Avvia gara" non può essere un bottone uguale per tutti: con il DS200 il
 centralina, con la Ninco lo dà il dito dell'utente, con oXigen lo dà davvero l'app.
 
 **Cosa funziona oggi**: motore, modalità *pratica* e *GP a giri*, guidatori modificabili,
-voce e traduzioni, PWA. Due sistemi: la **pista simulata** (che non serve solo a giocare —
-è ciò che rende il motore verificabile in CI) e il **DS200/DS300**, che riusa il decoder già
-collaudato di `web/ds200-ds300/ds200.js` invece di duplicarlo. Ninco e oXigen arrivano dopo.
+voce e traduzioni, PWA. Tre sistemi: la **pista simulata** (che non serve solo a giocare —
+è ciò che rende il motore verificabile in CI), il **DS200/DS300**, che riusa il decoder già
+collaudato di `web/ds200-ds300/ds200.js` invece di duplicarlo, e **oXigen** col dongle USB,
+che riusa allo stesso modo il protocollo del dongle di `web/oxigen/dongle.js` (lo stesso di
+`chron02`) ed è **mai provato su hardware**. Ninco arriva dopo.
+
+Con oXigen la gara la **comanda l'app**: «Via!» accende un semaforo con tutte le auto ferme
+(il dongle in Stop) e al verde manda la gara, e solo allora partono cronometro e voce;
+Pausa ferma le auto, Riprendi le rimette com'erano; al traguardo (o con Stop) le auto si
+fermano, oppure tornano in gara libera se lo si sceglie nelle avanzate; Azzera le rimette
+in gara libera. Giri e tempi li calcolano i controller; i giri arrivati in Stop, in pausa o
+durante il semaforo non contano.
 
 Col DS200/DS300 l'app **segue la centralina invece di comandarla**: legge dal frame di
 partenza com'è programmata la gara (a giri, e quanti) e si configura da sola; i pulsanti
@@ -129,7 +138,7 @@ Le API usate esistono solo su browser basati su Chromium:
 
 - **Web Bluetooth** (`car-config`, `remote-config`, `lane-config`): Chrome/Edge su desktop, Chrome su
   Android. **Non** su Safari/iOS né Firefox.
-- **Dongle oXigen** (`chron02`, `o2-bootloader`): Web Serial con Chrome/Edge/Opera su
+- **Dongle oXigen** (`chron02`, `o2-bootloader`, `cronometro` con oXigen): Web Serial con Chrome/Edge/Opera su
   computer; su **Android** Chrome con il **WebUSB** (dongle attaccato con un cavo USB OTG):
   il dongle è una seriale USB standard e la pagina la apre da sé (`web/seriale.js`).
   **Non** su Safari/iOS né Firefox.
@@ -186,6 +195,8 @@ web/                  → è QUESTA cartella che finisce su GitHub Pages
   ui.css                token dei colori e cornice condivisi da TUTTE le pagine
   i18n.js               motore multilingua condiviso (IT/EN/ES/FR/DE) + disclaimer
   seriale.js            porta USB del dongle oXigen (Web Serial; WebUSB su Android)
+  oxigen/               protocollo del dongle (dongle.js) e testi oXigen (testi.js), in
+                        comune fra chron02 e il cronometro: uno solo, non copiato
   sw.js                 service worker network-first (evita le versioni vecchie in cache)
   version.json          versione del sito e delle singole app
   cronometro/           il cronometro: motore (race.js) + sistemi (sistemi/) + interfaccia

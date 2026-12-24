@@ -1,0 +1,271 @@
+/* sistemi/oxigen.js — oXigen col dongle USB Slot.it.
+ *
+ * ⭐ Il protocollo del dongle NON sta qui: è `../oxigen/dongle.js`, lo stesso che
+ * usa il contagiri `chron02/` (come il decoder del DS200 è quello del suo
+ * contagiri). Qui c'è solo la traduzione fra le due parti:
+ *   comandi del cronometro  →  stati di gara del dongle
+ *   dati delle auto         →  eventi normalizzati per il motore
+ *
+ * Cosa dà questo sistema, e cosa no:
+ *   ✔ comandi — l'UNICO che li accetta davvero: la gara la comanda l'app.
+ *   ✔ tempo sul giro e numero di giri — li calcola il controller e il dongle li
+ *     copia; qui si trasformano i conteggi in millisecondi col fattore (uno solo,
+ *     in comune con chron02).
+ *   ✔ box e batteria del controller — dal byte di stato e dal byte dei pulsanti.
+ *   ✘ posizione — la calcola il motore dai giri.
+ *   ✘ benzina — oXigen non la gestisce.
+ *
+ * ⭐ Come si mappano i comandi sugli stati del dongle:
+ *   Via!      STOP subito (auto ferme), semaforo di N secondi, poi GARA al verde.
+ *             Il motore lo sa dagli eventi: 'newrace' all'inizio del semaforo,
+ *             'running' al verde. È il motivo di `caps.startSequence`: se il
+ *             motore partisse al click, cronometro e voce anticiperebbero il via.
+ *             Passare per lo Stop serve anche al dongle: «Avvia» dopo uno Stop
+ *             azzera i suoi giri e tempi, quindi ogni gara riparte da zero.
+ *   Pausa     PAUSA (auto ferme).
+ *   Riprendi  si torna allo stato di prima della pausa: GARA, oppure gara libera
+ *             se si stava girando in pratica senza aver dato il via (andare in
+ *             GARA da lì farebbe azzerare il dongle a metà pratica).
+ *   Stop e    STOP (auto ferme), oppure gara libera se nelle avanzate si sceglie
+ *   traguardo così. Stop è la scelta predefinita perché è quella sicura: a gara
+ *             finita nessuna auto riparte da sola.
+ *   Azzera    gara libera: è lo stato «in attesa», lo stesso di quando il dongle
+ *             si accende.
+ *   Disconnetti durante una gara: prima uno STOP (il dongle non ha timeout), e la
+ *             gara risulta interrotta.
+ *
+ * I giri che non contano (arrivati in Stop o in Pausa, o fatti in pausa e
+ * consegnati alla ripresa) li scarta il modulo, con le stesse regole di chron02;
+ * quelli arrivati durante il semaforo li scarta questo file. Al motore arriva il
+ * numero di giri del controller, contato da quando il motore ha cominciato a
+ * guardare (il via, oppure «Azzera»): quindi comanda quello, e un giro perso per
+ * strada si ritrova al giro dopo.
+ *
+ * Posti: 20. Sono gli ID che un controller SCP-3 può avere (da 1 a 20). Il
+ * dongle ne gestisce 24, e chron02 li mostra tutti perché serve a guardare i
+ * dati; qui si fa una gara con i controller che esistono, e un dato da un ID
+ * oltre il 20 si scrive nel registro e basta.
+ */
+(function (global) {
+  "use strict";
+
+  var SISTEMI = global.SISTEMI;
+  if (!SISTEMI) throw new Error("oxigen.js: serve registry.js caricato prima");
+  var OX = global.OXIGEN;
+  if (!OX) throw new Error("oxigen.js: serve ../oxigen/dongle.js caricato prima");
+
+  var POSTI = 20;
+  var SEMAFORO = [2, 3, 5];
+
+  function tr(k, p) { return global.I18N ? global.I18N.t(k, p) : k; }
+
+  function OxigenSistema(def, opts) {
+    SISTEMI.Sistema.call(this, def, opts);
+    var v = (opts && opts.values) || {};
+    this.semaforoS = SEMAFORO.indexOf(Number(v.semaforo)) >= 0 ? Number(v.semaforo) : 3;
+    this.fine = v.fine === "free" ? "free" : "stop";
+    this.sess = null;
+    this._sem = null;           // il timer del semaforo, mentre conta
+    this.inGara = false;        // dal verde alla fine: la gara l'abbiamo fatta partire noi
+    this._ripresa = "run";      // dove si torna dopo la pausa
+    this._base = Object.create(null);    // id -> giri del modulo quando il motore ha cominciato a guardare
+    this._contati = Object.create(null); // id -> ultimi giri del modulo
+    this._tele = Object.create(null);    // id -> ultima telemetria mandata
+    this._fuori = Object.create(null);   // id oltre i posti, già segnalati
+  }
+  OxigenSistema.prototype = Object.create(SISTEMI.Sistema.prototype);
+  OxigenSistema.prototype.constructor = OxigenSistema;
+
+  OxigenSistema.prototype.connect = async function () {
+    var self = this, S = SISTEMI.STATUS;
+    if (!global.Seriale || !global.Seriale.via) throw new Error("Web Serial / WebUSB non disponibili");
+    this.setStatus(S.CONNECTING);
+    /* Nessun filtro sul selettore, come in chron02: un filtro IMPONE il
+       dispositivo, e con un VID/PID diverso la finestra esce vuota. Dopo, il
+       modulo dice se la porta scelta ha l'aria del dongle. */
+    var port = await global.Seriale.richiedi();
+    var sess = new OX.Sessione({ t: tr });
+    this.sess = sess;
+    sess.on("log", function (s) { self.raw(s); });
+    sess.on("aperta", function (a) {
+      if (global.Seriale.via === "usb") self.raw(tr("logViaUsb"));
+      var id = a.id || tr("portNoId");
+      self.raw(tr(a.atteso ? "portOk" : "portOther", { id: id }));
+    });
+    sess.on("fase", function (f) { self._fase(f); });
+    sess.on("auto", function (e) { self._auto(e); });
+    sess.on("chiusa", function (c) { self._chiusa(c); });
+    await sess.apri(port);
+    /* Si aspetta l'esito dell'avvio (al massimo un secondo): così «Via!» premuto
+       senza essere collegati parte davvero, invece di trovare il dongle ancora
+       muto. Anche «nessuna risposta» e «non attivato» sono un esito: la porta
+       resta aperta, e lo stato accanto a «Connetti» dice cosa fare. */
+    await sess.esito;
+  };
+
+  OxigenSistema.prototype._fase = function (f) {
+    var S = SISTEMI.STATUS, s = this.sess;
+    if (!s) return;
+    if (f === "version") this.setStatus(S.CONNECTING, null, { detailKey: "hsWait" });
+    else if (f === "synced") {
+      var vecchio = OX.vecchio(s.verMain, s.verSub);
+      this.setStatus(S.ON, "v" + s.ver, {
+        detailKey: "hsSynced", detailParams: { v: s.ver },
+        noteKey: vecchio ? "sys.oxigen.old" : null, noteParams: { v: s.ver }
+      });
+    } else if (f === "nover") this.setStatus(S.WARN, null, { detailKey: "hsNoVer", noteKey: "noVerBanner" });
+    else if (f === "notact") this.setStatus(S.WARN, null, { detailKey: "hsNotAct", noteKey: "notActBanner" });
+  };
+
+  /* Un dato di un'auto (vedi `Sessione._auto` nel modulo). */
+  OxigenSistema.prototype._auto = function (e) {
+    var d = e.d, id = d.id;
+    if (id > POSTI) {
+      if (!this._fuori[id]) { this._fuori[id] = 1; this.raw(tr("sys.oxigen.outside", { id: id, n: POSTI })); }
+      return;
+    }
+    var nuovo = !(id in this._base);
+    /* Il primo dato di un controller, o il primo dopo che il dongle ha azzerato,
+       fa da punto di partenza: non è un giro. */
+    if (nuovo || e.nuovoRif) this._base[id] = e.contati;
+    this._contati[id] = e.contati;
+    if (nuovo) this.send({ type: "presence", slot: id, present: true });
+
+    var pit = !!d.pit, batt = !!d.batt, tl = this._tele[id];
+    if (!tl || tl.pit !== pit || tl.batt !== batt) {
+      this._tele[id] = { pit: pit, batt: batt };
+      this.send({ type: "telemetry", slot: id, pit: pit, battery: batt });
+    }
+
+    if (!e.giro) return;
+    if (e.giro.why) { this.raw(tr("sys.oxigen.lapDrop", { id: id, why: tr("lapDisc" + e.giro.why) })); return; }
+    if (this._sem) { this.raw(tr("sys.oxigen.lapDrop", { id: id, why: tr("sys.oxigen.lapLights") })); return; }
+    /* ⚠️ NON si arrotonda, come col DS200: a video si mostrano i centesimi
+       (`caps.timeDecimals`), ma il confronto fra due giri si fa su tutte le
+       cifre. Con 0 conteggi il controller non ha un tempo da dare. */
+    var ms = d.cnt > 0 ? d.cnt * 1000 / OX.fattore.leggi() : null;
+    var giri = e.contati - this._base[id];
+    this.raw(tr("sys.oxigen.lap", { id: id, n: giri, cnt: d.cnt, s: ms == null ? "—" : (ms / 1000).toFixed(2) }));
+    if (giri > 0) this.send({ type: "lap", slot: id, laps: giri, lapMs: ms });
+  };
+
+  OxigenSistema.prototype._chiusa = function (c) {
+    this._fermaSemaforo();
+    if (!c.persa) return;
+    /* Il dongle è sparito a porta aperta: niente più dati, la gara non si può
+       più cronometrare. */
+    if (this.inGara) this.send({ type: "state", state: "aborted" });
+    this.inGara = false;
+    this.sess = null;
+    this.setStatus(SISTEMI.STATUS.ERROR, tr("sys.oxigen.lost"));
+  };
+
+  OxigenSistema.prototype.disconnect = async function () {
+    var interrotta = this.inGara || !!this._sem;
+    this._fermaSemaforo();
+    var s = this.sess;
+    this.sess = null;
+    if (s) { try { await s.chiudi(); } catch (e) {} }
+    if (interrotta) this.send({ type: "state", state: "aborted" });
+    this.inGara = false;
+    this.setStatus(SISTEMI.STATUS.OFF);
+  };
+
+  OxigenSistema.prototype._fermaSemaforo = function () {
+    if (this._sem) { clearInterval(this._sem); this._sem = null; this.send({ type: "semaforo", s: 0 }); }
+  };
+
+  /* Il semaforo: le auto sono già ferme (STOP). Ogni secondo si dice quanto
+     manca; al verde GARA, e il motore parte. */
+  OxigenSistema.prototype._semaforo = function () {
+    var self = this, resta = this.semaforoS;
+    this.send({ type: "semaforo", s: resta });
+    this._sem = setInterval(function () {
+      resta--;
+      if (resta > 0) { self.send({ type: "semaforo", s: resta }); return; }
+      clearInterval(self._sem); self._sem = null;
+      if (!self.sess || !self.sess.stato("run")) return;     // dongle perso nel frattempo
+      self.inGara = true;
+      self.send({ type: "semaforo", s: 0 });
+      self.send({ type: "state", state: "running" });
+    }, 1000);
+  };
+
+  OxigenSistema.prototype.command = function (cmd) {
+    var s = this.sess;
+    if (!s || s.fase !== "synced") return false;
+    switch (cmd) {
+      case "start":
+        if (this._sem) return false;
+        this.inGara = false;
+        s.stato("stop");
+        /* 'newrace' azzera la classifica e mette il motore in «Pronti…». Da qui
+           il motore conta da zero; il dongle lo farà al verde. */
+        this._base = Object.create(null);
+        this.send({ type: "state", state: "newrace" });
+        this._semaforo();
+        return true;
+      case "pause":
+        if (s.st === OX.ST.PAUSE) return false;
+        this._ripresa = s.st === OX.ST.FREE ? "free" : "run";
+        return s.stato("pause");
+      case "resume":
+        return s.stato(this._ripresa);
+      case "stop":
+        this._fermaSemaforo();
+        this.inGara = false;
+        return s.stato(this.fine);
+      case "reset":
+        this._fermaSemaforo();
+        this.inGara = false;
+        /* Il motore riparte da zero, il dongle no (in gara libera non azzera):
+           da qui i giri si contano dal valore di adesso. */
+        for (var id in this._contati) this._base[id] = this._contati[id];
+        return s.stato("free");
+      default:
+        return false;
+    }
+  };
+
+  var def = {
+    id: "oxigen",
+    labelKey: "sys.oxigen",
+    descKey: "sys.oxigen.desc",
+    bus: "dongle",
+    fiducia: "untested",
+    /* Le stesse condizioni che chron02 scrive accanto a «Connetti»: i testi sono
+       quelli, in ../oxigen/testi.js, non una copia. */
+    help: { titleKey: "howTitle", items: ["how1", "how2", "how3", "how4"], noteKey: "magNote" },
+    ctrlKey: "sys.oxigen.ctrl",
+    optionsHintKey: "sys.oxigen.factorHint",
+    options: [
+      { id: "semaforo", labelKey: "sys.oxigen.lights", type: "select", dflt: 3,
+        values: SEMAFORO.map(function (n) { return { v: n, label: n + " s" }; }) },
+      { id: "fine", labelKey: "sys.oxigen.end", type: "select", dflt: "stop", advanced: true,
+        values: [{ v: "stop", labelKey: "sys.oxigen.endStop" }, { v: "free", labelKey: "sys.oxigen.endFree" }] },
+      /* Il fattore non sta nelle opzioni del cronometro: è dell'hardware, e lo
+         tiene il modulo, in comune con chron02 (`leggi`/`salva`). */
+      { id: "lapK", labelKey: "lblFactor", type: "number", decimali: true, step: 0.01,
+        min: OX.fattore.MIN, max: OX.fattore.MAX, dflt: OX.fattore.DEF, advanced: true,
+        leggi: OX.fattore.leggi, salva: OX.fattore.salva }
+    ],
+    caps: {
+      slotLabel: "car",
+      slots: POSTI,
+      lapTime: true,
+      timeDecimals: 2,
+      position: false,
+      fuel: false,
+      pit: true,
+      battery: true,
+      raceState: true,
+      control: true,
+      startSequence: true,
+      needsUserGesture: true
+    },
+    create: function (opts) { return new OxigenSistema(def, opts); }
+  };
+
+  SISTEMI.register(def);
+  global.SIS_OXIGEN = { def: def, Sistema: OxigenSistema, POSTI: POSTI };
+})(typeof window !== "undefined" ? window : globalThis);

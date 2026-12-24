@@ -254,6 +254,7 @@
       labelKey: "sys." + id,
       descKey: "sys." + id + ".desc",
       bus: "serial",
+      fiducia: "ok",           // provato su una centralina vera (la cattura del test)
       optionsHintKey: "sys.ds.baudHint",
       options: [
         { id: "baud", labelKey: "sys.ds.baud", type: "select", dflt: baudDflt,

@@ -9,11 +9,15 @@ index.html        landing: l'indice con le card di tutte le app
 ui.css            ⭐ token dei colori + cornice condivisa (link di ritorno, note, badge)
 i18n.js           motore multilingua condiviso (IT/EN/ES/FR/DE) + disclaimer legale
 seriale.js        la porta USB del dongle oXigen: Web Serial su computer, WebUSB su Android
+oxigen/           ⭐ il dongle oXigen per chi gli parla: dongle.js = protocollo (avvio, frame di
+                  gara, stati, giri da scartare, code dei comandi), testi.js = i testi in comune.
+                  Lo usano chron02/ e il sistema oXigen del cronometro: uno solo, non copiato
 sw.js             service worker network-first (root)
 version.json      versione del sito e delle singole app
 cronometro/       ⭐ Cronometro web: gara su qualsiasi sistema — PWA autonoma (i18n e sw suoi)
                   race.js = motore · sistemi/ = adattatori · app.js = interfaccia
-                  ⚠️ carica ../ds200-ds300/ds200.js: il decoder è uno solo, non copiato
+                  ⚠️ carica ../ds200-ds300/ds200.js e ../oxigen/: decoder e protocollo sono
+                  uno solo, non copiati
 car-config/       chip auto oXigen — Web Bluetooth
 remote-config/    controller SCP-3 oXigen — Web Bluetooth
 lane-config/      scambio oXigen (lane changer XXLC) — Web Bluetooth

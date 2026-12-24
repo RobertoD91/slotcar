@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.5.6";
+  var APP_VERSION = "0.6.0";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -17,6 +17,7 @@
     lang: $("lang"), tts: $("tts"),
     sys: $("sys"), sysDesc: $("sysDesc"), mode: $("mode"), laps: $("laps"),
     lapsFld: $("lapsFld"), connect: $("connect"), sysOpts: $("sysOpts"),
+    sysState: $("sysState"), sysNote: $("sysNote"), sysHelp: $("sysHelp"), sysBadge: $("sysBadge"),
     modeFld: $("modeFld"), progVal: $("progVal"), modeHint: $("modeHint"),
     roster: $("roster"), addDriver: $("addDriver"), slotNote: $("slotNote"),
     ctrlNote: $("ctrlNote"), raceNote: $("raceNote"),
@@ -266,8 +267,12 @@
       tr.appendChild(td(g.finished ? "🏁" : String(i + 1), "pos"));
 
       var etichetta = t("slot." + (caps.slotLabel || "car")) + " " + g.slot;
+      /* Il box di solito sta nella colonna della benzina. Con un sistema che la
+         benzina non ce l'ha (oXigen) quella colonna non c'è, ma il box sì: la
+         stessa targhetta va accanto al nome. */
+      var box = g.pit && !caps.fuel ? '<span class="tag pit">' + esc(t("tbl.pit")) + "</span>" : "";
       tr.appendChild(td(
-        esc(nomeDi(g)) + (g.name ? "<small>" + esc(etichetta) + "</small>" : ""), "who"));
+        esc(nomeDi(g)) + box + (g.name ? "<small>" + esc(etichetta) + "</small>" : ""), "who"));
 
       tr.appendChild(td(String(g.laps)));
       tr.appendChild(td(tempo(g.lastLapMs)));
@@ -310,6 +315,7 @@
 
     var inGara = race.state === "running";
     var inPausa = race.state === "paused";
+    var inSemaforo = race.state === "countdown";
 
     /* Quando comanda la centralina (DS200/DS300) i pulsanti di gara sono una
        bugia: l'app non puo' far partire niente, e premerli servirebbe solo a
@@ -317,13 +323,20 @@
        spenti, con scritto perche'. "Azzera" resta acceso: e' locale, e serve
        anche a tirarsi fuori se la centralina non annuncia mai la fine. */
     var comandaSistema = race.authority === "sistema";
-    els.start.disabled = comandaSistema || inGara || inPausa;
+    /* Durante il semaforo «Via!» è già stato premuto: un secondo click non
+       rifà il semaforo. Per annullarlo c'è «Azzera». */
+    els.start.disabled = comandaSistema || inGara || inPausa || inSemaforo;
     els.pause.disabled = comandaSistema || (!inGara && !inPausa);
     els.pause.textContent = inPausa ? t("btn.resume") : t("btn.pause");
     els.stop.disabled = comandaSistema || (!inGara && !inPausa);
     els.csv.disabled = race.guidatori.length === 0;
-    els.ctrlNote.hidden = !comandaSistema;
-    if (comandaSistema) els.ctrlNote.textContent = t("ctrl.systemRuns");
+    /* Cosa fanno i pulsanti: quando comanda la centralina, perché sono spenti;
+       quando il sistema li esegue a modo suo (oXigen: semaforo, auto ferme), che
+       cosa succede in pista. Lo dichiara il sistema (`def.ctrlKey`). */
+    var defSel = (sistema && sistema.def) || SISTEMI.get(els.sys.value);
+    var chiave = comandaSistema ? "ctrl.systemRuns" : (defSel && defSel.ctrlKey) || null;
+    els.ctrlNote.hidden = !chiave;
+    if (chiave) els.ctrlNote.textContent = t(chiave);
   }
 
   /* Quanti posti gestisce la pista collegata: 2 corsie sul DS200, 8 sul DS300 e
@@ -428,6 +441,10 @@
   function valoriOpzioni(def) {
     var v = Object.assign({}, cfg.opts[def.id]);
     (def.options || []).forEach(function (o) {
+      /* Un'opzione con `leggi`/`salva` non è del cronometro: vive altrove e la
+         condividono altre pagine (il fattore del tempo sul giro di oXigen, che
+         è lo stesso di chron02). Si legge e si scrive lì, non in `cfg`. */
+      if (o.leggi) v[o.id] = o.leggi();
       if (v[o.id] == null) v[o.id] = o.dflt;
     });
     return v;
@@ -437,6 +454,14 @@
     var def = SISTEMI.get(els.sys.value);
     els.sysOpts.innerHTML = "";
     els.sysDesc.textContent = def ? t(def.descKey) : "";
+    /* La targhetta di stato del sistema (le classi di ui.css): quanto ci si può
+       fidare. Gialla «mai provato» finché nessuno l'ha provato su hardware. */
+    els.sysBadge.hidden = !(def && def.fiducia);
+    if (def && def.fiducia) {
+      els.sysBadge.className = "badge " + def.fiducia;
+      els.sysBadge.textContent = t("badge." + def.fiducia);
+    }
+    renderAiuto(def);
     if (!def || !def.options || !def.options.length) { els.sysOpts.hidden = true; return; }
     els.sysOpts.hidden = false;
 
@@ -474,16 +499,26 @@
         ctl.type = "number";
         if (o.min != null) ctl.min = o.min;
         if (o.max != null) ctl.max = o.max;
+        if (o.step != null) ctl.step = o.step;
         ctl.value = valori[o.id];
         ctl.autocomplete = "off";
       }
       ctl.id = "opt-" + def.id + "-" + o.id;   // stabile: ci si aggancia dai test
       ctl.addEventListener("change", function () {
+        var val = o.type === "checkbox" ? ctl.checked
+                : o.type === "text" ? ctl.value
+                : o.type === "select" ? (isNaN(+ctl.value) ? ctl.value : +ctl.value)
+                : o.decimali ? (parseFloat(ctl.value) || o.dflt)
+                : (parseInt(ctl.value, 10) || o.dflt);
+        if (o.salva) {
+          /* `salva` torna il valore che resta in vigore: se quello scritto non
+             andava bene, nella casella torna quello di prima. */
+          var tenuto = o.salva(val);
+          if (tenuto != null && String(tenuto) !== ctl.value) ctl.value = tenuto;
+          return;
+        }
         if (!cfg.opts[def.id]) cfg.opts[def.id] = {};
-        cfg.opts[def.id][o.id] = o.type === "checkbox" ? ctl.checked
-                               : o.type === "text" ? ctl.value
-                               : (o.type === "select" ? (isNaN(+ctl.value) ? ctl.value : +ctl.value)
-                                                      : (parseInt(ctl.value, 10) || o.dflt));
+        cfg.opts[def.id][o.id] = val;
         save(LS.cfg, cfg);
       });
       lab.appendChild(ctl);
@@ -493,7 +528,8 @@
     if (def.optionsHintKey && dettagli) {
       var h = document.createElement("span");
       h.className = "hint";
-      h.textContent = t(def.optionsHintKey);
+      /* innerHTML: il testo è del nostro dizionario, e qualcuno ha un <b>. */
+      h.innerHTML = t(def.optionsHintKey);
       dettagli.appendChild(h);
     }
     els.sysOpts.hidden = !els.sysOpts.children.length;
@@ -513,6 +549,73 @@
       return dettagli;
     }
   }
+
+  /* ---- cosa serve perche' il sistema funzioni ------------------------------- */
+  /* Lo dichiara il sistema (`def.help`): con oXigen sono le stesse condizioni che
+     chron02 scrive accanto a «Connetti» (controller attivato e acceso normale,
+     niente cartuccia analogica, ID diversi, calamite), perché quando i giri non
+     arrivano la causa è quasi sempre lì e non nella pagina. Aperto all'inizio;
+     se lo chiudi resta chiuso, anche alla prossima apertura della pagina. */
+  function renderAiuto(def) {
+    var h = def && def.help;
+    els.sysHelp.innerHTML = "";
+    els.sysHelp.hidden = !h;
+    if (!h) return;
+    if (!cfg.aiuto) cfg.aiuto = {};
+    var det = document.createElement("details");
+    det.className = "adv syshelp";
+    det.open = cfg.aiuto[def.id] !== false;
+    det.addEventListener("toggle", function () { cfg.aiuto[def.id] = det.open; save(LS.cfg, cfg); });
+    var sum = document.createElement("summary");
+    sum.textContent = t(h.titleKey);
+    det.appendChild(sum);
+    var ol = document.createElement("ol");
+    ol.className = "how";
+    (h.items || []).forEach(function (k) {
+      var li = document.createElement("li");
+      li.innerHTML = t(k);                    // il dizionario è nostro: grassetti e link
+      ol.appendChild(li);
+    });
+    det.appendChild(ol);
+    if (h.noteKey) {
+      var n = document.createElement("p");
+      n.className = "note";
+      n.innerHTML = t(h.noteKey);
+      det.appendChild(n);
+    }
+    els.sysHelp.appendChild(det);
+  }
+
+  /* Lo stato del collegamento, accanto a «Connetti»: se il sistema ha qualcosa
+     da dire (il dongle oXigen: «dongle v4.15 · agganciato», «nessuna risposta»)
+     lo dice lui, altrimenti basta lo stato. La nota sotto è l'avviso lungo (cosa
+     fare se il dongle non è attivato): resta anche dopo «Disconnetti», perché
+     dice cosa fare dopo, e se ne va al prossimo collegamento. */
+  var ultimoStato = null, ultimaNota = null;
+  function renderStatoSistema(s) {
+    if (s !== undefined) {
+      ultimoStato = s;
+      if (s && s.state !== SISTEMI.STATUS.OFF) ultimaNota = s.noteKey ? { k: s.noteKey, p: s.noteParams } : null;
+    }
+    s = ultimoStato;
+    var on = !!(s && s.state && s.state !== SISTEMI.STATUS.OFF);
+    els.sysState.hidden = !on;
+    if (on) {
+      /* Un errore dice cosa è successo (il dettaglio); negli altri casi basta lo
+         stato, se il sistema non ha una frase sua. */
+      els.sysState.textContent = s.detailKey ? t(s.detailKey, s.detailParams)
+        : (s.state === SISTEMI.STATUS.ERROR && s.detail) ? s.detail
+        : t("sys.st." + s.state);
+      els.sysState.className = "syspill " + s.state;
+    }
+    els.sysNote.hidden = !ultimaNota;
+    els.sysNote.innerHTML = ultimaNota ? t(ultimaNota.k, ultimaNota.p) : "";
+  }
+
+  /* ---- semaforo --------------------------------------------------------------- */
+  /* Quanto manca al verde, quando il via lo dà il sistema (oXigen). Il resto —
+     «Pronti…», il colore, la voce al verde — lo fanno già gli stati. */
+  function semaforo(ev) { nota(ev.s > 0 ? t("race.lights", { n: ev.s }) : ""); }
 
   /* ---- programma di gara letto dalla pista --------------------------------- */
   /* Il DS200 annuncia com'e' programmata la gara (a giri, a tempo…) e con che
@@ -577,6 +680,7 @@
 
     sistema.on("event", function (ev) {
       if (ev.type === "programme") return programmaGara(ev);
+      if (ev.type === "semaforo") return semaforo(ev);
       race.feed(ev);
     });
     sistema.on("raw", function (s) { logga(s); });
@@ -585,10 +689,16 @@
       renderTraguardo(); renderRoster(); renderBoard(); renderState();
     });
     sistema.on("status", function (s) {
-      logga("[" + s.state + "]" + (s.detail ? " " + s.detail : ""));
+      var testo = s.detailKey ? t(s.detailKey, s.detailParams) : s.detail;
+      logga("[" + s.state + "]" + (testo ? " " + testo : ""));
+      renderStatoSistema(s);
       if (s.state === SISTEMI.STATUS.ERROR) {
+        /* Il collegamento è caduto da solo: il sistema si è già chiuso. Si torna
+           a poter scegliere, come dopo «Disconnetti». */
         sistema = null;
         els.connect.textContent = t("btn.connect");
+        els.sys.disabled = false;
+        renderState();
       }
     });
 
@@ -603,6 +713,7 @@
     } catch (e) {
       logga("errore: " + (e && e.message ? e.message : e));
       sistema = null;
+      renderStatoSistema({ state: SISTEMI.STATUS.OFF });
     }
   }
 
@@ -620,8 +731,16 @@
      accetta comandi (oXigen e il simulatore si', DS200 e Ninco no: la' il via
      lo da' la centralina o il dito dell'utente). */
   function comando(cmd) {
-    race.command(cmd);
-    if (sistema && caps.control) sistema.command(cmd);
+    /* ⭐ Il via, con un sistema che fa il semaforo (oXigen), lo dà il SISTEMA: il
+       motore lo sa dai suoi eventi ('newrace' e poi 'running' al verde). Se
+       partisse qui, al click, il cronometro girerebbe e la voce direbbe «Via!»
+       mentre le auto sono ancora ferme al rosso. */
+    var viaDelSistema = cmd === "start" && sistema && caps.control && caps.startSequence;
+    if (!viaDelSistema) race.command(cmd);
+    if (sistema && caps.control) {
+      var fatto = sistema.command(cmd);
+      if (viaDelSistema && !fatto) nota(t("ctrl.notReady"));
+    }
     renderState();
     renderBoard();
   }
@@ -652,6 +771,7 @@
   });
   els.sys.addEventListener("change", function () {
     cfg.sys = els.sys.value; save(LS.cfg, cfg);
+    ultimaNota = null; renderStatoSistema();  // l'avviso era del sistema di prima
     renderOpzioni();
     anteprimaSistema();
   });
@@ -667,7 +787,7 @@
     I18N.applyDom();
     pickVoice();
     fillSystems(); fillModes();
-    renderOpzioni(); renderTraguardo();
+    renderOpzioni(); renderTraguardo(); renderStatoSistema();
     renderRoster(); renderBoard(); renderState();
   });
 

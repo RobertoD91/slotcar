@@ -56,6 +56,29 @@
       "prog.other": "La centralina sta correndo: {prog}. Quella regola non la sappiamo arbitrare, quindi l'app registra e basta — giri, tempi e classifica —, e la bandiera la sventola lei.",
       "sys.noBus": "non disponibile in questo browser",
 
+      "sys.oxigen": "oXigen (dongle USB)",
+      "sys.oxigen.desc": "Il dongle USB Slot.it e i controller SCP-3: la gara la comanda l'app (semaforo, pausa, stop), giri e tempi li calcolano i controller. Web Serial su computer, WebUSB su Android con un cavo OTG; non su iPhone/iPad. Se il dongle è aperto in un'altra pagina (chron02), chiudila prima: la porta la usa una pagina alla volta.",
+      "sys.oxigen.lights": "Semaforo",
+      "sys.oxigen.end": "A fine gara",
+      "sys.oxigen.endStop": "Stop: tutte le auto ferme",
+      "sys.oxigen.endFree": "Gara libera: si torna a guidare",
+      "sys.oxigen.factorHint": "Conteggi al secondo: il tempo sul giro arriva in conteggi del controller. Il documento ufficiale dice 99,25, ma il contatore ne fa circa 97,7: va misurato in pista, cronometrando a mano qualche giro. È lo stesso valore del contagiri oXigen (chron02): cambiato qui, cambia anche lì.",
+      "sys.oxigen.ctrl": "La gara la comanda l'app. «Via!» accende il semaforo con tutte le auto ferme, e al verde parte la gara (il dongle azzera giri e tempi). «Pausa» ferma tutte le auto, «Riprendi» le rimette com'erano. Al traguardo, o con «Stop», le auto si fermano (oppure tornano in gara libera: si sceglie nelle avanzate). «Azzera» le rimette in gara libera. «Disconnetti» durante una gara manda prima uno Stop: il dongle non ha timeout.",
+      "sys.oxigen.old": "⚠️ Dongle v{v}: è precedente alla 4.13a. Con i dongle fino alla 4.10a la regola sui <b>giri in pit-lane</b> non arriva ai controller: un giro fatto in pit-lane può essere contato.",
+      "sys.oxigen.lost": "porta chiusa da sola: dongle staccato?",
+      "sys.oxigen.outside": "dati del controller {id}: il cronometro segue i controller da 1 a {n}, li ignoro",
+      "sys.oxigen.lap": "auto {id}: giro {n}, {cnt} conteggi = {s} s",
+      "sys.oxigen.lapDrop": "auto {id}: giro {why}",
+      "sys.oxigen.lapLights": "scartato: arrivato durante il semaforo",
+      "race.lights": "🔴 Semaforo: via fra {n} s. Le auto restano ferme fino al verde.",
+      "ctrl.notReady": "Il sistema non è pronto per il via: guarda lo stato accanto a «Connetti».",
+      "sys.st.connecting": "collegamento…",
+      "sys.st.on": "collegato",
+      "sys.st.warn": "attenzione",
+      "sys.st.error": "errore",
+      "badge.ok": "provato su hardware",
+      "badge.untested": "mai provato su hardware",
+
       "mode.pratica": "Pratica",
       "mode.pratica.desc": "Si gira e basta: nessun traguardo, il cronometro parte al primo passaggio.",
       "mode.gp": "GP a giri",
@@ -129,7 +152,7 @@
       "install": "Installa questa pagina offline",
       "upd.text": "🔄 Nuova versione disponibile.",
       "upd.btn": "Aggiorna",
-      "wip": "In costruzione. Funzionano la <b>simulazione</b> e il <b>DS200/DS300 via cavo</b>, provato su una centralina vera. Il <b>ponte ESP32</b> (rete e Bluetooth) non è ancora stato provato su hardware. <b>Ninco</b> e <b>oXigen</b> arrivano dopo."
+      "wip": "In costruzione. Funzionano la <b>simulazione</b> e il <b>DS200/DS300 via cavo</b>, provato su una centralina vera. Il <b>ponte ESP32</b> (rete e Bluetooth) e <b>oXigen col dongle USB</b> non sono ancora stati provati su hardware. <b>Ninco</b> arriva dopo."
     },
 
     en: {
@@ -171,6 +194,29 @@
       "prog.kind.f1": "F1 mode",
       "prog.other": "The timer box is running: {prog}. We cannot arbitrate that rule, so the app just records — laps, times and standings — and the timer box waves the flag.",
       "sys.noBus": "not available in this browser",
+
+      "sys.oxigen": "oXigen (USB dongle)",
+      "sys.oxigen.desc": "The Slot.it USB dongle and the SCP-3 controllers: the app runs the race (start lights, pause, stop), laps and times are worked out by the controllers. Web Serial on a computer, WebUSB on Android with an OTG cable; not on iPhone/iPad. If the dongle is open in another page (chron02), close it first: only one page at a time can use the port.",
+      "sys.oxigen.lights": "Start lights",
+      "sys.oxigen.end": "At the end of the race",
+      "sys.oxigen.endStop": "Stop: all cars halted",
+      "sys.oxigen.endFree": "Free run: back to driving",
+      "sys.oxigen.factorHint": "Counts per second: the lap time arrives in controller counts. The official document says 99.25, but the counter does about 97.7: measure it on the track, timing a few laps by hand. It is the same value as in the oXigen lap counter (chron02): change it here and it changes there too.",
+      "sys.oxigen.ctrl": "The app runs the race. “Go!” turns on the start lights with every car halted, and on green the race starts (the dongle clears laps and times). “Pause” halts every car, “Resume” puts them back as they were. At the finish, or with “Stop”, the cars halt (or go back to free run: you choose in the advanced options). “Reset” puts them back in free run. “Disconnect” during a race sends a Stop first: the dongle has no timeout.",
+      "sys.oxigen.old": "⚠️ Dongle v{v}: it is older than 4.13a. With dongles up to 4.10a the <b>pit-lane laps</b> rule does not reach the controllers: a lap through the pit lane may be counted.",
+      "sys.oxigen.lost": "the port closed by itself: dongle unplugged?",
+      "sys.oxigen.outside": "data from controller {id}: the timer follows controllers 1 to {n}, ignoring it",
+      "sys.oxigen.lap": "car {id}: lap {n}, {cnt} counts = {s} s",
+      "sys.oxigen.lapDrop": "car {id}: lap {why}",
+      "sys.oxigen.lapLights": "dropped: arrived during the start lights",
+      "race.lights": "🔴 Start lights: go in {n} s. The cars stay halted until green.",
+      "ctrl.notReady": "The system is not ready for the start: look at the state next to “Connect”.",
+      "sys.st.connecting": "connecting…",
+      "sys.st.on": "connected",
+      "sys.st.warn": "warning",
+      "sys.st.error": "error",
+      "badge.ok": "tried on hardware",
+      "badge.untested": "never tried on hardware",
 
       "mode.pratica": "Practice",
       "mode.pratica.desc": "Just driving: no finish line, the clock starts on the first crossing.",
@@ -245,7 +291,7 @@
       "install": "Install this page offline",
       "upd.text": "🔄 A new version is available.",
       "upd.btn": "Update",
-      "wip": "Work in progress. The <b>simulation</b> and the <b>DS200/DS300 over the cable</b> work, the latter tried on a real timer box. The <b>ESP32 bridge</b> (network and Bluetooth) has not been tried on hardware yet. <b>Ninco</b> and <b>oXigen</b> come next."
+      "wip": "Work in progress. The <b>simulation</b> and the <b>DS200/DS300 over the cable</b> work, the latter tried on a real timer box. The <b>ESP32 bridge</b> (network and Bluetooth) and <b>oXigen with the USB dongle</b> have not been tried on hardware yet. <b>Ninco</b> comes next."
     },
 
     es: {
@@ -287,6 +333,29 @@
       "prog.kind.f1": "modo F1",
       "prog.other": "La central está corriendo: {prog}. Esa regla no sabemos arbitrarla, así que la app solo registra — vueltas, tiempos y clasificación — y la bandera la saca ella.",
       "sys.noBus": "no disponible en este navegador",
+
+      "sys.oxigen": "oXigen (dongle USB)",
+      "sys.oxigen.desc": "El dongle USB Slot.it y los mandos SCP-3: la carrera la manda la app (semáforo, pausa, stop), vueltas y tiempos los calculan los mandos. Web Serial en ordenador, WebUSB en Android con un cable OTG; no en iPhone/iPad. Si el dongle está abierto en otra página (chron02), ciérrala antes: el puerto solo lo puede usar una página a la vez.",
+      "sys.oxigen.lights": "Semáforo",
+      "sys.oxigen.end": "Al final de la carrera",
+      "sys.oxigen.endStop": "Stop: todos los coches parados",
+      "sys.oxigen.endFree": "Carrera libre: se vuelve a conducir",
+      "sys.oxigen.factorHint": "Cuentas por segundo: el tiempo por vuelta llega en cuentas del mando. El documento oficial dice 99,25, pero el contador hace unas 97,7: se mide en pista, cronometrando a mano algunas vueltas. Es el mismo valor del cuentavueltas oXigen (chron02): si lo cambias aquí, cambia también allí.",
+      "sys.oxigen.ctrl": "La carrera la manda la app. «¡Ya!» enciende el semáforo con todos los coches parados, y en verde sale la carrera (el dongle pone a cero vueltas y tiempos). «Pausa» para todos los coches, «Reanudar» los deja como estaban. En la meta, o con «Stop», los coches se paran (o vuelven a carrera libre: se elige en avanzado). «Reiniciar» los devuelve a carrera libre. «Desconectar» durante una carrera envía antes un Stop: el dongle no tiene timeout.",
+      "sys.oxigen.old": "⚠️ Dongle v{v}: es anterior a la 4.13a. Con los dongles hasta la 4.10a la regla de las <b>vueltas en pit-lane</b> no llega a los mandos: una vuelta por el pit-lane puede contarse.",
+      "sys.oxigen.lost": "el puerto se cerró solo: ¿dongle desenchufado?",
+      "sys.oxigen.outside": "datos del mando {id}: el cronómetro sigue los mandos del 1 al {n}, los ignoro",
+      "sys.oxigen.lap": "coche {id}: vuelta {n}, {cnt} cuentas = {s} s",
+      "sys.oxigen.lapDrop": "coche {id}: vuelta {why}",
+      "sys.oxigen.lapLights": "descartada: llegó durante el semáforo",
+      "race.lights": "🔴 Semáforo: salida en {n} s. Los coches siguen parados hasta el verde.",
+      "ctrl.notReady": "El sistema no está listo para la salida: mira el estado junto a «Conectar».",
+      "sys.st.connecting": "conectando…",
+      "sys.st.on": "conectado",
+      "sys.st.warn": "atención",
+      "sys.st.error": "error",
+      "badge.ok": "probado en hardware",
+      "badge.untested": "nunca probado en hardware",
 
       "mode.pratica": "Práctica",
       "mode.pratica.desc": "Solo rodar: sin meta, el cronómetro arranca en el primer paso.",
@@ -361,7 +430,7 @@
       "install": "Instalar esta página sin conexión",
       "upd.text": "🔄 Hay una nueva versión disponible.",
       "upd.btn": "Actualizar",
-      "wip": "En construcción. Funcionan la <b>simulación</b> y el <b>DS200/DS300 por cable</b>, probado con una central real. El <b>puente ESP32</b> (red y Bluetooth) todavía no se ha probado en hardware. <b>Ninco</b> y <b>oXigen</b> vienen después."
+      "wip": "En construcción. Funcionan la <b>simulación</b> y el <b>DS200/DS300 por cable</b>, probado con una central real. El <b>puente ESP32</b> (red y Bluetooth) y <b>oXigen con el dongle USB</b> todavía no se han probado en hardware. <b>Ninco</b> viene después."
     },
 
     fr: {
@@ -403,6 +472,29 @@
       "prog.kind.f1": "mode F1",
       "prog.other": "La centrale fait courir : {prog}. Nous ne savons pas arbitrer cette règle, donc l'app se contente d'enregistrer — tours, temps et classement — et c'est elle qui agite le drapeau.",
       "sys.noBus": "indisponible dans ce navigateur",
+
+      "sys.oxigen": "oXigen (dongle USB)",
+      "sys.oxigen.desc": "Le dongle USB Slot.it et les manettes SCP-3 : c'est l'app qui dirige la course (feux, pause, stop), tours et temps sont calculés par les manettes. Web Serial sur ordinateur, WebUSB sur Android avec un câble OTG ; pas sur iPhone/iPad. Si le dongle est ouvert dans une autre page (chron02), ferme-la d'abord : le port ne peut servir qu'à une page à la fois.",
+      "sys.oxigen.lights": "Feux de départ",
+      "sys.oxigen.end": "En fin de course",
+      "sys.oxigen.endStop": "Stop : toutes les voitures arrêtées",
+      "sys.oxigen.endFree": "Roulage libre : on reroule",
+      "sys.oxigen.factorHint": "Ticks par seconde : le temps au tour arrive en ticks de la manette. Le document officiel dit 99,25, mais le compteur en fait environ 97,7 : à mesurer sur la piste, en chronométrant quelques tours à la main. C'est la même valeur que dans le compte-tours oXigen (chron02) : changée ici, elle change aussi là-bas.",
+      "sys.oxigen.ctrl": "C'est l'app qui dirige la course. « Départ ! » allume les feux avec toutes les voitures arrêtées, et au vert la course part (le dongle remet à zéro tours et temps). « Pause » arrête toutes les voitures, « Reprendre » les remet comme avant. À l'arrivée, ou avec « Stop », les voitures s'arrêtent (ou repassent en roulage libre : au choix dans les options avancées). « Réinitialiser » les remet en roulage libre. « Déconnecter » pendant une course envoie d'abord un Stop : le dongle n'a pas de délai d'expiration.",
+      "sys.oxigen.old": "⚠️ Dongle v{v} : il est antérieur à la 4.13a. Avec les dongles jusqu'à la 4.10a, la règle des <b>tours dans la voie des stands</b> n'arrive pas aux manettes : un tour passé par les stands peut être compté.",
+      "sys.oxigen.lost": "le port s'est fermé tout seul : dongle débranché ?",
+      "sys.oxigen.outside": "données de la manette {id} : le chronomètre suit les manettes de 1 à {n}, je les ignore",
+      "sys.oxigen.lap": "voiture {id} : tour {n}, {cnt} ticks = {s} s",
+      "sys.oxigen.lapDrop": "voiture {id} : tour {why}",
+      "sys.oxigen.lapLights": "écarté : arrivé pendant les feux de départ",
+      "race.lights": "🔴 Feux de départ : départ dans {n} s. Les voitures restent arrêtées jusqu'au vert.",
+      "ctrl.notReady": "Le système n'est pas prêt pour le départ : regarde l'état à côté de « Connecter ».",
+      "sys.st.connecting": "connexion…",
+      "sys.st.on": "connecté",
+      "sys.st.warn": "attention",
+      "sys.st.error": "erreur",
+      "badge.ok": "essayé sur du matériel",
+      "badge.untested": "jamais essayé sur du matériel",
 
       "mode.pratica": "Essais",
       "mode.pratica.desc": "On roule, c'est tout : pas d'arrivée, le chrono part au premier passage.",
@@ -477,7 +569,7 @@
       "install": "Installer cette page hors ligne",
       "upd.text": "🔄 Une nouvelle version est disponible.",
       "upd.btn": "Mettre à jour",
-      "wip": "En construction. La <b>simulation</b> et le <b>DS200/DS300 par câble</b> fonctionnent, ce dernier essayé sur une vraie centrale. Le <b>pont ESP32</b> (réseau et Bluetooth) n'a pas encore été essayé sur du matériel. <b>Ninco</b> et <b>oXigen</b> arrivent ensuite."
+      "wip": "En construction. La <b>simulation</b> et le <b>DS200/DS300 par câble</b> fonctionnent, ce dernier essayé sur une vraie centrale. Le <b>pont ESP32</b> (réseau et Bluetooth) et <b>oXigen avec le dongle USB</b> n'ont pas encore été essayés sur du matériel. <b>Ninco</b> arrive ensuite."
     },
 
     de: {
@@ -519,6 +611,29 @@
       "prog.kind.f1": "F1-Modus",
       "prog.other": "Die Zentrale fährt: {prog}. Diese Regel können wir nicht anwenden, also zeichnet die App nur auf — Runden, Zeiten und Wertung — und die Zentrale schwenkt die Flagge.",
       "sys.noBus": "in diesem Browser nicht verfügbar",
+
+      "sys.oxigen": "oXigen (USB-Dongle)",
+      "sys.oxigen.desc": "Der USB-Dongle von Slot.it und die Handregler SCP-3: Das Rennen steuert die App (Startampel, Pause, Stop), Runden und Zeiten berechnen die Handregler. Web Serial am Computer, WebUSB auf Android mit OTG-Kabel; nicht auf iPhone/iPad. Ist der Dongle in einer anderen Seite (chron02) geöffnet, schließe sie zuerst: Den Port kann immer nur eine Seite nutzen.",
+      "sys.oxigen.lights": "Startampel",
+      "sys.oxigen.end": "Am Rennende",
+      "sys.oxigen.endStop": "Stop: alle Autos angehalten",
+      "sys.oxigen.endFree": "Freies Fahren: weiterfahren",
+      "sys.oxigen.factorHint": "Ticks pro Sekunde: Die Rundenzeit kommt in Ticks des Handreglers an. Laut offiziellem Dokument 99,25, der Zähler macht aber etwa 97,7: auf der Bahn messen, indem du ein paar Runden von Hand stoppst. Es ist derselbe Wert wie im oXigen-Rundenzähler (chron02): Hier geändert, ändert er sich auch dort.",
+      "sys.oxigen.ctrl": "Das Rennen steuert die App. „Los!“ schaltet die Startampel ein, alle Autos stehen, und bei Grün startet das Rennen (der Dongle setzt Runden und Zeiten zurück). „Pause“ hält alle Autos an, „Weiter“ setzt sie wieder wie vorher. Im Ziel oder mit „Stop“ halten die Autos an (oder gehen ins freie Fahren zurück: wählbar unter Erweitert). „Zurücksetzen“ schaltet auf freies Fahren. „Trennen“ während eines Rennens schickt vorher ein Stop: Der Dongle hat kein Timeout.",
+      "sys.oxigen.old": "⚠️ Dongle v{v}: Er ist älter als 4.13a. Bei Dongles bis 4.10a erreicht die Regel für <b>Runden in der Boxengasse</b> die Handregler nicht: Eine Runde durch die Boxengasse kann gezählt werden.",
+      "sys.oxigen.lost": "der Port hat sich von selbst geschlossen: Dongle abgezogen?",
+      "sys.oxigen.outside": "Daten von Handregler {id}: Die Zeitmessung folgt den Handreglern 1 bis {n}, ich ignoriere sie",
+      "sys.oxigen.lap": "Auto {id}: Runde {n}, {cnt} Ticks = {s} s",
+      "sys.oxigen.lapDrop": "Auto {id}: Runde {why}",
+      "sys.oxigen.lapLights": "verworfen: während der Startampel angekommen",
+      "race.lights": "🔴 Startampel: Start in {n} s. Die Autos bleiben bis Grün stehen.",
+      "ctrl.notReady": "Das System ist nicht startbereit: Sieh dir den Status neben „Verbinden“ an.",
+      "sys.st.connecting": "verbinde…",
+      "sys.st.on": "verbunden",
+      "sys.st.warn": "Achtung",
+      "sys.st.error": "Fehler",
+      "badge.ok": "auf Hardware erprobt",
+      "badge.untested": "nie auf Hardware erprobt",
 
       "mode.pratica": "Training",
       "mode.pratica.desc": "Einfach fahren: kein Ziel, die Uhr startet beim ersten Durchfahren.",
@@ -593,7 +708,7 @@
       "install": "Diese Seite offline installieren",
       "upd.text": "🔄 Eine neue Version ist verfügbar.",
       "upd.btn": "Aktualisieren",
-      "wip": "Im Aufbau. <b>Simulation</b> und <b>DS200/DS300 per Kabel</b> laufen, letzteres an einer echten Zentrale erprobt. Die <b>ESP32-Brücke</b> (Netzwerk und Bluetooth) wurde noch nicht an Hardware erprobt. <b>Ninco</b> und <b>oXigen</b> folgen."
+      "wip": "Im Aufbau. <b>Simulation</b> und <b>DS200/DS300 per Kabel</b> laufen, letzteres an einer echten Zentrale erprobt. Die <b>ESP32-Brücke</b> (Netzwerk und Bluetooth) und <b>oXigen mit dem USB-Dongle</b> wurden noch nicht an Hardware erprobt. <b>Ninco</b> folgt."
     }
   };
 
@@ -614,6 +729,17 @@
     return LANGS.indexOf(two) >= 0 ? two : "en";
   }
 
+  /* I testi oXigen in comune con chron02 (../oxigen/testi.js: le condizioni
+     perché il dongle veda il controller, lo stato dell'aggancio, le righe del
+     registro) non si copiano qui: stanno in un posto solo, nel formato
+     chiave → {it,en,…}, e si cercano lì quando il dizionario non le ha. Le
+     chiavi di questo dizionario hanno il punto, quelle oXigen no: non si
+     pestano i piedi. */
+  function altrove(key, lang) {
+    var x = global.OXIGEN_TESTI && global.OXIGEN_TESTI[key];
+    return x ? (x[lang] || x.en || key) : key;
+  }
+
   var I18N = {
     current: "en",
     langs: LANGS,
@@ -626,7 +752,7 @@
     bcp47: function () { return BCP47[this.current] || "en-US"; },
     t: function (key, params) {
       var table = DICT[this.current] || DICT.en;
-      var s = (key in table) ? table[key] : (DICT.en[key] != null ? DICT.en[key] : key);
+      var s = (key in table) ? table[key] : (DICT.en[key] != null ? DICT.en[key] : altrove(key, this.current));
       if (params) s = s.replace(/\{(\w+)\}/g, function (m, k) {
         return params[k] != null ? params[k] : m;
       });

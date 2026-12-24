@@ -93,6 +93,9 @@ jobs:
       - name: Motore di gara e simulatore (web/cronometro/)
         run: node web/cronometro/race.test.js
 
+      - name: Protocollo del dongle oXigen (web/oxigen/dongle.js)
+        run: node web/oxigen/dongle.test.js
+
   # Quello che si vede solo APRENDO la pagina: chiavi i18n non tradotte, errori
   # JS, tabelle che fanno scorrere di lato tutto il documento, e il cronometro
   # del DS200 che avanza da solo. Nessuno di questi difetti compare in un diff
@@ -117,6 +120,8 @@ jobs:
         run: node tools/smoke-test.js
       - name: Una gara dentro il cronometro
         run: node tools/test-cronometro.js
+      - name: Il cronometro con oXigen (semaforo, stati del dongle, giri scartati)
+        run: node tools/test-cronometro-oxigen.js
       - name: Contagiri DS200/DS300 (il numero non avanza da solo)
         run: node tools/test-ds200-ui.js
       - name: Contagiri Ninco
@@ -163,6 +168,8 @@ jobs:
           test -f data/cronometro/index.html
           test -f data/ui.css
           test -f data/ds200-ds300/ds200.js
+          test -f data/seriale.js
+          test -f data/oxigen/dongle.js
           test ! -f data/cronometro/sw.js      # la cache-first non va sul dispositivo
 
       - name: Build firmware ESP32

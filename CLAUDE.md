@@ -20,6 +20,40 @@ L'utente è italiano: **rispondere in italiano**.
 > codice che l'ha resa necessaria.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
+- [ ] ⭐ **oXigen nel Cronometro web** (cronometro 0.6.0, nuovo del 24/12/2026, **mai provato
+      su hardware**). Chiudi `chron02` se è aperto: la porta del dongle la usa una pagina alla
+      volta. Nel cronometro scegli «oXigen (dongle USB)»: accanto a «Connetti» devono comparire
+      la targhetta gialla «mai provato su hardware» e il riquadro «Perché il dongle veda il
+      controller», con le stesse condizioni di `chron02`. Poi, passo per passo:
+      1. **Connetti**: lo stato accanto al pulsante passa da «attendo la versione…» a
+         «dongle v4.15 · agganciato» (o la versione del tuo dongle).
+      2. **Guidatori**: accendi due o più controller con ID diversi; ognuno deve comparire
+         come «Auto N» entro mezzo secondo. Dai un nome a uno.
+      3. **Prima del via** (modalità «GP a giri», per esempio 5 giri): il dongle è in gara
+         libera, le auto guidano, e i passaggi sul traguardo **non** contano.
+      4. **Via!**: le auto si devono **fermare subito** e restare ferme per tutto il semaforo
+         (3 s, con la riga che conta alla rovescia), cronometro fermo a 0:00.00. Al verde le
+         auto ripartono, il cronometro parte e la voce (se accesa) dice «Via!».
+      5. **Giri e tempi**: fai qualche giro e confronta numero di giri e tempi con quelli che
+         vedresti in `chron02`: i tempi sono i conteggi del controller divisi per lo stesso
+         fattore (nelle avanzate di tutti e due, ed è uno solo: cambiato in uno, cambia
+         nell'altro). Se un'auto entra in pit-lane, accanto al nome compare «box».
+      6. **Pausa**: tutte le auto si fermano, e un passaggio fatto in pausa non conta.
+         **Riprendi**: le auto ripartono, e il giro fatto in pausa non compare.
+      7. **Fine gara**: quando il primo arriva ai giri stabiliti tutte le auto si fermano e
+         compare 🏁. Prova anche «Stop» a metà gara. Nelle avanzate, «A fine gara: Gara
+         libera» deve invece lasciarle guidare.
+      8. **Azzera**: le auto tornano in gara libera e la classifica a zero.
+      9. **Pratica**: senza premere «Via!», il primo passaggio fa partire il cronometro;
+         Pausa e Riprendi devono tornare in gara libera senza azzerare i giri.
+      10. **Disconnetti** durante una gara: le auto si fermano e la gara risulta
+          «Interrotta». **Riconnessione**: Connetti di nuovo senza staccare il dongle → deve
+          dire «nessuna risposta», con l'avviso di staccarlo e riattaccarlo; fallo, Connetti,
+          e deve tornare agganciato.
+      11. Se capita: su **Android** col cavo OTG (WebUSB, come `chron02`), col **modulo PA**
+          negli SCP-3, o con un dongle precedente alla 4.13a (avviso sotto lo stato).
+      Se va, la targhetta del sistema passa a «provato su hardware» (`fiducia: "ok"` in
+      `sistemi/oxigen.js`) e la nota in cima al cronometro si aggiorna.
 - [ ] ⭐ **Verso delle calamite** (nuovo, 20/12/2026; guida oXigen 1.9.0, configuratore auto
       1.7.3, `chron02` 1.7.0): le pagine non dicono più «pallino bianco verso il pavimento» ma
       «da verificare», perché su alcune calamite i due pallini stanno sulla stessa faccia. Con
@@ -248,8 +282,17 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       esattamente i tre casi che copre il WebSocket. Non sono alternative: il ponte le espone
       **tutte e due insieme**. Il test E2E rigioca la stessa cattura anche per questa strada,
       spezzando i frame **20+1 byte** come fa il NUS. **Mai provato su hardware.**
-- [ ] **sistema oXigen** — l'unico con `control:true`: la gara la comanda l'app
-      (`race_status[10]`). Serve il dongle.
+- ✅ **sistema oXigen** (`sistemi/oxigen.js`, cronometro 0.6.0) — l'unico con
+      `control:true`: la gara la comanda l'app. ⭐ **Il protocollo non sta lì**: è
+      `web/oxigen/dongle.js`, tirato fuori da `chron02` e usato da tutti e due (come il
+      decoder del DS200), con i testi in comune in `web/oxigen/testi.js`. Il sistema traduce
+      soltanto: «Via!» = STOP, semaforo (2/3/5 s), GARA al verde (`caps.startSequence`: il
+      motore parte al verde, non al click); Pausa = PAUSA; Riprendi = lo stato di prima
+      (GARA, o gara libera in pratica: andare in GARA azzererebbe il dongle); traguardo e Stop
+      = STOP (o gara libera, nelle avanzate); Azzera = gara libera. Posti: **20**, gli ID di un
+      SCP-3 (il dongle ne gestisce 24, e chron02 li mostra tutti; qui un ID oltre il 20 va
+      solo nel registro). Al motore arrivano i giri del controller, contati da quando il
+      motore guarda, quindi comanda quello. **Mai provato su hardware.**
 - [ ] **GP a tempo** e **qualifiche** — dopo il GP a giri. La regola vive tutta in
       `MODES` dentro `race.js`.
 - [ ] **guidatori con database, punti e classifica di campionato** — richiesta dell'utente,
@@ -337,6 +380,12 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   WebSocket compreso) e ha il trasporto come **campo di configurazione**: `registraRotte()`
   gira su entrambi gli ascoltatori e l'elenco esiste una volta sola. Il perché disteso è in
   cima a `esp32/src/web.cpp`.
+- ⭐ **Il protocollo del dongle oXigen è uno solo: `web/oxigen/dongle.js`** (avvio con lo
+  `0x06`, aggancio, frame di gara, stati, giri da scartare, code dei comandi, fattore del
+  tempo sul giro). Lo usano `chron02` e il sistema oXigen del cronometro, e i testi che
+  dicono tutti e due stanno in `web/oxigen/testi.js`. Una regola nuova del dongle si scrive
+  lì, una volta; le pagine fanno solo interfaccia. Il fattore si salva sotto la chiave
+  storica `chron02.lapK`, così vale per entrambe.
 - ⚠️ **I TRE PARSER DEL DS200 devono restare equivalenti**: `web/ds200-ds300/ds200.js` (JS),
   `cli/ds_slot_serial.py` (Python) ed `esp32/src/ds200.h` (C++). Se cambia il protocollo si
   aggiornano tutti e tre insieme ai test. Ora stanno nella stessa repo e li verifica un
@@ -504,12 +553,14 @@ node web/ds200-ds300/ds200.test.js            # parser DS200 — JS
 cd cli && python3 -m pytest tests/ -q         # parser DS200 — Python
 g++ -std=c++17 -I esp32/test_host -I esp32/src esp32/test_host/test_ds200.cpp -o /tmp/t && /tmp/t
 node web/ninco/ninco.test.js                  # parser Ninco
+node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti)
 cd esp32 && pio run && pio run -t buildfs      # firmware + immagine LittleFS
 
 # col sito servito in locale (servono Playwright e NODE_PATH=/opt/node22/lib/node_modules)
 cd web && python3 -m http.server 8099 &
 node tools/smoke-test.js                      # tutte le app: link, i18n, errori JS
 node tools/test-cronometro.js                 # una gara simulata dentro il cronometro
+node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -553,6 +604,8 @@ strumenti non esistono più.
   `esp32.js` e `ble.js` ereditano da `Ds200Sistema` e sono corti: cambia solo come
   arrivano i byte, non cosa sono.
 - **Slot.it / oXigen** → `docs/slot.it/`. Lo studio del protocollo sta nella repo privata.
+  Quello che serve per parlare al dongle dal browser è **codice** in `web/oxigen/dongle.js`
+  (con i commenti su ogni regola), condiviso da `chron02` e dal cronometro.
   La **guida rapida** (tasti, LED, pairing, DFU) è la web app `web/guida-oxigen/`, che si
   chiamava `modes/`: il vecchio percorso resta come stub che rimanda.
 
@@ -578,12 +631,13 @@ Tre pezzi, e la separazione è il punto:
 
 | | DS200/300 | Ninco | oXigen | sim |
 |---|---|---|---|---|
-| tempo giro | lo manda | per differenza | telemetria | lo manda |
+| tempo giro | lo manda | per differenza | lo manda il controller (conteggi ÷ fattore) | lo manda |
 | posizione | calcolata | **la manda la base** | calcolata | calcolata |
 | benzina | — | **sì** | — | sì (finta) |
 | stato gara | **lo annuncia la centralina** | dedotto | **lo decide l'app** | l'app |
 | modalità e traguardo | **suoi** | dell'app | dell'app | dell'app |
 | comandi | no | no | **sì** | sì |
+| il via | la centralina | il dito | **semaforo del sistema** | subito |
 
 ⇒ "Avvia gara" non può essere un bottone uguale per tutti: `comando()` in `app.js` manda
 sempre al motore, e al sistema **solo** se `caps.control`.
@@ -614,6 +668,13 @@ fa né l'uno né l'altro comanda l'app perché non c'è nessun altro (Ninco). Da
 discendono **tre** cose che prima erano incoerenti fra loro: i pulsanti di gara spenti col
 DS, il motore che non chiude la gara al traguardo, e il fatto che i comandi vadano al
 sistema solo se li accetta.
+
+⭐ **Il via, con oXigen, lo dà il sistema** (`caps.startSequence`). «Via!» va al sistema e
+non al motore: il sistema ferma le auto (STOP), annuncia `newrace` (classifica a zero,
+«Pronti…»), conta il semaforo e al verde manda GARA e annuncia `running`. Il motore e la
+voce partono lì. Se partissero al click, cronometro e «Via!» anticiperebbero di tre secondi
+una gara in cui le auto sono ancora ferme al rosso — lo stesso errore del cronometro che
+scorre da solo, visto da un'altra parte.
 
 **Il DS200, quello che dice davvero** (cattura dell'utente, fatta a fixture del test E2E):
 - sequenza di **partenza**: `A1` → `A2` → `A3` → passaggi;

@@ -103,6 +103,7 @@
     labelKey: "sys.esp32",
     descKey: "sys.esp32.desc",
     bus: "net",                  // niente cavo e niente permessi: basta la rete
+    fiducia: "untested",         // il ponte non è ancora stato provato su hardware
     optionsHintKey: "sys.esp32.urlHint",
     options: [
       { id: "url", labelKey: "sys.esp32.url", type: "text", dflt: "", advanced: true }

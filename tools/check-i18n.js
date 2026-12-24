@@ -14,6 +14,10 @@
  *     di ogni pagina che lo carica (window.I18N_STRINGS);
  *   - web/cronometro/i18n.js e web/ds200-ds300/i18n.js (it/en/es/fr/de): un
  *     dizionario per lingua.
+ * In più c'è un dizionario che non è di un motore ma di un argomento:
+ * web/oxigen/testi.js, i testi oXigen in comune fra chron02 e il cronometro.
+ * Le sue voci devono avere le cinque lingue, e una pagina che lo carica può
+ * usarne le chiavi nel markup.
  *
  * Cosa controlla:
  *   1. ogni chiave ha TUTTE le lingue del suo motore, e nessuna in più;
@@ -119,6 +123,11 @@ const L5 = ['it', 'en', 'es', 'fr', 'de'];
 const SHARED = valuta(leggi('i18n.js'), /var SHARED = (\{[\s\S]*?\n {2}\});/, 'i18n.js');
 if (SHARED) controllaLingue(SHARED, L5, 'i18n.js (condivise)');
 
+/* ---- testi oXigen in comune (chron02 e cronometro) ------------------------ */
+const OXIGEN = valuta(leggi('oxigen/testi.js'), /window\.OXIGEN_TESTI\s*=\s*(\{[\s\S]*?\n\});/, 'oxigen/testi.js');
+if (OXIGEN) controllaLingue(OXIGEN, L5, 'oxigen/testi.js');
+const caricaOxigen = (html) => /<script[^>]+src="(?:\.\.\/)?oxigen\/testi\.js(?:\?[^"]*)?"/.test(html);
+
 /* ---- motori con un dizionario per lingua (cronometro, DS200) -------------- */
 const MOTORI5 = {};
 for (const app of ['cronometro', 'ds200-ds300']) {
@@ -163,6 +172,7 @@ for (const rel of html.sort()) {
   } else {
     continue;                                   // pagina che non traduce (installer, stub)
   }
+  if (OXIGEN && caricaOxigen(testo)) Object.keys(OXIGEN).forEach((k) => definite.add(k));
   pagine++;
   for (const k of chiaviDelMarkup(testo)) {
     if (!definite.has(k)) err(`${rel}: usa la chiave «${k}», che non esiste`);

@@ -100,6 +100,7 @@
     labelKey: "sys.ble",
     descKey: "sys.ble.desc",
     bus: "bluetooth",            // il registro spegne la voce se il browser non ce l'ha
+    fiducia: "untested",         // il ponte non è ancora stato provato su hardware
     caps: Object.assign({}, BASE.CAPS, { slots: 8 }),
     create: function (opts) { return new Esp32BleSistema(def, opts); }
   };

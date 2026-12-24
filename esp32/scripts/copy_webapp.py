@@ -39,11 +39,17 @@ DATA = os.path.join(ESP32, "data")
 
 # Solo quello che serve al cronometro. Il resto del sito (i debugger oXigen, la
 # guida, l'installer) non c'entra niente con un ponte per il DS200.
-FILE = ["ui.css", "tema.js"]
+# `seriale.js` e `oxigen/` li carica index.html per il sistema oXigen: dal ponte
+# (http, non un'origine sicura) quel sistema resta spento perché il browser non
+# dà né Web Serial né WebUSB, ma i file devono esserci, o la pagina chiede file
+# che non esistono.
+FILE = ["ui.css", "tema.js", "seriale.js"]
 CARTELLE = [
     ("cronometro", None),
     # il decoder dei frame: index.html lo carica da ../ds200-ds300/
     ("ds200-ds300", ["ds200.js"]),
+    # il protocollo del dongle e i testi oXigen: index.html li carica da ../oxigen/
+    ("oxigen", ["dongle.js", "testi.js"]),
 ]
 # `sw.js`: la cache-first non ha senso su LittleFS — la pagina la serve un
 # dispositivo che hai in mano, e su origine non sicura un service worker non si

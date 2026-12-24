@@ -193,22 +193,6 @@
 
 <script>
 window.I18N_STRINGS = {
-  portNoId:{it:"porta senza identificativo USB",en:"port with no USB id",es:"puerto sin identificador USB",fr:"port sans identifiant USB",de:"Port ohne USB-Kennung"},
-  portOk:{
-    it:"Porta {id}: è il dongle oXigen atteso.",
-    en:"Port {id}: this is the expected oXigen dongle.",
-    es:"Puerto {id}: es el dongle oXigen esperado.",
-    fr:"Port {id} : c'est bien le dongle oXigen attendu.",
-    de:"Port {id}: Das ist der erwartete oXigen-Dongle."
-  },
-  portOther:{
-    it:"⚠️ Porta {id}: non è il VID/PID del dongle oXigen (1fee/0002). Provo lo stesso — potrebbe essere un adattatore seriale in mezzo, o un dongle diverso. Se non risponde alla richiesta di versione, hai scelto la porta sbagliata.",
-    en:"⚠️ Port {id}: this is not the oXigen dongle VID/PID (1fee/0002). Trying anyway — it may be a serial adapter in between, or a different dongle. If it does not answer the version request, you picked the wrong port.",
-    es:"⚠️ Puerto {id}: no es el VID/PID del dongle oXigen (1fee/0002). Lo intento igualmente — puede ser un adaptador serie por medio, o un dongle distinto. Si no responde a la petición de versión, has elegido el puerto equivocado.",
-    fr:"⚠️ Port {id} : ce n'est pas le VID/PID du dongle oXigen (1fee/0002). J'essaie quand même — il y a peut-être un adaptateur série entre les deux, ou un autre dongle. S'il ne répond pas à la demande de version, tu as choisi le mauvais port.",
-    de:"⚠️ Port {id}: Das ist nicht die VID/PID des oXigen-Dongles (1fee/0002). Ich versuche es trotzdem — vielleicht steckt ein serieller Adapter dazwischen, oder es ist ein anderer Dongle. Antwortet er nicht auf die Versionsabfrage, hast du den falschen Port gewählt."
-  },
-
   sub:{
     it:"Contagiri e gestione gara oXigen col dongle USB Slot.it (<b>Web Serial</b>, su Android <b>WebUSB</b>; VID 1FEE/PID 0002): comanda la gara, manda i limiti ai controller e mostra telemetria e classifica dal vivo. <b>Solo su hardware tuo.</b>",
     en:"oXigen lap counter and race manager with the Slot.it USB dongle (<b>Web Serial</b>, <b>WebUSB</b> on Android; VID 1FEE/PID 0002): it runs the race, sends limits to the controllers and shows live telemetry and leaderboard. <b>Only on your own hardware.</b>",
@@ -225,68 +209,7 @@ window.I18N_STRINGS = {
   },
   h1title:{it:"Contagiri gara (chron02)",en:"Race lap counter (chron02)",es:"Cuentavueltas de carrera (chron02)",fr:"Compte-tours de course (chron02)",de:"Renn-Rundenzähler (chron02)"},
   btnConnectDongle:{it:"🔌 Connetti dongle",en:"🔌 Connect dongle",es:"🔌 Conectar dongle",fr:"🔌 Connecter le dongle",de:"🔌 Dongle verbinden"},
-  howTitle:{
-    it:"Perché il dongle veda il controller",
-    en:"So that the dongle sees the controller",
-    es:"Para que el dongle vea el mando",
-    fr:"Pour que le dongle voie la manette",
-    de:"Damit der Dongle den Handregler sieht"
-  },
-  how1:{
-    it:"Controller <b>attivato</b> e acceso in modo normale, <b>senza premere nessun tasto</b> (selettore dietro su LIN o CRV). Non nel menu Bluetooth (le due frecce all'accensione), né in DFU o in bootloader (display <code>U</code>): in quei modi non è in gara. Se scorre <code>LAUnCH tHE APP…</code> non è attivato: si attiva con l'app ufficiale Slot.it.",
-    en:"Controller <b>activated</b> and switched on normally, <b>without pressing any button</b> (rear selector on LIN or CRV). Not in the Bluetooth menu (both arrows at power-on), nor in DFU or bootloader mode (display <code>U</code>): in those modes it is not racing. If <code>LAUnCH tHE APP…</code> scrolls by, it is not activated: it is activated with the official Slot.it app.",
-    es:"Mando <b>activado</b> y encendido de forma normal, <b>sin pulsar ningún botón</b> (selector trasero en LIN o CRV). No en el menú Bluetooth (las dos flechas al encender), ni en DFU o en modo bootloader (pantalla <code>U</code>): en esos modos no está en carrera. Si pasa el mensaje <code>LAUnCH tHE APP…</code>, no está activado: se activa con la app oficial de Slot.it.",
-    fr:"Manette <b>activée</b> et allumée normalement, <b>sans appuyer sur aucune touche</b> (sélecteur arrière sur LIN ou CRV). Pas dans le menu Bluetooth (les deux flèches à l'allumage), ni en DFU ou en mode bootloader (écran <code>U</code>) : dans ces modes, elle n'est pas en course. Si le message <code>LAUnCH tHE APP…</code> défile, elle n'est pas activée : elle s'active avec l'app officielle Slot.it.",
-    de:"Handregler <b>aktiviert</b> und normal eingeschaltet, <b>ohne eine Taste zu drücken</b> (hinterer Wahlschalter auf LIN oder CRV). Nicht im Bluetooth-Menü (beide Pfeile beim Einschalten), nicht im DFU- oder Bootloader-Modus (Display <code>U</code>): In diesen Modi fährt er kein Rennen. Läuft <code>LAUnCH tHE APP…</code> durch, ist er nicht aktiviert: Aktiviert wird er mit der offiziellen Slot.it-App."
-  },
-  how2:{
-    it:"Firmware <b>oXigen</b> (non quello per Scalextric ARC) e <b>niente cartuccia analogica</b>: con quella l'SCP-3 lavora da controller analogico, non in oXigen. Alimentalo con la batteria (o con la cartuccia di alimentazione SCP301c); la vecchia cartuccia oXigen dell'SCP-2 non va usata.",
-    en:"<b>oXigen</b> firmware (not the Scalextric ARC one) and <b>no analog cartridge</b>: with one, the SCP-3 works as an analog controller, not in oXigen. Power it with the battery (or the SCP301c power supply cartridge); the old SCP-2 oXigen cartridge must not be used.",
-    es:"Firmware <b>oXigen</b> (no el de Scalextric ARC) y <b>sin cartucho analógico</b>: con él, el SCP-3 funciona como mando analógico, no en oXigen. Aliméntalo con la batería (o con el cartucho de alimentación SCP301c); el antiguo cartucho oXigen del SCP-2 no se debe usar.",
-    fr:"Firmware <b>oXigen</b> (pas celui pour Scalextric ARC) et <b>pas de cartouche analogique</b> : avec elle, la SCP-3 fonctionne comme manette analogique, pas en oXigen. Alimente-la avec la batterie (ou la cartouche d'alimentation SCP301c) ; l'ancienne cartouche oXigen de la SCP-2 ne doit pas être utilisée.",
-    de:"<b>oXigen</b>-Firmware (nicht die für Scalextric ARC) und <b>keine Analog-Kartusche</b>: Mit ihr arbeitet der SCP-3 als analoger Handregler, nicht in oXigen. Versorge ihn mit dem Akku (oder der Stromversorgungs-Kartusche SCP301c); die alte oXigen-Kartusche des SCP-2 darf nicht benutzt werden."
-  },
-  how3:{
-    it:"<b>ID</b>: ogni controller ha il suo, da 1 a 20, diverso dagli altri, e l'auto va abbinata al suo controller. Per vederlo premi il tondo <b>●</b>: il display mostra <code>t</code> e la pista, <code>c</code> e il canale (l'ID), poi il tipo (<code>o</code> = oXigen; una cifra col punto vale +10). Come si abbina l'auto e si cambia l'ID: <a href='../guida-oxigen/#abbinamento'>Guida rapida oXigen</a>.",
-    en:"<b>ID</b>: each controller has its own, from 1 to 20, different from the others, and the car must be paired with its controller. To see it, press the round button <b>●</b>: the display shows <code>t</code> and the track, <code>c</code> and the channel (the ID), then the type (<code>o</code> = oXigen; a digit with a dot counts +10). How to pair the car and change the ID: <a href='../guida-oxigen/#abbinamento'>oXigen quick guide</a>.",
-    es:"<b>ID</b>: cada mando tiene el suyo, del 1 al 20, distinto de los demás, y el coche debe estar vinculado a su mando. Para verlo pulsa el botón redondo <b>●</b>: la pantalla muestra <code>t</code> y la pista, <code>c</code> y el canal (el ID), luego el tipo (<code>o</code> = oXigen; una cifra con punto vale +10). Cómo vincular el coche y cambiar el ID: <a href='../guida-oxigen/#abbinamento'>Guía rápida oXigen</a>.",
-    fr:"<b>ID</b> : chaque manette a le sien, de 1 à 20, différent des autres, et la voiture doit être appairée à sa manette. Pour le voir, appuie sur la touche ronde <b>●</b> : l'écran affiche <code>t</code> et la piste, <code>c</code> et le canal (l'ID), puis le type (<code>o</code> = oXigen ; un chiffre avec un point vaut +10). Comment appairer la voiture et changer l'ID : <a href='../guida-oxigen/#abbinamento'>Guide rapide oXigen</a>.",
-    de:"<b>ID</b>: Jeder Handregler hat seine eigene, von 1 bis 20, verschieden von den anderen, und das Auto muss mit seinem Handregler gekoppelt sein. Zum Anzeigen die runde Taste <b>●</b> drücken: Das Display zeigt <code>t</code> und die Bahn, <code>c</code> und den Kanal (die ID), dann den Typ (<code>o</code> = oXigen; eine Ziffer mit Punkt zählt +10). Wie man das Auto koppelt und die ID ändert: <a href='../guida-oxigen/#abbinamento'>oXigen-Kurzanleitung</a>."
-  },
-  how4:{
-    it:"Per i <b>giri</b> servono anche l'auto abbinata, sulla pista alimentata, e la calamita del traguardo nel verso giusto (qui sotto).",
-    en:"For <b>laps</b> you also need the paired car on the powered track, and the finish-line magnet the right way up (below).",
-    es:"Para las <b>vueltas</b> también hacen falta el coche vinculado, en la pista alimentada, y el imán de meta en la orientación correcta (abajo).",
-    fr:"Pour les <b>tours</b>, il faut aussi la voiture appairée, sur la piste alimentée, et l'aimant de la ligne d'arrivée dans le bon sens (ci-dessous).",
-    de:"Für die <b>Runden</b> braucht es außerdem das gekoppelte Auto auf der Bahn unter Strom und den Zielmagneten richtig herum (unten)."
-  },
-  magNote:{
-    it:"🧲 ⚠️ <b>Calamite: il verso è da verificare.</b> Il giro lo rileva il sensore Hall dell'auto quando passa sulla calamita del traguardo. Una configurazione che sembra funzionare: sensore con la <b>parte nera verso il basso</b> e calamita col <b>pallino bianco verso l'alto</b>, verso l'auto; ma su alcune calamite i due pallini stanno sulla stessa faccia. Il manuale dice polo <b>Sud</b> verso l'alto, sotto la pista sul lato sinistro della corsia. Se i giri non arrivano, per prima cosa gira la calamita. Dettagli: <a href='../guida-oxigen/#calamite'>Guida rapida oXigen, «Calamite in pista»</a>.",
-    en:"🧲 ⚠️ <b>Magnets: which way up is still to be verified.</b> The lap is detected by the car's Hall sensor when it passes over the finish-line magnet. A setup that seems to work: sensor with its <b>black part facing down</b> and magnet with the <b>white dot facing up</b>, towards the car; but on some magnets both dots are on the same face. The manual says <b>South</b> pole up, under the track on the left side of the lane. If laps do not arrive, first flip the magnet. Details: <a href='../guida-oxigen/#calamite'>oXigen quick guide, “Track magnets”</a>.",
-    es:"🧲 ⚠️ <b>Imanes: la orientación está por verificar.</b> La vuelta la detecta el sensor Hall del coche al pasar sobre el imán de meta. Una configuración que parece funcionar: sensor con la <b>parte negra hacia abajo</b> e imán con el <b>punto blanco hacia arriba</b>, hacia el coche; pero en algunos imanes los dos puntos están en la misma cara. El manual dice polo <b>Sur</b> hacia arriba, bajo la pista en el lado izquierdo del carril. Si no llegan vueltas, lo primero es dar la vuelta al imán. Detalles: <a href='../guida-oxigen/#calamite'>Guía rápida oXigen, «Imanes en la pista»</a>.",
-    fr:"🧲 ⚠️ <b>Aimants : le sens reste à vérifier.</b> Le tour est détecté par le capteur Hall de la voiture quand elle passe sur l'aimant de la ligne d'arrivée. Une configuration qui semble marcher : capteur avec la <b>partie noire vers le bas</b> et aimant avec la <b>pastille blanche vers le haut</b>, vers la voiture ; mais sur certains aimants les deux pastilles sont sur la même face. Le manuel dit pôle <b>Sud</b> vers le haut, sous la piste, côté gauche de la voie. Si les tours n'arrivent pas, commence par retourner l'aimant. Détails : <a href='../guida-oxigen/#calamite'>Guide rapide oXigen, « Aimants sur la piste »</a>.",
-    de:"🧲 ⚠️ <b>Magnete: Wie herum, ist noch zu prüfen.</b> Die Runde erkennt der Hall-Sensor des Autos, wenn es über den Zielmagneten fährt. Eine Anordnung, die zu funktionieren scheint: Sensor mit dem <b>schwarzen Teil nach unten</b> und Magnet mit dem <b>weißen Punkt nach oben</b>, zum Auto; bei manchen Magneten sitzen beide Punkte aber auf derselben Seite. Das Handbuch sagt: <b>Südpol</b> nach oben, unter der Bahn auf der linken Seite der Spur. Kommen keine Runden an, dreh zuerst den Magneten um. Details: <a href='../guida-oxigen/#calamite'>oXigen-Kurzanleitung, „Magnete in der Bahn“</a>."
-  },
   btnDisconnect:{it:"Disconnetti",en:"Disconnect",es:"Desconectar",fr:"Déconnecter",de:"Trennen"},
-
-  notActBanner:{
-    it:"⚠️ Questo dongle <b>non è attivato</b>: risponde <code>ACTIVENOT</code> e la radio di gara resta spenta, quindi qui non si può fare niente. L'attivazione si fa dal <a href=\"../o2-bootloader/\">configuratore dongle</a> (premi prima Disconnetti: la porta la può usare una pagina alla volta).",
-    en:"⚠️ This dongle is <b>not activated</b>: it answers <code>ACTIVENOT</code> and the race radio stays off, so nothing can be done here. Activation is done from the <a href=\"../o2-bootloader/\">dongle configurator</a> (press Disconnect first: only one page at a time can use the port).",
-    es:"⚠️ Este dongle <b>no está activado</b>: responde <code>ACTIVENOT</code> y la radio de carrera queda apagada, así que aquí no se puede hacer nada. La activación se hace desde el <a href=\"../o2-bootloader/\">configurador del dongle</a> (pulsa antes Desconectar: el puerto solo lo puede usar una página a la vez).",
-    fr:"⚠️ Ce dongle <b>n'est pas activé</b> : il répond <code>ACTIVENOT</code> et la radio de course reste éteinte, donc on ne peut rien faire ici. L'activation se fait depuis le <a href=\"../o2-bootloader/\">configurateur du dongle</a> (appuie d'abord sur Déconnecter : le port ne peut servir qu'à une page à la fois).",
-    de:"⚠️ Dieser Dongle ist <b>nicht aktiviert</b>: Er antwortet <code>ACTIVENOT</code> und der Rennfunk bleibt aus, hier lässt sich also nichts machen. Die Aktivierung erfolgt im <a href=\"../o2-bootloader/\">Dongle-Konfigurator</a> (drücke vorher Trennen: Den Port kann immer nur eine Seite gleichzeitig nutzen)."
-  },
-  noVerBanner:{
-    it:"⚠️ Il dongle <b>non ha risposto alla richiesta di versione</b> entro un secondo, e senza quella risposta non si avvia la radio. Succede quando la porta viene riaperta senza staccare il dongle: resta agganciato alla sessione precedente e ignora un nuovo avvio. Premi Disconnetti, <b>stacca e riattacca il dongle</b>, poi Connetti (in alternativa, il reset del <a href=\"../o2-bootloader/\">configuratore dongle</a>).",
-    en:"⚠️ The dongle <b>did not answer the version request</b> within one second, and without that answer the radio does not start. It happens when the port is reopened without unplugging the dongle: it stays locked to the previous session and ignores a new start. Press Disconnect, <b>unplug and replug the dongle</b>, then Connect (or use the reset in the <a href=\"../o2-bootloader/\">dongle configurator</a>).",
-    es:"⚠️ El dongle <b>no ha respondido a la petición de versión</b> en un segundo, y sin esa respuesta la radio no arranca. Pasa cuando el puerto se reabre sin desenchufar el dongle: sigue enganchado a la sesión anterior e ignora un nuevo arranque. Pulsa Desconectar, <b>desenchufa y vuelve a enchufar el dongle</b> y luego Conectar (o usa el reset del <a href=\"../o2-bootloader/\">configurador del dongle</a>).",
-    fr:"⚠️ Le dongle <b>n'a pas répondu à la demande de version</b> en moins d'une seconde, et sans cette réponse la radio ne démarre pas. Cela arrive quand le port est rouvert sans débrancher le dongle : il reste accroché à la session précédente et ignore un nouveau démarrage. Appuie sur Déconnecter, <b>débranche et rebranche le dongle</b>, puis sur Connecter (ou bien utilise la réinitialisation du <a href=\"../o2-bootloader/\">configurateur du dongle</a>).",
-    de:"⚠️ Der Dongle <b>hat nicht innerhalb einer Sekunde auf die Versionsabfrage geantwortet</b>, und ohne diese Antwort startet der Funk nicht. Das passiert, wenn der Port wieder geöffnet wird, ohne den Dongle abzuziehen: Er hängt noch an der vorherigen Sitzung und ignoriert einen neuen Start. Drücke Trennen, <b>zieh den Dongle ab und steck ihn wieder ein</b>, dann Verbinden (oder nutze den Reset im <a href=\"../o2-bootloader/\">Dongle-Konfigurator</a>)."
-  },
-  hsWait:{it:"attendo la versione…",en:"waiting for the version…",es:"esperando la versión…",fr:"en attente de la version…",de:"warte auf die Version…"},
-  hsSynced:{it:"dongle v{v} · agganciato",en:"dongle v{v} · locked",es:"dongle v{v} · enganchado",fr:"dongle v{v} · synchronisé",de:"Dongle v{v} · synchronisiert"},
-  hsNoVer:{it:"nessuna risposta",en:"no answer",es:"sin respuesta",fr:"aucune réponse",de:"keine Antwort"},
-  hsNotAct:{it:"dongle non attivato",en:"dongle not activated",es:"dongle no activado",fr:"dongle non activé",de:"Dongle nicht aktiviert"},
 
   titleRaceCtrl:{it:"Controllo gara",en:"Race control",es:"Control de carrera",fr:"Direction de course",de:"Rennleitung"},
   rsFree:{it:"🟢 Gara libera",en:"🟢 Free run",es:"🟢 Carrera libre",fr:"🟢 Roulage libre",de:"🟢 Freies Fahren"},
@@ -507,12 +430,8 @@ window.I18N_STRINGS = {
   llCount:{it:"conteggi",en:"counts",es:"cuentas",fr:"ticks",de:"Ticks"},
   llNote:{it:"nota",en:"note",es:"nota",fr:"note",de:"Hinweis"},
   lapLogEmpty:{it:"Nessun giro registrato.",en:"No laps recorded.",es:"Ninguna vuelta registrada.",fr:"Aucun tour enregistré.",de:"Keine Runden aufgezeichnet."},
-  lapDiscStop:{it:"scartato: arrivato in Stop",en:"dropped: arrived during Stop",es:"descartada: llegó en Stop",fr:"écarté : arrivé en Stop",de:"verworfen: bei Stop angekommen"},
-  lapDiscPause:{it:"scartato: arrivato in Pausa",en:"dropped: arrived during Pause",es:"descartada: llegó en Pausa",fr:"écarté : arrivé en Pause",de:"verworfen: bei Pause angekommen"},
-  lapDiscResume:{it:"scartato: fatto in pausa, arrivato alla ripresa",en:"dropped: made during the pause, arrived on resume",es:"descartada: hecha en pausa, llegó al reanudar",fr:"écarté : fait pendant la pause, arrivé à la reprise",de:"verworfen: in der Pause gefahren, beim Weiterfahren angekommen"},
 
   sumAdv:{it:"Avanzate e registro grezzo",en:"Advanced and raw log",es:"Avanzado y registro en bruto",fr:"Avancé et journal brut",de:"Erweitert und Rohprotokoll"},
-  lblFactor:{it:"Conteggi al secondo",en:"Counts per second",es:"Cuentas por segundo",fr:"Ticks par seconde",de:"Ticks pro Sekunde"},
   factorHint:{
     it:"Il tempo sul giro arriva in <b>conteggi</b> del controller (colonna «conteggi» del log). Il documento ufficiale dice di dividere per <b>99,25</b>, ma il contatore del controller ne fa circa <b>97,7</b> al secondo: il valore giusto va misurato in pista, cronometrando a mano qualche giro. Predefinito 99,25; il valore resta salvato in questo browser.",
     en:"The lap time arrives in controller <b>counts</b> (the “counts” column of the log). The official document says to divide by <b>99.25</b>, but the controller counter does about <b>97.7</b> per second: the right value must be measured on the track, timing a few laps by hand. Default 99.25; the value is saved in this browser.",
@@ -529,8 +448,6 @@ window.I18N_STRINGS = {
   stDisconnected:{it:"non connesso",en:"not connected",es:"no conectado",fr:"non connecté",de:"nicht verbunden"},
   logConnected:{it:"[connesso]",en:"[connected]",es:"[conectado]",fr:"[connecté]",de:"[verbunden]"},
   logDisconnected:{it:"[disconnesso]",en:"[disconnected]",es:"[desconectado]",fr:"[déconnecté]",de:"[getrennt]"},
-  logLost:{it:"[la porta si è chiusa da sola: dongle staccato?]",en:"[the port closed by itself: dongle unplugged?]",es:"[el puerto se cerró solo: ¿dongle desenchufado?]",fr:"[le port s'est fermé tout seul : dongle débranché ?]",de:"[der Port hat sich von selbst geschlossen: Dongle abgezogen?]"},
-  errWord:{it:"errore",en:"error",es:"error",fr:"erreur",de:"Fehler"},
   noDongleLog:{
     it:"[!] Né Web Serial né WebUSB: usa Chrome/Edge su computer o Chrome su Android.",
     en:"[!] Neither Web Serial nor WebUSB: use Chrome/Edge on a computer or Chrome on Android.",
@@ -538,25 +455,7 @@ window.I18N_STRINGS = {
     fr:"[!] Ni Web Serial ni WebUSB : utilise Chrome/Edge sur ordinateur ou Chrome sur Android.",
     de:"[!] Weder Web Serial noch WebUSB: Nutze Chrome/Edge am Computer oder Chrome auf Android."
   },
-  logViaUsb:{
-    it:"[via WebUSB: la pagina fa da driver del dongle, come serve su Android]",
-    en:"[via WebUSB: the page acts as the dongle's driver, as needed on Android]",
-    es:"[vía WebUSB: la página hace de driver del dongle, como hace falta en Android]",
-    fr:"[via WebUSB : la page fait office de pilote du dongle, comme il le faut sur Android]",
-    de:"[über WebUSB: Die Seite ist selbst der Treiber des Dongles, wie auf Android nötig]"
-  },
-  logDtr:{it:"[DTR non impostato: {e}]",en:"[DTR not set: {e}]",es:"[DTR no activado: {e}]",fr:"[DTR non activé : {e}]",de:"[DTR nicht gesetzt: {e}]"},
-  logVer:{it:"versione dongle {v} (la lettera, per esempio la «b» di 4.15b, non viene trasmessa)",en:"dongle version {v} (the letter, e.g. the “b” in 4.15b, is not transmitted)",es:"versión del dongle {v} (la letra, por ejemplo la «b» de 4.15b, no se transmite)",fr:"version du dongle {v} (la lettre, par exemple le « b » de 4.15b, n'est pas transmise)",de:"Dongle-Version {v} (der Buchstabe, etwa das „b“ in 4.15b, wird nicht übertragen)"},
-  logSync:{it:"frame di aggancio inviato",en:"lock-on frame sent",es:"trama de enganche enviada",fr:"trame de synchronisation envoyée",de:"Synchronisations-Frame gesendet"},
-  logNotAct:{it:"il dongle risponde ACTIVENOT: non è attivato",en:"the dongle answers ACTIVENOT: it is not activated",es:"el dongle responde ACTIVENOT: no está activado",fr:"le dongle répond ACTIVENOT : il n'est pas activé",de:"der Dongle antwortet ACTIVENOT: Er ist nicht aktiviert"},
-  logShortVer:{it:"versione {v} da dongle non attivato",en:"version {v} from a dongle that is not activated",es:"versión {v} de un dongle no activado",fr:"version {v} d'un dongle non activé",de:"Version {v} von einem nicht aktivierten Dongle"},
-  logNoVer:{it:"nessuna versione entro 1 s",en:"no version within 1 s",es:"ninguna versión en 1 s",fr:"aucune version en 1 s",de:"keine Version innerhalb von 1 s"},
-  logStopOnDisc:{it:"Stop inviato prima di chiudere: il dongle non ha timeout",en:"Stop sent before closing: the dongle has no timeout",es:"Stop enviado antes de cerrar: el dongle no tiene timeout",fr:"Stop envoyé avant de fermer : le dongle n'a pas de délai d'expiration",de:"Stop vor dem Schließen gesendet: Der Dongle hat kein Timeout"},
-  logBadId:{it:"dati con ID {id}, fuori da 1..24: ignorati",en:"data with ID {id}, outside 1..24: ignored",es:"datos con ID {id}, fuera de 1..24: ignorados",fr:"données avec l'ID {id}, hors de 1..24 : ignorées",de:"Daten mit ID {id}, außerhalb von 1..24: ignoriert"},
-  logUnknown:{it:"messaggio non riconosciuto ({n} byte): {hex}",en:"unrecognised message ({n} bytes): {hex}",es:"mensaje no reconocido ({n} bytes): {hex}",fr:"message non reconnu ({n} octets) : {hex}",de:"unbekannte Nachricht ({n} Byte): {hex}"},
-  logToken:{it:"risposta testuale: {s}",en:"text answer: {s}",es:"respuesta de texto: {s}",fr:"réponse texte : {s}",de:"Textantwort: {s}"},
   logResend:{it:"Avvia dopo Stop: il dongle ha svuotato le code, rimando {n} limiti",en:"Start after Stop: the dongle emptied its queues, re-sending {n} limits",es:"Iniciar tras Stop: el dongle vació sus colas, reenvío {n} límites",fr:"Lancer après Stop : le dongle a vidé ses files, je renvoie {n} limites",de:"Starten nach Stop: Der Dongle hat seine Warteschlangen geleert, ich sende {n} Limits erneut"},
-  logTooLong:{it:"scrittura di {n} byte rifiutata: il dongle ne accetta al massimo 32",en:"write of {n} bytes refused: the dongle accepts at most 32",es:"escritura de {n} bytes rechazada: el dongle acepta como máximo 32",fr:"écriture de {n} octets refusée : le dongle en accepte 32 au maximum",de:"Schreiben von {n} Byte abgelehnt: Der Dongle akzeptiert höchstens 32"},
   stFree:{it:"gara libera",en:"free run",es:"carrera libre",fr:"roulage libre",de:"freies Fahren"},
   stRunning:{it:"in gara",en:"running",es:"en carrera",fr:"en course",de:"im Rennen"},
   stPaused:{it:"in pausa",en:"paused",es:"en pausa",fr:"en pause",de:"pausiert"},
@@ -565,108 +464,77 @@ window.I18N_STRINGS = {
   stPaceLc:{it:"pace car, corsia bloccata",en:"pace car, lane locked",es:"pace car, carril bloqueado",fr:"pace car, changement de voie bloqué",de:"Pace-Car, Spurwechsel gesperrt"}
 };
 </script>
+<!-- Testi e protocollo del dongle sono in comune col Cronometro web: stanno in
+     ../oxigen/ (testi.js e dongle.js), una volta sola. Qui resta l'interfaccia. -->
+<script src="../oxigen/testi.js"></script>
+<script>
+/* I testi in comune si aggiungono a quelli della pagina PRIMA di i18n.js, che li
+   legge al suo avvio. */
+for (const k in window.OXIGEN_TESTI) if (!(k in window.I18N_STRINGS)) window.I18N_STRINGS[k] = window.OXIGEN_TESTI[k];
+</script>
 <script src="../i18n.js"></script>
 <script src="../seriale.js"></script>
+<script src="../oxigen/dongle.js"></script>
 <script>
-const APP="chron02",APP_VERSION="1.7.0";
-const VID=0x1fee,PID=0x0002;
+const APP="chron02",APP_VERSION="1.7.1";
 
-/* ===== Protocollo, per quello che serve a questa pagina =====
+/* ===== Il protocollo sta in ../oxigen/dongle.js =====
  *
- * PC → dongle: un frame di 11 byte per scrittura. Il dongle legge i byte 0..7;
- * l'8, il 9 e il 10 li ignora e vanno a ZERO (vedi «aggancio» più sotto).
- *   [0] bit 0..4 stato gara, bit 5..7 giri in pit-lane
- *   [1] velocità massima      [2] ID dell'auto per il comando singolo (1..24)
- *   [3]/[4] comando per tutte e argomento (bit 7 del codice a 0)
- *   [5]/[6] comando per una sola auto e argomento (bit 7 del codice a 1)
- *   [7] bit 7: il campo grilletto riporta la media del PWM invece del grilletto
- *
- * Stati (bit 0..4 del byte 0). Il dongle parte in gara libera. Lo 0 vuol dire
- * «nessuna azione» ed è lecito; il 2 viene trattato come il 3, quindi non c'è un
- * pulsante a parte; un valore fuori elenco i telecomandi lo scartano (mai FFh). */
-const ST={FREE:0x0F,STOP:0x01,RUN:0x03,PAUSE:0x04,PACE:0x05,PACE_LC:0x15};
-const KEY_OF={free:ST.FREE,run:ST.RUN,pause:ST.PAUSE,stop:ST.STOP,pace:ST.PACE,pacelc:ST.PACE_LC};
-const RUNNING=new Set([ST.RUN,ST.PACE,ST.PACE_LC]);   // auto in gara, cronometro acceso
-const HALTED=new Set([ST.STOP,ST.PAUSE]);              // auto ferme, giri che non contano
+ * Avvio con lo 0x06, frame di aggancio, frame di gara da 11 byte, stati, gara
+ * libera dopo Stop o Pausa, giri da scartare, code dei comandi ai controller:
+ * tutto lì, in comune col sistema oXigen del Cronometro web. Qui c'è solo quello
+ * che si vede — pulsanti, classifica, log giri, registro — e quello che decide
+ * la pagina: velocità massima, giri in pit-lane e colonna grilletto, che vanno
+ * nel frame e si leggono dai controlli ogni volta che ne parte uno. */
+const OX=window.OXIGEN, ST=OX.ST, CMD=OX.CMD;
+const ID_MIN=OX.ID_MIN, ID_MAX=OX.ID_MAX, QUEUE_MAX=OX.QUEUE_MAX;
 
-const FRAME_LEN=11, MAX_WRITE=32;
-const PUMP_MS=50;          // al massimo un frame ogni 50 ms: il dongle li tratta uno per volta
-const KEEPALIVE_MS=1000;   // ripete lo stato corrente: è innocuo e copre un frame perso
-const VER_TIMEOUT_MS=1000; // la versione arriva in pochi ms; dopo 1 s qualcosa non va
-const FREE_HOLD_MS=600;    // pace car a velocità piena prima di tornare in gara libera
-const GRACE_MS=600;        // tolleranza dopo Stop/Pausa per il giro appena chiuso
-const RESUME_MS=1000;      // il primo dato dopo la ripresa porta i giri fatti in pausa
-const ID_MIN=1, ID_MAX=24;
-const LAPK_DEF=99.25;
-
-/* Comandi ai telecomandi: codice → intervallo, valore neutro (quello che toglie
- * il limite) e valore proposto quando lo si sceglie. Il 6 non c'è apposta: i
- * telecomandi non lo gestiscono. */
-const CMD={
-  1:{max:255,neutral:null,sug:34},
-  2:{max:255,neutral:255,sug:255},
-  3:{max:255,neutral:0,sug:0},
-  4:{max:3,neutral:3,sug:3,globalOnly:true},
-  5:{max:255,neutral:255,sug:255},
-  7:{max:255,neutral:0,sug:0},
-};
-const QUEUE_MAX=5;         // codici diversi per destinatario che il dongle tiene in coda
-
-let port=null,writer=null,reader=null,reading=false,userClosing=false,wq=Promise.resolve();
-let connState=false, phase="idle";   // idle | version | synced | nover | notact
-let dongleVer="", dongleMain=0, dongleSub=0, verTimer=null, timers=[];
-let raceSt=ST.FREE, holdUntil=0, dirty=false, bareNext=false, lastTxAt=0, lastLogged="";
-let dongleRacing=false;              // il dongle ha già avuto un Avvia dopo l'ultimo Stop
-let blockedSince=0, resumeAt=0;
+let connState=false, timers=[];
 let raceCs=0, lastTickMs=0, boardDirty=false;
-let outQ=[];                         // comandi da mandare: {scope,id,code,arg,neutral}
-let queued={g:new Set(),cars:{}};    // codici che il dongle ha in coda, per destinatario
-const limits=new Map();              // limiti impostati dall'utente, da rimandare
 const cars={};                       // id -> stato classifica
 let lapLog=[];                       // {id,at,n,cnt,why}
-let lapK=LAPK_DEF;
+let lapK=OX.fattore.leggi();         // conteggi al secondo, in comune col cronometro
 
 const $=id=>document.getElementById(id);
-const hx=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join(" ");
+const hx=OX.hex;
 const h2=x=>x.toString(16).padStart(2,"0");
 const log=s=>{const l=$("log");l.textContent+=s+"\n";if(l.textContent.length>16000)l.textContent=l.textContent.slice(-8000);l.scrollTop=l.scrollHeight;};
 const pad2=n=>String(n).padStart(2,"0");
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmtLap=cnt=>cnt>0?(cnt/lapK).toFixed(2):"–";
 const clock=t=>{const d=new Date(t);return pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-try{const v=parseFloat(localStorage.getItem("chron02.lapK"));if(v>=50&&v<=200)lapK=v;}catch(e){}
+const sess=new OX.Sessione({
+  t:(k,p)=>I18N.t(k,p),
+  impostazioni:()=>({pit:+$("pitSel").value,max:+$("rsMax").value,b7:+$("b7").value}),
+  descrivi:it=>describe(it)
+});
+sess.on("log",log);
+sess.on("tx",b=>{$("txHex").textContent=hx(b);});
 
 /* ---------- connessione ---------- */
 function renderStatus(){const on=connState;$("st").textContent=on?I18N.t("stConnected"):I18N.t("stDisconnected");$("st").className="pill"+(on?" on":"");}
 function setConn(on){connState=on;renderStatus();$("btnConn").disabled=on;$("btnDisc").disabled=!on;}
 
-function setPhase(p){
-  phase=p;
-  const hs=$("hs");
+function renderPhase(){
+  const p=sess.fase,hs=$("hs");
   const m={version:["hsWait"," warn"],synced:["hsSynced"," on"],nover:["hsNoVer"," bad"],notact:["hsNotAct"," bad"]}[p];
   if(!m){hs.hidden=true;hs.textContent="";}
-  else{hs.hidden=false;hs.textContent=I18N.t(m[0],{v:dongleVer});hs.className="pill"+m[1];}
+  else{hs.hidden=false;hs.textContent=I18N.t(m[0],{v:sess.ver});hs.className="pill"+m[1];}
   /* Le due fasce restano accese anche dopo Disconnetti: dicono cosa fare dopo,
      e una delle due ha il link al configuratore. Si spengono al nuovo avvio. */
   if(p!=="idle"){$("nover").hidden=(p!=="nover");$("notact").hidden=(p!=="notact");}
   renderOld();renderRaceState();renderCmdUI();
 }
-/* Dongle vecchi. Dalla 4.13a valgono le regole di questa pagina. Fino alla 4.10a
-   i bit dei giri in pit-lane (byte 0, bit 5-6) e il byte 7 non arrivano ai
-   controller; nella 4.00 (a e b rispondono uguale) i comandi per una sola auto
-   hanno un altro formato. Fra 4.10a e 4.13a non si sa: si avvisa lo stesso.
+sess.on("fase",renderPhase);
+/* Dongle vecchi (prima della 4.13a): le regole sono in oxigen/dongle.js.
    -> null | "old" | "v400" */
-function dongleOld(){
-  if(dongleMain!==4||dongleSub>=13)return null;
-  return dongleSub===0?"v400":"old";
-}
+function dongleOld(){return OX.vecchio(sess.verMain,sess.verSub);}
 function renderOld(){
-  const n=$("oldDongle"),o=(phase==="synced")?dongleOld():null;
+  const n=$("oldDongle"),o=(sess.fase==="synced")?dongleOld():null;
   n.hidden=!o;
   /* innerHTML: il grassetto sta nel dizionario, che è nostro; la versione sono due numeri */
-  n.innerHTML=o?I18N.t("oldDongle",{v:esc(dongleVer)})+(o==="v400"?I18N.t("oldDongle400"):""):"";
+  n.innerHTML=o?I18N.t("oldDongle",{v:esc(sess.ver)})+(o==="v400"?I18N.t("oldDongle400"):""):"";
 }
 
 async function connect(){
@@ -679,218 +547,63 @@ async function connect(){
        esce VUOTA, senza spiegare niente. Quindi: mostriamo tutte le porte, e
        dopo diciamo se quella scelta ha l'aria giusta — un avviso, non un divieto.
        La porta la dà seriale.js: Web Serial su computer, WebUSB su Android. */
-    port=await Seriale.richiedi();
-    await port.open({baudRate:9600});      // il baud non conta: è una COM virtuale
-    /* Senza DTR il dongle non legge e non scrive. */
-    try{if(port.setSignals)await port.setSignals({dataTerminalReady:true});}
-    catch(e){log(I18N.t("logDtr",{e:String(e)}));}
-    writer=port.writable.getWriter();wq=Promise.resolve();
-    const i=port.getInfo?port.getInfo():{};
-    const atteso=(i.usbVendorId===VID&&i.usbProductId===PID);
-    const idtxt=i.usbVendorId!=null
-      ?("VID "+i.usbVendorId.toString(16).padStart(4,"0")+"/PID "+i.usbProductId.toString(16).padStart(4,"0"))
-      :I18N.t("portNoId");
-    $("devname").textContent=idtxt;
-    resetSession();
-    userClosing=false;setConn(true);log(I18N.t("logConnected"));
-    if(Seriale.via==="usb")log(I18N.t("logViaUsb"));
-    log(atteso?I18N.t("portOk",{id:idtxt}):I18N.t("portOther",{id:idtxt}));
-    readLoop();startTimers();
-    /* Avvio: il PRIMO messaggio deve contenere un byte 0x06. Accende la radio
-       verso i telecomandi e il dongle risponde con la versione; senza, la radio
-       resta spenta. Un dongle non attivato risponde ACTIVENOT (o 2 byte).
-       Sono QUATTRO 0x06 nello STESSO messaggio, e servono tutti: sui dongle 4.01
-       e 4.10a il quarto spegne un controllo CRC sulla USB che altrimenti resta
-       acceso — con un solo 0x06 i frame senza CRC vengono scartati in silenzio e
-       i dati delle auto arrivano lunghi 14/27 byte, con lo XOR in coda. Dalla
-       4.13a quel CRC non c'è, e i quattro 0x06 sono innocui. */
-    setPhase("version");
-    await write([0x06,0x06,0x06,0x06]);
-    log("-> 06 06 06 06");
-    verTimer=setTimeout(()=>{if(phase==="version"){setPhase("nover");log(I18N.t("logNoVer"));}},VER_TIMEOUT_MS);
-  }catch(e){log("["+I18N.t("errWord")+": "+e+"]");}
+    const p=await Seriale.richiedi();
+    await sess.apri(p);
+  }catch(e){log(I18N.t("logErr",{e:String(e)}));}
 }
-
-/* Stato di una sessione: si riparte da zero ad ogni connessione, perché ogni
-   avvio riuscito vuol dire un dongle appena acceso (gara libera, code vuote). */
-function resetSession(){
-  raceSt=ST.FREE;holdUntil=0;dirty=false;bareNext=false;lastTxAt=0;lastLogged="";
-  dongleRacing=false;blockedSince=0;resumeAt=0;dongleVer="";dongleMain=0;dongleSub=0;
-  outQ=[];queued={g:new Set(),cars:{}};
+/* Porta aperta: si riparte da zero, perché ogni avvio riuscito vuol dire un
+   dongle appena acceso (gara libera, code vuote). */
+sess.on("aperta",a=>{
+  const idtxt=a.id||I18N.t("portNoId");
+  $("devname").textContent=idtxt;
   $("txHex").textContent="–";
-}
-
+  setConn(true);log(I18N.t("logConnected"));
+  if(Seriale.via==="usb")log(I18N.t("logViaUsb"));
+  log(a.atteso?I18N.t("portOk",{id:idtxt}):I18N.t("portOther",{id:idtxt}));
+  startTimers();
+});
+/* Disconnetti durante una gara: il dongle non ha timeout, e il modulo manda uno
+   Stop prima di chiudere. */
 async function disconnect(){
-  userClosing=true;
-  try{
-    /* Il dongle non ha timeout: chiuso il programma continuerebbe a trasmettere
-       l'ultimo stato. Durante una gara si ferma tutto prima di andarsene. */
-    if(phase==="synced"&&RUNNING.has(raceSt)){
-      raceSt=ST.STOP;holdUntil=0;
-      const b=buildFrame(null,null);
-      await write(b);$("txHex").textContent=hx(b);log("-> "+hx(b));log(I18N.t("logStopOnDisc"));
-      await sleep(80);
-    }
-  }catch(e){}
-  await closePort();
+  await sess.chiudi();
   log(I18N.t("logDisconnected"));
 }
-async function closePort(){
-  reading=false;stopTimers();
-  try{if(reader)await reader.cancel().catch(()=>{});}catch(e){}
-  try{if(writer)writer.releaseLock();}catch(e){}
-  try{if(port)await port.close();}catch(e){}
-  reader=writer=null;port=null;
-  setConn(false);setPhase("idle");$("devname").textContent="";
-}
-async function readLoop(){
-  reading=true;
-  while(reading&&port&&port.readable){
-    reader=port.readable.getReader();
-    try{while(true){const{value,done}=await reader.read();if(done)break;if(value&&value.length)onMessage(value);}}
-    catch(e){}finally{try{reader.releaseLock();}catch(e){}}
-  }
-  if(!userClosing&&connState){log(I18N.t("logLost"));await closePort();}
-}
-/* Al massimo 32 byte per scrittura: oltre, il dongle smette di seguire il PC
-   finché non si riapre la porta, Stop compreso. Le scritture vanno in fila. */
-function write(bytes){
-  if(!writer)return Promise.resolve();
-  if(bytes.length>MAX_WRITE){log(I18N.t("logTooLong",{n:bytes.length}));return Promise.resolve();}
-  const w=writer,u=new Uint8Array(bytes);
-  wq=wq.then(()=>w.write(u)).catch(e=>log("["+I18N.t("errWord")+": "+e+"]"));
-  return wq;
-}
+sess.on("chiusa",()=>{stopTimers();setConn(false);$("devname").textContent="";});
 
-/* ---------- timer: invio dei frame + cronometro ---------- */
+/* ---------- timer: cronometro e classifica (i frame li manda il modulo) ---------- */
 function startTimers(){
   stopTimers();lastTickMs=Date.now();
-  timers=[setInterval(pump,PUMP_MS),setInterval(tickClock,100),
+  timers=[setInterval(tickClock,100),
           setInterval(()=>{if(boardDirty){boardDirty=false;renderBoard();}},250)];
 }
-function stopTimers(){timers.forEach(t=>clearInterval(t));timers=[];if(verTimer){clearTimeout(verTimer);verTimer=null;}}
+function stopTimers(){timers.forEach(t=>clearInterval(t));timers=[];}
 function tickClock(){const now=Date.now();const dt=now-lastTickMs;lastTickMs=now;
-  if(RUNNING.has(raceSt))raceCs+=dt/10;
+  if(OX.RUNNING.has(sess.st))raceCs+=dt/10;
   $("timerVal").textContent=fmtCs(raceCs);}
 function fmtCs(cs){cs=Math.floor(cs);const c=cs%100,s=Math.floor(cs/100)%60,m=Math.floor(cs/6000);return pad2(m)+":"+pad2(s)+"."+pad2(c);}
 
-/* ---------- TX: frame di gara ---------- */
-const pitBits=()=>(+$("pitSel").value)&0xE0;
-function buildFrame(g,i){
-  const holding=holdUntil&&Date.now()<holdUntil;
-  const st=holding?ST.PACE:raceSt;
-  const b=new Array(FRAME_LEN).fill(0);              // 8..10 restano a zero
-  b[0]=(st&0x1F)|pitBits();
-  /* In gara libera il byte 1 non conta per i telecomandi: ci va FFh, così il
-     frame contiene sempre il pattern di aggancio «0x0F, FFh» al byte 0. In Stop
-     va 0, come fa il cronometro ufficiale (61 00 …). */
-  b[1]=(st===ST.FREE||holding)?0xFF:st===ST.STOP?0x00:(+$("rsMax").value&0xFF);
-  if(g){b[3]=g.code&0x7F;b[4]=g.arg&0xFF;}
-  if(i){b[2]=i.id;b[5]=0x80|(i.code&0x7F);b[6]=i.arg&0xFF;}
-  b[7]=(+$("b7").value)&0x80;
-  return b;
-}
-function takeCmd(scope){const k=outQ.findIndex(q=>q.scope===scope);return k<0?null:outQ.splice(k,1)[0];}
-function pump(){
-  if(phase!=="synced"||!writer)return;
-  const now=Date.now();
-  if(now-lastTxAt<PUMP_MS-10)return;
-  if(holdUntil&&now>=holdUntil){holdUntil=0;dirty=true;renderRaceState();}
-  let g=null,i=null;
-  if(!bareNext){g=takeCmd("g");i=takeCmd("i");}
-  bareNext=false;
-  if(!dirty&&!g&&!i&&now-lastTxAt<KEEPALIVE_MS)return;
-  dirty=false;
-  sendFrame(buildFrame(g,i));
-}
-function sendFrame(b){
-  lastTxAt=Date.now();
-  const s=hx(b);$("txHex").textContent=s;
-  if(s!==lastLogged){log("-> "+s);lastLogged=s;}          // le ripetizioni identiche non intasano il registro
-  return write(b);
-}
-
-/* Aggancio. Dopo la versione il dongle cerca nel frame un pattern: un byte con
-   bit 0..4 = 0x0F seguito da FFh (oppure 0x61). Se lo trova più volte vince
-   l'ULTIMO, e da lì prende l'allineamento dei frame successivi: per questo sta
-   al byte 0, i comandi in questo primo frame non ci sono, e i byte 8..10 sono
-   zero invece che un timer che potrebbe valere 0x06 o 0x61 per caso. */
-function sendSync(){
-  raceSt=ST.FREE;holdUntil=0;
-  sendFrame(buildFrame(null,null));
-  log(I18N.t("logSync"));
-}
-
-function setRaceState(kind){
-  if(phase!=="synced")return;
-  const st=KEY_OF[kind];if(st==null)return;
-  const prev=raceSt, now=Date.now();
-  holdUntil=0;
-  /* Gara libera da Stop o Pausa: lì i telecomandi hanno velocità zero, e in gara
-     libera tengono quella che avevano. Un passaggio breve in pace car a velocità
-     piena la rimette al massimo; poi si va in gara libera. */
-  if(st===ST.FREE&&(raceSt===ST.STOP||raceSt===ST.PAUSE))holdUntil=now+FREE_HOLD_MS;
-  if(HALTED.has(st)&&!HALTED.has(prev))blockedSince=now;
-  if(prev===ST.PAUSE&&!HALTED.has(st)){resumeAt=now;for(const k in cars)cars[k].resumePending=true;}
-  let clears=false;
-  if(st===ST.RUN&&!dongleRacing){clears=true;dongleRacing=true;}
-  if(st===ST.STOP)dongleRacing=false;
-  raceSt=st;dirty=true;
-  if(clears){
-    /* Avvia dopo Stop (o il primo Avvia): il dongle azzera giri, tempi e code
-       dei comandi. Il frame di Avvia parte da solo, poi si rimandano i limiti. */
-    newRace();bareNext=true;resendLimits();renderQueue();
-  }
-  renderRaceState();
-  pump();
-}
+/* ---------- stato di gara ---------- */
+sess.on("stato",()=>renderRaceState());
+/* Avvia dopo Stop: il dongle ricomincia da zero, la classifica anche. Il log
+   giri resta: è la storia di quello che è arrivato. */
+sess.on("nuovagara",newRace);
+sess.on("coda",()=>renderQueue());
 function renderRaceState(){
-  const p=$("stateP"),synced=(phase==="synced");
+  const p=$("stateP"),synced=(sess.fase==="synced");
   if(!synced){p.hidden=true;}
   else{
     const m={[ST.FREE]:["stFree",""],[ST.RUN]:["stRunning"," run"],[ST.PAUSE]:["stPaused"," pause"],
-             [ST.STOP]:["stStopped"," stop"],[ST.PACE]:["stPace"," flag"],[ST.PACE_LC]:["stPaceLc"," flag"]}[raceSt]||["stFree",""];
+             [ST.STOP]:["stStopped"," stop"],[ST.PACE]:["stPace"," flag"],[ST.PACE_LC]:["stPaceLc"," flag"]}[sess.st]||["stFree",""];
     p.hidden=false;p.textContent=I18N.t(m[0]);p.className="pill"+m[1];
   }
   document.querySelectorAll(".rs").forEach(b=>{
     b.disabled=!synced;
-    b.setAttribute("aria-pressed",String(synced&&KEY_OF[b.dataset.st]===raceSt));
+    b.setAttribute("aria-pressed",String(synced&&OX.KEY_OF[b.dataset.st]===sess.st));
   });
   $("syncHint").hidden=synced;
 }
 
-/* ---------- comandi ai telecomandi ---------- */
-const limKey=(scope,id,code)=>scope==="g"?"g:"+code:"i:"+id+":"+code;
-function carSet(id){return queued.cars[id]||(queued.cars[id]=new Set());}
-/* Mette un comando in uscita. Controlla la coda del dongle (5 codici diversi per
-   destinatario: il sesto lo butterebbe senza dirlo). Torna un errore o null. */
-function enqueue(item,opts){
-  opts=opts||{};
-  const set=item.scope==="g"?queued.g:carSet(item.id);
-  if(!set.has(item.code)&&set.size>=QUEUE_MAX)return I18N.t("errFull");
-  set.add(item.code);
-  /* La velocità minima per tutte azzera nel dongle quelle per auto: lo stesso
-     codice entra nella coda di ogni auto, e i valori per auto non valgono più. */
-  if(item.scope==="g"&&item.code===3){
-    for(let id=ID_MIN;id<=ID_MAX;id++)carSet(id).add(3);
-    if(!opts.resend)for(const k of [...limits.keys()])if(/^i:\d+:3$/.test(k))limits.delete(k);
-    outQ=outQ.filter(q=>!(q.scope==="i"&&q.code===3));
-  }
-  const same=outQ.find(q=>q.scope===item.scope&&q.id===item.id&&q.code===item.code);
-  if(same){same.arg=item.arg;same.neutral=item.neutral;}
-  else outQ.push(Object.assign({},item));
-  return null;
-}
-function resendLimits(){
-  const keep=outQ.filter(q=>q.neutral);
-  outQ=[];queued={g:new Set(),cars:{}};
-  /* prima quelli per tutte: una velocità minima per tutte azzera quelle per auto */
-  const all=[...keep,...limits.values()].sort((a,b)=>(a.scope==="g"?0:1)-(b.scope==="g"?0:1));
-  /* L'app rimanda solo codici che il dongle aveva già in coda prima dello Stop:
-     non può riempire le code da sola. Se succedesse, lo dice invece di tacere. */
-  for(const it of all){const e=enqueue(it,{resend:true});if(e)log(I18N.t("logResendFail",{what:describe(it),e}));}
-  if(all.length)log(I18N.t("logResend",{n:all.length}));
-}
+/* ---------- comandi ai controller ---------- */
 function describe(it){
   const who=it.scope==="g"?I18N.t("limAll"):I18N.t("limCar",{id:it.id});
   return I18N.t("cmd"+it.code)+" ("+who+") = "+it.arg;
@@ -908,7 +621,7 @@ function readArg(code){
 }
 function say(s,bad){const m=$("ccMsg");m.textContent=s;m.className=bad?"warnbox":"hint";}
 function sendCmd(){
-  if(phase!=="synced")return;
+  if(sess.fase!=="synced")return;
   const code=+$("ccCmd").value,t=readTarget();
   if(t.err)return say(t.err,true);
   const a=readArg(code);
@@ -916,40 +629,35 @@ function sendCmd(){
   if(CMD[code].globalOnly&&t.scope!=="g")return say(I18N.t("errPwrInd"),true);
   if(t.scope==="i"&&dongleOld()==="v400")return say(I18N.t("errOld400"),true);
   const it={scope:t.scope,id:t.id,code,arg:a.arg,neutral:a.arg===CMD[code].neutral};
-  const err=enqueue(it);
-  if(err)return say(err,true);
-  const k=limKey(it.scope,it.id,code);
-  if(it.neutral)limits.delete(k);else limits.set(k,{scope:it.scope,id:it.id,code,arg:it.arg});
+  /* Il dongle tiene 5 codici diversi per destinatario e il sesto lo butterebbe
+     senza dirlo: il modulo lo rifiuta prima. */
+  if(sess.invia(it))return say(I18N.t("errFull"),true);
   say(I18N.t("msgQueued",{what:describe(it)}),false);
-  renderQueue();renderLimits();pump();
+  renderQueue();renderLimits();sess.pump();
 }
 function dropLimit(k){
-  const L=limits.get(k);if(!L)return;
-  const nv=CMD[L.code].neutral;
-  if(nv==null){limits.delete(k);say(I18N.t("msgDroppedPit",{what:describe(L)}),false);renderLimits();return;}
-  const it={scope:L.scope,id:L.id,code:L.code,arg:nv,neutral:true};
-  const err=enqueue(it);
-  if(err)return say(err,true);
-  limits.delete(k);
-  say(I18N.t("msgDropped",{what:describe(L),v:nv}),false);
-  renderQueue();renderLimits();pump();
+  const r=sess.togli(k);if(!r)return;
+  if(r.errore)return say(I18N.t("errFull"),true);
+  if(r.pit){say(I18N.t("msgDroppedPit",{what:describe(r.L)}),false);renderLimits();return;}
+  say(I18N.t("msgDropped",{what:describe(r.L),v:r.v}),false);
+  renderQueue();renderLimits();sess.pump();
 }
 function renderLimits(){
   const tb=$("limRows");tb.innerHTML="";
-  const arr=[...limits.entries()].sort((a,b)=>(a[1].scope===b[1].scope?(a[1].id-b[1].id)||(a[1].code-b[1].code):a[1].scope==="g"?-1:1));
+  const arr=[...sess.limiti.entries()].sort((a,b)=>(a[1].scope===b[1].scope?(a[1].id-b[1].id)||(a[1].code-b[1].code):a[1].scope==="g"?-1:1));
   $("limEmpty").hidden=arr.length>0;
   for(const [k,L] of arr){
     const tr=document.createElement("tr");
     tr.innerHTML=`<td>${L.scope==="g"?esc(I18N.t("limAll")):esc(I18N.t("limCar",{id:L.id}))}</td>`+
       `<td>${esc(I18N.t("cmd"+L.code))}</td><td class="num">${L.arg}</td>`+
       `<td><button class="sec" data-k="${esc(k)}">${esc(I18N.t("btnDrop"))}</button></td>`;
-    tr.querySelector("button").disabled=(phase!=="synced");
+    tr.querySelector("button").disabled=(sess.fase!=="synced");
     tr.querySelector("button").onclick=()=>dropLimit(k);
     tb.appendChild(tr);
   }
 }
 function renderCmdUI(){
-  const code=+$("ccCmd").value,c=CMD[code],synced=(phase==="synced");
+  const code=+$("ccCmd").value,c=CMD[code],synced=(sess.fase==="synced");
   if(c.globalOnly)$("ccTo").value="all";
   $("ccTo").disabled=!!c.globalOnly;
   $("ccId").disabled=($("ccTo").value==="all");
@@ -971,122 +679,52 @@ function renderCmdUI(){
 /* Quanti dei 5 posti per destinatario sono presi nella coda del dongle: un posto
    resta preso anche dopo «togli», fino ad Avvia dopo uno Stop. */
 function renderQueue(){
-  if(phase!=="synced"){$("ccQueue").textContent="";return;}
-  let q=I18N.t("queueAll",{n:queued.g.size,max:QUEUE_MAX});
+  if(sess.fase!=="synced"){$("ccQueue").textContent="";return;}
+  let q=I18N.t("queueAll",{n:sess.occupati("g"),max:QUEUE_MAX});
   const t=readTarget();
-  if(!t.err&&t.scope==="i")q+=I18N.t("queueCar",{id:t.id,n:(queued.cars[t.id]||new Set()).size,max:QUEUE_MAX});
+  if(!t.err&&t.scope==="i")q+=I18N.t("queueCar",{id:t.id,n:sess.occupati("i",t.id),max:QUEUE_MAX});
   $("ccQueue").textContent=q;
 }
 
-/* ---------- RX: si distingue per lunghezza e primo byte ----------
- * 13 o 26 byte = dati di 1 o 2 auto (primo byte con bit 7 a 1)
- *  5 byte      = versione «MAIN SUB 00 00 00»
- *  2 byte      = versione da un dongle non attivato
- *  9 byte      = risposta testuale (ACTIVENOT, …)
- * Ogni lettura è trattata come un messaggio a sé; se due arrivano attaccati si
- * separano col primo byte, e quello che non si riconosce si scarta, senza
- * trascinarlo nella lettura dopo. */
-function onMessage(u8){
-  let a=[...u8];
-  while(a.length){
-    if(a[0]&0x80){
-      if(a.length<13){log(I18N.t("logUnknown",{n:a.length,hex:hx(a)}));break;}
-      onCar(a.slice(0,13));a=a.slice(13);continue;
-    }
-    if(a[0]===0x41&&a.length>=9){                         // 'A': ACTIVENOT, ACTIVDONE, ACT+6…
-      const tok=a.slice(0,9),s=String.fromCharCode(...tok.slice(0,3));
-      const txt=s==="ACT"&&tok.slice(3).some(x=>x<32||x>126)?"ACT "+hx(tok.slice(3)):String.fromCharCode(...tok);
-      if(txt==="ACTIVENOT")onNotActivated(I18N.t("logNotAct"));else log(I18N.t("logToken",{s:txt}));
-      a=a.slice(9);continue;
-    }
-    if(a[0]===0x42&&a.length>=6&&String.fromCharCode(...a.slice(0,6))==="BOOTOK"){log(I18N.t("logToken",{s:"BOOTOK"}));a=a.slice(6);continue;}
-    if(a[0]>=1&&a[0]<=15&&a.length>=5&&a[2]===0&&a[3]===0&&a[4]===0){onVersion(a[0],a[1]);a=a.slice(5);continue;}
-    if(a[0]>=1&&a[0]<=15&&a.length===2){onNotActivated(I18N.t("logShortVer",{v:a[0]+"."+pad2(a[1])}));a=[];continue;}
-    log(I18N.t("logUnknown",{n:a.length,hex:hx(a)}));break;
-  }
-}
-function onVersion(main,sub){
-  /* Solo numeri: la lettera della versione non viene trasmessa (4.15a e 4.15b
-     rispondono entrambe 04 0F), e una lettera che non si conosce non si mostra. */
-  dongleVer=main+"."+pad2(sub);dongleMain=main;dongleSub=sub;
-  log("<- "+I18N.t("logVer",{v:dongleVer}));
-  if(phase!=="version"&&phase!=="nover")return;
-  if(verTimer){clearTimeout(verTimer);verTimer=null;}
-  setPhase("synced");
-  sendSync();
-}
-function onNotActivated(msg){
-  log("<- "+msg);
-  if(verTimer){clearTimeout(verTimer);verTimer=null;}
-  if(phase!=="notact")setPhase("notact");
-}
-
-/* Dati di un'auto, 13 byte:
- *   [0] 80h + bit 0 auto appena riavviata, bit 1 collegamento con l'auto perso O
- *       ritrovato (un evento, non uno stato), bit 4 auto in pit-lane
- *   [1] ID 1..24        [2]/[3] ultimo tempo sul giro, conteggi, big-endian
- *   [4] sempre 0: non è una velocità, e non si mostra
- *   [5]/[6] giri, little-endian
- *   [7] bit 7 auto collegata, bit 0..6 media del grilletto (o del PWM) ÷ 2
- *   [8] versione: bit 7 a 0 telecomando, a 1 auto (80h = non ancora nota);
- *       negli altri bit (main−4)·32 + sub
- *   [9] bit 2 batteria scarica, bit 3 track call, bit 5/6 frecce su/giù,
- *       bit 7 pulsante del freno (sull'SCP-3 è il tondo)
- *   [10..12] timer gara del dongle, centesimi
- * Con il modulo Power Amplifier nell'SCP-3 (dal PC non si vede): [8] è la
- * versione del modulo, il tondo arriva nel bit 3 (track call), i bit 2 e 7 non
- * arrivano mai, e i bit 0 e 1 del byte 0 restano accesi per circa 1 s (2-4 dati
- * di fila). Per questo riavvii e collegamenti persi si contano per FRONTI. */
-function onCar(f){
-  const id=f[1];
-  if(id<ID_MIN||id>ID_MAX){log(I18N.t("logBadId",{id}));return;}
-  const now=Date.now();
-  const cnt=f[2]*256+f[3];
-  const raw=f[5]|(f[6]<<8);
+/* ---------- RX: i dati di un'auto, già decodificati dal modulo ----------
+ * Quali giri contano lo decide il modulo (giri in Stop, in Pausa e alla ripresa
+ * scartati); qui si tiene quello che si mostra. Riavvii dell'auto e collegamenti
+ * persi si contano per FRONTI: con il modulo Power Amplifier nell'SCP-3 lo
+ * stesso evento arriva in 2-4 dati di fila. */
+sess.on("auto",e=>{
+  const d=e.d,id=d.id;
   let c=cars[id];
-  if(!c){c={id,raw:undefined,discard:0,lastCnt:0,bestCnt:undefined,ctrlVer:null,carVer:null,resumePending:false};cars[id]=c;}
-  const resumeHit=c.resumePending&&(now-resumeAt<=RESUME_MS);c.resumePending=false;
-  /* Il numero di giri che manda il dongle non torna mai indietro, salvo quando
-     lui stesso azzera (Avvia dopo Stop): allora si riparte da lì. */
-  if(c.raw===undefined||raw<c.raw){c.raw=raw;c.discard=0;}
-  else if(raw>c.raw){
-    const d=raw-c.raw;c.raw=raw;
-    let why=null;
-    if(HALTED.has(raceSt)&&now-blockedSince>GRACE_MS)why=raceSt===ST.STOP?"Stop":"Pause";
-    else if(resumeHit)why="Resume";
-    if(why){c.discard+=d;pushLap({id,at:now,n:null,cnt,why});}
+  if(!c){c={id,contati:0,scartati:0,lastCnt:0,bestCnt:undefined,ctrlVer:null,carVer:null};cars[id]=c;}
+  c.contati=e.contati;c.scartati=e.scartati;
+  if(e.giro){
+    if(e.giro.why)pushLap({id,at:e.at,n:null,cnt:d.cnt,why:e.giro.why});
     else{
-      c.lastCnt=cnt;
-      if(cnt>0&&(c.bestCnt===undefined||cnt<c.bestCnt))c.bestCnt=cnt;
-      pushLap({id,at:now,n:c.raw-c.discard,cnt,why:null});
+      c.lastCnt=d.cnt;
+      if(d.cnt>0&&(c.bestCnt===undefined||d.cnt<c.bestCnt))c.bestCnt=d.cnt;
+      pushLap({id,at:e.at,n:e.giro.n,cnt:d.cnt,why:null});
     }
   }
-  const rs=f[0]&1,lk=(f[0]>>1)&1;
-  if(rs&&!c.reset)c.resetN=(c.resetN||0)+1;      // fronte di salita: un evento, anche se il bit resta acceso
-  if(lk&&!c.link)c.linkN=(c.linkN||0)+1;
-  c.pit=(f[0]>>4)&1;c.reset=rs;c.link=lk;
-  c.connected=(f[7]>>7)&1;c.power=f[7]&0x7F;
-  if(f[8]&0x80)c.carVer=f[8];else c.ctrlVer=f[8];
-  c.batt=(f[9]>>2)&1;c.call=(f[9]>>3)&1;c.up=(f[9]>>5)&1;c.dn=(f[9]>>6)&1;c.round=(f[9]>>7)&1;
-  c.raceT=(f[10]<<16)|(f[11]<<8)|f[12];
-  c.at=now;
+  if(d.reset&&!c.reset)c.resetN=(c.resetN||0)+1;      // fronte di salita: un evento, anche se il bit resta acceso
+  if(d.link&&!c.link)c.linkN=(c.linkN||0)+1;
+  c.pit=d.pit;c.reset=d.reset;c.link=d.link;
+  c.connected=d.connected;c.power=d.power;
+  if(d.verAuto)c.carVer=d.ver;else c.ctrlVer=d.ver;
+  c.batt=d.batt;c.call=d.call;c.up=d.up;c.dn=d.dn;c.round=d.round;
+  c.raceT=d.raceT;
+  c.at=e.at;
   boardDirty=true;
-}
+});
 function pushLap(e){lapLog.push(e);if(lapLog.length>300)lapLog=lapLog.slice(-300);renderLapLog();}
-/* Avvia dopo Stop: il dongle ricomincia da zero, la classifica anche. Il log
-   giri resta: è la storia di quello che è arrivato. */
 function newRace(){
   raceCs=0;
-  for(const k in cars){const c=cars[k];c.raw=undefined;c.discard=0;c.lastCnt=0;c.bestCnt=undefined;c.resumePending=false;}
+  for(const k in cars){const c=cars[k];c.contati=0;c.scartati=0;c.lastCnt=0;c.bestCnt=undefined;}
   boardDirty=true;
 }
 
 /* ---------- render classifica / log ---------- */
 function verTxt(v){
-  if(v==null)return null;
-  const x=v&0x7F;
-  if(x===0)return I18N.t("verUnknown");
-  return (4+((x>>5)&3))+"."+pad2(x&0x1F);
+  const s=OX.versioneDato(v);
+  return s==null?null:(s===""?I18N.t("verUnknown"):s);
 }
 function verCell(c){
   const p=[];
@@ -1107,7 +745,7 @@ function trigCell(c){
   const pw=Math.round(c.power/127*100);
   return `<span class="tbar"><span style="width:${pw}%"></span></span>${c.power}`;
 }
-const counted=c=>c.raw===undefined?0:c.raw-c.discard;
+const counted=c=>c.contati;
 function renderBoard(){
   const ids=Object.keys(cars);
   $("boardEmpty").hidden=ids.length>0;
@@ -1119,7 +757,7 @@ function renderBoard(){
   arr.forEach((c,idx)=>{
     const tr=document.createElement("tr");
     tr.dataset.id=c.id;
-    const disc=c.discard?` <span class="val" title="${esc(I18N.t("fDisc"))}">(${c.discard})</span>`:"";
+    const disc=c.scartati?` <span class="val" title="${esc(I18N.t("fDisc"))}">(${c.scartati})</span>`:"";
     tr.innerHTML=
       `<td class="num">${idx+1}</td>`+
       `<td>${c.id}</td>`+
@@ -1146,14 +784,16 @@ function renderLapLog(){
     tb.appendChild(tr);
   });
 }
-function resetData(){for(const k in cars)delete cars[k];lapLog=[];raceCs=0;$("timerVal").textContent=fmtCs(0);renderBoard();renderLapLog();}
+/* «Azzera dati»: anche il modulo dimentica le auto, così il prossimo dato di
+   ognuna fa da punto di partenza invece di contare un giro. */
+function resetData(){for(const k in cars)delete cars[k];sess.dimenticaAuto();lapLog=[];raceCs=0;$("timerVal").textContent=fmtCs(0);renderBoard();renderLapLog();}
 
 /* ---------- wiring ---------- */
 $("btnConn").onclick=connect;$("btnDisc").onclick=disconnect;
-document.querySelectorAll(".rs").forEach(b=>b.onclick=()=>setRaceState(b.dataset.st));
-$("rsMax").oninput=e=>{$("rsMaxV").textContent=e.target.value;dirty=true;};
-$("pitSel").onchange=()=>{dirty=true;};
-$("b7").onchange=()=>{dirty=true;};
+document.querySelectorAll(".rs").forEach(b=>b.onclick=()=>sess.stato(b.dataset.st));
+$("rsMax").oninput=e=>{$("rsMaxV").textContent=e.target.value;sess.aggiorna();};
+$("pitSel").onchange=()=>{sess.aggiorna();};
+$("b7").onchange=()=>{sess.aggiorna();};
 $("ccTo").onchange=renderCmdUI;
 $("ccId").oninput=renderCmdUI;
 $("ccArg").oninput=renderCmdUI;
@@ -1161,17 +801,16 @@ $("ccCmd").onchange=()=>{$("ccArg").value=String(CMD[+$("ccCmd").value].sug);$("
 $("ccSend").onclick=sendCmd;
 $("btnReset").onclick=resetData;
 $("lapK").value=String(lapK);
+/* Il fattore è uno solo per chron02 e il cronometro: lo tiene il modulo. */
 $("lapK").onchange=()=>{const v=parseFloat($("lapK").value);
-  if(v>=50&&v<=200){lapK=v;try{localStorage.setItem("chron02.lapK",String(v));}catch(e){}}
+  if(OX.fattore.valido(v))lapK=OX.fattore.salva(v);
   else $("lapK").value=String(lapK);
   renderBoard();renderLapLog();};
-/* Pagina chiusa durante una gara: tentativo di Stop, senza garanzie. */
-window.addEventListener("pagehide",()=>{if(phase==="synced"&&RUNNING.has(raceSt)){raceSt=ST.STOP;holdUntil=0;write(buildFrame(null,null));}});
-Seriale.on("disconnect",p=>{
-  if(port&&p===port&&connState){userClosing=true;log(I18N.t("logLost"));closePort();}});
+/* Pagina chiusa durante una gara (tentativo di Stop) e dongle staccato: li
+   gestisce il modulo, per tutte le pagine che lo usano. */
 
 /* ri-render del dinamico al cambio lingua */
-function renderAll(){renderStatus();setPhase(phase);renderBoard();renderLapLog();}
+function renderAll(){renderStatus();renderPhase();renderBoard();renderLapLog();}
 document.addEventListener("i18n:changed",renderAll);
 function boot(){renderAll();$("timerVal").textContent=fmtCs(0);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
