@@ -177,11 +177,6 @@ su hardware)
       verificare»). Resta da provare anche che la pagina **si colleghi a un SCP-3 non ancora
       attivato** dopo `hn` (serve l'SCP-3 nuovo non attivato; «poi verifichiamo», 21/12/2026).
       L'elenco «Perché il dongle veda il controller» di `chron02` è confermato (vedi «Fatto»).
-- [ ] ⭐ **Configuratore controller** (`remote-config/`, BLE sull'SCP-3) — **TROVATO IL PERCHÉ
-      il MAC non funzionava** (14/10/2026): l'app scriveva `0x90` e subito dopo `0x9f` come
-      "commit", ma `0x9f` è il **ripristino del MAC di fabbrica** → annullava la scrittura appena
-      fatta. Ora scrive solo `0x90`, e `0x9f` è un pulsante a parte («Ripristina di fabbrica»).
-      **Da riprovare: il cambio MAC adesso dovrebbe tenere.**
 - [ ] **`remote-config` v1.5.0 sull'SCP-3**: «Leggi configurazione» completa con la versione;
       scrivi «Roberto Scp3 A» e rileggi dopo il riavvio (deve tornare «Roberto Scp3.A»: il
       controller trasforma in punti gli spazi in posizione pari, contando da 0); modo freno 0 e 1 devono
@@ -469,6 +464,12 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       Per un sito 100% autonomo va incorporata: serve un bundler, è un modulo ES con
       dipendenze sue. Finché resta, quella pagina **non funziona offline** — ed è l'unica.
 ### Fatto (per non riaprirlo)
+- ✅ **Cambio MAC dal configuratore controller** (`remote-config/`) — 25/12/2026, su un SCP-3
+  nuovo: dopo il cambio del MAC O2 (e del nome) dalla pagina, una lettura della memoria del
+  controller ha il MAC nuovo, salvato, e l'utente dice che il controller comanda l'auto. Era la
+  voce «il cambio MAC adesso dovrebbe tenere», dopo la correzione del 14/10 (`0x9f`, il ripristino
+  del MAC di fabbrica, non va mandato dopo `0x90`). Con il modulo Power Amplifier montato vale lo
+  stesso: le impostazioni stanno nel controller, che le passa al modulo.
 - ✅ **oXigen nel Cronometro web su iPad** — 24/12/2026, confermato dall'utente: col
   cronometro servito in http da un dispositivo collegato via USB, su iPad «funziona bene»
   (con la 0.6.0 e con la 0.6.2). Detto in generale, senza un elenco dei passi visti: per
