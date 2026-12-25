@@ -129,7 +129,9 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(/semaforo/i.test(await txt('#ctrlNote')), 'cosa fanno i pulsanti: ' + (await txt('#ctrlNote')).slice(0, 70) + '…');
   ok(/^Auto 1$/.test((await page.locator('.slotrow .num').first().innerText()).trim()), 'i posti sono auto');
   ok(!(await page.evaluate(() => document.body.classList.contains('has-fuel'))), 'niente colonna benzina');
-  ok((await page.inputValue('#opt-oxigen-semaforo')) === '3', 'semaforo predefinito: 3 s');
+  ok((await page.inputValue('#opt-oxigen-semaforo')) === 'f1', 'semaforo predefinito: F1 (5 luci, via a sorpresa)');
+  ok((await page.evaluate(() => [...document.querySelectorAll('#opt-oxigen-semaforo option')].map(o => o.value))).join() === 'f1,2,3,5',
+     'le scelte: F1, 2, 3, 5 s (niente «Subito»: le auto vanno fermate prima del via)');
   await page.selectOption('#opt-oxigen-semaforo', '2');
   await page.locator('#sysOpts details summary').click();
   ok((await page.inputValue('#opt-oxigen-lapK')) === '99.25', 'fattore predefinito 99,25');
@@ -184,15 +186,19 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   let nuovi = await since(m);
   ok(nuovi.length > 0 && st(nuovi[0]) === STOP && nuovi[0][1] === 0, 'subito uno STOP: ' + hex(nuovi[0] || []));
   ok(/Pronti/.test(await stato()), 'stato: ' + await stato());
-  ok(await page.locator('#raceNote').isVisible() && /Semaforo/.test(await txt('#raceNote')) && /2 s/.test(await txt('#raceNote')),
-     'il semaforo conta: ' + await txt('#raceNote'));
+  ok(await page.locator('#luci').isVisible() && await page.locator('#luci .lamp').count() === 2 &&
+     await page.locator('#luci .lamp.on').count() === 1, 'il semaforo da 2 s: due luci, la prima accesa');
+  ok(await page.locator('#raceNote').isHidden(), 'niente più riga che conta alla rovescia');
   ok((await txt('#clock')) === '0:00.00', 'il cronometro è fermo durante il semaforo');
   ok(!(await page.evaluate(() => window.__detto)).some(x => /Via/.test(x)), 'e la voce non dice ancora «Via!»');
   ok(await page.locator('#start').isDisabled(), '«Via!» spento durante il semaforo');
+  ok(!(await page.locator('#stop').isDisabled()), '«Stop» acceso: annulla la partenza');
   await push(rec({ id: 1, laps: 2, cnt: 3000 }));
   await wait(150);
   ok((await riga(1))[2] === '0' && /durante il semaforo/.test(await logTxt()), 'un giro durante il semaforo è scartato');
-  await wait(2000);
+  await wait(850);
+  ok(await page.locator('#luci .lamp.on').count() === 2, 'dopo 1 s la seconda luce');
+  await wait(1000);
   nuovi = await since(m);
   const at = (await page.evaluate(() => window.__at)).slice(m);
   const iRun = nuovi.findIndex(b => st(b) === RUN);
@@ -201,7 +207,10 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(iRun > 0 && [2, 3, 4, 5, 6].every(i => nuovi[iRun][i] === 0) && nuovi[iRun][1] === 0xff,
      'frame di GARA senza comandi, velocità piena: ' + hex(nuovi[iRun] || []));
   ok(/In gara/.test(await stato()), 'stato: ' + await stato());
-  ok(await page.locator('#raceNote').isHidden(), 'la riga del semaforo se ne va al verde');
+  ok(await page.evaluate(() => document.getElementById('clockFace').classList.contains('go')) ||
+     await page.locator('#luci').isHidden(), 'allo spegnimento la barra diventa il via (o se n\'è già andata)');
+  await wait(1100);
+  ok(await page.locator('#luci').isHidden(), 'e dopo un secondo se ne va');
   const detto = (await page.evaluate(() => window.__detto)).join(' | ');
   ok(/Via!/.test(detto) && /3 giri/.test(detto), 'al verde la voce: "' + detto + '"');
   await wait(300);
@@ -334,8 +343,104 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   await wait(250);
   ok((await riga(3))[2] === '2', 'e i giri continuano: 2');
 
-  console.log('\n== DISCONNETTI DURANTE UNA GARA ==');
+  /* ------------------------------------------------------------------------
+   * ANNULLARE LA PARTENZA durante le luci. Si torna in GP; il semaforo è da 2 s.
+   * ---------------------------------------------------------------------- */
+  await page.selectOption('#mode', 'gp');
+  const garaPartita = async () => { await page.click('#start'); await wait(200); };
+  /* Le opzioni valgono dal collegamento: si scollega e si ricollega (la porta
+     finta si riapre, e il dongle risponde di nuovo alla versione). */
+  const ricollega = async () => {
+    await page.click('#connect');                       // Disconnetti
+    await wait(300);
+    await page.click('#connect');
+    await wait(150);
+    await push(VERSION);
+    await wait(250);
+  };
+  console.log('\n== STOP DURANTE LE LUCI, CON «A FINE GARA: GARA LIBERA» ==');
   await page.click('#stop');
+  await wait(200);
+  await page.selectOption('#opt-oxigen-fine', 'free');
+  await ricollega();
+  ok(/agganciato/.test(await txt('#sysState')), 'ricollegato con «A fine gara: Gara libera»: ' + await txt('#sysState'));
+  m = await count();
+  await garaPartita();
+  await page.click('#stop');
+  await wait(3000);
+  nuovi = await since(m);
+  ok(nuovi.length > 0 && nuovi.every(b => st(b) === STOP),
+     'per 3 s solo STOP, nessun GARA né gara libera: le auto restano ferme (' + nuovi.length + ' frame)');
+  ok(/Interrotta/.test(await stato()), 'stato: ' + await stato());
+  ok(!(await page.locator('#start').isDisabled()), '«Via!» di nuovo acceso');
+  ok(/partenza annullata con Stop/.test(await logTxt()), 'il registro: «partenza annullata con Stop»');
+  ok(/Partenza annullata/.test(await txt('#raceNote')), 'e la riga: ' + await txt('#raceNote'));
+  await page.selectOption('#opt-oxigen-fine', 'stop');   // vale dal prossimo collegamento
+
+  console.log('\n== AZZERA DURANTE LE LUCI: GARA LIBERA, IN SILENZIO ==');
+  m = await count();
+  await garaPartita();
+  await page.click('#reset');
+  await wait(900);
+  nuovi = await since(m);
+  ok(st(nuovi[nuovi.length - 1]) === FREE && !nuovi.some(b => st(b) === RUN), 'si va in gara libera, mai in GARA: ' +
+     nuovi.map(b => hex(b.slice(0, 2))).join(' | '));
+  ok(/In attesa/.test(await stato()) && await page.locator('#luci').isHidden(), 'stato «In attesa», luci sparite');
+  await wait(2000);
+  ok(!(await since(m)).some(b => st(b) === RUN), 'e il via non arriva più');
+
+  console.log('\n== LA PAGINA IN SECONDO PIANO DURANTE LE LUCI ==');
+  m = await count();
+  await garaPartita();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.evaluate(() => { delete document.hidden; });
+  await wait(2500);
+  nuovi = await since(m);
+  ok(nuovi.every(b => st(b) === STOP), 'resta in STOP: nessun GARA partito con la pagina nascosta');
+  ok(/Interrotta/.test(await stato()) && /secondo piano/.test(await logTxt()), 'partenza annullata, e il registro dice perché');
+
+  console.log('\n== F1: 5 LUCI E L\'ATTESA A SORPRESA ==');
+  await page.selectOption('#opt-oxigen-semaforo', 'f1');
+  await page.evaluate(() => { Math.random = () => 0; }); // l'attesa più corta: via a 4,5 s
+  await ricollega();
+  ok(/agganciato/.test(await txt('#sysState')), 'di nuovo agganciato: ' + await txt('#sysState'));
+  m = await count();
+  const tF1 = await page.evaluate(() => Date.now());
+  await page.click('#start');
+  await wait(150);
+  ok(await page.locator('#luci .lamp').count() === 5 && await page.locator('#luci .lamp.on').count() === 1, 'F1: cinque luci, la prima accesa');
+  await wait(4600);
+  nuovi = await since(m);
+  const atF1 = (await page.evaluate(() => window.__at)).slice(m);
+  const iRunF1 = nuovi.findIndex(b => st(b) === RUN);
+  ok(iRunF1 > 0 && atF1[iRunF1] - tF1 >= 4500, 'GARA a ' + (iRunF1 > 0 ? atF1[iRunF1] - tF1 : '—') + ' ms dal click (almeno 4500)');
+  ok(iRunF1 > 0 && nuovi.slice(0, iRunF1).every(b => st(b) === STOP), 'e fino a lì solo STOP');
+  await page.click('#stop');
+  await wait(200);
+  await page.selectOption('#opt-oxigen-semaforo', '2');
+
+  console.log('\n== DONGLE STACCATO DURANTE LE LUCI ==');
+  await garaPartita();
+  ok(/Pronti/.test(await stato()), 'luci accese: ' + await stato());
+  await page.evaluate(() => window.__stacca());
+  await wait(300);
+  ok(/Interrotta/.test(await stato()), 'la gara risulta interrotta, non bloccata su «Pronti…»: ' + await stato());
+  ok(/staccato/.test(await txt('#sysState')) && (await page.getAttribute('#sysState', 'class')).includes('error'),
+     'targhetta rossa accanto a «Connetti»: ' + await txt('#sysState'));
+  ok(/dongle si è staccato durante il semaforo/.test(await logTxt()), 'il registro dice perché');
+  ok(!(await page.locator('#start').isDisabled()), '«Via!» usabile (ricollega e riparte)');
+  await page.click('#connect');
+  await wait(150);
+  await push(VERSION);
+  await wait(250);
+  ok(/agganciato/.test(await txt('#sysState')), 'ricollegato: ' + await txt('#sysState'));
+  await page.selectOption('#mode', 'pratica');           // come prima di questi blocchi
+
+  console.log('\n== DISCONNETTI DURANTE UNA GARA ==');
+  if (!(await page.locator('#stop').isDisabled())) await page.click('#stop');
   await wait(200);
   await page.click('#start');
   await wait(2400);
@@ -352,10 +457,11 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
 
   console.log('\n== RICONNESSIONE SENZA STACCARE: LA VERSIONE NON ARRIVA ==');
   m = await count();
+  const aperture = await page.evaluate(() => window.__aperture);
   await page.click('#connect');
   await wait(1400);
   nuovi = await since(m);
-  ok((await page.evaluate(() => window.__aperture)) === 2, 'porta riaperta');
+  ok((await page.evaluate(() => window.__aperture)) === aperture + 1, 'porta riaperta');
   ok(nuovi.length === 1 && hex(nuovi[0]) === '06 06 06 06', 'la nuova sessione riparte dai quattro 0x06, e basta');
   ok(/nessuna risposta/.test(await txt('#sysState')), 'stato: ' + await txt('#sysState'));
   ok(await page.locator('#sysNote').isVisible() && /stacca e riattacca/.test(await txt('#sysNote')), 'e cosa fare: ' + (await txt('#sysNote')).slice(0, 60) + '…');

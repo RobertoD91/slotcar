@@ -7,14 +7,14 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.6.3";
+  var APP_VERSION = "0.7.0";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
 
   var $ = function (id) { return document.getElementById(id); };
   var t = function (k, p) { return I18N.t(k, p); };
 
   var els = {
-    lang: $("lang"), tts: $("tts"),
+    lang: $("lang"), tts: $("tts"), snd: $("snd"),
     sys: $("sys"), sysDesc: $("sysDesc"), mode: $("mode"), laps: $("laps"),
     lapsFld: $("lapsFld"), connect: $("connect"), sysOpts: $("sysOpts"),
     sysState: $("sysState"), sysNote: $("sysNote"), sysHelp: $("sysHelp"), sysBadge: $("sysBadge"),
@@ -24,7 +24,8 @@
     clock: $("clock"), stateVal: $("stateVal"), bestVal: $("bestVal"), targetVal: $("targetVal"),
     start: $("start"), pause: $("pause"), stop: $("stop"), reset: $("reset"), csv: $("csv"),
     board: $("board"), boardEmpty: $("boardEmpty"),
-    clockPanel: $("clockPanel"),
+    clockPanel: $("clockPanel"), clockFace: $("clockFace"), luci: $("luci"),
+    clockLbl: $("clockLbl"), semLbl: $("semLbl"), semSr: $("semSr"),
     log: $("log"), clearLog: $("clearLog"), install: $("install"), appver: $("appver"),
     upd: $("upd"), updBtn: $("updBtn")
   };
@@ -39,7 +40,7 @@
   var nomi = load(LS.nomi, {});          // { "1": "Roberto", ... }
   var cfg = load(LS.cfg, {});
   cfg = Object.assign({
-    sys: "sim", mode: "pratica", laps: 20, tts: false, slots: [1, 2, 3, 4],
+    sys: "sim", mode: "pratica", laps: 20, tts: false, suoni: true, slots: [1, 2, 3, 4],
     opts: {}                              // opzioni per sistema: { sim:{seed,speed}, ... }
   }, cfg);
   if (!cfg.opts) cfg.opts = {};
@@ -91,6 +92,35 @@
        tocco. `click` basta (su iPhone un tocco su un pulsante è un click). */
     document.addEventListener("click", sbloccaVoce, true);
     document.addEventListener("keydown", sbloccaVoce, true);
+  }
+
+  /* ---- suoni ---------------------------------------------------------------- */
+  /* I bip del semaforo (suoni.js). Come la voce, l'audio il browser lo accende
+     solo dentro un tocco: si sblocca in cattura sul documento, a ogni click,
+     tasto e fine di un tocco, finché il contesto non è pronto (su iPhone e iPad
+     si ferma da solo dopo una chiamata o lo schermo spento, e il tocco dopo lo
+     riprende). La casella è già cambiata quando arriva il click: accenderla è un
+     tocco che sblocca. Solo i tocchi VERI (`isTrusted`): un click da programma
+     non accende l'audio, e chiedergli di farlo vorrebbe dire contare su una
+     ripresa che non arriverà. */
+  var suoniOk = !!(window.SUONI && SUONI.disponibile);
+  function sbloccaSuoni(e) {
+    if (e && !e.isTrusted) return;
+    if (suoniOk && els.snd.checked && !SUONI.pronto()) SUONI.sblocca();
+  }
+  if (suoniOk) {
+    ["click", "keydown", "touchend"].forEach(function (k) {
+      document.addEventListener(k, sbloccaSuoni, true);
+    });
+  }
+  /* Un suono che il browser tiene spento (nessun tocco ancora, o il contesto
+     fermato dal sistema) si dice nel registro una volta per pagina: si
+     ripeterebbe a ogni luce. */
+  var suoniAvvisati = false;
+  function suono(nome) {
+    if (!suoniOk || !els.snd.checked) return;
+    if (SUONI[nome]()) return;
+    if (!suoniAvvisati) { suoniAvvisati = true; logga(t("snd.blocked")); }
   }
 
   /* Il sintetizzatore che non dà più segni di vita: una frase la cui fine non
@@ -442,11 +472,13 @@
     var inutilizzabile = !sistema && !sceltoUsabile();
     els.connect.disabled = inutilizzabile;
     /* Durante il semaforo «Via!» è già stato premuto: un secondo click non
-       rifà il semaforo. Per annullarlo c'è «Azzera». */
+       rifà il semaforo. «Stop» invece resta acceso, se il semaforo è del sistema
+       (oXigen, la simulazione): annulla la partenza. */
     els.start.disabled = comandaSistema || inGara || inPausa || inSemaforo || inutilizzabile;
     els.pause.disabled = comandaSistema || (!inGara && !inPausa);
     els.pause.textContent = inPausa ? t("btn.resume") : t("btn.pause");
-    els.stop.disabled = comandaSistema || (!inGara && !inPausa);
+    var semDelSistema = inSemaforo && !!sistema && !!caps.control && !!caps.startSequence;
+    els.stop.disabled = comandaSistema || (!inGara && !inPausa && !semDelSistema);
     els.csv.disabled = race.guidatori.length === 0;
     /* Cosa fanno i pulsanti: quando comanda la centralina, perché sono spenti;
        quando il sistema li esegue a modo suo (oXigen: semaforo, auto ferme), che
@@ -732,9 +764,115 @@
   }
 
   /* ---- semaforo --------------------------------------------------------------- */
-  /* Quanto manca al verde, quando il via lo dà il sistema (oXigen). Il resto —
-     «Pronti…», il colore, la voce al verde — lo fanno già gli stati. */
-  function semaforo(ev) { nota(ev.s > 0 ? t("race.lights", { n: ev.s }) : ""); }
+  /* ⭐ Le luci le accende chi possiede i tempi — il sistema (sistemi/semaforo.js
+     per oXigen e la simulazione, le fasi della centralina per il DS200) — e qui
+     si disegnano e si suonano. L'ESITO non arriva con un evento a parte: lo dice
+     lo stato del motore che esce da «Pronti…» (vedi `race.on('state')` qui
+     sotto): verso «In gara» è il via, verso «In attesa» un Azzera (le luci
+     spariscono in silenzio), verso qualunque altro stato un annullo. Così non
+     c'è nessuna strada che lasci le luci accese: una strada nuova per uscire dal
+     semaforo è comunque un cambio di stato.
+     I soli tempi di qui sono di presentazione: il verde del via resta 1 s,
+     l'ambra dell'annullo 1,2 s (1,5 col movimento ridotto). */
+  var sem = { di: 0, accese: 0, fase: "spento" };     // fase: spento | rosso | via | ann
+  var semTimer = null;
+  var mqRidotto = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function movimentoRidotto() { return !!(mqRidotto && mqRidotto.matches); }
+  function fermaTimerSem() { if (semTimer) { clearTimeout(semTimer); semTimer = null; } }
+
+  /* Etichetta, descrizione per il lettore di schermo e cifre nascoste: da `sem`,
+     così un cambio di lingua le riscrive senza toccare le luci accese. */
+  function scriviSem() {
+    var acceso = sem.fase !== "spento";
+    els.clockLbl.hidden = acceso;
+    els.semLbl.hidden = !acceso;
+    if (acceso) els.clock.setAttribute("aria-hidden", "true");
+    else els.clock.removeAttribute("aria-hidden");
+    var testo = !acceso ? ""
+      : sem.fase === "via" ? t("sem.go")
+      : sem.fase === "ann" ? t("sem.cancelled")
+      : sem.accese === 0 ? t("sem.aria0", { n: sem.di })
+      : sem.accese === 1 ? t("sem.aria1", { n: sem.di })
+      : t("sem.aria", { k: sem.accese, n: sem.di });
+    if (acceso) els.luci.setAttribute("aria-label", testo);
+    else els.luci.removeAttribute("aria-label");
+    if (els.semSr.textContent !== testo) els.semSr.textContent = testo;
+  }
+
+  function semPulisci() {
+    fermaTimerSem();
+    sem.fase = "spento"; sem.accese = 0;
+    els.clockFace.classList.remove("sem", "go", "ann");
+    els.luci.hidden = true;
+    scriviSem();
+  }
+
+  /* Il pannello fuori vista quando si accende la prima luce (telefono in
+     orizzontale, il DS che annuncia a pagina scorsa): ci si porta lì. Mai se
+     stai scrivendo in un campo: la pagina non ti scappa da sotto le dita. */
+  function scorriAlPannello() {
+    var a = document.activeElement;
+    if (a && (a.isContentEditable || a.tagName === "TEXTAREA" ||
+        (a.tagName === "INPUT" && /^(text|number|search|email|tel|url|password)$/i.test(a.type || "text")))) return;
+    try { els.clockPanel.scrollIntoView({ block: "nearest", behavior: movimentoRidotto() ? "auto" : "smooth" }); } catch (e) {}
+  }
+
+  /* {type:'semaforo', luci, accese} dal sistema. Vale solo in «Pronti…»: fuori
+     non c'è un semaforo da mostrare. Il bip suona solo se le luci accese
+     AUMENTANO: un evento ripetuto non risuona (il DS manda ogni frame tre volte,
+     e lì l'idempotenza la fa già il sistema; questa è la seconda cintura). */
+  function luci(ev) {
+    if (race.state !== "countdown") return;
+    fermaTimerSem();
+    var n = Math.max(1, Math.min(12, ev.luci | 0));
+    var k = Math.max(0, Math.min(n, ev.accese | 0));
+    var nuovo = sem.fase !== "rosso";
+    var prima = nuovo ? 0 : sem.accese;
+    if (nuovo || sem.di !== n) {
+      Array.prototype.slice.call(els.luci.querySelectorAll(".lamp")).forEach(function (l) { l.remove(); });
+      for (var i = 0; i < n; i++) {
+        var l = document.createElement("i");
+        l.className = "lamp";
+        els.luci.appendChild(l);
+      }
+    }
+    els.clockFace.classList.remove("go", "ann");
+    els.clockFace.classList.add("sem");
+    els.luci.hidden = false;
+    Array.prototype.forEach.call(els.luci.querySelectorAll(".lamp"), function (l, j) {
+      l.classList.toggle("on", j < k);
+    });
+    sem.fase = "rosso"; sem.di = n; sem.accese = k;
+    scriviSem();
+    if (k > prima) suono("luce");
+    if (nuovo) scorriAlPannello();
+  }
+
+  /* Il via: luci spente tutte insieme, barra verde con «VIA!», suono acuto. */
+  function semVia() {
+    fermaTimerSem();
+    sem.fase = "via";
+    els.clockFace.classList.remove("ann");
+    els.clockFace.classList.add("sem", "go");
+    scriviSem();
+    suono("via");
+    semTimer = setTimeout(semPulisci, 1000);
+  }
+
+  /* La partenza annullata (Stop, pagina in secondo piano, collegamento perso,
+     il sistema che al via non parte, la centralina che annulla o chiude):
+     ambra, due toni che scendono, la voce e una riga. */
+  function semAnnullato() {
+    fermaTimerSem();
+    sem.fase = "ann";
+    els.clockFace.classList.remove("go");
+    els.clockFace.classList.add("sem", "ann");
+    scriviSem();
+    suono("annullato");
+    speak(t("tts.startAborted"), true);
+    nota(t("sem.cancelled"));
+    semTimer = setTimeout(semPulisci, movimentoRidotto() ? 1500 : 1200);
+  }
 
   /* ---- programma di gara letto dalla pista --------------------------------- */
   /* Il DS200 annuncia com'e' programmata la gara (a giri, a tempo…) e con che
@@ -799,7 +937,7 @@
 
     sistema.on("event", function (ev) {
       if (ev.type === "programme") return programmaGara(ev);
-      if (ev.type === "semaforo") return semaforo(ev);
+      if (ev.type === "semaforo") return luci(ev);
       race.feed(ev);
     });
     sistema.on("raw", function (s) { logga(s); });
@@ -811,6 +949,10 @@
       var testo = s.detailKey ? t(s.detailKey, s.detailParams) : s.detail;
       logga("[" + s.state + "]" + (testo ? " " + testo : ""));
       renderStatoSistema(s);
+      /* Rete di sicurezza: il sistema si è chiuso con le luci accese e non ha
+         detto niente sulla gara (il DS200: lo stato resta quello che ha detto la
+         centralina, e si esce con Azzera). Le luci se ne vanno, in silenzio. */
+      if ((s.state === SISTEMI.STATUS.OFF || s.state === SISTEMI.STATUS.ERROR) && sem.fase === "rosso") semPulisci();
       if (s.state === SISTEMI.STATUS.ERROR) {
         /* Il collegamento è caduto da solo: il sistema si è già chiuso. Si torna
            a poter scegliere, come dopo «Disconnetti». */
@@ -850,10 +992,11 @@
      accetta comandi (oXigen e il simulatore si', DS200 e Ninco no: la' il via
      lo da' la centralina o il dito dell'utente). */
   function comando(cmd) {
-    /* ⭐ Il via, con un sistema che fa il semaforo (oXigen), lo dà il SISTEMA: il
-       motore lo sa dai suoi eventi ('newrace' e poi 'running' al verde). Se
-       partisse qui, al click, il cronometro girerebbe e la voce direbbe «Via!»
-       mentre le auto sono ancora ferme al rosso. */
+    /* ⭐ Il via, con un sistema che fa il semaforo (oXigen, la simulazione con
+       le luci), lo dà il SISTEMA: il motore lo sa dai suoi eventi ('newrace' e
+       poi 'running' allo spegnimento). Se partisse qui, al click, il cronometro
+       girerebbe e la voce direbbe «Via!» mentre le auto sono ancora ferme al
+       rosso. */
     var viaDelSistema = cmd === "start" && sistema && caps.control && caps.startSequence;
     /* ⭐ Pausa e Riprendi, con un sistema che comanda la gara, valgono solo se
        arrivano alle auto. Se il sistema non è pronto (il dongle non è agganciato)
@@ -911,6 +1054,22 @@
     if (els.tts.checked) { pickVoice(); speak(t("tts.on"), true); }
     else if (ttsOk) speechSynthesis.cancel();
   });
+  els.snd.addEventListener("change", function (e) {
+    cfg.suoni = els.snd.checked; save(LS.cfg, cfg);
+    if (els.snd.checked) sbloccaSuoni(e);
+  });
+
+  /* ⭐ La pagina in secondo piano durante le luci (un'altra app, lo schermo che
+     si blocca, un'altra scheda): il browser ferma o rallenta i timer, e il via —
+     GARA alle auto — partirebbe in un istante che nessuno controlla. È peggio di
+     una partenza da rifare: si annulla, come con Stop, e il registro dice perché.
+     Vale solo per i semafori del sistema: quello del DS200 è della centralina. */
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden || race.state !== "countdown") return;
+    if (!sistema || !caps.control || !caps.startSequence) return;
+    logga(t("log.startHidden"));
+    comando("stop");
+  });
 
   els.lang.addEventListener("change", function () {
     I18N.setLang(els.lang.value);
@@ -919,6 +1078,7 @@
     fillSystems(); fillModes();
     renderOpzioni(); renderTraguardo(); renderStatoSistema();
     renderRoster(); renderBoard(); renderState();
+    scriviSem();                           // etichetta e lettore di schermo; le luci restano
   });
 
   /* ---- annunci ------------------------------------------------------------- */
@@ -926,7 +1086,19 @@
   var leaderPrec = null;
 
   race.on("state", function (e) {
-    if (e.state === "running" && e.prev !== "paused") {
+    /* Il semaforo esce da «Pronti…»: l'esito lo dice lo stato (vedi `luci`).
+       Prima della voce, così il suono del via arriva per primo. */
+    if (sem.fase === "rosso" && e.prev === "countdown") {
+      if (e.state === "running") semVia();
+      else if (e.state === "idle") semPulisci();
+      else semAnnullato();
+    }
+    /* ⭐ L'annuncio del via solo alla PARTENZA (`e.partenza`, lo dice il
+       motore), non a ogni «In gara» che non viene dalla pausa: col DS200 la
+       ripresa passa da «Pronti…» (la centralina rifà il semaforo), e la voce
+       ridiceva «Via!, gara a 25 giri» a metà gara, azzerando anche gli annunci
+       dei giri. Ora lì dice solo «Si riparte» (alla fine della pausa). */
+    if (e.state === "running" && e.partenza) {
       detti = Object.create(null); leaderPrec = null;
       /* Alla partenza si dice anche SU QUANTI GIRI si corre. Col DS200 il
          numero non l'hai scelto tu: l'ha deciso la centralina e l'app l'ha
@@ -941,6 +1113,7 @@
       speak(via, true);
     }
     else if (e.state === "running" && e.prev === "paused") speak(t("tts.resumed"));
+    /* «Pronti…» → «In gara» senza partenza: la ripresa del DS200, già detta. */
     else if (e.state === "paused") speak(t("tts.paused"));
     renderState();
   });
@@ -1056,6 +1229,8 @@
     els.laps.value = cfg.laps;
     els.tts.checked = !!cfg.tts && ttsOk;
     if (!ttsOk) els.tts.parentElement.hidden = true;
+    els.snd.checked = cfg.suoni !== false && suoniOk;
+    if (!suoniOk) els.snd.parentElement.hidden = true;
     els.appver.textContent = APP_VERSION;
     controllaVersione();
     renderTraguardo();

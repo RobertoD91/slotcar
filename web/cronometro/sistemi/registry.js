@@ -26,7 +26,14 @@
  *   pronto()       facoltativo, solo se caps.control: false quando i comandi
  *                  adesso non arriverebbero alla pista (oXigen: dongle non
  *                  agganciato). Pausa e Riprendi allora non cambiano il motore.
- *   on/off/emit    'event'  → evento normalizzato per il motore
+ *   on/off/emit    'event'  → evento normalizzato per il motore; in più, solo
+ *                             per l'interfaccia (il motore lo ignora),
+ *                             {type:'semaforo', luci, accese}: quante luci del
+ *                             semaforo sono accese. Lo manda chi il via lo dà da
+ *                             sé (sistemi/semaforo.js) e il DS200, che mostra le
+ *                             fasi della centralina. L'ESITO — via o annullo —
+ *                             non è un evento: è lo stato del motore che esce
+ *                             da «Pronti…» (verso «In gara» = via)
  *                  'status' → {state, detail, detailKey?, detailParams?,
  *                              noteKey?, noteParams?} per lo stato accanto a
  *                              «Connetti»: detailKey/noteKey sono chiavi di
@@ -77,10 +84,13 @@
     raceState: false,   // annuncia partenza/pausa/fine
     control: false,     // accetta comandi di gara
     /* Il via lo dà il sistema, col semaforo: «Via!» va a lui e non al motore, e
-       lui annuncia 'newrace' (auto ferme, si conta alla rovescia) e poi
-       'running' al verde. Serve a oXigen, dove prima del verde le auto devono
+       lui annuncia 'newrace' (auto ferme, si accendono le luci) e poi 'running'
+       allo spegnimento. Serve a oXigen, dove prima del via le auto devono
        restare ferme davvero: se il motore partisse al click, cronometro e voce
-       anticiperebbero il via di qualche secondo. */
+       anticiperebbero il via di qualche secondo. La simulazione lo dichiara
+       nell'istanza, solo se la sua tendina «Semaforo» non è su «Subito». Con
+       startSequence il sistema accetta anche 'stop' durante le luci: annulla la
+       partenza. */
     startSequence: false,
     needsUserGesture: true  // l'apertura della porta va fatta da un click
   };

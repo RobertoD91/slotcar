@@ -204,6 +204,7 @@
   Race.prototype._setState = function (next, t) {
     if (next === this.state) return;
     var prev = this.state;
+    var partenza = false;
     t = t != null ? t : this.now();
 
     if (next === STATE.RUNNING) {
@@ -215,6 +216,7 @@
       } else if (prev !== STATE.RUNNING && !this.inCorso()) {
         // vera partenza
         this._resetTiming(t);
+        partenza = true;
       }
     } else if (next === STATE.PAUSED) {
       this._pausedAt = t;
@@ -234,7 +236,12 @@
     }
 
     this.state = next;
-    this.emit("state", { state: next, prev: prev, t: t });
+    /* `partenza` = questa è la partenza di una gara (o della pratica), non una
+       ripresa. Chi ascolta non lo deve dedurre da `prev`: col DS200 la ripresa
+       dopo la pausa passa da «Pronti…» (la centralina rifà il semaforo), e
+       prendere ogni «Pronti… → In gara» per una partenza faceva ridire «Via!,
+       gara a 25 giri» a metà gara. */
+    this.emit("state", { state: next, prev: prev, t: t, partenza: partenza });
     this.emit("change", this);
   };
 
@@ -332,7 +339,8 @@
        {type:'presence', slot, present?}
        {type:'telemetry', slot, fuel?, reserve?, pit?, battery?, position?}
      Tutto il resto viene ignorato dal motore (l'interfaccia puo' comunque
-     ascoltarlo dal sistema, per il log grezzo). */
+     ascoltarlo dal sistema, per il log grezzo). Anche {type:'semaforo'}: le luci
+     sono dell'interfaccia, e l'esito del semaforo il motore lo sa dagli stati. */
   Race.prototype.feed = function (ev) {
     if (!ev || !ev.type) return null;
     var t = ev.t != null ? ev.t : this.now();
@@ -406,9 +414,14 @@
       return null;
     }
 
-    /* In pratica il primo passaggio fa partire il cronometro da solo. */
+    /* In pratica il primo passaggio fa partire il cronometro da solo. Ma non
+       durante il semaforo: lì il via lo danno le luci, e un giro arrivato prima
+       (un'auto che anticipa, un dato in ritardo) non deve far partire niente.
+       Oggi lo evitano i sistemi, che quei giri li scartano; qui non deve
+       dipendere da loro. */
     if (MODES[this.mode].autoStart && this.state !== STATE.RUNNING &&
-        this.state !== STATE.PAUSED && this.state !== STATE.FINISHED) {
+        this.state !== STATE.PAUSED && this.state !== STATE.FINISHED &&
+        this.state !== STATE.COUNTDOWN) {
       this._setState(STATE.RUNNING, t);
     }
 

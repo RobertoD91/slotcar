@@ -19,9 +19,50 @@ L'utente è italiano: **rispondere in italiano**.
 > cancella); quando ne nasce una nuova, si **aggiunge qui subito**, nello stesso commit del
 > codice che l'ha resa necessaria.
 
+**Cronometro web — il semaforo** (nuovo, 25/12/2026, cronometro **0.7.0**, mai provato
+su hardware)
+- [ ] ⭐ **Il semaforo nuovo del cronometro**: al posto della riga «via fra N s» ora c'è una
+      barra di luci nel pannello del tempo, con un bip per luce, un suono al via e
+      l'interruttore «🔔 Suoni» accanto alla voce (accesi di serie). Di serie la partenza è
+      «F1»: 5 luci rosse una al secondo, un'attesa a sorpresa fra 0,5 e 2,5 s, poi si
+      spengono tutte: la barra diventa verde con «VIA!». Chi aveva scelto 2/3/5 s li tiene.
+      1. **Sul computer (Chrome), con la simulazione**, senza hardware: premi «Via!» e guarda
+         le 5 luci che si accendono coi loro bip, l'attesa, il verde con «VIA!» e il suono
+         acuto, e l'orologio che ricompare già in corsa. Prova «Stop» durante le luci (luci
+         ambra che lampeggiano, due toni che scendono, «Partenza annullata», stato
+         «Interrotta») e «Azzera» (le luci spariscono in silenzio). Poi le scelte «2 s»,
+         «3 s», «5 s» e «Subito» (la tendina «Semaforo» della simulazione). Dimmi se suoni e
+         animazioni piacciono, o se vanno cambiati altezza, volume, durata.
+      2. **iPad, Safari, pagina servita in http dal dispositivo collegato** (arriva solo
+         quando gli carichi le pagine nuove): a 2 m, col tema chiaro e scuro e con la luce
+         della finestra, si contano le luci? Lo spegnimento e il verde si notano anche
+         guardando la pista, con la coda dell'occhio? Suoni: dopo il primo tocco (Connetti o
+         Via!) i bip si sentono? Com'è il volume dagli altoparlanti, col rumore dei motori?
+         Con la modalità silenziosa accesa e spenta, annota cosa succede. Dopo che lo schermo
+         si è spento, o dopo un cambio di app, basta un tocco per riaverli? Il registro deve
+         dire «suoni: il browser li tiene spenti…» una volta sola. Al via voce e suono acuto
+         si sovrappongono male? Con Impostazioni → Accessibilità → Movimento → «Riduci
+         movimento»: niente lampeggi né ingrandimenti, solo cambi di colpo.
+      3. **oXigen in pista, col dongle**: dal tocco su «Via!» allo spegnimento delle luci le
+         auto devono restare ferme, anche col grilletto premuto, e partire allo spegnimento.
+         Col grilletto già premuto al via, cosa fa l'auto (scatta, o va dosato)? «Stop»
+         durante le luci: le auto restano ferme anche con «A fine gara: Gara libera». Stacca
+         il dongle durante le luci: «Interrotta», targhetta rossa accanto a «Connetti», e
+         «Via!» di nuovo usabile dopo la riconnessione. Filma al rallentatore col telefono lo
+         schermo e due auto con ID diversi: quanto passa fra lo spegnimento e la partenza di
+         ciascuna, e se è uguale per tutte e due (è la radio, e va misurata). L'attesa a
+         sorpresa da 0,5 a 2,5 s va bene, o la vuoi più corta o più lunga?
+      4. **DS200/DS300**, se ti capita: le luci della pagina (A1 barra spenta, A2 tutte
+         rosse, A3 via) coincidono con le luci o col cicalino della centralina? Fra A1 e A2
+         passa molto tempo? Alla ripresa dopo una pausa ci devono essere di nuovo rosso e
+         via, ma la voce **non** deve ripetere «Via!, gara a 25 giri» (era un bug, corretto).
+      5. Facoltativo, per il daltonismo: in Chrome, DevTools → Rendering → «Emulate vision
+         deficiencies» (deuteranopia, protanopia); meglio ancora se guarda una persona
+         daltonica.
+
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
-- [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.6.3**, targhetta
-      **beta** da questa versione). *24/12/2026*: su **iPad**, con la pagina servita in http
+- [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
+      **beta** dalla 0.6.3). *24/12/2026*: su **iPad**, con la pagina servita in http
       da un dispositivo collegato via USB, «funziona bene» (vedi «Fatto»). Non hai detto quali
       passi hai guardato, quindi l'elenco qui sotto resta **intero**: se qualcuno l'hai già
       visto sull'iPad, dimmelo e lo spostiamo in «Fatto». Da computer col dongle hai provato
@@ -41,9 +82,11 @@ L'utente è italiano: **rispondere in italiano**.
          come «Auto N» entro mezzo secondo. Dai un nome a uno.
       3. **Prima del via** (modalità «GP a giri», per esempio 5 giri): il dongle è in gara
          libera, le auto guidano, e i passaggi sul traguardo **non** contano.
-      4. **Via!**: le auto si devono **fermare subito** e restare ferme per tutto il semaforo
-         (3 s, con la riga che conta alla rovescia), cronometro fermo a 0:00.00. Al verde le
-         auto ripartono, il cronometro parte e la voce (se accesa) dice «Via!».
+      4. **Via!**: le auto si devono **fermare subito** e restare ferme per tutte le luci del
+         semaforo (di serie «F1»: 5 luci rosse una al secondo coi loro bip, poi un'attesa a
+         sorpresa; se avevi scelto 2, 3 o 5 s resta quello), con le cifre del cronometro
+         nascoste sotto la barra. Allo spegnimento le auto ripartono, la barra diventa verde
+         con «VIA!», il cronometro parte e la voce (se accesa) dice «Via!».
       5. **Giri e tempi**: fai qualche giro e confronta numero di giri e tempi con quelli che
          vedresti in `chron02`: i tempi sono i conteggi del controller divisi per lo stesso
          fattore (nelle avanzate di tutti e due, ed è uno solo: cambiato in uno, cambia
@@ -354,8 +397,9 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       `control:true`: la gara la comanda l'app. ⭐ **Il protocollo non sta lì**: è
       `web/oxigen/dongle.js`, tirato fuori da `chron02` e usato da tutti e due (come il
       decoder del DS200), con i testi in comune in `web/oxigen/testi.js`. Il sistema traduce
-      soltanto: «Via!» = STOP, semaforo (2/3/5 s), GARA al verde (`caps.startSequence`: il
-      motore parte al verde, non al click); Pausa = PAUSA; Riprendi = lo stato di prima
+      soltanto: «Via!» = STOP, semaforo (F1 di serie, o 2/3/5 s; dalla 0.7.0 luci e suoni,
+      vedi «Il semaforo»), GARA allo spegnimento (`caps.startSequence`: il motore parte lì,
+      non al click); Pausa = PAUSA; Riprendi = lo stato di prima
       (GARA, o gara libera in pratica: andare in GARA azzererebbe il dongle); traguardo e Stop
       = STOP (o gara libera, nelle avanzate); Azzera = gara libera. Posti: **20**, gli ID di un
       SCP-3 (il dongle ne gestisce 24, e chron02 li mostra tutti; qui un ID oltre il 20 va
@@ -371,6 +415,32 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       serve il sito: apre il cronometro coi soli sistemi che offre. Le regole stanno in
       `SISTEMI.ammessi` (`sistemi/registry.js`, funzione pura provata in `race.test.js`), il
       menu in `fillSystems` (`app.js`). Vedi «Cronometro web — com'è fatto».
+- ✅ **il semaforo** (cronometro 0.7.0) — luci nel pannello del tempo, suoni Web Audio, F1
+      di serie; vedi «Il semaforo» in «Cronometro web — com'è fatto».
+- [ ] **Semaforo, il seguito** (rimandato dalla 0.7.0, da decidere dopo le prove):
+      - semaforo anche su «Riprendi» con oXigen (oggi riprende subito: si dovrebbe restare
+        in PAUSA durante le luci e poi andare in GARA, e Pausa/Riprendi sono appena state
+        sistemate);
+      - falsa partenza: con oXigen non si rileva (in STOP il controller manda potenza zero
+        qualunque sia il grilletto); col DS200 è affare della centralina;
+      - Ninco: non è ancora un sistema del cronometro, e senza comandi un semaforo sarebbe
+        solo uno spettacolo;
+      - compensare il ritardo della radio mandando GARA un po' prima: solo dopo averlo
+        misurato in pista;
+      - annullare anche quando i timer del browser arrivano molto in ritardo (oltre
+        `visibilitychange`), con una soglia sul passo del via;
+      - conto alla rovescia detto a voce: la sintesi su iOS parte con un ritardo variabile e
+        andrebbe fuori tempo coi bip;
+      - `navigator.audioSession.type = 'playback'`, per suonare anche col silenzioso:
+        interrompe la musica di chi ascolta, quindi è una scelta dell'utente dopo la prova;
+      - volume regolabile, e altri suoni (giro veloce, ultimo giro, bandiera);
+      - vibrazione: su iOS non esiste, e un tablet a 2 m non la sente;
+      - modalità tabellone a schermo intero e Wake Lock: il Wake Lock chiede https, quindi
+        non funziona sull'iPad servito in http;
+      - tarare le luci del DS sui tempi veri della centralina: serve un video o una cattura
+        con gli orari;
+      - etichetta «Annulla il via» sul pulsante Stop durante le luci: costa testo in 5 lingue
+        e larghezza a 320 px; per ora lo spiega la nota dei comandi.
 - [ ] **GP a tempo** e **qualifiche** — dopo il GP a giri. La regola vive tutta in
       `MODES` dentro `race.js`.
 - [ ] **guidatori con database, punti e classifica di campionato** — richiesta dell'utente,
@@ -496,7 +566,9 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   `style="…"`): gli ultimi due colori a mano del sito stavano proprio lì, in `i18n.js`. Il
   tema chiaro ridefinisce **tutti** i token, accento e stati compresi, e
   `:root[data-theme="dark"]` ripete tutti quelli scuri: un token lasciato fuori da uno dei
-  blocchi resta quello dell'altro tema. Se
+  blocchi resta quello dell'altro tema. I `--sem-*` del semaforo del cronometro stanno in
+  tutti e quattro i blocchi con gli **stessi** valori, ed è voluto (la barra è scura in
+  entrambi i temi: vedi «Il semaforo»). Se
   aggiungi una pagina, linka quello e non ricopiare `:root{--bg:…}`: prima era copiato in
   sette file e aveva già prodotto due rossi e quattro gialli diversi. `ui.css` va caricato
   **prima** dello stile della pagina, così il layout locale vince. Due deroghe, entrambe da
@@ -651,6 +723,7 @@ cd web && python3 -m http.server 8099 &
 node tools/smoke-test.js                      # tutte le app: link, i18n, errori JS
 node tools/test-cronometro.js                 # una gara simulata dentro il cronometro
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, ?sistemi=, voce come su iPhone
+node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, temi
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -757,7 +830,7 @@ questa repo si scrive così, senza nomi). Regole, in `SISTEMI.ammessi`:
 | stato gara | **lo annuncia la centralina** | dedotto | **lo decide l'app** | l'app |
 | modalità e traguardo | **suoi** | dell'app | dell'app | dell'app |
 | comandi | no | no | **sì** | sì |
-| il via | la centralina | il dito | **semaforo del sistema** | subito |
+| il via | la centralina (le sue fasi accendono le luci) | il dito | **semaforo del sistema** (F1 o 2/3/5 s) | semaforo del sistema, o subito |
 
 ⇒ "Avvia gara" non può essere un bottone uguale per tutti: `comando()` in `app.js` manda
 sempre al motore, e al sistema **solo** se `caps.control`.
@@ -789,12 +862,58 @@ discendono **tre** cose che prima erano incoerenti fra loro: i pulsanti di gara 
 DS, il motore che non chiude la gara al traguardo, e il fatto che i comandi vadano al
 sistema solo se li accetta.
 
-⭐ **Il via, con oXigen, lo dà il sistema** (`caps.startSequence`). «Via!» va al sistema e
-non al motore: il sistema ferma le auto (STOP), annuncia `newrace` (classifica a zero,
-«Pronti…»), conta il semaforo e al verde manda GARA e annuncia `running`. Il motore e la
-voce partono lì. Se partissero al click, cronometro e «Via!» anticiperebbero di tre secondi
-una gara in cui le auto sono ancora ferme al rosso — lo stesso errore del cronometro che
-scorre da solo, visto da un'altra parte.
+⭐ **Il via, con oXigen e con la simulazione, lo dà il sistema** (`caps.startSequence`).
+«Via!» va al sistema e non al motore: il sistema ferma le auto (STOP), annuncia `newrace`
+(classifica a zero, «Pronti…»), accende le luci del semaforo e allo spegnimento manda GARA
+e annuncia `running`. Il motore e la voce partono lì. Se partissero al click, cronometro e
+«Via!» anticiperebbero di qualche secondo una gara in cui le auto sono ancora ferme al
+rosso — lo stesso errore del cronometro che scorre da solo, visto da un'altra parte. La
+simulazione lo dichiara solo **nell'istanza** e solo se la sua tendina «Semaforo» non è su
+«Subito»: con «Subito» il percorso è quello di prima, il via lo dà il motore.
+
+⭐ **Il semaforo** (cronometro 0.7.0). Una barra di luci **nello stesso posto delle
+cifre**, con un bip per luce e un suono al via. Quattro regole, e il perché:
+- **I tempi stanno nel sistema** (`sistemi/semaforo.js`, comune a oXigen e simulazione):
+  `piano(tipo, rnd)` è puro (quando si accende ogni luce, quando arriva il via) e
+  `parti(sistema, tipo, {rnd, alVerde, timers})` lo esegue con una catena di `setTimeout`
+  **ancorata all'istante del tocco** (niente `setInterval`, niente deriva), col primo passo
+  **sincrono**, cioè dentro il tocco: la prima luce e il suo bip partono col dito. I timer
+  si possono passare da fuori, e `race.test.js` fa correre semafori interi con un orologio
+  finto. I tipi: **`f1`** (di serie: 5 luci una al secondo, poi un'attesa a sorpresa fra
+  0,5 e 2,5 s, poi si spengono tutte), **2/3/5** (tante luci quanti i secondi, via a N s
+  esatti dal tocco, come la riga che contava prima) e **0** = «Subito», solo per la
+  simulazione. L'opzione si chiama ancora `semaforo`: un 2/3/5 salvato resta valido.
+  L'attesa della simulazione la estrae un generatore suo (`mulberry32(seme ^ 0x5E3AF0)`),
+  così `SIM.plan()` non cambia e lo stesso seme dà la stessa gara e gli stessi semafori.
+- **Il disegno sta nell'interfaccia** (`app.js`, `luci()`): arriva
+  `{type:'semaforo', luci, accese}` e si accendono le lampade; il motore quell'evento lo
+  ignora. I suoni li fa `suoni.js` (Web Audio, niente file: luce 660 Hz, via 1320 Hz, annullo
+  440→330 Hz), sbloccati in cattura dentro ogni tocco **vero** (`isTrusted`); un suono che
+  il browser tiene spento si dice nel registro una volta per pagina.
+- **L'esito lo dicono gli stati del motore**, non un evento a parte: uscire da «Pronti…»
+  verso «In gara» è il via (barra verde con «VIA!», 1 s), verso «In attesa» è un Azzera (le
+  luci spariscono in silenzio), verso qualunque altro stato è un annullo (ambra che
+  lampeggia 3 volte a 2,5 Hz, due toni, «Partenza annullata»). Così **nessuna strada**
+  lascia le luci accese: Stop, Azzera, Disconnetti, dongle staccato, GARA rifiutato dal
+  dongle, pagina in secondo piano (`visibilitychange` → `comando('stop')`, perché a pagina
+  nascosta i timer rallentano e un via in un istante qualunque è peggio di una partenza da
+  rifare), la centralina che annulla o chiude. Rete di sicurezza: un sistema che si chiude
+  con le luci accese senza dire niente sulla gara (il DS) le spegne in silenzio. Stop
+  durante le luci lascia il dongle in **STOP** anche con «A fine gara: Gara libera»: una
+  partenza annullata non è una fine gara.
+- **Un evento per fase, dove nasce**: il DS200 manda ogni frame tre volte, e `ds200.js`
+  traduce A1 in «0 luci su 5» e A2 in «5 su 5» **una volta per fase**; in più l'interfaccia
+  suona solo se le luci accese aumentano. Col DS i tempi non si inventano: A1 = barra
+  spenta, A2 = tutte rosse insieme, A3 = il via (che A2 sia il rosso della scatola è
+  un'ipotesi: la pagina scrive «Semaforo», non secondi).
+Dettagli: le cifre restano nella cella, trasparenti con `opacity` (con `visibility` il loro
+`innerText` diventa vuoto); le classi del semaforo stanno su `#clockFace`, perché
+`renderState` riscrive la classe di `#clockPanel`; la barra è **scura in entrambi i temi**
+(token `--sem-*` uguali nei quattro blocchi di `ui.css`: in pieno sole le luci si leggono
+solo su fondo scuro); col movimento ridotto niente ingrandimenti, dissolvenze né lampeggi.
+La voce al via è quella di prima («Via!, gara a N giri» in GP, «Via!» in pratica), ma solo
+quando lo stato porta **`partenza: true`** (lo mette il motore): col DS200 la ripresa dalla
+pausa passa da «Pronti…», e prima la voce ridiceva «Via!» a metà gara.
 
 **Il DS200, quello che dice davvero** (cattura dell'utente, fatta a fixture del test E2E):
 - sequenza di **partenza**: `A1` → `A2` → `A3` → passaggi;
@@ -846,6 +965,20 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   perde o se ci si collega a gara iniziata.
 
 ## Trappole già pagate
+
+- ⭐ **`resume()` di Web Audio è asincrono, e il primo bip cade nello stesso tocco.** Il
+  contesto si sblocca dentro il tocco su «Via!», ma la prima luce parte nello stesso
+  istante, sincrona, e lì il contesto dice ancora «sospeso»: scartare i suoni a contesto
+  non pronto voleva dire perdere proprio il primo bip, ogni volta che «Via!» era il primo
+  tocco della pagina. Rimedio (`suoni.js`): finché una ripresa chiesta **dentro un tocco
+  vero** è in corso, i toni si programmano lo stesso e partono appena il contesto si avvia.
+  Fuori da un tocco no: si accumulerebbero e suonerebbero tutti insieme al tocco dopo.
+- ⭐ **Dopo `page.goto` Playwright dà l'attivazione alla pagina.** Per qualche secondo
+  `navigator.userActivation.isActive` è vero anche senza nessun tocco, quindi un
+  AudioContext finto che si avvia «se c'è attivazione» faceva passare per finta il test del
+  `.click()` da programma. Il tocco vero si riconosce dall'evento che si sta servendo:
+  `window.event.isTrusted`. (E `addInitScript` serializza la funzione: quello che le serve
+  le arriva come argomento, non per chiusura.)
 
 - ⭐ **La voce su iPhone e iPad si accende solo dentro un tocco** (ipotesi da confermare
   sull'iPad: è la regola di Safari, non ancora vista sull'iPad dell'utente). Una frase

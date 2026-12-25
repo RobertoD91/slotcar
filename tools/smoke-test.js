@@ -162,7 +162,7 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
     // Due famiglie, perché le app usano due convenzioni: camelCase ("stDisc",
     // le app oXigen) e puntata ("hdr.pos", DS200 e cronometro).
     const camel = txt.match(/(^|\s)(st[A-Z]\w+|no[A-Z]\w+|hdr[A-Z]\w+|col[A-Z]\w+|btn[A-Z]\w+|title[A-Z]\w+|v[A-Z]\w+)(\s|$)/g) || [];
-    const dotted = txt.match(/(^|\s)(app|setup|btn|hdr|state|info|tbl|mode|sys|foot|log|gap|slot|tts|time|cmd|func|lb|events|status|badge)\.[a-zA-Z][\w.]*(\s|$)/g) || [];
+    const dotted = txt.match(/(^|\s)(app|setup|btn|hdr|state|info|tbl|mode|sys|foot|log|gap|slot|tts|time|cmd|func|lb|events|status|badge|sem|snd)\.[a-zA-Z][\w.]*(\s|$)/g) || [];
     const raw = camel.concat(dotted).map(x => x.trim());
     ok(raw.length === 0, `${path.padEnd(18)} nessuna chiave i18n grezza${raw.length ? ' → ' + raw.join(', ') : ''}`);
   }
@@ -260,6 +260,25 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
     }));
     ok(m.sw <= m.cw + 1, `${(path || 'indice/').padEnd(18)} non sborda (documento ${m.sw}, finestra ${m.cw})`);
   }
+  /* Il semaforo del cronometro a 320 px, ACCESO: a pagina appena aperta è
+     nascosto, e una barra di cinque luci che sborda non la vedrebbe nessuno.
+     Simulazione col semaforo di serie (F1): la prima luce è subito. */
+  await stretta.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+  ok(await stretta.locator('#luci').isHidden(), 'cronometro/         il semaforo parte nascosto');
+  await stretta.selectOption('#sys', 'sim');
+  await stretta.locator('#connect').click();
+  await stretta.waitForTimeout(150);
+  await stretta.locator('#start').click();
+  await stretta.waitForTimeout(100);
+  const sem = await stretta.evaluate(() => ({
+    vis: !document.getElementById('luci').hidden, n: document.querySelectorAll('#luci .lamp.on').length,
+    sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
+    txt: document.getElementById('clockPanel').innerText + ' ' + document.getElementById('stop').innerText
+  }));
+  ok(sem.vis && sem.n === 1, 'cronometro/         la prima luce del semaforo si accende');
+  ok(sem.sw <= sem.cw + 1, `cronometro/         col semaforo acceso non sborda (documento ${sem.sw}, finestra ${sem.cw})`);
+  ok(!/\b(sem|info|btn|snd)\.[a-zA-Z]/.test(sem.txt), 'cronometro/         nessuna chiave grezza nel semaforo: ' + sem.txt.replace(/\s+/g, ' ').trim());
+  await stretta.locator('#reset').click();
   await stretta.close();
 
   /* ⭐ La cornice è la stessa su tutte le pagine: titolo = h1 + « — Slot Car

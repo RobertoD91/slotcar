@@ -8,12 +8,28 @@
  *      identica tutte le volte e si puo' verificare da riga di comando.
  *
  * La riproduzione (`play`) e' l'unica parte che usa i timer del browser.
+ *
+ * ⭐ Il semaforo. Di serie la simulazione parte col semaforo, come oXigen (la
+ * tendina «Semaforo»: F1, 2/3/5 s, oppure «Subito»): sul sito pubblicato aperto
+ * da iPhone o iPad c'è solo lei, ed è l'unico modo di vedere le luci senza
+ * hardware. Le luci vanno in tempo reale anche a 30× (sono per chi guarda, non
+ * per la gara), e al via parte il piano. L'attesa a sorpresa della F1 la estrae
+ * un generatore suo, col seme della simulazione ma separato da quello della
+ * gara: `plan()` resta identico, e con lo stesso seme escono la stessa gara e la
+ * stessa sequenza di semafori. Con «Subito» il percorso è quello di sempre: il
+ * via lo dà il motore (`caps.startSequence` falso), senza luci né suoni.
  */
 (function (global) {
   "use strict";
 
   var SISTEMI = global.SISTEMI || (typeof require === "function" ? require("./registry.js") : null);
   if (!SISTEMI) throw new Error("sim.js: serve registry.js caricato prima");
+  var SEM = SISTEMI.semaforo || (typeof require === "function" ? require("./semaforo.js") : null);
+  if (!SEM) throw new Error("sim.js: serve sistemi/semaforo.js caricato prima");
+
+  /* Il seme del semaforo: quello della simulazione, mescolato con una costante,
+     così i due generatori non escono uguali. */
+  var MESCOLA_SEM = 0x5E3AF0;
 
   /* Generatore a seme fisso (mulberry32): due righe, nessuna dipendenza, e la
      stessa sequenza in Node e nel browser. Non serve che sia crittografico. */
@@ -114,10 +130,15 @@
     this._t0 = null;
     this._pausedAt = null;
     this._timer = null;
+    this.tipoSem = SEM.norma(v.semaforo, true);
+    if (this.tipoSem === null) this.tipoSem = SEM.DFLT;
+    this._sem = null;
+    this._rndSem = mulberry32((this.settings.seed ^ MESCOLA_SEM) >>> 0);
     /* A simulazione avviata i posti sono quelli che sta davvero simulando: qui
        il numero si stringe sul reale, mentre prima della connessione diceva
-       quanti ne poteva reggere. */
-    this.caps = Object.assign({}, this.caps, { slots: this.settings.cars });
+       quanti ne poteva reggere. E il via lo dà lei solo se c'è un semaforo: con
+       «Subito» resta al motore, come sempre. */
+    this.caps = Object.assign({}, this.caps, { slots: this.settings.cars, startSequence: this.tipoSem !== 0 });
   }
   SimSistema.prototype = Object.create(SISTEMI.Sistema.prototype);
   SimSistema.prototype.constructor = SimSistema;
@@ -132,8 +153,10 @@
   };
 
   SimSistema.prototype.disconnect = function () {
+    var eraSem = this._annullaSem();
     this._stopTimer();
     this._plan = null;
+    if (eraSem) this.send({ type: "state", state: "aborted" });
     this.setStatus(SISTEMI.STATUS.OFF);
     return Promise.resolve();
   };
@@ -141,14 +164,34 @@
   SimSistema.prototype._stopTimer = function () {
     if (this._timer) { clearTimeout(this._timer); this._timer = null; }
   };
+  /* Spegne il semaforo, se è acceso, senza mandare niente. Torna true se lo era. */
+  SimSistema.prototype._annullaSem = function () { return !!(this._sem && this._sem.annulla()); };
+
+  /* Il via: il piano parte da qui (con o senza semaforo). */
+  SimSistema.prototype._via = function () {
+    this._plan = plan(this.settings);
+    this._i = 0;
+    this._t0 = Date.now();
+    this._pausedAt = null;
+  };
 
   SimSistema.prototype.command = function (cmd) {
+    var self = this;
     switch (cmd) {
       case "start":
-        this._plan = plan(this.settings);
-        this._i = 0;
-        this._t0 = Date.now();
-        this._pausedAt = null;
+        if (this.tipoSem !== 0) {
+          if (this._sem && this._sem.attivo()) return false;
+          this._stopTimer();
+          this._plan = null;
+          this._pausedAt = null;
+          this.send({ type: "state", state: "newrace" });
+          this._sem = SEM.parti(this, this.tipoSem, {
+            rnd: this._rndSem,
+            alVerde: function () { self._via(); self._schedule(); return true; }
+          });
+          return true;
+        }
+        this._via();
         this.send({ type: "state", state: "running" });
         this._schedule();
         return true;
@@ -166,6 +209,18 @@
         this._schedule();
         return true;
       case "stop":
+        /* Durante le luci annulla la partenza: la gara risulta interrotta. */
+        if (this._annullaSem()) { this.send({ type: "state", state: "aborted" }); return true; }
+        this._stopTimer();
+        this._plan = null;
+        this._pausedAt = null;
+        return true;
+      case "reset":
+        /* ⚠️ Azzera ferma anche la simulazione. Prima non lo faceva: il motore
+           tornava «In attesa» ma il piano continuava, e in pratica il primo giro
+           che arrivava faceva ripartire il cronometro da solo, a giri già
+           avanzati. Durante le luci, si spengono in silenzio. */
+        this._annullaSem();
         this._stopTimer();
         this._plan = null;
         this._pausedAt = null;
@@ -209,7 +264,10 @@
       { id: "seed", labelKey: "sys.sim.seed", type: "number", dflt: DEFAULTS.seed, min: 1 },
       { id: "speed", labelKey: "sys.sim.speed", type: "select", dflt: 5,
         values: [{ v: 1, label: "1×" }, { v: 2, label: "2×" }, { v: 5, label: "5×" },
-                 { v: 10, label: "10×" }, { v: 30, label: "30×" }] }
+                 { v: 10, label: "10×" }, { v: 30, label: "30×" }] },
+      /* Lo stesso semaforo di oXigen, più «Subito» (il via immediato di prima). */
+      { id: "semaforo", labelKey: "sem.label", type: "select", dflt: SEM.DFLT,
+        values: SEM.valori(true) }
     ],
     caps: {
       slotLabel: "car",
@@ -227,6 +285,9 @@
       battery: false,
       raceState: true,
       control: true,
+      /* Falso nella DEFINIZIONE: vero nell'istanza solo se c'è un semaforo (vedi
+         il costruttore). */
+      startSequence: false,
       needsUserGesture: false
     },
     create: function (opts) { return new SimSistema(def, opts); }
@@ -234,7 +295,8 @@
 
   SISTEMI.register(def);
 
-  var SIM = { plan: plan, mulberry32: mulberry32, DEFAULTS: DEFAULTS, def: def };
+  var SIM = { plan: plan, mulberry32: mulberry32, DEFAULTS: DEFAULTS, def: def, MESCOLA_SEM: MESCOLA_SEM,
+              Sistema: SimSistema };
   global.SIM = SIM;
   if (typeof module !== "undefined" && module.exports) module.exports = SIM;
 })(typeof window !== "undefined" ? window : globalThis);

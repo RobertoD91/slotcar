@@ -103,12 +103,22 @@ resta nessuno valido il menu li mostra tutti. Il filtro non si salva fra le pref
 vale per l'indirizzo da cui si apre la pagina, e resta nella ricarica e nella fascia
 «Aggiorna».
 
-Con oXigen la gara la **comanda l'app**: «Via!» accende un semaforo con tutte le auto ferme
-(il dongle in Stop) e al verde manda la gara, e solo allora partono cronometro e voce;
+Con oXigen la gara la **comanda l'app**: «Via!» ferma tutte le auto (il dongle in Stop) e
+accende il semaforo, e quando le luci si spengono manda la gara: solo allora partono
+cronometro e voce. «Stop» durante le luci annulla la partenza e lascia le auto ferme;
 Pausa ferma le auto, Riprendi le rimette com'erano; al traguardo (o con Stop) le auto si
 fermano, oppure tornano in gara libera se lo si sceglie nelle avanzate; Azzera le rimette
 in gara libera. Giri e tempi li calcolano i controller; i giri arrivati in Stop, in pausa o
 durante il semaforo non contano.
+
+**Il semaforo** è una barra di luci al posto delle cifre del tempo, con un bip per luce e
+un suono al via (generati nel browser con Web Audio; si spengono con «🔔 Suoni»). Di serie
+è «F1»: cinque luci rosse una al secondo, un'attesa a sorpresa fra 0,5 e 2,5 s, poi si
+spengono tutte e la barra diventa verde con «VIA!». In alternativa 2, 3 o 5 s. La
+simulazione ha lo stesso semaforo (oppure «Subito»), e col DS200/DS300 le luci seguono le
+fasi della centralina, senza inventare tempi. Se la pagina passa in secondo piano durante
+le luci, la partenza si annulla: il browser rallenta i timer, e un via in un istante
+qualunque è peggio di una partenza da rifare.
 
 Col DS200/DS300 l'app **segue la centralina invece di comandarla**: legge dal frame di
 partenza com'è programmata la gara (a giri, e quanti) e si configura da sola; i pulsanti

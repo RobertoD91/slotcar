@@ -16,12 +16,21 @@
  *   ✘ benzina — oXigen non la gestisce.
  *
  * ⭐ Come si mappano i comandi sugli stati del dongle:
- *   Via!      STOP subito (auto ferme), semaforo di N secondi, poi GARA al verde.
- *             Il motore lo sa dagli eventi: 'newrace' all'inizio del semaforo,
- *             'running' al verde. È il motivo di `caps.startSequence`: se il
- *             motore partisse al click, cronometro e voce anticiperebbero il via.
- *             Passare per lo Stop serve anche al dongle: «Avvia» dopo uno Stop
- *             azzera i suoi giri e tempi, quindi ogni gara riparte da zero.
+ *   Via!      STOP subito (auto ferme), poi il semaforo (sistemi/semaforo.js: di
+ *             serie «F1», 5 luci e un'attesa a sorpresa; oppure 2/3/5 s), e GARA
+ *             allo spegnimento delle luci. Il motore lo sa dagli eventi: 'newrace'
+ *             alla prima luce, 'running' allo spegnimento. È il motivo di
+ *             `caps.startSequence`: se il motore partisse al click, cronometro e
+ *             voce anticiperebbero il via. Passare per lo Stop serve anche al
+ *             dongle: «Avvia» dopo uno Stop azzera i suoi giri e tempi, quindi
+ *             ogni gara riparte da zero.
+ *             Durante le luci la partenza si ANNULLA con Stop (il dongle resta in
+ *             STOP, anche con «A fine gara: Gara libera»: le auto erano ferme e
+ *             tali restano), con la pagina che va in secondo piano (lo chiede
+ *             app.js con uno 'stop'), col dongle perso, con Disconnetti e con un
+ *             dongle che al via non accetta GARA: in tutti questi casi la gara
+ *             risulta interrotta. Con Azzera invece si torna in gara libera, in
+ *             silenzio, come sempre.
  *   Pausa     PAUSA (auto ferme: il controller frena come in STOP, ma non azzera
  *             i giri). Vale solo se arriva: col dongle non agganciato il comando
  *             non parte, e il motore non va «In pausa» (`pronto`, e `comando` in
@@ -58,17 +67,21 @@
   if (!OX) throw new Error("oxigen.js: serve ../oxigen/dongle.js caricato prima");
 
   var POSTI = 20;
-  var SEMAFORO = [2, 3, 5];
+  var SEM = SISTEMI.semaforo;
+  if (!SEM) throw new Error("oxigen.js: serve sistemi/semaforo.js caricato prima");
 
   function tr(k, p) { return global.I18N ? global.I18N.t(k, p) : k; }
 
   function OxigenSistema(def, opts) {
     SISTEMI.Sistema.call(this, def, opts);
     var v = (opts && opts.values) || {};
-    this.semaforoS = SEMAFORO.indexOf(Number(v.semaforo)) >= 0 ? Number(v.semaforo) : 3;
+    /* Un 2, 3 o 5 salvato con le versioni di prima resta valido: l'opzione si
+       chiama ancora `semaforo`. Senza una scelta salvata, la partenza «F1». */
+    this.tipoSem = SEM.norma(v.semaforo, false);
+    if (this.tipoSem === null) this.tipoSem = SEM.DFLT;
     this.fine = v.fine === "free" ? "free" : "stop";
     this.sess = null;
-    this._sem = null;           // il timer del semaforo, mentre conta
+    this._sem = null;           // il semaforo (SEM.parti): acceso fino al via o all'annullo
     this.inGara = false;        // dal verde alla fine: la gara l'abbiamo fatta partire noi
     this._ripresa = "run";      // dove si torna dopo la pausa
     this._base = Object.create(null);    // id -> giri del modulo quando il motore ha cominciato a guardare
@@ -142,7 +155,7 @@
 
     if (!e.giro) return;
     if (e.giro.why) { this.raw(tr("sys.oxigen.lapDrop", { id: id, why: tr("lapDisc" + e.giro.why) })); return; }
-    if (this._sem) { this.raw(tr("sys.oxigen.lapDrop", { id: id, why: tr("sys.oxigen.lapLights") })); return; }
+    if (this._semAcceso()) { this.raw(tr("sys.oxigen.lapDrop", { id: id, why: tr("sys.oxigen.lapLights") })); return; }
     /* ⚠️ NON si arrotonda, come col DS200: a video si mostrano i centesimi
        (`caps.timeDecimals`), ma il confronto fra due giri si fa su tutte le
        cifre. Con 0 conteggi il controller non ha un tempo da dare. */
@@ -153,19 +166,21 @@
   };
 
   OxigenSistema.prototype._chiusa = function (c) {
-    this._fermaSemaforo();
+    var eraSem = this._annullaSem();
     if (!c.persa) return;
     /* Il dongle è sparito a porta aperta: niente più dati, la gara non si può
-       più cronometrare. */
-    if (this.inGara) this.send({ type: "state", state: "aborted" });
+       più cronometrare. ⚠️ Anche durante le luci: prima l'interruzione partiva
+       solo con `inGara`, che durante il rosso è falso, e il cronometro restava
+       su «Pronti…» con «Via!» spento finché non si premeva Azzera. */
+    if (eraSem) this.raw(tr("sys.oxigen.lightsLost"));
+    if (this.inGara || eraSem) this.send({ type: "state", state: "aborted" });
     this.inGara = false;
     this.sess = null;
     this.setStatus(SISTEMI.STATUS.ERROR, tr("sys.oxigen.lost"));
   };
 
   OxigenSistema.prototype.disconnect = async function () {
-    var interrotta = this.inGara || !!this._sem;
-    this._fermaSemaforo();
+    var interrotta = this._annullaSem() || this.inGara;
     var s = this.sess;
     this.sess = null;
     if (s) { try { await s.chiudi(); } catch (e) {} }
@@ -174,24 +189,25 @@
     this.setStatus(SISTEMI.STATUS.OFF);
   };
 
-  OxigenSistema.prototype._fermaSemaforo = function () {
-    if (this._sem) { clearInterval(this._sem); this._sem = null; this.send({ type: "semaforo", s: 0 }); }
-  };
+  OxigenSistema.prototype._semAcceso = function () { return !!(this._sem && this._sem.attivo()); };
+  /* Spegne il semaforo, se è acceso, senza mandare niente: l'esito lo manda chi
+     chiama, che sa perché. Torna true se era acceso. */
+  OxigenSistema.prototype._annullaSem = function () { return !!(this._sem && this._sem.annulla()); };
 
-  /* Il semaforo: le auto sono già ferme (STOP). Ogni secondo si dice quanto
-     manca; al verde GARA, e il motore parte. */
+  /* Il semaforo: le auto sono già ferme (STOP). Allo spegnimento GARA, e il
+     motore parte; se il dongle non la accetta (non è più agganciato), la
+     partenza è annullata e si dice perché — prima si usciva senza dire niente, e
+     il cronometro restava su «Pronti…». */
   OxigenSistema.prototype._semaforo = function () {
-    var self = this, resta = this.semaforoS;
-    this.send({ type: "semaforo", s: resta });
-    this._sem = setInterval(function () {
-      resta--;
-      if (resta > 0) { self.send({ type: "semaforo", s: resta }); return; }
-      clearInterval(self._sem); self._sem = null;
-      if (!self.sess || !self.sess.stato("run")) return;     // dongle perso nel frattempo
-      self.inGara = true;
-      self.send({ type: "semaforo", s: 0 });
-      self.send({ type: "state", state: "running" });
-    }, 1000);
+    var self = this;
+    this._sem = SEM.parti(this, this.tipoSem, {
+      rnd: Math.random,
+      alVerde: function () {
+        if (!self.sess || !self.sess.stato("run")) { self.raw(tr("sys.oxigen.goFailed")); return false; }
+        self.inGara = true;
+        return true;
+      }
+    });
   };
 
   /* I comandi arrivano alle auto solo col dongle agganciato. Il cronometro lo
@@ -201,10 +217,23 @@
 
   OxigenSistema.prototype.command = function (cmd) {
     var s = this.sess;
+    /* Stop durante le luci annulla la partenza: le auto sono in STOP dal tocco
+       su «Via!» e lì restano, qualunque cosa dica «A fine gara» (una partenza
+       annullata non è una fine gara: nessuno ha corso). Si annulla anche se il
+       dongle non fosse più agganciato, perché le luci non restino accese. */
+    if (cmd === "stop" && this._annullaSem()) {
+      if (s && s.fase === "synced") s.stato("stop");
+      this.raw(tr("sys.oxigen.lightsStop"));
+      this.send({ type: "state", state: "aborted" });
+      return true;
+    }
+    /* Azzera durante le luci: si spengono in silenzio, e sotto si va in gara
+       libera come sempre. */
+    if (cmd === "reset") this._annullaSem();
     if (!s || s.fase !== "synced") return false;
     switch (cmd) {
       case "start":
-        if (this._sem) return false;
+        if (this._semAcceso()) return false;
         this.inGara = false;
         s.stato("stop");
         /* 'newrace' azzera la classifica e mette il motore in «Pronti…». Da qui
@@ -220,11 +249,9 @@
       case "resume":
         return s.stato(this._ripresa);
       case "stop":
-        this._fermaSemaforo();
         this.inGara = false;
         return s.stato(this.fine);
       case "reset":
-        this._fermaSemaforo();
         this.inGara = false;
         /* Il motore riparte da zero, il dongle no (in gara libera non azzera):
            da qui i giri si contano dal valore di adesso. */
@@ -249,8 +276,9 @@
     ctrlKey: "sys.oxigen.ctrl",
     optionsHintKey: "sys.oxigen.factorHint",
     options: [
-      { id: "semaforo", labelKey: "sys.oxigen.lights", type: "select", dflt: 3,
-        values: SEMAFORO.map(function (n) { return { v: n, label: n + " s" }; }) },
+      /* Stesso id di prima (`semaforo`): un 2, 3 o 5 salvato resta valido. */
+      { id: "semaforo", labelKey: "sem.label", type: "select", dflt: SEM.DFLT,
+        values: SEM.valori(false) },
       { id: "fine", labelKey: "sys.oxigen.end", type: "select", dflt: "stop", advanced: true,
         values: [{ v: "stop", labelKey: "sys.oxigen.endStop" }, { v: "free", labelKey: "sys.oxigen.endFree" }] },
       /* Il fattore non sta nelle opzioni del cronometro: è dell'hardware, e lo

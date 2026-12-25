@@ -60,6 +60,10 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   await page.locator('#laps').dispatchEvent('change');
   await page.selectOption('#sys', 'sim');
   await page.selectOption('#opt-sim-speed', '30');
+  /* «Subito»: il via immediato di sempre. Il semaforo (di serie F1) ha il suo
+     test, tools/test-cronometro-semaforo.js, con l'orologio finto. */
+  ok((await page.inputValue('#opt-sim-semaforo')) === 'f1', 'il semaforo della simulazione parte su F1');
+  await page.selectOption('#opt-sim-semaforo', '0');
   await page.locator('#connect').click();
   await page.waitForTimeout(200);
   ok((await page.locator('#connect').innerText()).length > 0, 'connesso: ' + await page.locator('#connect').innerText());
@@ -142,6 +146,7 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   await page.reload({ waitUntil: 'networkidle' });
   await page.selectOption('#mode', 'pratica');
   await page.selectOption('#opt-sim-speed', '30');
+  ok((await page.inputValue('#opt-sim-semaforo')) === '0', '«Subito» è rimasto scelto dopo la ricarica');
   await page.locator('#connect').click();
   await page.waitForTimeout(150);
   const stateBefore = await page.locator('#stateVal').innerText();
@@ -181,10 +186,22 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
   // ogni riga: i primi 21 byte esadecimali, il resto è il commento
   const frames = CATTURA.trim().split('\n').map(r =>
     (r.match(/\b[0-9A-F]{2}\b/g) || []).slice(0, 21).map(h => parseInt(h, 16)));
-  // 160 ms: l'app ridisegna la classifica al massimo ogni 80 ms (con la
-  // simulazione accelerata arrivano decine di eventi al secondo e ridisegnare
-  // ogni volta è sprecato). Aspettare meno leggerebbe la tabella di prima.
-  const feed = async (f) => { await ds.evaluate(x => window.__feed(x), f); await ds.waitForTimeout(160); };
+  /* ⭐ Ogni frame TRE volte, come lo manda la centralina: è così che si vede se
+     un evento nasce idempotente (un bip, un via, una voce) o si ripete.
+     160 ms: l'app ridisegna la classifica al massimo ogni 80 ms (con la
+     simulazione accelerata arrivano decine di eventi al secondo e ridisegnare
+     ogni volta è sprecato). Aspettare meno leggerebbe la tabella di prima. */
+  const feed = async (f) => {
+    for (let k = 0; k < 3; k++) await ds.evaluate(x => window.__feed(x), f);
+    await ds.waitForTimeout(160);
+  };
+  const oscDs = () => ds.evaluate(() => window.__osc.map(o => o.f));
+  const luciDs = () => ds.evaluate(() => ({
+    vis: !document.getElementById('luci').hidden,
+    n: document.querySelectorAll('#luci .lamp').length,
+    on: document.querySelectorAll('#luci .lamp.on').length,
+    go: document.getElementById('clockFace').classList.contains('go')
+  }));
 
   const ds = await ctx.newPage();
   ds.on('pageerror', e => errors.push(String(e)));
@@ -218,6 +235,21 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
       }
     });
     window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    /* Finto AudioContext: registra la frequenza di ogni tono che parte. Si
+       avvia solo dentro un tocco vero, come su iPhone e iPad. */
+    window.__osc = [];
+    class Param { constructor(v) { this.value = v; } setValueAtTime(v) { this.value = v; }
+      linearRampToValueAtTime() {} exponentialRampToValueAtTime() {} }
+    class Nodo { connect() {} disconnect() {} }
+    window.AudioContext = class {
+      constructor() { this.state = 'suspended'; this.destination = new Nodo(); this.sampleRate = 44100; }
+      get currentTime() { return performance.now() / 1000; }
+      resume() { const e = window.event; if (e && e.isTrusted) this.state = 'running'; return Promise.resolve(); }
+      createGain() { const n = new Nodo(); n.gain = new Param(1); return n; }
+      createOscillator() { const n = new Nodo(); n.frequency = new Param(0); n.start = () => window.__osc.push({ f: n.frequency.value }); n.stop = () => {}; return n; }
+      createBuffer() { return {}; }
+      createBufferSource() { const n = new Nodo(); n.start = () => {}; return n; }
+    };
     try { localStorage.clear(); } catch (e) {}
   });
 
@@ -288,7 +320,13 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
      resta sconosciuto, e la voce deve TACERE sul numero di giri invece di
      annunciare quello che era rimasto nella casella. */
   await ds.evaluate(() => { window.__detto = []; });
-  await feed(frames[1]); await feed(frames[2]);        // solo fasi 2 e 3, niente fase 1
+  await feed(frames[1]);                               // solo fasi 2 e 3, niente fase 1
+  let ld = await luciDs();
+  ok(ld.vis && ld.n === 5 && ld.on === 5, 'A2 senza A1: le cinque luci rosse insieme');
+  ok((await oscDs()).join() === '660', 'con UN bip, anche se il frame arriva tre volte: ' + (await oscDs()).join());
+  await feed(frames[2]);
+  ld = await luciDs();
+  ok(ld.go && (await oscDs()).join() === '660,1320', 'A3: il via, con UN suono di via: ' + (await oscDs()).join());
   const senzaProgramma = (await ds.evaluate(() => window.__detto)).join(' | ');
   ok(senzaProgramma.length > 0, 'la partenza si annuncia comunque: "' + senzaProgramma + '"');
   ok(!/\d/.test(senzaProgramma),
@@ -312,7 +350,12 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
   ok((await ds.locator('.slotrow').count()) === 4, 'ma i guidatori NON vengono cancellati');
 
   console.log('\n-- partenza e programma di gara --');
+  await ds.evaluate(() => { window.__osc = []; });
   await feed(frames[0]);            // fase 1 + programma
+  ld = await luciDs();
+  ok(ld.vis && ld.n === 5 && ld.on === 0 && !ld.go, 'A1: la barra del semaforo con 5 luci spente');
+  ok((await oscDs()).length === 0, 'senza suono');
+  ok((await ds.locator('#stop').isDisabled()), 'e Stop resta spento: il semaforo è della centralina');
   const race200 = await ds.evaluate(() => document.getElementById('targetVal').textContent.match(/\d+/) ? +document.getElementById('targetVal').textContent.match(/\d+/)[0] : null);
   ok((await ds.locator('#mode').inputValue()) === 'gp', 'internamente diventa GP a giri: quella regola la sappiamo arbitrare');
   ok(race200 === 25, 'e il motore ha preso i suoi 25 giri: ' + race200);
@@ -324,7 +367,12 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
      'e resta sparita: il numero è scritto una volta sola, nel programma');
   ok(await ds.locator('#raceNote').isVisible(), 'ed è scritto a video: ' + await ds.locator('#raceNote').innerText());
 
-  await feed(frames[1]); await feed(frames[2]);   // fasi 2 e 3
+  await feed(frames[1]);                          // fase 2
+  ld = await luciDs();
+  ok(ld.on === 5 && (await oscDs()).join() === '660', 'A2: tutte rosse, un bip');
+  await feed(frames[2]);                          // fase 3
+  ld = await luciDs();
+  ok(ld.go && (await oscDs()).join() === '660,1320', 'A3: il via, un suono');
   const statoVia = await ds.locator('#stateVal').innerText();
   ok(/gara|racing|carrera|course|rennen/i.test(statoVia), 'dopo la fase 3 si corre: ' + statoVia);
 
@@ -356,9 +404,20 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
   await ds.waitForTimeout(400);
   ok((await ds.locator('#clock').innerText()) === orologioInPausa, 'e il cronometro si ferma');
 
+  await ds.evaluate(() => { window.__detto = []; window.__osc = []; });
   await feed(frames[8]);            // A6 fine pausa
   await feed(frames[9]);            // A2 ← il semaforo di ripresa: QUI azzerava tutto
+  ld = await luciDs();
+  ok(ld.vis && ld.on === 5 && (await oscDs()).join() === '660', 'ripresa, A2: di nuovo cinque rosse e un bip');
   await feed(frames[10]);           // A3
+  ld = await luciDs();
+  ok(ld.go && (await oscDs()).join() === '660,1320', 'ripresa, A3: il via e il suo suono');
+  /* Le frasi nella lingua della pagina (qui quella del browser dei test). */
+  const ripresa = await ds.evaluate(() => ({ detto: window.__detto, riparte: I18N.t('tts.resumed'), via: I18N.t('tts.start') }));
+  ok(ripresa.detto.filter(x => x === ripresa.riparte).length === 1,
+     'la voce dice «' + ripresa.riparte + '» una volta: ' + JSON.stringify(ripresa.detto));
+  ok(!ripresa.detto.some(x => x.indexOf(ripresa.via) === 0),
+     'e NON ridice «' + ripresa.via + ' …25…» (era il bug: ogni «Pronti… → In gara» valeva come partenza)');
   board = await ds.evaluate(() =>
     [...document.querySelectorAll('#board tr')].map(tr => [...tr.children].map(td => td.innerText.trim())));
   ok(board[0][2] === '2' && board[1][2] === '2',

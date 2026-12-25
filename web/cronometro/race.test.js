@@ -5,8 +5,14 @@
 const assert = require('assert');
 const RACE = require('./race.js');
 require('./sistemi/registry.js');
+const SEM = require('./sistemi/semaforo.js');   // prima di sim.js, come nella pagina
 const SIM = require('./sistemi/sim.js');
 const SISTEMI = globalThis.SISTEMI;
+/* Il sistema DS200 col decoder vero del contagiri: si prova `_frame` con la
+   cattura, senza porta seriale. */
+globalThis.DS200 = require('../ds200-ds300/ds200.js').DS200;
+require('./sistemi/ds200.js');
+const DS = globalThis.SIS_DS200;
 
 function eq(a, b, m) { assert.deepStrictEqual(a, b, m); }
 
@@ -458,10 +464,372 @@ eq(RACE.formatClock(3661500), '1:01:01.50', 'oltre l\'ora compaiono le ore');
   eq(roster, 2, 'e toglierlo pure');
 }
 
+/* ======================= il semaforo ======================================= */
+
+/* Una coda di timer finti, ordinata per scadenza: il tempo lo muoviamo noi.
+   `scatta(ritardo)` fa partire il prossimo timer `ritardo` ms DOPO la sua
+   scadenza, come un browser che arriva tardi. */
+function codaTimer(t0) {
+  let ora = t0 || 0, id = 0, q = [];
+  const T = {
+    now: () => ora,
+    setTimeout: (f, ms) => { const h = ++id; q.push({ at: ora + Math.max(0, ms || 0), f, h }); return h; },
+    clearTimeout: (h) => { q = q.filter((x) => x.h !== h); },
+    prossimo: () => { q.sort((a, b) => a.at - b.at || a.h - b.h); return q[0] || null; },
+    scatta: (ritardo) => { const x = T.prossimo(); if (!x) return false; q.shift(); ora = x.at + (ritardo || 0); x.f(); return true; },
+    avanza: (ms) => {
+      const fine = ora + ms;
+      for (let x = T.prossimo(); x && x.at <= fine; x = T.prossimo()) { q.shift(); ora = x.at; x.f(); }
+      ora = fine;
+    },
+    get ora() { return ora; }, get coda() { return q.length; }
+  };
+  return T;
+}
+/* Gli stessi timer finti al posto di quelli globali (setTimeout, clearTimeout,
+   Date.now), per i sistemi che usano quelli del browser. Da rimettere a posto. */
+function timerGlobaliFinti(t0) {
+  const salva = { st: globalThis.setTimeout, ct: globalThis.clearTimeout, now: Date.now };
+  const T = codaTimer(t0);
+  globalThis.setTimeout = T.setTimeout; globalThis.clearTimeout = T.clearTimeout; Date.now = T.now;
+  T.ripristina = () => { globalThis.setTimeout = salva.st; globalThis.clearTimeout = salva.ct; Date.now = salva.now; };
+  return T;
+}
+/* Un sistema finto che raccoglie quello che manda, con l'istante. */
+function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t: T.now(), ev }) }; }
+
+/* ---------- semaforo: il piano (funzione pura) ---------- */
+{
+  let p = SEM.piano('f1', () => 0);
+  eq(p.luci, 5);
+  eq(p.passi.map((x) => x.at), [0, 1000, 2000, 3000, 4000], 'F1: una luce al secondo, la prima subito');
+  eq(p.passi.map((x) => x.accese), [1, 2, 3, 4, 5]);
+  eq(p.viaMs, 4500, 'F1 con l\'attesa più corta: via a 4,5 s dal tocco');
+  p = SEM.piano('f1', () => 0.9999);
+  eq(Math.abs(p.viaMs - 6500) <= 1, true, 'F1 con l\'attesa più lunga: via a ~6,5 s (' + p.viaMs + ')');
+  let tutti = true;
+  for (let i = 0; i < 1000; i++) { const v = SEM.piano('f1', Math.random).viaMs; if (v < 4500 || v > 6500) tutti = false; }
+  eq(tutti, true, '1000 semafori F1 a caso: il via sempre fra 4,5 e 6,5 s');
+  p = SEM.piano(3);
+  eq(p.passi.map((x) => x.at), [0, 1000, 2000], '3 s: tre luci, una al secondo');
+  eq(p.viaMs, 3000, 'e il via a 3 s esatti, come prima');
+  eq(SEM.piano(2).viaMs, 2000);
+  eq(SEM.piano(5).viaMs, 5000);
+  eq(SEM.piano(5).luci, 5);
+  eq(SEM.valido('x'), false); eq(SEM.valido(4), false); eq(SEM.valido(null), false);
+  eq(SEM.valido(0), false, '«Subito» non vale per oXigen');
+  eq(SEM.valido(0, true), true, 'vale per la simulazione');
+  eq(SEM.valido('3'), true, 'un numero salvato come testo resta valido');
+  eq(SEM.norma('5'), 5);
+  eq(SEM.valori(false).map((x) => x.v), ['f1', 2, 3, 5]);
+  eq(SEM.valori(true).map((x) => x.v), ['f1', 2, 3, 5, 0], '«Subito» in fondo, solo per la simulazione');
+  eq(SEM.DFLT, 'f1', 'di serie la partenza F1');
+}
+
+/* ---------- semaforo: la catena di timer ---------- */
+{
+  const T = codaTimer(10000);
+  const sis = raccogli(T);
+  let verdi = 0;
+  const h = SEM.parti(sis, 'f1', { rnd: () => 0, alVerde: () => { verdi++; return true; }, timers: T });
+  eq(sis.evs.map((x) => x.ev), [{ type: 'semaforo', luci: 5, accese: 1 }], 'la prima luce parte SUBITO, dentro il tocco');
+  eq(h.attivo(), true);
+  T.avanza(10000);
+  eq(sis.evs.map((x) => [x.t - 10000, x.ev.type, x.ev.accese || x.ev.state]),
+     [[0, 'semaforo', 1], [1000, 'semaforo', 2], [2000, 'semaforo', 3], [3000, 'semaforo', 4], [4000, 'semaforo', 5],
+      [4500, 'state', 'running']], 'cinque luci ai loro istanti, poi UN solo running allo spegnimento');
+  eq(verdi, 1, 'alVerde chiamata una volta');
+  eq(h.attivo(), false, 'dopo il via il semaforo è spento');
+  eq(h.annulla(), false, 'e annullarlo non fa niente');
+  eq(T.coda, 0, 'nessun timer rimasto');
+}
+{
+  const T = codaTimer(0);
+  const sis = raccogli(T);
+  const h = SEM.parti(sis, 'f1', { rnd: () => 0.5, timers: T });
+  T.avanza(2500);
+  eq(h.annulla(), true, 'annullato a metà: torna true');
+  eq(h.annulla(), false, 'una seconda volta: false');
+  const n = sis.evs.length;
+  T.avanza(10000);
+  eq(sis.evs.length, n, 'e dopo non esce più niente');
+  eq(sis.evs.some((x) => x.ev.type === 'state'), false, 'annulla() non manda eventi: li manda chi annulla');
+}
+{
+  const T = codaTimer(0);
+  const sis = raccogli(T);
+  SEM.parti(sis, 3, { alVerde: () => false, timers: T });
+  T.avanza(10000);
+  const stati = sis.evs.filter((x) => x.ev.type === 'state').map((x) => x.ev.state);
+  eq(stati, ['aborted'], 'se al via il sistema non parte: un solo aborted, nessun running');
+}
+{
+  /* Un timer che arriva tardi non sposta i passi dopo: la catena è ancorata
+     all'istante del tocco, non all'ultimo timer. */
+  const T = codaTimer(0);
+  const sis = raccogli(T);
+  SEM.parti(sis, 5, { timers: T });
+  T.scatta(300);                                   // la seconda luce arriva a 1300
+  eq(sis.evs[1].t, 1300);
+  eq(T.prossimo().at, 2000, 'la terza resta a 2000, non a 2300');
+  T.avanza(10000);
+  eq(sis.evs.map((x) => x.t), [0, 1300, 2000, 3000, 4000, 5000], 'il via a 5 s esatti anche con un passo in ritardo');
+}
+
+/* ---------- la simulazione col semaforo (timer globali finti) ---------- */
+{
+  const T = timerGlobaliFinti(1000000);
+  try {
+    const crea = (sem, seed) => {
+      const s = SISTEMI.create('sim', { values: { seed: seed || 11, speed: 1, semaforo: sem }, cars: 2, settings: { maxLaps: 3 } });
+      const evs = [];
+      s.on('event', (ev) => evs.push({ t: Date.now(), ev }));
+      s.connect();
+      evs.length = 0;
+      return { s, evs };
+    };
+    const fine = () => T.avanza(60 * 60 * 1000);
+
+    /* «Subito»: la sequenza di sempre, identica. */
+    let { s, evs } = crea(0);
+    eq(s.caps.startSequence, false, '«Subito»: il via lo dà il motore, come prima');
+    eq(SIM.def.caps.startSequence, false, 'e nella definizione resta falso');
+    eq(s.command('start'), true);
+    fine();
+    const piano = SIM.plan(s.settings).events.map((e) => e.ev);
+    eq(evs.map((x) => x.ev), [{ type: 'state', state: 'running' }].concat(piano),
+       '«Subito»: running, poi ESATTAMENTE gli eventi di SIM.plan()');
+
+    /* «3 s»: newrace, tre luci, running a +3 s, poi lo stesso piano. */
+    ({ s, evs } = crea(3));
+    eq(s.caps.startSequence, true, 'con un semaforo il via lo dà la simulazione');
+    const t0 = Date.now();
+    s.command('start');
+    eq(s.command('start'), false, 'un secondo «Via!» durante le luci non rifà il semaforo');
+    fine();
+    eq(evs.slice(0, 5).map((x) => [x.t - t0, x.ev.type, x.ev.state || x.ev.accese]),
+       [[0, 'state', 'newrace'], [0, 'semaforo', 1], [1000, 'semaforo', 2], [2000, 'semaforo', 3], [3000, 'state', 'running']],
+       '«3 s»: newrace, tre luci, il via a 3 s');
+    eq(evs.slice(5).map((x) => x.ev), piano, 'e dopo il via la stessa gara, evento per evento');
+    eq(evs[5].t - t0, 3000 + SIM.plan(s.settings).events[0].at, 'col piano che parte dal via');
+
+    /* F1: stesso seme, stesso semaforo (un generatore suo, separato dalla gara). */
+    const viaDi = (seed) => {
+      const x = crea('f1', seed); const t = Date.now(); x.s.command('start'); fine();
+      return x.evs.find((e) => e.ev.type === 'state' && e.ev.state === 'running').t - t;
+    };
+    const v1 = viaDi(11), v2 = viaDi(11);
+    eq(v1, v2, 'F1 con lo stesso seme in due istanze: lo stesso via (' + v1 + ' ms)');
+    eq(v1, SEM.piano('f1', SIM.mulberry32((11 ^ SIM.MESCOLA_SEM) >>> 0)).viaMs, 'e lo si sa calcolare da fuori');
+    eq(v1 >= 4500 && v1 <= 6500, true);
+    eq(JSON.stringify(SIM.plan({ seed: 11, cars: 2, maxLaps: 3 }).events),
+       JSON.stringify(SIM.plan({ seed: 11, cars: 2, maxLaps: 3 }).events), 'e plan() non cambia');
+
+    /* Stop durante le luci: interrotta, e niente via. */
+    ({ s, evs } = crea('f1'));
+    s.command('start');
+    T.avanza(2500);
+    eq(s.command('stop'), true);
+    eq(evs[evs.length - 1].ev, { type: 'state', state: 'aborted' }, 'Stop durante le luci: aborted');
+    T.avanza(10000);
+    eq(evs.some((x) => x.ev.state === 'running' || x.ev.type === 'lap'), false, 'e dopo 10 s nessun via, nessun giro');
+
+    /* Azzera durante le luci: niente eventi, niente via. */
+    ({ s, evs } = crea('f1'));
+    s.command('start');
+    T.avanza(1500);
+    const n = evs.length;
+    eq(s.command('reset'), true);
+    eq(evs.length, n, 'Azzera durante le luci: nessun evento (le spegne il motore, che va «In attesa»)');
+    T.avanza(10000);
+    eq(evs.length, n, 'e dopo niente');
+
+    /* ⭐ Azzera durante la gara FERMA la simulazione (prima no: il primo giro
+       dopo faceva ripartire il cronometro a giri avanzati). */
+    ({ s, evs } = crea(0));
+    s.command('start');
+    T.avanza(9000);
+    eq(evs.some((x) => x.ev.type === 'lap'), true, 'la gara gira');
+    s.command('reset');
+    const m = evs.length;
+    T.avanza(60 * 1000);
+    eq(evs.length, m, 'Azzera durante la gara: nessun giro dopo');
+
+    /* Disconnetti durante le luci: interrotta. */
+    ({ s, evs } = crea('f1'));
+    s.command('start');
+    T.avanza(1000);
+    s.disconnect();
+    eq(evs[evs.length - 1].ev, { type: 'state', state: 'aborted' }, 'Disconnetti durante le luci: aborted');
+    T.avanza(10000);
+    eq(evs.some((x) => x.ev.state === 'running'), false);
+  } finally { T.ripristina(); }
+}
+
+/* ---------- oXigen: il semaforo e gli annulli (sessione del dongle finta) ---------- */
+{
+  /* Caricato qui e non in cima: il test di `?sistemi=` qui sopra vuole oXigen
+     NON registrato. La sessione del dongle è finta: conta gli stati chiesti, e
+     può rifiutare GARA come farebbe un dongle non più agganciato. */
+  require('../oxigen/dongle.js');
+  require('./sistemi/oxigen.js');
+  const OXS = globalThis.SIS_OXIGEN;
+  const T = timerGlobaliFinti(5000000);
+  try {
+    const crea = (values) => {
+      const s = OXS.def.create({ values: values || {} });
+      const evs = [], raw = [], stati = [];
+      s.on('event', (ev) => evs.push(ev));
+      s.on('raw', (r) => raw.push(r));
+      s.sess = { fase: 'synced', st: 0x0f, rifiuta: false,
+                 stato(k) { stati.push(k); return !(k === 'run' && this.rifiuta); } };
+      return { s, evs, raw, stati, statiGara: () => evs.filter((e) => e.type === 'state').map((e) => e.state) };
+    };
+    eq(crea({}).s.tipoSem, 'f1', 'oXigen senza una scelta salvata: F1');
+    eq(crea({ semaforo: 3 }).s.tipoSem, 3, 'un 3 salvato con le versioni di prima resta 3');
+    eq(crea({ semaforo: 0 }).s.tipoSem, 'f1', '«Subito» non vale per oXigen: F1');
+    eq(OXS.def.options.find((o) => o.id === 'semaforo').dflt, 'f1');
+
+    let x = crea({ semaforo: 2 });
+    x.s.command('start');
+    T.avanza(5000);
+    eq(x.statiGara(), ['newrace', 'running'], 'la partenza normale: newrace, poi running allo spegnimento');
+    eq(x.stati, ['stop', 'run'], 'al dongle: STOP al tocco, GARA allo spegnimento');
+
+    /* ⭐ GARA rifiutato al via: prima si usciva in silenzio e il cronometro restava
+       su «Pronti…» con «Via!» spento. */
+    x = crea({ semaforo: 2 });
+    x.s.sess.rifiuta = true;
+    x.s.command('start');
+    T.avanza(5000);
+    eq(x.statiGara(), ['newrace', 'aborted'], 'GARA rifiutato allo spegnimento: la partenza risulta interrotta');
+    eq(x.raw.includes('sys.oxigen.goFailed'), true, 'e il registro dice perché');
+
+    /* Stop durante le luci, anche con «A fine gara: Gara libera»: il dongle resta in STOP. */
+    x = crea({ semaforo: 'f1', fine: 'free' });
+    x.s.command('start');
+    T.avanza(2000);
+    eq(x.s.command('stop'), true);
+    eq(x.stati, ['stop', 'stop'], 'Stop durante le luci: il dongle resta in STOP, non in gara libera');
+    eq(x.statiGara(), ['newrace', 'aborted']);
+    eq(x.raw.includes('sys.oxigen.lightsStop'), true);
+    T.avanza(10000);
+    eq(x.stati.includes('run') || x.statiGara().includes('running'), false, 'e il via non arriva più');
+
+    /* ⭐ Il dongle perso durante le luci: prima l'interruzione partiva solo a gara
+       in corso, e il cronometro restava su «Pronti…». */
+    x = crea({ semaforo: 'f1' });
+    x.s.command('start');
+    T.avanza(1000);
+    x.s._chiusa({ persa: true });
+    eq(x.statiGara(), ['newrace', 'aborted'], 'dongle staccato durante le luci: interrotta');
+    eq(x.raw.includes('sys.oxigen.lightsLost'), true);
+    T.avanza(10000);
+    eq(x.statiGara().includes('running'), false);
+
+    /* Azzera durante le luci: gara libera, in silenzio (nessun aborted: lo stato
+       «In attesa» lo mette il motore). */
+    x = crea({ semaforo: 'f1' });
+    x.s.command('start');
+    T.avanza(1000);
+    x.s.command('reset');
+    eq(x.stati, ['stop', 'free'], 'Azzera durante le luci: gara libera');
+    eq(x.statiGara(), ['newrace'], 'senza nessun aborted');
+    T.avanza(10000);
+    eq(x.stati.includes('run'), false, 'e niente via');
+
+    /* Un giro durante le luci è scartato. */
+    x = crea({ semaforo: 'f1' });
+    x.s.command('start');
+    x.s._auto({ d: { id: 1, cnt: 4000 }, contati: 0, nuovoRif: false });
+    x.s._auto({ d: { id: 1, cnt: 4000 }, contati: 1, giro: {} });
+    eq(x.evs.some((e) => e.type === 'lap'), false, 'un giro durante le luci non arriva al motore');
+    eq(x.raw.some((r) => /lapDrop/.test(r)), true, 'ma finisce nel registro');
+  } finally { T.ripristina(); }
+}
+
+/* ---------- motore: niente autoStart in «Pronti…», e il flag `partenza` ---------- */
+{
+  const r = newRace({ mode: 'pratica', guidatori: [{ slot: 1 }] });
+  r.command('newrace');
+  r.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 8000 });
+  eq(r.state, RACE.STATE.COUNTDOWN, 'in pratica un giro durante il semaforo non fa partire niente');
+  eq(r.guidatore(1).laps, 0, 'e non conta');
+}
+{
+  const r = newRace({ mode: 'gp', guidatori: [{ slot: 1 }] });
+  const ev = [];
+  r.on('state', (e) => ev.push(e));
+  r.command('newrace');
+  r.feed({ type: 'state', state: 'running' });
+  eq(ev[ev.length - 1].prev, 'countdown');
+  eq(ev[ev.length - 1].partenza, true, 'newrace → running: è una partenza');
+
+  const p = newRace({ mode: 'pratica', guidatori: [{ slot: 1 }] });
+  const pe = [];
+  p.on('state', (e) => pe.push(e));
+  p.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 8000 });
+  eq(pe[0].state === 'running' && pe[0].prev === 'idle' && pe[0].partenza, true, 'il via della pratica al primo passaggio: partenza');
+}
+{
+  /* La ripresa del DS200: … → paused → running → countdown → running. L'ultimo
+     non è una partenza: la voce non deve ridire «Via!». */
+  const r = newRace({ mode: 'gp', targetLaps: 25, guidatori: [{ slot: 1 }] });
+  const ev = [];
+  r.on('state', (e) => ev.push(e));
+  r.feed({ type: 'state', state: 'newrace' });
+  r.feed({ type: 'state', state: 'countdown' });
+  r.feed({ type: 'state', state: 'running' });
+  r._clock.adv(5000); r.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 5000 });
+  r.feed({ type: 'state', state: 'paused' });
+  r.feed({ type: 'state', state: 'running' });
+  r.feed({ type: 'state', state: 'countdown' });
+  r.feed({ type: 'state', state: 'running' });
+  eq(ev.map((e) => e.state), ['countdown', 'running', 'paused', 'running', 'countdown', 'running']);
+  eq(ev.map((e) => e.partenza), [false, true, false, false, false, false], 'partenza solo al via vero');
+  eq(ev[ev.length - 1].prev, 'countdown');
+  eq(r.guidatore(1).laps, 1, 'e la classifica resta');
+}
+
+/* ---------- DS200: le fasi della centralina accendono le luci, una volta per fase ---------- */
+{
+  const CATTURA = [
+    'E0 20 15 02 00 00 00 3C A1 00 25 00 00 00 00 00 00 00 39 00 EB',   // fase 1 + programma
+    'E0 21 15 02 00 00 00 00 A2 00 00 00 00 00 00 00 00 00 DA 00 EB',   // fase 2
+    'E0 22 15 02 00 00 00 00 A3 00 00 00 00 00 00 00 00 00 DC 00 EB',   // fase 3 = via
+    'E0 23 15 02 00 00 00 1B A9 00 01 00 01 00 AA AA AA AA A8 00 EB',
+    'E0 24 15 02 00 00 00 1B 00 00 02 00 01 00 AA AA AA AA 01 00 EB',
+    'E0 25 15 02 00 00 00 1B A9 A8 01 00 02 00 00 05 03 94 47 00 EB',
+    'E0 26 15 02 00 00 00 1B 00 A8 02 00 02 00 00 05 05 80 8E 00 EB',
+    'E0 27 15 02 00 00 00 00 A5 00 00 00 00 00 00 00 00 00 E3 00 EB',   // pausa
+    'E0 28 15 02 00 00 00 00 A6 00 00 00 00 00 00 00 00 00 E5 00 EB',   // fine pausa
+    'E0 29 15 02 00 00 00 00 A2 00 00 00 00 00 00 00 00 00 E2 00 EB',   // fase 2 di ripresa
+    'E0 2A 15 02 00 00 00 00 A3 00 00 00 00 00 00 00 00 00 E4 00 EB',   // fase 3
+    'E0 2B 15 02 00 00 00 1B A9 00 01 00 03 00 00 22 19 71 B6 00 EB',
+    'E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB',
+  ].map((h) => h.split(' ').map((x) => parseInt(x, 16)));
+  const s = DS.def.create({ values: {} });
+  const luci = [], r = newRace({ mode: 'gp', authority: 'sistema', guidatori: [{ slot: 1 }, { slot: 2 }] });
+  const stati = [];
+  r.on('state', (e) => stati.push(e.state + (e.partenza ? '!' : '')));
+  s.on('event', (ev) => {
+    if (ev.type === 'semaforo') luci.push(ev.accese + '/' + ev.luci + '@' + r.state);
+    else r.feed(ev);
+  });
+  for (const f of CATTURA) for (let k = 0; k < 3; k++) s._frame(f);   // ogni frame TRE volte
+  eq(luci, ['0/5@countdown', '5/5@countdown', '5/5@countdown'],
+     'A1 = barra spenta, A2 = tutte rosse, l\'A2 di ripresa = di nuovo rosse: una volta per fase, non tre');
+  eq(stati, ['countdown', 'running!', 'paused', 'running', 'countdown', 'running'],
+     'gli stati di sempre, con la partenza solo al primo via');
+  eq(r.guidatore(1).laps, 3, 'e i giri come prima');
+}
+
 /* ---------- simulatore: riproduzione a tempo reale (accelerata) ---------- */
 (async () => {
+  /* «Subito»: senza semaforo, il percorso di sempre (il semaforo ha i suoi
+     test qui sopra, con l'orologio finto). */
   const s = SISTEMI.create('sim', {
-    values: { seed: 3, speed: 400 }, cars: 3, settings: { maxLaps: 6 }
+    values: { seed: 3, speed: 400, semaforo: 0 }, cars: 3, settings: { maxLaps: 6 }
   });
   const clock = fakeClock(0);
   const r = new RACE.Race({ now: () => Date.now(), mode: 'pratica' });

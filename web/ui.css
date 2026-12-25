@@ -19,7 +19,14 @@
   --acc:#5db0ff; --accfg:#04121f;
   --ok:#4ec36b; --warn:#e0a800; --warnfg:#180a00; --err:#ff5c5c; --errfg:#180404;
   --card:#141924; --bd:#242c3a; --chip:#1b2130;
+  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
 }
+/* ⭐ I colori del semaforo del cronometro (--sem-*) sono gli STESSI in tutti e
+   quattro i blocchi, ed è voluto: la barra è scura in entrambi i temi, come un
+   semaforo vero, perché in pieno sole le luci si leggono solo così. Una luce
+   accesa contro una spenta sta a ~4,6:1, «VIA!» scuro sul verde a ~9:1. Stanno
+   lo stesso in ogni blocco perché un token lasciato fuori da uno prenderebbe il
+   valore dell'altro tema (vedi sotto): così il controllo è uno solo, a vista. */
 /* Il tema chiaro cambia TUTTO, non solo i neutri. Prima cambiavano fondo, testo e
    bordi, mentre accento e colori di stato restavano quelli pensati per il fondo
    scuro: blu, verde e giallo chiari su bianco, fra 1,8 e 2,3:1 — i link, le
@@ -34,6 +41,7 @@
     --acc:#0b63c4; --accfg:#fff;
     --ok:#187a36; --warn:#8a5a00; --warnfg:#fff; --err:#c62828; --errfg:#fff;
     --card:#fff; --bd:#dfe3ea; --chip:#eef1f5;
+    --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
   }
 }
 /* Il selettore di tema esplicito deve vincere sulla preferenza di sistema in
@@ -46,6 +54,7 @@
   --acc:#5db0ff; --accfg:#04121f;
   --ok:#4ec36b; --warn:#e0a800; --warnfg:#180a00; --err:#ff5c5c; --errfg:#180404;
   --card:#141924; --bd:#242c3a; --chip:#1b2130;
+  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
 }
 :root[data-theme="light"]{
   color-scheme:light;
@@ -53,6 +62,7 @@
   --acc:#0b63c4; --accfg:#fff;
   --ok:#187a36; --warn:#8a5a00; --warnfg:#fff; --err:#c62828; --errfg:#fff;
   --card:#fff; --bd:#dfe3ea; --chip:#eef1f5;
+  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
 }
 
 *{box-sizing:border-box}

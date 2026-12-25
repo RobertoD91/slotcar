@@ -38,6 +38,19 @@
     abort_race: "aborted"
   };
 
+  /* ⭐ Il semaforo, col DS: le luci le accende la CENTRALINA, e qui si mostrano le
+     sue fasi senza inventare tempi (quanto passi fra A1, A2 e A3 la cattura non
+     lo dice):
+         A1  la barra del semaforo, con 5 luci spente
+         A2  tutte e 5 rosse insieme
+         A3  il via (lo dice lo stato: il motore esce da «Pronti…» verso «In gara»)
+     Che A2 corrisponda alle luci della scatola è un'ipotesi: la pagina scrive
+     «Semaforo», non dei secondi. Alla ripresa la centralina rimanda A2 e A3, e
+     le luci si riaccendono. ⚠️ Ogni frame arriva TRE volte: un evento per fase
+     (`_accendi` manda solo se il numero di luci cambia), quindi un bip solo. */
+  var LUCI_DS = 5;
+  var LUCI_FASE = { start_race_phase_1: 0, start_race_phase_2: LUCI_DS };
+
   /* Il frame della fase 1 porta anche il PROGRAMMA di gara: il tipo-dato dice
      come si vince e i due byte del "programme" quanto. Nella cattura:
         07=3C (giri individuali)  09=00 0A=25  →  25 giri, in BCD.
@@ -69,6 +82,7 @@
     this.leggo = false;
     this.ok = 0;
     this.tot = 0;
+    this._luci = null;          // luci accese annunciate per la fase in corso (null = nessuna)
   }
   Ds200Sistema.prototype = Object.create(SISTEMI.Sistema.prototype);
   Ds200Sistema.prototype.constructor = Ds200Sistema;
@@ -88,6 +102,7 @@
     this.port = port;
     this.leggo = true;
     this.ok = 0; this.tot = 0;
+    this._luci = null;
     this.setStatus(SISTEMI.STATUS.ON, this.baud + " baud");
 
     var self = this;
@@ -170,6 +185,9 @@
         this.raw("   programma di gara: " + PROGRAMMA[f.dataType] + " = " + val);
       }
       if (st) this.send({ type: "state", state: st });
+      /* Dopo lo stato: le luci valgono solo in «Pronti…». */
+      if (f.function in LUCI_FASE) this._accendi(LUCI_FASE[f.function]);
+      else this._luci = null;
       return;
     }
 
@@ -203,7 +221,15 @@
     this.raw(f.rawHex + "   " + f.dataType);
   };
 
+  /* Una fase, un evento: il frame ripetuto non riaccende niente. */
+  Ds200Sistema.prototype._accendi = function (k) {
+    if (this._luci === k) return;
+    this._luci = k;
+    this.send({ type: "semaforo", luci: LUCI_DS, accese: k });
+  };
+
   Ds200Sistema.prototype.disconnect = async function () {
+    this._luci = null;
     this.leggo = false;
     try { if (this.reader) await this.reader.cancel(); } catch (e) {}
     try { if (this.port) await this.port.close(); } catch (e) {}

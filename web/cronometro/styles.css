@@ -72,10 +72,12 @@ button.ghost{font-weight:500;color:var(--mut)}
    schermo: la dimensione cresce con la finestra (clamp) invece di essere fissa,
    e le cifre sono tabulari perché il numero non "balli" mentre scorre. */
 .clockpanel{background:var(--bg);border:1px solid var(--bd);border-radius:14px;
-            padding:14px 18px 18px;text-align:center;margin-bottom:10px}
+            padding:14px 18px 18px;text-align:center;margin-bottom:10px;
+            /* La misura delle cifre: il semaforo si dimensiona su questa. */
+            --clk:clamp(46px,12vw,104px)}
 .clockpanel .lbl{display:block;font-size:11px;color:var(--mut);
                  text-transform:uppercase;letter-spacing:.1em}
-#clock{display:block;font-size:clamp(46px,12vw,104px);line-height:1.02;
+#clock{display:block;font-size:var(--clk);line-height:1.02;
        font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
        margin-top:4px;transition:color .15s}
 /* Il colore dice lo stato senza doverlo leggere. */
@@ -83,6 +85,55 @@ button.ghost{font-weight:500;color:var(--mut)}
 .clockpanel.warn #clock{color:var(--warn)}
 .clockpanel.done #clock{color:var(--acc)}
 .clockpanel.idle #clock{color:var(--mut)}
+
+/* ---- il semaforo -----------------------------------------------------------
+   Sta nella stessa cella delle cifre (`.face` ha un'area sola): le cifre restano
+   al loro posto, trasparenti, e la pagina non salta. ⚠️ Trasparenti con
+   `opacity`, non nascoste con `visibility`: con visibility il loro innerText
+   diventa vuoto, e chi le legge (un test, un lettore di schermo che non sa del
+   semaforo) trova il nulla invece di «0:00.00».
+   La barra alta 0,98 volte le cifre, la riga delle cifre 1,02: ci sta dentro. A
+   320 px le cinque luci occupano ~223 px su ~232. La barra è SCURA in entrambi i
+   temi (i token --sem-* sono uguali nei due): in pieno sole le luci si leggono
+   solo su fondo scuro, come su un semaforo vero. */
+.face{display:grid}
+.face>*{grid-area:1/1}
+.face.sem #clock{opacity:0}
+.luci{display:flex;align-items:center;justify-content:center;gap:calc(var(--clk)*.15);
+      padding:calc(var(--clk)*.1) 8px;background:var(--sem-box);border-radius:12px;
+      align-self:center;max-width:100%;min-width:0;position:relative;margin-top:4px}
+.lamp{flex:0 1 calc(var(--clk)*.78);aspect-ratio:1;min-width:0;border-radius:50%;
+      background:var(--sem-off)}
+/* La luce accesa: rossa, con un alone, e si ingrandisce un attimo da 0,85 a 1. */
+.lamp.on{background:var(--sem-red);box-shadow:0 0 calc(var(--clk)*.3) var(--sem-red);
+         animation:accendi .16s ease-out}
+@keyframes accendi{from{transform:scale(.85)}to{transform:scale(1)}}
+/* Il via: le luci spariscono tutte insieme e la barra diventa verde, con «VIA!»
+   scritto col colore della barra. A 700 ms sfuma e le cifre (già in corsa)
+   ricompaiono; a 1 s app.js toglie la classe. */
+.semvia{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+        color:var(--sem-box);font-size:calc(var(--clk)*.6);font-weight:900;
+        letter-spacing:.04em;text-transform:uppercase;line-height:1}
+.face.go .lamp{visibility:hidden}
+.face.go .semvia{display:flex}
+.face.go .luci{background:var(--sem-green);animation:via 1s forwards}
+.face.go #clock{animation:compari 1s forwards}
+@keyframes via{0%,70%{opacity:1}100%{opacity:0}}
+@keyframes compari{0%,70%{opacity:0}100%{opacity:1}}
+/* L'annullo: tutte ambra, tre lampi a 2,5 Hz (1,2 s: sotto i tre lampi al
+   secondo, la soglia oltre la quale un lampeggio può fare male). */
+.face.ann .lamp{background:var(--sem-amber);box-shadow:0 0 calc(var(--clk)*.3) var(--sem-amber);
+                animation:lampeggio .4s steps(1,end) 3}
+@keyframes lampeggio{0%{opacity:1}50%{opacity:.15}}
+/* Per il lettore di schermo: c'è, ma non si vede. */
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+    clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* Movimento ridotto: niente ingrandimenti, dissolvenze né lampeggi; tutto
+   cambia di colpo, e il verde del via resta fisso finché c'è. I suoni restano:
+   li governa l'interruttore «Suoni». */
+@media (prefers-reduced-motion:reduce){
+  #clock,.lamp,.lamp.on,.face.ann .lamp,.face.go .luci,.face.go #clock{animation:none;transition:none}
+}
 
 /* ---- barra dei numeri ----------------------------------------------------
    Restano su UNA riga anche sul telefono: sono tre riquadri corti, impilarli
