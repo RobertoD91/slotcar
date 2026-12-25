@@ -132,7 +132,7 @@ jobs:
         run: node tools/test-o2bootloader.js
       - name: Contagiri oXigen (avvio, frame di gara, giri scartati)
         run: node tools/test-chron02.js
-      - name: Configuratori Bluetooth (auto e controller)
+      - name: Configuratori Bluetooth (auto, controller e modulo PA; lettura automatica, riscontri)
         run: node tools/test-ble-config.js
       - name: Configuratore dello scambio (frame, limiti, blocchi)
         run: node tools/test-lane-config.js

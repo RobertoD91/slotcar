@@ -167,6 +167,12 @@ a{color:var(--acc)}
 :where(body.app) .ok{color:var(--ok)} :where(body.app) .bad{color:var(--err)} :where(body.app) .warn{color:var(--warn)}
 :where(body.app) .muted,:where(body.app) .mutbox{color:var(--mut);font-size:12.5px}
 :where(body.app) .warnbox{color:var(--warn);font-size:13px;margin-top:6px}
+/* Il riscontro accanto a un pulsante (oxigen/ble.js): com'è andata l'ultima
+   scrittura, o a che punto è la lettura. Il colore viene da .ok/.warn/.bad/
+   .muted qui sopra; vuoto non occupa posto nella riga. Sta DOPO .muted apposta:
+   a parità di peso vince l'ultima regola, e la dimensione deve restare questa. */
+:where(body.app) .esito{font-size:13px;font-weight:600}
+:where(body.app) .esito:empty{display:none}
 
 :where(body.app) table{border-collapse:collapse;width:100%;font-size:13px}
 :where(body.app) td,:where(body.app) th{border-bottom:1px solid var(--bd);padding:6px 8px;text-align:left}

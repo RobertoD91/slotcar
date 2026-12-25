@@ -68,25 +68,6 @@
         "Nutze sie nur mit eigener Hardware und <b>auf eigenes Risiko</b>."
     },
     langLabel: { it: "Lingua", en: "Language", es: "Idioma", fr: "Langue", de: "Sprache" },
-    // Le app oXigen al momento non funzionano sull'hardware: meglio dirlo in cima
-    // invece di lasciare che l'utente lo scopra provando.
-    oxigenPartial: {
-      it: "🔬 <b>Questa app funziona solo in parte.</b> Lettura e cambio ID sono confermati su " +
-        "hardware vero; la <b>scrittura del MAC</b> è stata corretta e va riprovata. " +
-        "Trattala come <b>strumento di diagnostica</b>, non come cosa da usare in pista.",
-      en: "🔬 <b>This app only partly works.</b> Reading and changing the ID are confirmed on real " +
-        "hardware; <b>writing the MAC</b> has been fixed and needs retesting. " +
-        "Treat it as a <b>diagnostic tool</b>, not as something to use at the track.",
-      es: "🔬 <b>Esta app funciona solo en parte.</b> La lectura y el cambio de ID están confirmados en " +
-        "hardware real; la <b>escritura del MAC</b> se ha corregido y hay que volver a probarla. " +
-        "Trátala como <b>herramienta de diagnóstico</b>, no como algo para usar en pista.",
-      fr: "🔬 <b>Cette app ne fonctionne qu'en partie.</b> La lecture et le changement d'ID sont confirmés sur " +
-        "du vrai matériel ; l'<b>écriture du MAC</b> a été corrigée et doit être réessayée. " +
-        "Considère-la comme un <b>outil de diagnostic</b>, pas comme quelque chose à utiliser sur la piste.",
-      de: "🔬 <b>Diese App funktioniert nur teilweise.</b> Lesen und Ändern der ID sind auf echter Hardware " +
-        "bestätigt; das <b>Schreiben der MAC</b> wurde korrigiert und muss erneut getestet werden. " +
-        "Betrachte sie als <b>Diagnosewerkzeug</b>, nicht als etwas für den Einsatz an der Bahn."
-    },
     // Per le app oXigen rifatte sulla specifica del protocollo ma non ancora
     // provate su un dispositivo vero: è la targhetta gialla "mai provata".
     oxigenUntested: {

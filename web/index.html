@@ -98,7 +98,7 @@
       <div class="tech"><span>Web Bluetooth</span></div>
     </a>
     <a class="card" href="remote-config/">
-      <span class="badge partial" data-i18n="badgePartial"></span>
+      <span class="badge ok" data-i18n="badgeActive"></span>
       <div class="ico">🎮</div>
       <h3 class="bt" data-i18n="ctrlTitle"></h3>
       <p data-i18n-html="ctrlDesc"></p>
@@ -284,11 +284,11 @@ window.I18N_STRINGS = {
   },
   ctrlTitle:{it:"Configuratore controller BLE",en:"Controller configurator BLE",es:"Configurador del mando BLE",fr:"Configurateur de manette BLE",de:"Handregler-Konfigurator BLE"},
   ctrlDesc:{
-    it:"Config del controller SCP-3 via BLE: nome, brake setting, ID, MAC; legge firmware, versione e data attivazione. <b>Lettura e cambio ID confermati su hardware; la scrittura del MAC è stata corretta e va riprovata.</b>",
-    en:"SCP-3 controller config over BLE: name, brake setting, ID, MAC; reads firmware, version and activation date. <b>Reading and changing the ID are confirmed on hardware; writing the MAC has been fixed and needs retesting.</b>",
-    es:"Configuración del mando SCP-3 por BLE: nombre, ajuste de freno, ID, MAC; lee firmware, versión y fecha de activación. <b>Lectura y cambio de ID confirmados en hardware; la escritura del MAC se ha corregido y hay que volver a probarla.</b>",
-    fr:"Configuration de la manette SCP-3 via BLE : nom, réglage du frein, ID, MAC ; lit le firmware, la version et la date d'activation. <b>Lecture et changement d'ID confirmés sur le matériel ; l'écriture du MAC a été corrigée et doit être réessayée.</b>",
-    de:"Konfiguration des Handreglers SCP-3 über BLE: Name, Bremseinstellung, ID, MAC; liest Firmware, Version und Aktivierungsdatum. <b>Lesen und Ändern der ID sind auf Hardware bestätigt; das Schreiben der MAC wurde korrigiert und muss erneut getestet werden.</b>"
+    it:"Config del controller SCP-3 via BLE: nome, modo freno, ID, MAC O2; legge firmware e attivazione appena connesso, e rilegge ogni scrittura. Col modulo Power Amplifier ne mostra la scheda: versione, attivazione, nome (<b>nuova, mai provata</b>).",
+    en:"SCP-3 controller config over BLE: name, brake mode, ID, O2 MAC; reads firmware and activation as soon as it connects, and reads back every write. With the Power Amplifier module it shows the module's page: version, activation, name (<b>new, never tried</b>).",
+    es:"Configuración del mando SCP-3 por BLE: nombre, modo de freno, ID, MAC O2; lee firmware y activación nada más conectarse, y relee cada escritura. Con el módulo Power Amplifier muestra su ficha: versión, activación, nombre (<b>nueva, nunca probada</b>).",
+    fr:"Configuration de la manette SCP-3 via BLE : nom, mode de frein, ID, MAC O2 ; lit le firmware et l'activation dès la connexion, et relit chaque écriture. Avec le module Power Amplifier, elle affiche sa fiche : version, activation, nom (<b>nouvelle, jamais essayée</b>).",
+    de:"Konfiguration des Handreglers SCP-3 über BLE: Name, Bremsmodus, ID, O2-MAC; liest Firmware und Aktivierung gleich nach dem Verbinden und liest jeden Schreibvorgang zurück. Mit dem Power-Amplifier-Modul zeigt sie dessen Seite: Version, Aktivierung, Name (<b>neu, nie getestet</b>)."
   },
   laneTitle:{it:"Configuratore scambio BLE",en:"Lane changer configurator BLE",es:"Configurador del cambio de carril BLE",fr:"Configurateur d'aiguillage BLE",de:"Weichen-Konfigurator BLE"},
   laneDesc:{
@@ -353,7 +353,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="i18n.js"></script>
 <script>
-const SITE_VERSION="2.38.0";
+const SITE_VERSION="2.39.0";
 function reloadFresh(){location.href=location.pathname+"?v="+Date.now();}
 // Il selettore lingua sta in alto a sinistra su tutte le pagine (vedi i18n.js):
 // qui non serve nessuna eccezione, il nastro "Fork me on GitHub" è dall'altra parte.

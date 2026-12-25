@@ -40,17 +40,22 @@
   <!-- ===== Configurazione ===== -->
   <div class="card">
     <p class="cardtitle" data-i18n="secConfig"></p>
+    <!-- La lettura parte da sola appena connessi; il pulsante rilegge. Lo stato
+         (in corso, finita, chi non ha risposto) è una zona role="status". -->
     <div class="row"><button id="btnReadAll" class="sec" disabled data-i18n="btnReadAll"></button>
-      <span class="hint" data-i18n="readAllHint"></span></div>
+      <span id="rdStato" class="esito" role="status"></span><span id="rdProg" class="val" aria-hidden="true"></span></div>
+    <div class="hint" style="margin-bottom:6px" data-i18n="readAllHint"></div>
     <div class="hint" data-i18n-html="rebootHint"></div>
     <!-- Niente maxlength sul nome: il limite lo fa il filtro (prima ripulisce, poi
          taglia), altrimenti il browser tronca prima che il JS tolga i caratteri
          non ASCII e il conto dei 14 non torna. -->
     <div class="row"><label data-i18n="lblName"></label><input id="cName" size="16" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:phName">
-      <button class="sec cfg" data-fn="name" disabled data-i18n="btnSet"></button></div>
+      <button class="sec cfg" data-fn="name" disabled data-i18n="btnSet"></button>
+      <span id="eName" class="esito" role="status"></span></div>
     <div class="hint" data-i18n-html="nameHint"></div>
     <div class="row"><label data-i18n="lblCarId"></label><input id="cId" type="number" min="1" max="20" style="width:80px">
-      <button class="sec cfg" data-fn="id" disabled data-i18n="btnSet"></button></div>
+      <button class="sec cfg" data-fn="id" disabled data-i18n="btnSet"></button>
+      <span id="eId" class="esito" role="status"></span></div>
     <div class="hint" data-i18n-html="idHint"></div>
     <div class="row"><label data-i18n="lblMode"></label>
       <select id="cMode">
@@ -62,7 +67,8 @@
         <option value="4" data-i18n="optCarPure"></option>
         <option value="5" data-i18n="optCarHyb"></option>
       </select>
-      <button class="sec cfg" data-fn="mode" disabled data-i18n="btnSet"></button></div>
+      <button class="sec cfg" data-fn="mode" disabled data-i18n="btnSet"></button>
+      <span id="eMode" class="esito" role="status"></span></div>
     <div class="hint" data-i18n-html="modeHint"></div>
   </div>
 
@@ -70,14 +76,18 @@
   <div class="card" id="limbox">
     <p class="cardtitle" data-i18n="secLimits"></p>
     <div class="row"><label data-i18n="lblLimits"></label><input id="cLimits" type="checkbox">
-      <button class="sec cfg" data-fn="limits" disabled data-i18n="btnSet"></button></div>
+      <button class="sec cfg" data-fn="limits" disabled data-i18n="btnSet"></button>
+      <span id="eLimits" class="esito" role="status"></span></div>
     <div class="lim">
       <div class="row"><label data-i18n="lblMaxSpeed"></label><input id="cSpeed" type="range" min="0" max="255" style="flex:1;min-width:150px">
-        <span id="cSpeedV" class="val">–</span><button class="sec cfg" data-fn="speed" disabled data-i18n="btnSet"></button></div>
+        <span id="cSpeedV" class="val">–</span><button class="sec cfg" data-fn="speed" disabled data-i18n="btnSet"></button>
+        <span id="eSpeed" class="esito" role="status"></span></div>
       <div class="row"><label data-i18n="lblMinSpeed"></label><input id="cMinSpeed" type="range" min="0" max="255" style="flex:1;min-width:150px">
-        <span id="cMinSpeedV" class="val">–</span><button class="sec cfg" data-fn="minspeed" disabled data-i18n="btnSet"></button></div>
+        <span id="cMinSpeedV" class="val">–</span><button class="sec cfg" data-fn="minspeed" disabled data-i18n="btnSet"></button>
+        <span id="eMinSpeed" class="esito" role="status"></span></div>
       <div class="row"><label data-i18n="lblBrake"></label><input id="cBrake" type="range" min="0" max="255" style="flex:1;min-width:150px">
-        <span id="cBrakeV" class="val">–</span><button class="sec cfg" data-fn="brake" disabled data-i18n="btnSet"></button></div>
+        <span id="cBrakeV" class="val">–</span><button class="sec cfg" data-fn="brake" disabled data-i18n="btnSet"></button>
+        <span id="eBrake" class="esito" role="status"></span></div>
       <div class="hint lim-hint" data-i18n-html="limHint"></div>
     </div>
   </div>
@@ -88,6 +98,7 @@
     <div class="row">
       <button class="sec act" data-fn="motor" disabled data-i18n="btnMotor"></button>
       <button class="sec act" data-fn="lights" disabled data-i18n="btnLights"></button>
+      <span id="eTest" class="esito" role="status"></span>
     </div>
     <div class="row"><label data-i18n="lblHall"></label><span id="hallDot" class="dot"></span>
       <span class="val"><span data-i18n="hallLbl"></span> <b id="hallN">0</b></span>
@@ -100,7 +111,8 @@
     <p class="cardtitle" data-i18n="secClone"></p>
     <div class="row"><label data-i18n="lblMac"></label><input id="cMac" size="6" inputmode="latin" autocomplete="off" spellcheck="false" placeholder="1A2B" aria-describedby="macHint">
       <button class="warn act" data-fn="mac" disabled data-i18n="btnWriteMac"></button>
-      <button class="sec act" data-fn="rstmac" disabled data-i18n="btnRstMac"></button></div>
+      <button class="sec act" data-fn="rstmac" disabled data-i18n="btnRstMac"></button>
+      <span id="eMac" class="esito" role="status"></span></div>
     <div id="macHint" class="warnbox" data-i18n-html="cloneWarn"></div>
     <div class="hint" data-i18n-html="e7Hint"></div>
   </div>
@@ -112,7 +124,8 @@
       <div class="row" style="margin-top:8px"><label data-i18n="lblReadReg"></label><input id="rReg" size="6" placeholder="0x8f">
         <button class="sec cfg" data-fn="rawread" disabled data-i18n="btnRead"></button></div>
       <div class="row"><label data-i18n="lblWriteReg"></label><input id="wReg" size="6" placeholder="0x84"><input id="wVal" size="14" data-i18n-attr="placeholder:phWriteVal">
-        <button class="sec cfg" data-fn="rawwrite" disabled data-i18n="btnWrite"></button></div>
+        <button class="sec cfg" data-fn="rawwrite" disabled data-i18n="btnWrite"></button>
+        <span id="eRaw" class="esito" role="status"></span></div>
       <div id="rawMsg" class="warnbox" aria-live="polite"></div>
       <div class="tbwrap"><table id="regtab" style="margin-top:8px"><thead><tr><th data-i18n="thReg"></th><th data-i18n="thName"></th><th data-i18n="thValue"></th><th></th></tr></thead><tbody></tbody></table></div>
     </details>
@@ -147,11 +160,18 @@ window.I18N_STRINGS = {
     de:"↺ Konfiguration aus dem Chip lesen"
   },
   readAllHint:{
-    it:"← premi qui per primo, poi i valori compaiono nei campi",
-    en:"← press this first, then the values appear in the fields",
-    es:"← pulsa aquí primero, luego los valores aparecen en los campos",
-    fr:"← appuie ici en premier, puis les valeurs apparaissent dans les champs",
-    de:"← drück zuerst hier, dann erscheinen die Werte in den Feldern"
+    it:"La configurazione si legge da sola appena ti connetti (mai il test motore, che bloccherebbe l'auto); il pulsante la rilegge. Durante la lettura gli altri pulsanti restano spenti. Ogni scrittura dice accanto al pulsante com'è andata, e se si può rilegge il registro per controllare il valore.",
+    en:"The configuration is read automatically as soon as you connect (never the motor test, which would lock the car); the button reads it again. While reading, the other buttons stay disabled. Every write shows next to its button how it went and, where possible, reads the register back to check the value.",
+    es:"La configuración se lee sola en cuanto te conectas (nunca la prueba de motor, que bloquearía el coche); el botón la vuelve a leer. Durante la lectura los demás botones quedan desactivados. Cada escritura indica junto a su botón cómo ha ido y, si se puede, relee el registro para comprobar el valor.",
+    fr:"La configuration se lit toute seule dès que tu te connectes (jamais le test moteur, qui bloquerait la voiture) ; le bouton la relit. Pendant la lecture, les autres boutons restent désactivés. Chaque écriture indique à côté de son bouton comment elle s'est passée et, quand c'est possible, relit le registre pour vérifier la valeur.",
+    de:"Die Konfiguration wird gleich nach dem Verbinden von selbst gelesen (nie der Motortest, der das Auto blockieren würde); die Taste liest sie erneut. Während des Lesens bleiben die anderen Tasten gesperrt. Jeder Schreibvorgang zeigt neben seiner Taste, wie er gelaufen ist, und liest, wo möglich, das Register zurück, um den Wert zu prüfen."
+  },
+  esNoteCar:{
+    it:"l'auto lo applica dal prossimo riavvio",
+    en:"the car applies it from the next restart",
+    es:"el coche lo aplica desde el próximo reinicio",
+    fr:"la voiture l'applique au prochain redémarrage",
+    de:"das Auto übernimmt es beim nächsten Neustart"
   },
   rebootHint:{
     it:"Ogni scrittura viene salvata subito, ma l'auto la <b>applica dal prossimo riavvio</b>: finché è collegata in Bluetooth la radio di gara è spenta. Fanno eccezione il test motore e il test luci, che agiscono subito.",
@@ -471,9 +491,13 @@ window.I18N_STRINGS = {
   }
 };
 </script>
+<!-- Una sequenza alla volta, il riscontro delle scritture e la lettura di tutti
+     i registri sono in comune col configuratore controller: stanno in
+     ../oxigen/ble.js, che aggiunge i suoi testi a quelli qui sopra. -->
+<script src="../oxigen/ble.js"></script>
 <script src="../i18n.js"></script>
 <script>
-const APP="car-config",APP_VERSION="1.7.3";
+const APP="car-config",APP_VERSION="1.8.0";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 const DEV=0x09;          // byte del dispositivo in BLE: 0x09 = auto (0x0a = telecomando)
 /* I registri dell'auto. Solo questi si leggono e si scrivono, e ciascuno con la
@@ -541,9 +565,13 @@ function leggiNome(v){const b=[...v];while(b.length&&[0x20,0xff,0x00].includes(b
 
 let _conn=false;
 function renderStatus(){$("st").textContent=I18N.t(_conn?"stConnected":"stDisconnected");}
-function setConn(on){_conn=on;renderStatus();$("st").className="pill"+(on?" on":"");
-  $("btnConn").disabled=on;$("btnDisc").disabled=!on;
-  document.querySelectorAll(".cfg,.act,#btnReadAll,#hallReset").forEach(b=>b.disabled=!on);}
+/* Una sequenza alla volta (../oxigen/ble.js): mentre gira, i pulsanti che
+   mandano frame restano spenti. «azzera» degli impulsi è solo della pagina. */
+function aggiornaPulsanti(){
+  $("btnConn").disabled=_conn||!navigator.bluetooth;$("btnDisc").disabled=!_conn;$("hallReset").disabled=!_conn;
+  document.querySelectorAll(".cfg,.act,#btnReadAll").forEach(b=>b.disabled=!_conn||coda.occupata);}
+const coda=OxBle.coda(aggiornaPulsanti);
+function setConn(on){_conn=on;renderStatus();$("st").className="pill"+(on?" on":"");aggiornaPulsanti();}
 async function connect(){
   if(!navigator.bluetooth){log(I18N.t("logNoBt"));return;}
   try{
@@ -553,7 +581,11 @@ async function connect(){
     rxc=await s.getCharacteristic(RX);txc=await s.getCharacteristic(TX);
     await txc.startNotifications();txc.addEventListener("characteristicvaluechanged",onNotify);
     setConn(true);$("devname").textContent=dev.name||dev.id;log("["+I18N.t("logConnectedTo")+" "+(dev.name||dev.id)+"]");
-  }catch(e){log("["+I18N.t("logError")+": "+e+"]");}
+  }catch(e){log("["+I18N.t("logError")+": "+e+"]");return;}
+  /* I riscontri della connessione di prima parlano di un altro dispositivo. */
+  document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
+  /* Appena connessi si legge tutto, come col pulsante: stesso elenco, mai 0x9a. */
+  await readAll();
 }
 function onNotify(e){
   const v=new Uint8Array(e.target.value.buffer);
@@ -571,24 +603,33 @@ function onNotify(e){
 const wait=(ms=1200)=>new Promise(r=>{
   const w=v=>{clearTimeout(t);if(waiter===w)waiter=null;r(v);};
   waiter=w;const t=setTimeout(()=>w(null),ms);});
-const send=b=>rxc.writeValueWithoutResponse(new Uint8Array(b));
+/* Un frame che non parte (dispositivo appena scollegato) si scrive nel registro
+   e vale come «nessuna risposta»: prima l'errore restava una promessa rifiutata. */
+async function send(b){try{await rxc.writeValueWithoutResponse(new Uint8Array(b));return true;}
+  catch(e){log("["+I18N.t("logError")+": "+e+"]");return false;}}
 async function readReg(reg){
   const no=vietaLettura(reg);
   if(no){log("READ "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   log("READ "+h2(reg));
   // la versione (0x00) risponde solo al frame da 5 byte '09 12 00 00 02'; con 3 byte tace
-  await send(reg===0x00?[DEV,0x12,0x00,0x00,0x02]:[DEV,0x12,reg]);
+  if(!await send(reg===0x00?[DEV,0x12,0x00,0x00,0x02]:[DEV,0x12,reg]))return null;
   return await wait();
 }
+/* Una scrittura salva la pagina delle impostazioni prima di rispondere: le si
+   lasciano 2 s (WR_S), e il riscontro dice quanti. */
+const WR_S=2;
 async function writeReg(reg,val){
   const no=vietaScrittura(reg,val);
   if(no){log("WRITE "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   const body=[DEV,0x02,reg,...val];body.push(xorsum(body));
-  log("WRITE "+h2(reg)+" = "+hx(val)+(asc(val).match(/^[ -~]+$/)?" |"+asc(val)+"|":""));await send(body);return await wait();}
+  log("WRITE "+h2(reg)+" = "+hx(val)+(asc(val).match(/^[ -~]+$/)?" |"+asc(val)+"|":""));
+  if(!await send(body))return null;
+  return await wait(WR_S*1000);}
 
 /* Come si mostra un valore letto: esadecimale + ASCII, e la versione per esteso. */
 function fmt(reg,v){if(!v)return I18N.t("noResp");
   if(reg===0x00&&v.length>=3)return hx(v)+" → "+v[0]+"."+v[1]+(v[2]>=32&&v[2]<127?String.fromCharCode(v[2]):"");
+  if(reg===0x81)return hx(v)+" → "+OxBle.attivazione(v);
   return hx(v)+" |"+asc(v)+"|";}
 
 /* hall live indicator */
@@ -600,23 +641,41 @@ $("hallReset").onclick=()=>{hallN=0;$("hallN").textContent="0";};
 function refreshLim(){$("limbox").classList.toggle("off",!$("cLimits").checked);}
 $("cLimits").addEventListener("change",refreshLim);refreshLim();
 
-/* leggi tutta la config e popola i campi (solo i registri leggibili: mai 0x9a) */
-async function readAll(){
-  for(const d of REGS){if(!d.r||d.noR)continue;const r=d.reg;
-    const v=await readReg(r);const c=$("v"+r);if(c)c.textContent=fmt(r,v);
-    if(v){
-      if(r===0x83)$("cName").value=leggiNome(v);
-      if(r===0x8f)$("cId").value=v[0];
-      if(r===0x91)$("cMode").value=String(v[0]);
-      if(r===0x84){$("cSpeed").value=v[0];$("cSpeedV").textContent=v[0];}
-      if(r===0x85){$("cMinSpeed").value=v[0];$("cMinSpeedV").textContent=v[0];}
-      if(r===0x86){$("cBrake").value=v[0];$("cBrakeV").textContent=v[0];}
-      if(r===0x87){$("cLimits").checked=v[0]!==0;refreshLim();}
-      if(r===0x90){$("cMac").value=hx(v);$("cMac").dispatchEvent(new Event("input"));if(isE7(v))log(I18N.t("logBindE7"));}
-    }
-    await new Promise(x=>setTimeout(x,110));
-  }
+/* Un valore letto (dalla lettura completa o dalla rilettura dopo una scrittura)
+   va nella tabella e nel suo campo. v null = il registro non ha risposto. */
+function mostra(r,v){const c=$("v"+r);if(c)c.textContent=fmt(r,v);
+  if(!v)return;
+  if(r===0x83)$("cName").value=leggiNome(v);
+  if(r===0x8f)$("cId").value=v[0];
+  if(r===0x91)$("cMode").value=String(v[0]);
+  if(r===0x84){$("cSpeed").value=v[0];$("cSpeedV").textContent=v[0];}
+  if(r===0x85){$("cMinSpeed").value=v[0];$("cMinSpeedV").textContent=v[0];}
+  if(r===0x86){$("cBrake").value=v[0];$("cBrakeV").textContent=v[0];}
+  if(r===0x87){$("cLimits").checked=v[0]!==0;refreshLim();}
+  if(r===0x90){$("cMac").value=hx(v);$("cMac").dispatchEvent(new Event("input"));if(isE7(v))log(I18N.t("logBindE7"));}
 }
+/* I registri che «Leggi configurazione» legge: solo quelli leggibili della
+   tabella. Mai 0x9a (leggerlo blocca l'auto), né i comandi 0x9b/0x9f, né 0x80:
+   sono tutti senza `r` o con `noR`, e readReg li rifiuterebbe comunque. */
+const DA_LEGGERE=REGS.filter(d=>d.r&&!d.noR).map(d=>d.reg);
+/* leggi tutta la config e popola i campi: col pulsante, e da sola appena connessi */
+function readAll(){return coda.esegui(()=>OxBle.leggiTutto({regs:DA_LEGGERE,leggi:readReg,mostra,
+  connesso:()=>_conn,el:$("rdStato"),prog:$("rdProg"),log}));}
+
+/* Una scrittura con il suo riscontro accanto al pulsante (el): «DO»/«AB»/silenzio,
+   poi la rilettura del registro e il confronto. Tutto quello che l'auto salva lo
+   applica dal riavvio, e il riscontro lo dice. */
+function scrivi(el,reg,val,extra){return coda.esegui(()=>OxBle.scrivi(Object.assign({
+  reg,val,scrivi:writeReg,leggi:readReg,vieta:vietaScrittura,rileggi:reg,atteso:val,
+  nota:"esNoteCar",dopo:v=>mostra(reg,v),el:$(el),log,limite:WR_S},extra||{})));}
+/* Come rileggere dopo una scrittura dalla console: lo stesso registro se si
+   rilegge con la stessa lunghezza; 0x9f rimette l'abbinamento, quindi si mostra
+   0x90; i test motore e luci rispondono col loro numero e non si rileggono MAI. */
+function rilettura(r){
+  if(r===0x9a||r===0x9b)return{comando:true,rileggi:null,nota:null};
+  if(r===0x9f)return{rileggi:0x90,atteso:null,dopo:v=>mostra(0x90,v)};
+  const d=REG[r];if(d&&d.r&&!d.noR&&d.r===d.w)return{};
+  return{rileggi:null};}
 /* Byte in esadecimale: "32", "0x32", "1a 2b", "1a:2b". Una cifra sola vale un byte ("5" → 05). */
 function parseHex(s){s=(s||"").trim().replace(/0x/gi,"").replace(/[\s:,.-]/g,"");
   if(!s||!/^[0-9a-f]+$/i.test(s))return null;if(s.length%2)s="0"+s;
@@ -628,32 +687,36 @@ let rawMsg=null;
 function setRawMsg(m){rawMsg=m;renderRawMsg();}
 function renderRawMsg(){$("rawMsg").textContent=rawMsg?(rawMsg.reg!=null?h2(rawMsg.reg)+": ":"")+I18N.t(rawMsg.k,rawMsg.p):"";}
 const fns={
-  name:()=>{const b=byteNome($("cName").value);if(!b)return alert(I18N.t("alertName"));return writeReg(0x83,b);},
-  id:()=>writeReg(0x8f,[Math.max(1,Math.min(20,parseInt($("cId").value)||1))]),
-  mode:()=>{const m=$("cMode").value;if(m==="")return alert(I18N.t("alertMode"));return writeReg(0x91,[parseInt(m)]);},
-  speed:()=>writeReg(0x84,[+$("cSpeed").value]),
-  minspeed:()=>writeReg(0x85,[+$("cMinSpeed").value]),
-  brake:()=>writeReg(0x86,[+$("cBrake").value]),
-  limits:()=>writeReg(0x87,[$("cLimits").checked?1:0]),
-  motor:()=>writeReg(0x9a,[0x00]),
-  lights:()=>writeReg(0x9b,[0x00]),
+  name:()=>{const b=byteNome($("cName").value);if(!b)return alert(I18N.t("alertName"));return scrivi("eName",0x83,b);},
+  id:()=>scrivi("eId",0x8f,[Math.max(1,Math.min(20,parseInt($("cId").value)||1))]),
+  mode:()=>{const m=$("cMode").value;if(m==="")return alert(I18N.t("alertMode"));return scrivi("eMode",0x91,[parseInt(m)]);},
+  speed:()=>scrivi("eSpeed",0x84,[+$("cSpeed").value]),
+  minspeed:()=>scrivi("eMinSpeed",0x85,[+$("cMinSpeed").value]),
+  brake:()=>scrivi("eBrake",0x86,[+$("cBrake").value]),
+  limits:()=>scrivi("eLimits",0x87,[$("cLimits").checked?1:0]),
+  /* I test agiscono subito e rispondono col loro numero: niente rilettura (MAI
+     leggere 0x9a: blocca l'auto) e niente nota sul riavvio. */
+  motor:()=>scrivi("eTest",0x9a,[0x00],{comando:true,rileggi:null,nota:null,et:"btnMotor"}),
+  lights:()=>scrivi("eTest",0x9b,[0x00],{comando:true,rileggi:null,nota:null,et:"btnLights"}),
   mac:()=>{const b=parseHex($("cMac").value);if(!b||b.length!==2)return alert(I18N.t("alertMac"));
     const q=I18N.t("confirmMac",{mac:hx(b).toUpperCase()})+(isE7(b)?"\n\n"+I18N.t("warnE7"):"");
-    if(confirm(q))return writeReg(0x90,b);},
-  /* 0x9f rimette l'abbinamento di fabbrica (ricavato dal MAC del chip). Pulsante a sé, con conferma. */
-  rstmac:()=>{if(confirm(I18N.t("confirmRstMac")))return writeReg(0x9f,[0x00]);},
-  rawread:async()=>{const r=parseReg($("rReg").value);
+    if(confirm(q))return scrivi("eMac",0x90,b);},
+  /* 0x9f rimette l'abbinamento di fabbrica (ricavato dal MAC del chip). Pulsante a
+     sé, con conferma; il riscontro mostra 0x90 riletto. */
+  rstmac:()=>{if(confirm(I18N.t("confirmRstMac")))return scrivi("eMac",0x9f,[0x00],rilettura(0x9f));},
+  rawread:()=>{const r=parseReg($("rReg").value);
     if(r==null)return setRawMsg({k:"blkBadReg"});
     const no=vietaLettura(r);if(no)return setRawMsg({reg:r,k:no[0],p:no[1]});
-    setRawMsg(null);const v=await readReg(r);const c=$("v"+r);if(c)c.textContent=fmt(r,v);},
-  rawwrite:async()=>{const r=parseReg($("wReg").value);
+    setRawMsg(null);return coda.esegui(async()=>mostra(r,await readReg(r)));},
+  rawwrite:()=>{const r=parseReg($("wReg").value);
     if(r==null)return setRawMsg({k:"blkBadReg"});
     const s=$("wVal").value;
     const val=r===0x83?(byteNome(s)||[]):parseHex(s);   // il nome si scrive in chiaro
     if(!val)return setRawMsg({reg:r,k:"blkBadVal"});
-    const no=vietaScrittura(r,val);if(no)return setRawMsg({reg:r,k:no[0],p:no[1]});
+    const no=vietaScrittura(r,val);if(no){OxBle.riscontro($("eRaw"),null);return setRawMsg({reg:r,k:no[0],p:no[1]});}
     /* E7 E7 nell'abbinamento parte lo stesso, ma la console lo ricorda */
-    setRawMsg(r===0x90&&isE7(val)?{reg:r,k:"warnE7"}:null);await writeReg(r,val);},
+    setRawMsg(r===0x90&&isE7(val)?{reg:r,k:"warnE7"}:null);
+    return scrivi("eRaw",r,val,rilettura(r));},
 };
 document.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>fns[b.dataset.fn]&&fns[b.dataset.fn]());
 $("cSpeed").oninput=e=>$("cSpeedV").textContent=e.target.value;
@@ -666,7 +729,7 @@ $("cMinSpeed").oninput=e=>$("cMinSpeedV").textContent=e.target.value;
   tr.innerHTML=`<td><code>${h2(r)}</code></td><td data-i18n="${d.k}"></td><td class="val" id="v${r}"></td><td></td>`;tb.appendChild(tr);
   if(!d.r||d.noR)continue;
   const bt=document.createElement("button");bt.className="sec cfg";bt.disabled=true;bt.setAttribute("data-i18n","btnReadLc");
-  bt.onclick=async()=>{const v=await readReg(r);$("v"+r).textContent=fmt(r,v);};tr.lastElementChild.appendChild(bt);}})();
+  bt.onclick=()=>coda.esegui(async()=>mostra(r,await readReg(r)));tr.lastElementChild.appendChild(bt);}})();
 
 /* Nome: si ripulisce mentre lo scrivi, così vedi subito cosa partirà. */
 (function(){const c=$("cName");c.addEventListener("input",()=>{const v=c.value,p=pulisciNome(v);if(p===v)return;

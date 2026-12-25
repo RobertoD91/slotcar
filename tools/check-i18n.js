@@ -14,10 +14,11 @@
  *     di ogni pagina che lo carica (window.I18N_STRINGS);
  *   - web/cronometro/i18n.js e web/ds200-ds300/i18n.js (it/en/es/fr/de): un
  *     dizionario per lingua.
- * In più c'è un dizionario che non è di un motore ma di un argomento:
- * web/oxigen/testi.js, i testi oXigen in comune fra chron02 e il cronometro.
- * Le sue voci devono avere le cinque lingue, e una pagina che lo carica può
- * usarne le chiavi nel markup.
+ * In più ci sono due dizionari che non sono di un motore ma di un argomento:
+ * web/oxigen/testi.js, i testi oXigen in comune fra chron02 e il cronometro, e
+ * web/oxigen/ble.js, quelli dei configuratori Bluetooth di auto e controller
+ * (lettura, riscontro delle scritture, attivazione). Le loro voci devono avere
+ * le cinque lingue, e una pagina che li carica può usarne le chiavi nel markup.
  *
  * Cosa controlla:
  *   1. ogni chiave ha TUTTE le lingue del suo motore, e nessuna in più;
@@ -128,6 +129,11 @@ const OXIGEN = valuta(leggi('oxigen/testi.js'), /window\.OXIGEN_TESTI\s*=\s*(\{[
 if (OXIGEN) controllaLingue(OXIGEN, L5, 'oxigen/testi.js');
 const caricaOxigen = (html) => /<script[^>]+src="(?:\.\.\/)?oxigen\/testi\.js(?:\?[^"]*)?"/.test(html);
 
+/* ---- testi dei configuratori Bluetooth (car-config e remote-config) ------- */
+const BLE = valuta(leggi('oxigen/ble.js'), /window\.OXIGEN_BLE_TESTI\s*=\s*(\{[\s\S]*?\n\});/, 'oxigen/ble.js');
+if (BLE) controllaLingue(BLE, L5, 'oxigen/ble.js');
+const caricaBle = (html) => /<script[^>]+src="(?:\.\.\/)?oxigen\/ble\.js(?:\?[^"]*)?"/.test(html);
+
 /* ---- motori con un dizionario per lingua (cronometro, DS200) -------------- */
 const MOTORI5 = {};
 for (const app of ['cronometro', 'ds200-ds300']) {
@@ -173,6 +179,7 @@ for (const rel of html.sort()) {
     continue;                                   // pagina che non traduce (installer, stub)
   }
   if (OXIGEN && caricaOxigen(testo)) Object.keys(OXIGEN).forEach((k) => definite.add(k));
+  if (BLE && caricaBle(testo)) Object.keys(BLE).forEach((k) => definite.add(k));
   pagine++;
   for (const k of chiaviDelMarkup(testo)) {
     if (!definite.has(k)) err(`${rel}: usa la chiave «${k}», che non esiste`);

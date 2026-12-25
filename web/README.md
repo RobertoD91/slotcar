@@ -11,7 +11,10 @@ i18n.js           motore multilingua condiviso (IT/EN/ES/FR/DE) + disclaimer leg
 seriale.js        la porta USB del dongle oXigen: Web Serial su computer, WebUSB su Android
 oxigen/           ⭐ il dongle oXigen per chi gli parla: dongle.js = protocollo (avvio, frame di
                   gara, stati, giri da scartare, code dei comandi), testi.js = i testi in comune.
-                  Lo usano chron02/ e il sistema oXigen del cronometro: uno solo, non copiato
+                  Lo usano chron02/ e il sistema oXigen del cronometro: uno solo, non copiato.
+                  ble.js = quello che car-config/ e remote-config/ fanno uguale in Bluetooth: una
+                  sequenza alla volta, la lettura automatica, il riscontro di ogni scrittura
+                  (DO/AB/silenzio e rilettura), la data di attivazione a parole; e i suoi testi
 sw.js             service worker network-first (root)
 version.json      versione del sito e delle singole app
 cronometro/       ⭐ Cronometro web: gara su qualsiasi sistema — PWA autonoma (i18n e sw suoi)

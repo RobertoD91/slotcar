@@ -22,7 +22,6 @@
   <div id="nobt" class="banner nope" hidden data-i18n-html="noBt"></div>
   <div id="upd" class="banner upd" hidden><span data-i18n="updateAvail"></span> <button onclick="reloadFresh()" data-i18n="updateBtn"></button></div>
   <a class="back" href="../">← Slot Car Web Tools</a>
-  <div class="note" data-i18n-html="oxigenPartial"></div>
   <h1><span data-i18n="ctrlHeading"></span> <span id="st" class="pill"></span></h1>
   <p class="sub" data-i18n-html="sub"></p>
 
@@ -32,8 +31,11 @@
       <button id="btnDisc" class="sec" disabled data-i18n="btnDisc"></button>
       <span id="devname" class="val"></span>
     </div>
-    <!-- si accende se il dispositivo scelto è il modulo Power Amplifier (nome SCP3A-…) -->
-    <p class="note" id="paNote" hidden data-i18n-html="paNote"></p>
+    <!-- La lettura parte da sola appena connessi (controller o modulo PA); il
+         pulsante rilegge. Sta qui e non in una scheda perché vale per tutti e due. -->
+    <div class="row"><button id="btnReadAll" class="sec" disabled data-i18n="btnReadAll"></button>
+      <span id="rdStato" class="esito" role="status"></span><span id="rdProg" class="val" aria-hidden="true"></span></div>
+    <div class="hint" data-i18n="readAllHint"></div>
     <!-- Come si mette il controller in Bluetooth: accanto a «Connetti», perché senza
          questo passo la finestra del browser resta vuota. Dal manuale dell'SCP-3
          (accensione e attivazione) e dalla guida oXigen; quello che nessuno dei due
@@ -49,12 +51,12 @@
     </ol>
   </div>
 
+  <!-- Le schede del controller hanno class="solo-ctrl", quella del modulo Power
+       Amplifier class="solo-pa": a video c'è solo quella del dispositivo collegato. -->
   <!-- ===== Informazioni (sola lettura) ===== -->
-  <div class="card">
+  <div class="card solo-ctrl" id="cardInfo">
     <p class="cardtitle" data-i18n="cardInfo"></p>
-    <div class="row"><button id="btnReadAll" class="sec" disabled data-i18n="btnReadAll"></button>
-      <span class="hint" data-i18n="readAllHint"></span></div>
-    <div class="grid" style="margin-top:8px">
+    <div class="grid">
       <div class="fld"><div class="k" data-i18n="fldFw"></div><div class="v" id="fFw">—</div></div>
       <div class="fld"><div class="k" data-i18n="fldType"></div><div class="v" id="fType">—</div></div>
       <div class="fld"><div class="k" data-i18n="fldVer"></div><div class="v" id="fVer">—</div></div>
@@ -64,8 +66,30 @@
     </div>
   </div>
 
+  <!-- ===== Modulo Power Amplifier (byte 0x0B, nome SCP3A-…) ===== -->
+  <div class="card solo-pa" id="cardPa" hidden>
+    <p class="cardtitle" data-i18n="paTitle"></p>
+    <div class="note" data-i18n-html="paNew"></div>
+    <div class="hint" data-i18n-html="paIntro"></div>
+    <div class="grid" style="margin-top:8px">
+      <div class="fld"><div class="k" data-i18n="fldFw"></div><div class="v" id="pFw">—</div></div>
+      <div class="fld"><div class="k" data-i18n="fldChipMac"></div><div class="v" id="pMac">—</div></div>
+      <div class="fld"><div class="k" data-i18n="fldAct"></div><div class="v" id="pAct">—</div></div>
+      <div class="fld"><div class="k" data-i18n="fldBleName"></div><div class="v" id="pBle">—</div></div>
+    </div>
+    <!-- lo stato vero è la data (0x81), non il nome Bluetooth -->
+    <p class="note" id="paNoAct" hidden data-i18n-html="paNoAct"></p>
+    <p class="note info" id="paInactName" hidden data-i18n-html="paInactName"></p>
+    <div class="row"><label for="paName" data-i18n="lblPaName"></label><input id="paName" size="16" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:phPaName">
+      <button class="cfg" data-fn="paname" disabled data-i18n="btnPaName"></button>
+      <span id="ePaName" class="esito" role="status"></span></div>
+    <div class="hint" data-i18n-html="paNameHint"></div>
+    <p class="cardtitle" style="margin-top:14px" data-i18n="paCtrlTitle"></p>
+    <div class="hint" data-i18n-html="paCtrlHint"></div>
+  </div>
+
   <!-- ===== Configurazione (Nome + Brake) ===== -->
-  <div class="card">
+  <div class="card solo-ctrl">
     <p class="cardtitle" data-i18n="cardConfig"></p>
     <div class="hint" data-i18n-html="rebootHint"></div>
     <!-- Niente maxlength sul nome: il limite lo fa il filtro (prima ripulisce, poi
@@ -81,22 +105,25 @@
         <option value="1" data-i18n="brakeLinear"></option>
       </select></div>
     <div class="row"><button class="cfg" data-fn="write" disabled data-i18n="btnWrite"></button>
-      <span class="hint" data-i18n-html="writeHint"></span></div>
+      <span id="eWrite" class="esito" role="status"></span></div>
+    <div class="hint" data-i18n-html="writeHint"></div>
   </div>
 
   <!-- ===== ID (schermata a parte) ===== -->
-  <div class="card">
+  <div class="card solo-ctrl">
     <p class="cardtitle" data-i18n="cardId"></p>
     <div class="row"><label>ID (1–20)</label><input id="cId" type="number" min="1" max="20" style="width:80px">
-      <button class="sec cfg" data-fn="id" disabled data-i18n="btnSetId"></button></div>
+      <button class="sec cfg" data-fn="id" disabled data-i18n="btnSetId"></button>
+      <span id="eId" class="esito" role="status"></span></div>
   </div>
 
   <!-- ===== Identità radio O2 (registro 0x90) ===== -->
-  <div class="card">
+  <div class="card solo-ctrl">
     <p class="cardtitle" data-i18n="cardClone"></p>
     <div class="row"><label data-i18n="lblMac"></label><input id="cMac" size="6" inputmode="latin" autocomplete="off" spellcheck="false" placeholder="1A2B" aria-describedby="macHint">
       <button class="warn cfg" data-fn="clone" disabled data-i18n="btnClone"></button>
-      <button class="sec cfg" data-fn="rstmac" disabled data-i18n="btnRstMac"></button></div>
+      <button class="sec cfg" data-fn="rstmac" disabled data-i18n="btnRstMac"></button>
+      <span id="eMac" class="esito" role="status"></span></div>
     <div id="macHint" class="warnbox" data-i18n-html="cloneWarn"></div>
     <div class="hint" data-i18n-html="e7Hint"></div>
   </div>
@@ -109,7 +136,8 @@
       <div class="row" style="margin-top:8px"><label data-i18n="lblRawRead"></label><input id="rReg" size="6" placeholder="0x8f">
         <button class="sec cfg" data-fn="rawread" disabled data-i18n="btnRawRead"></button></div>
       <div class="row"><label data-i18n="lblRawWrite"></label><input id="wReg" size="6" placeholder="0x8c"><input id="wVal" size="14" data-i18n-attr="placeholder:phRawWrite" placeholder="">
-        <button class="sec cfg" data-fn="rawwrite" disabled data-i18n="btnRawWrite"></button></div>
+        <button class="sec cfg" data-fn="rawwrite" disabled data-i18n="btnRawWrite"></button>
+        <span id="eRaw" class="esito" role="status"></span></div>
       <div id="rawMsg" class="warnbox" aria-live="polite"></div>
       <div class="tbwrap"><table id="regtab" style="margin-top:8px"><thead><tr><th data-i18n="thReg"></th><th data-i18n="thName"></th><th data-i18n="thValue"></th><th></th></tr></thead><tbody></tbody></table></div>
     </details>
@@ -123,11 +151,11 @@
 <script>
 window.I18N_STRINGS = {
   sub:{
-    it:"Legge/scrive i registri del controller SCP-3 via BLE (NUS a registri). Chrome/Edge desktop o Chrome Android. <b>Solo su hardware tuo.</b>",
-    en:"Reads/writes the SCP-3 controller registers over BLE (register-based NUS). Chrome/Edge desktop or Chrome Android. <b>Only on your own hardware.</b>",
-    es:"Lee/escribe los registros del mando SCP-3 por BLE (NUS por registros). Chrome/Edge escritorio o Chrome Android. <b>Solo en tu propio hardware.</b>",
-    fr:"Lit/écrit les registres de la manette SCP-3 via BLE (NUS à registres). Chrome/Edge sur ordinateur ou Chrome sur Android. <b>Uniquement sur ton propre matériel.</b>",
-    de:"Liest/schreibt die Register des Handreglers SCP-3 über BLE (registerbasiertes NUS). Chrome/Edge am Computer oder Chrome auf Android. <b>Nur mit eigener Hardware.</b>"
+    it:"Legge/scrive i registri del controller SCP-3 via BLE (NUS a registri), e mostra la scheda del suo modulo Power Amplifier. Chrome/Edge desktop o Chrome Android. <b>Solo su hardware tuo.</b>",
+    en:"Reads/writes the SCP-3 controller registers over BLE (register-based NUS), and shows the page of its Power Amplifier module. Chrome/Edge desktop or Chrome Android. <b>Only on your own hardware.</b>",
+    es:"Lee/escribe los registros del mando SCP-3 por BLE (NUS por registros), y muestra la ficha de su módulo Power Amplifier. Chrome/Edge escritorio o Chrome Android. <b>Solo en tu propio hardware.</b>",
+    fr:"Lit/écrit les registres de la manette SCP-3 via BLE (NUS à registres), et affiche la fiche de son module Power Amplifier. Chrome/Edge sur ordinateur ou Chrome sur Android. <b>Uniquement sur ton propre matériel.</b>",
+    de:"Liest/schreibt die Register des Handreglers SCP-3 über BLE (registerbasiertes NUS) und zeigt die Seite seines Power-Amplifier-Moduls. Chrome/Edge am Computer oder Chrome auf Android. <b>Nur mit eigener Hardware.</b>"
   },
   btnConn:{it:"🔵 Connetti",en:"🔵 Connect",es:"🔵 Conectar",fr:"🔵 Connecter",de:"🔵 Verbinden"},
   btnDisc:{it:"Disconnetti",en:"Disconnect",es:"Desconectar",fr:"Déconnecter",de:"Trennen"},
@@ -167,11 +195,11 @@ window.I18N_STRINGS = {
     de:"<b>Wie lange</b> er erreichbar bleibt, steht nicht im Handbuch: <b>noch zu prüfen</b>. Taucht er nicht mehr in der Liste auf, schalte ihn aus und mit beiden Pfeilen wieder ein. Zum Fahren schalte ihn aus und wieder ein, ohne etwas zu drücken."
   },
   how5:{
-    it:"<b>Modulo Power Amplifier</b> (se è montato): nello stesso menu premi <b>▲</b> (freccia su), compare <code>PA CHIP -</code>; conferma con <b>●</b> e il display resta su <code>PA</code>. In Bluetooth il modulo si chiama <code>SCP3A-…</code>: questa pagina lo riconosce ma non lo configura, e anche il modulo si attiva con l'app ufficiale.",
-    en:"<b>Power Amplifier module</b> (if fitted): in the same menu press <b>▲</b> (up arrow), <code>PA CHIP -</code> appears; confirm with <b>●</b> and the display stays on <code>PA</code>. Over Bluetooth the module is called <code>SCP3A-…</code>: this page recognises it but does not configure it, and the module is also activated with the official app.",
-    es:"<b>Módulo Power Amplifier</b> (si está montado): en el mismo menú pulsa <b>▲</b> (flecha arriba), aparece <code>PA CHIP -</code>; confirma con <b>●</b> y la pantalla se queda en <code>PA</code>. Por Bluetooth el módulo se llama <code>SCP3A-…</code>: esta página lo reconoce pero no lo configura, y el módulo también se activa con la app oficial.",
-    fr:"<b>Module Power Amplifier</b> (s'il est monté) : dans le même menu, appuie sur <b>▲</b> (flèche haut), <code>PA CHIP -</code> apparaît ; confirme avec <b>●</b> et l'écran reste sur <code>PA</code>. En Bluetooth le module s'appelle <code>SCP3A-…</code> : cette page le reconnaît mais ne le configure pas, et le module aussi s'active avec l'app officielle.",
-    de:"<b>Power-Amplifier-Modul</b> (falls eingebaut): Im selben Menü <b>▲</b> (Pfeil auf) drücken, <code>PA CHIP -</code> erscheint; mit <b>●</b> bestätigen, das Display zeigt dann <code>PA</code>. Über Bluetooth heißt das Modul <code>SCP3A-…</code>: Diese Seite erkennt es, konfiguriert es aber nicht, und auch das Modul wird mit der offiziellen App aktiviert."
+    it:"<b>Modulo Power Amplifier</b> (se è montato): nello stesso menu premi <b>▲</b> (freccia su), compare <code>PA CHIP -</code>; conferma con <b>●</b> e il display resta su <code>PA</code>. Se il modulo non è attivato va in Bluetooth da solo all'accensione. In Bluetooth il modulo si chiama <code>SCP3A-…</code>: questa pagina lo riconosce e ne mostra la scheda (versione, attivazione, nome). Anche il modulo si attiva con l'app ufficiale.",
+    en:"<b>Power Amplifier module</b> (if fitted): in the same menu press <b>▲</b> (up arrow), <code>PA CHIP -</code> appears; confirm with <b>●</b> and the display stays on <code>PA</code>. If the module is not activated, it goes into Bluetooth by itself at power-on. Over Bluetooth the module is called <code>SCP3A-…</code>: this page recognises it and shows its page (version, activation, name). The module is also activated with the official app.",
+    es:"<b>Módulo Power Amplifier</b> (si está montado): en el mismo menú pulsa <b>▲</b> (flecha arriba), aparece <code>PA CHIP -</code>; confirma con <b>●</b> y la pantalla se queda en <code>PA</code>. Si el módulo no está activado, entra solo en Bluetooth al encender. Por Bluetooth el módulo se llama <code>SCP3A-…</code>: esta página lo reconoce y muestra su ficha (versión, activación, nombre). El módulo también se activa con la app oficial.",
+    fr:"<b>Module Power Amplifier</b> (s'il est monté) : dans le même menu, appuie sur <b>▲</b> (flèche haut), <code>PA CHIP -</code> apparaît ; confirme avec <b>●</b> et l'écran reste sur <code>PA</code>. Si le module n'est pas activé, il passe tout seul en Bluetooth à l'allumage. En Bluetooth le module s'appelle <code>SCP3A-…</code> : cette page le reconnaît et affiche sa fiche (version, activation, nom). Le module aussi s'active avec l'app officielle.",
+    de:"<b>Power-Amplifier-Modul</b> (falls eingebaut): Im selben Menü <b>▲</b> (Pfeil auf) drücken, <code>PA CHIP -</code> erscheint; mit <b>●</b> bestätigen, das Display zeigt dann <code>PA</code>. Ist das Modul nicht aktiviert, geht es beim Einschalten von selbst in den Bluetooth-Modus. Über Bluetooth heißt das Modul <code>SCP3A-…</code>: Diese Seite erkennt es und zeigt seine Seite (Version, Aktivierung, Name). Auch das Modul wird mit der offiziellen App aktiviert."
   },
   how6:{
     it:"Tutte le combinazioni all'accensione: <a href='../guida-oxigen/#scp3'>Guida rapida oXigen</a>.",
@@ -184,11 +212,11 @@ window.I18N_STRINGS = {
   cardInfo:{it:"Informazioni (sola lettura)",en:"Information (read-only)",es:"Información (solo lectura)",fr:"Informations (lecture seule)",de:"Informationen (nur lesbar)"},
   btnReadAll:{it:"↺ Leggi configurazione",en:"↺ Read configuration",es:"↺ Leer configuración",fr:"↺ Lire la configuration",de:"↺ Konfiguration lesen"},
   readAllHint:{
-    it:"← premi qui per primo: popola i campi e mostra i dati sotto",
-    en:"← press this first: it fills the fields and shows the data below",
-    es:"← pulsa aquí primero: rellena los campos y muestra los datos abajo",
-    fr:"← appuie ici en premier : ça remplit les champs et affiche les données ci-dessous",
-    de:"← drück zuerst hier: Das füllt die Felder und zeigt die Daten darunter"
+    it:"Appena ti connetti la pagina legge da sola versione e impostazioni (prima la versione, che dice anche se è il controller o il modulo Power Amplifier); il pulsante le rilegge. Durante la lettura gli altri pulsanti restano spenti. Ogni scrittura dice accanto al pulsante com'è andata, e rilegge il registro per controllare il valore.",
+    en:"As soon as you connect, the page reads version and settings by itself (version first, which also tells whether it is the controller or the Power Amplifier module); the button reads them again. While reading, the other buttons stay disabled. Every write shows next to its button how it went, and reads the register back to check the value.",
+    es:"En cuanto te conectas, la página lee sola versión y ajustes (primero la versión, que también dice si es el mando o el módulo Power Amplifier); el botón los vuelve a leer. Durante la lectura los demás botones quedan desactivados. Cada escritura indica junto a su botón cómo ha ido, y relee el registro para comprobar el valor.",
+    fr:"Dès que tu te connectes, la page lit toute seule la version et les réglages (d'abord la version, qui dit aussi s'il s'agit de la manette ou du module Power Amplifier) ; le bouton les relit. Pendant la lecture, les autres boutons restent désactivés. Chaque écriture indique à côté de son bouton comment elle s'est passée, et relit le registre pour vérifier la valeur.",
+    de:"Gleich nach dem Verbinden liest die Seite Version und Einstellungen von selbst (zuerst die Version, die auch sagt, ob es der Handregler oder das Power-Amplifier-Modul ist); die Taste liest sie erneut. Während des Lesens bleiben die anderen Tasten gesperrt. Jeder Schreibvorgang zeigt neben seiner Taste, wie er gelaufen ist, und liest das Register zurück, um den Wert zu prüfen."
   },
   fldFw:{it:"Firmware",en:"Firmware",es:"Firmware",fr:"Firmware",de:"Firmware"},
   fldType:{it:"Tipo Chip",en:"Chip type",es:"Tipo de chip",fr:"Type de puce",de:"Chip-Typ"},
@@ -217,11 +245,11 @@ window.I18N_STRINGS = {
   brakeLinear:{it:"Manopola (trimmer)",en:"Knob (trimmer)",es:"Potenciómetro (trimmer)",fr:"Molette (trimmer)",de:"Drehknopf (Trimmer)"},
   btnWrite:{it:"Scrivi (Nome + Freno)",en:"Write (Name + Brake)",es:"Escribir (Nombre + Freno)",fr:"Écrire (Nom + Frein)",de:"Schreiben (Name + Bremse)"},
   writeHint:{
-    it:"come il tasto <b>Scrivi</b> dell'app: scrive Nome (0x83, se non è vuoto) e Impostazione freno (0x8c). Il modo freno 2 (Sweep) non è offerto: non si rilegge e si perde al riavvio",
-    en:"like the app's <b>Write</b> button: writes Name (0x83, if not empty) and Brake setting (0x8c). Brake mode 2 (Sweep) is not offered: it does not read back and is lost on restart",
-    es:"como el botón <b>Escribir</b> de la app: escribe Nombre (0x83, si no está vacío) y Ajuste de freno (0x8c). El modo de freno 2 (Sweep) no se ofrece: no se relee y se pierde al reiniciar",
-    fr:"comme le bouton <b>Écrire</b> de l'app : écrit le Nom (0x83, s'il n'est pas vide) et le Réglage du frein (0x8c). Le mode de frein 2 (Sweep) n'est pas proposé : il ne se relit pas et se perd au redémarrage",
-    de:"wie die Taste <b>Schreiben</b> der App: schreibt Name (0x83, wenn nicht leer) und Bremseinstellung (0x8c). Bremsmodus 2 (Sweep) wird nicht angeboten: Er lässt sich nicht zurücklesen und geht beim Neustart verloren"
+    it:"Come il tasto <b>Scrivi</b> dell'app: scrive Nome (0x83, se non è vuoto) e Impostazione freno (0x8c). Il modo freno 2 (Sweep) non è offerto: non si rilegge e si perde al riavvio",
+    en:"Like the app's <b>Write</b> button: writes Name (0x83, if not empty) and Brake setting (0x8c). Brake mode 2 (Sweep) is not offered: it does not read back and is lost on restart",
+    es:"Como el botón <b>Escribir</b> de la app: escribe Nombre (0x83, si no está vacío) y Ajuste de freno (0x8c). El modo de freno 2 (Sweep) no se ofrece: no se relee y se pierde al reiniciar",
+    fr:"Comme le bouton <b>Écrire</b> de l'app : écrit le Nom (0x83, s'il n'est pas vide) et le Réglage du frein (0x8c). Le mode de frein 2 (Sweep) n'est pas proposé : il ne se relit pas et se perd au redémarrage",
+    de:"Wie die Taste <b>Schreiben</b> der App: schreibt Name (0x83, wenn nicht leer) und Bremseinstellung (0x8c). Bremsmodus 2 (Sweep) wird nicht angeboten: Er lässt sich nicht zurücklesen und geht beim Neustart verloren"
   },
   cardId:{it:"ID controller",en:"Controller ID",es:"ID del mando",fr:"ID de la manette",de:"Handregler-ID"},
   btnSetId:{it:"Imposta ID",en:"Set ID",es:"Establecer ID",fr:"Définir l'ID",de:"ID setzen"},
@@ -245,11 +273,11 @@ window.I18N_STRINGS = {
   },
   advSummary:{it:"Avanzato — registri grezzi",en:"Advanced — raw registers",es:"Avanzado — registros en bruto",fr:"Avancé — registres bruts",de:"Erweitert — Rohregister"},
   rawHint:{
-    it:"La console accetta solo i registri della tabella, con il numero di byte giusto per ciascuno. Il motivo: a un registro che non gestisce il controller risponde <b>«DO»</b> lo stesso, senza aver scritto niente — e dopo una lettura o scrittura del freno (<code>0x8B</code>/<code>0x8C</code>) quella scrittura finisce nel valore del freno. Valori in esadecimale (<code>32</code>, <code>1a 2b</code>); per <code>0x83</code> si scrive il nome in chiaro. Bloccati apposta anche <code>0x80</code> (aggiornamento firmware), i registri di attivazione <code>0x81</code>/<code>0x82</code> e il modo freno 2.",
-    en:"The console only accepts the registers in the table, with the right number of bytes for each one. The reason: the controller answers <b>\"DO\"</b> even to a register it does not handle, without writing anything — and after a brake read or write (<code>0x8B</code>/<code>0x8C</code>) that write ends up in the brake value. Values in hex (<code>32</code>, <code>1a 2b</code>); for <code>0x83</code> type the name as plain text. Also blocked on purpose: <code>0x80</code> (firmware update), the activation registers <code>0x81</code>/<code>0x82</code> and brake mode 2.",
-    es:"La consola solo acepta los registros de la tabla, con el número de bytes correcto para cada uno. El motivo: a un registro que no gestiona el mando responde <b>«DO»</b> igualmente, sin haber escrito nada — y después de una lectura o escritura del freno (<code>0x8B</code>/<code>0x8C</code>) esa escritura acaba en el valor del freno. Valores en hexadecimal (<code>32</code>, <code>1a 2b</code>); para <code>0x83</code> se escribe el nombre en claro. Bloqueados a propósito también <code>0x80</code> (actualización de firmware), los registros de activación <code>0x81</code>/<code>0x82</code> y el modo de freno 2.",
-    fr:"La console n'accepte que les registres du tableau, avec le bon nombre d'octets pour chacun. La raison : à un registre qu'elle ne gère pas, la manette répond quand même <b>« DO »</b>, sans rien avoir écrit — et après une lecture ou une écriture du frein (<code>0x8B</code>/<code>0x8C</code>), cette écriture finit dans la valeur du frein. Valeurs en hexadécimal (<code>32</code>, <code>1a 2b</code>) ; pour <code>0x83</code>, on écrit le nom en clair. Bloqués exprès aussi : <code>0x80</code> (mise à jour du firmware), les registres d'activation <code>0x81</code>/<code>0x82</code> et le mode de frein 2.",
-    de:"Die Konsole nimmt nur die Register aus der Tabelle an, jeweils mit der richtigen Anzahl Bytes. Der Grund: Auf ein Register, das er nicht verarbeitet, antwortet der Handregler trotzdem <b>„DO“</b>, ohne etwas geschrieben zu haben — und nach einem Lesen oder Schreiben der Bremse (<code>0x8B</code>/<code>0x8C</code>) landet dieser Schreibvorgang im Bremswert. Werte hexadezimal (<code>32</code>, <code>1a 2b</code>); für <code>0x83</code> schreibt man den Namen im Klartext. Ebenfalls absichtlich gesperrt: <code>0x80</code> (Firmware-Update), die Aktivierungsregister <code>0x81</code>/<code>0x82</code> und Bremsmodus 2."
+    it:"La console accetta solo i registri della tabella, con il numero di byte giusto per ciascuno. Il motivo: a un registro che non gestisce il controller risponde <b>«DO»</b> lo stesso, senza aver scritto niente — e dopo una lettura o scrittura del freno (<code>0x8B</code>/<code>0x8C</code>) quella scrittura finisce nel valore del freno. Valori in esadecimale (<code>32</code>, <code>1a 2b</code>); per <code>0x83</code> si scrive il nome in chiaro. Bloccati apposta anche <code>0x80</code> (aggiornamento firmware), i registri di attivazione <code>0x81</code>/<code>0x82</code> e il modo freno 2. Col <b>modulo Power Amplifier</b> la tabella è quella del modulo, e si scrive solo il nome.",
+    en:"The console only accepts the registers in the table, with the right number of bytes for each one. The reason: the controller answers <b>\"DO\"</b> even to a register it does not handle, without writing anything — and after a brake read or write (<code>0x8B</code>/<code>0x8C</code>) that write ends up in the brake value. Values in hex (<code>32</code>, <code>1a 2b</code>); for <code>0x83</code> type the name as plain text. Also blocked on purpose: <code>0x80</code> (firmware update), the activation registers <code>0x81</code>/<code>0x82</code> and brake mode 2. With the <b>Power Amplifier module</b> the table is the module's, and only the name can be written.",
+    es:"La consola solo acepta los registros de la tabla, con el número de bytes correcto para cada uno. El motivo: a un registro que no gestiona el mando responde <b>«DO»</b> igualmente, sin haber escrito nada — y después de una lectura o escritura del freno (<code>0x8B</code>/<code>0x8C</code>) esa escritura acaba en el valor del freno. Valores en hexadecimal (<code>32</code>, <code>1a 2b</code>); para <code>0x83</code> se escribe el nombre en claro. Bloqueados a propósito también <code>0x80</code> (actualización de firmware), los registros de activación <code>0x81</code>/<code>0x82</code> y el modo de freno 2. Con el <b>módulo Power Amplifier</b> la tabla es la del módulo, y solo se escribe el nombre.",
+    fr:"La console n'accepte que les registres du tableau, avec le bon nombre d'octets pour chacun. La raison : à un registre qu'elle ne gère pas, la manette répond quand même <b>« DO »</b>, sans rien avoir écrit — et après une lecture ou une écriture du frein (<code>0x8B</code>/<code>0x8C</code>), cette écriture finit dans la valeur du frein. Valeurs en hexadécimal (<code>32</code>, <code>1a 2b</code>) ; pour <code>0x83</code>, on écrit le nom en clair. Bloqués exprès aussi : <code>0x80</code> (mise à jour du firmware), les registres d'activation <code>0x81</code>/<code>0x82</code> et le mode de frein 2. Avec le <b>module Power Amplifier</b>, le tableau est celui du module, et on n'écrit que le nom.",
+    de:"Die Konsole nimmt nur die Register aus der Tabelle an, jeweils mit der richtigen Anzahl Bytes. Der Grund: Auf ein Register, das er nicht verarbeitet, antwortet der Handregler trotzdem <b>„DO“</b>, ohne etwas geschrieben zu haben — und nach einem Lesen oder Schreiben der Bremse (<code>0x8B</code>/<code>0x8C</code>) landet dieser Schreibvorgang im Bremswert. Werte hexadezimal (<code>32</code>, <code>1a 2b</code>); für <code>0x83</code> schreibt man den Namen im Klartext. Ebenfalls absichtlich gesperrt: <code>0x80</code> (Firmware-Update), die Aktivierungsregister <code>0x81</code>/<code>0x82</code> und Bremsmodus 2. Mit dem <b>Power-Amplifier-Modul</b> gilt die Tabelle des Moduls, und geschrieben wird nur der Name."
   },
   lblRawRead:{it:"Leggi reg",en:"Read reg",es:"Leer reg",fr:"Lire reg",de:"Reg lesen"},
   btnRawRead:{it:"Leggi",en:"Read",es:"Leer",fr:"Lire",de:"Lesen"},
@@ -296,12 +324,148 @@ window.I18N_STRINGS = {
     fr:"⚠️ Pour les voitures, E7:E7 veut dire « non appairée » : une voiture en firmware 4.12b ou plus récent ne reste pas appairée à une manette qui a ce MAC O2.",
     de:"⚠️ Für die Autos bedeutet E7:E7 „nicht gekoppelt“: Ein Auto mit Firmware 4.12b oder neuer bleibt nicht mit einem Handregler mit dieser O2-MAC gekoppelt."
   },
-  paNote:{
-    it:"⚠️ Questo è il <b>modulo Power Amplifier</b> (nome <code>SCP3A-…</code>), il modulo radio opzionale che si monta nell'SCP-3 per la portata lunga, non il controller: risponde a un altro byte dispositivo (<code>0x0B</code>) e ha pochi registri suoi, e questa app non lo gestisce. Per configurare il controller, all'accensione scegli <b>hAndLE</b> (freccia giù) nel menu APP. Senza data di attivazione il modulo non usa la radio.",
-    en:"⚠️ This is the <b>Power Amplifier module</b> (name <code>SCP3A-…</code>), the optional radio module fitted in the SCP-3 for long range, not the controller: it answers to a different device byte (<code>0x0B</code>) and has only a few registers of its own, and this app does not handle it. To configure the controller, choose <b>hAndLE</b> (down arrow) in the APP menu at power-on. Without an activation date the module does not use the radio.",
-    es:"⚠️ Este es el <b>módulo Power Amplifier</b> (nombre <code>SCP3A-…</code>), el módulo de radio opcional que se monta en el SCP-3 para el alcance largo, no el mando: responde a otro byte de dispositivo (<code>0x0B</code>) y tiene pocos registros propios, y esta app no lo gestiona. Para configurar el mando, al encender elige <b>hAndLE</b> (flecha abajo) en el menú APP. Sin fecha de activación el módulo no usa la radio.",
-    fr:"⚠️ C'est le <b>module Power Amplifier</b> (nom <code>SCP3A-…</code>), le module radio optionnel qui se monte dans la SCP-3 pour la longue portée, pas la manette : il répond à un autre octet d'appareil (<code>0x0B</code>) et n'a que quelques registres à lui, et cette app ne le gère pas. Pour configurer la manette, choisis <b>hAndLE</b> (flèche bas) dans le menu APP à l'allumage. Sans date d'activation, le module n'utilise pas la radio.",
-    de:"⚠️ Das ist das <b>Power-Amplifier-Modul</b> (Name <code>SCP3A-…</code>), das optionale Funkmodul, das für große Reichweite in den SCP-3 eingesetzt wird, nicht der Handregler: Es antwortet auf ein anderes Gerätebyte (<code>0x0B</code>) und hat nur wenige eigene Register, und diese App unterstützt es nicht. Um den Handregler zu konfigurieren, wähle beim Einschalten im APP-Menü <b>hAndLE</b> (Pfeil runter). Ohne Aktivierungsdatum nutzt das Modul den Funk nicht."
+  /* ---- la scheda del modulo Power Amplifier ---- */
+  paTitle:{it:"Modulo Power Amplifier",en:"Power Amplifier module",es:"Módulo Power Amplifier",fr:"Module Power Amplifier",de:"Power-Amplifier-Modul"},
+  paNew:{
+    it:"🧪 <b>Scheda nuova, mai provata su un modulo vero.</b> Il resto della pagina (il controller) è provato sull'hardware, questa parte no: se qualcosa non torna, il registro in fondo mostra cosa è partito e cosa è tornato.",
+    en:"🧪 <b>New page, never tried on a real module.</b> The rest of this page (the controller) is tested on hardware, this part is not: if something looks wrong, the log at the bottom shows what was sent and what came back.",
+    es:"🧪 <b>Ficha nueva, nunca probada en un módulo real.</b> El resto de la página (el mando) está probado en hardware, esta parte no: si algo no cuadra, el registro del final muestra qué se envió y qué volvió.",
+    fr:"🧪 <b>Fiche nouvelle, jamais essayée sur un vrai module.</b> Le reste de la page (la manette) est testé sur le matériel, cette partie non : si quelque chose cloche, le journal en bas montre ce qui est parti et ce qui est revenu.",
+    de:"🧪 <b>Neue Seite, nie an einem echten Modul getestet.</b> Der Rest dieser Seite (der Handregler) ist auf Hardware getestet, dieser Teil nicht: Stimmt etwas nicht, zeigt das Protokoll unten, was gesendet wurde und was zurückkam."
+  },
+  paIntro:{
+    it:"Sei collegato al <b>modulo Power Amplifier</b> (byte <code>0x0B</code>), il modulo radio che si monta nell'SCP-3 per la portata lunga, non al controller. Il modulo fa solo la radio, per conto del controller: qui si leggono versione, MAC del chip e attivazione, e si cambia il nome.",
+    en:"You are connected to the <b>Power Amplifier module</b> (byte <code>0x0B</code>), the radio module fitted in the SCP-3 for long range, not to the controller. The module only does the radio, on behalf of the controller: here you can read its version, chip MAC and activation, and change its name.",
+    es:"Estás conectado al <b>módulo Power Amplifier</b> (byte <code>0x0B</code>), el módulo de radio que se monta en el SCP-3 para el alcance largo, no al mando. El módulo solo hace la radio, por cuenta del mando: aquí se leen versión, MAC del chip y activación, y se cambia el nombre.",
+    fr:"Tu es connecté au <b>module Power Amplifier</b> (octet <code>0x0B</code>), le module radio qui se monte dans la SCP-3 pour la longue portée, pas à la manette. Le module ne fait que la radio, pour le compte de la manette : ici on lit sa version, le MAC de sa puce et son activation, et on change son nom.",
+    de:"Du bist mit dem <b>Power-Amplifier-Modul</b> verbunden (Byte <code>0x0B</code>), dem Funkmodul, das für große Reichweite in den SCP-3 eingesetzt wird, nicht mit dem Handregler. Das Modul macht nur den Funk, im Auftrag des Handreglers: Hier liest man Version, Chip-MAC und Aktivierung und ändert den Namen."
+  },
+  fldChipMac:{it:"MAC del chip",en:"Chip MAC",es:"MAC del chip",fr:"MAC de la puce",de:"Chip-MAC"},
+  fldAct:{it:"Attivazione",en:"Activation",es:"Activación",fr:"Activation",de:"Aktivierung"},
+  fldBleName:{it:"Nome Bluetooth",en:"Bluetooth name",es:"Nombre Bluetooth",fr:"Nom Bluetooth",de:"Bluetooth-Name"},
+  paNoAct:{
+    it:"⚠️ <b>Modulo non attivato.</b> Senza data di attivazione il modulo <b>non fa la radio</b>: il controller usa la sua, con la portata normale. Si attiva con l'app ufficiale Slot.it; questa pagina la data la legge soltanto.",
+    en:"⚠️ <b>Module not activated.</b> Without an activation date the module <b>does not do the radio</b>: the controller uses its own, with normal range. It is activated with the official Slot.it app; this page only reads the date.",
+    es:"⚠️ <b>Módulo no activado.</b> Sin fecha de activación el módulo <b>no hace la radio</b>: el mando usa la suya, con el alcance normal. Se activa con la app oficial de Slot.it; esta página solo lee la fecha.",
+    fr:"⚠️ <b>Module non activé.</b> Sans date d'activation, le module <b>ne fait pas la radio</b> : la manette utilise la sienne, avec la portée normale. Il s'active avec l'app officielle Slot.it ; cette page ne fait que lire la date.",
+    de:"⚠️ <b>Modul nicht aktiviert.</b> Ohne Aktivierungsdatum <b>macht das Modul keinen Funk</b>: Der Handregler nutzt seinen eigenen, mit normaler Reichweite. Aktiviert wird mit der offiziellen Slot.it-App; diese Seite liest das Datum nur."
+  },
+  paInactName:{
+    it:"Il nome Bluetooth <code>SCP3A-inactive</code> <b>non vuol dire che il modulo non è attivato</b>: è il nome di serie, e resta finché non gli scrivi un nome. Lo stato vero è la data qui sopra.",
+    en:"The Bluetooth name <code>SCP3A-inactive</code> <b>does not mean the module is not activated</b>: it is the default name, and it stays until you write a name. The real state is the date above.",
+    es:"El nombre Bluetooth <code>SCP3A-inactive</code> <b>no significa que el módulo no esté activado</b>: es el nombre de serie, y se queda hasta que le escribes un nombre. El estado real es la fecha de arriba.",
+    fr:"Le nom Bluetooth <code>SCP3A-inactive</code> <b>ne veut pas dire que le module n'est pas activé</b> : c'est le nom d'origine, et il reste tant que tu ne lui écris pas de nom. Le vrai état, c'est la date ci-dessus.",
+    de:"Der Bluetooth-Name <code>SCP3A-inactive</code> <b>bedeutet nicht, dass das Modul nicht aktiviert ist</b>: Es ist der Standardname, und er bleibt, bis du einen Namen schreibst. Der echte Zustand ist das Datum oben."
+  },
+  lblPaName:{it:"Nome del modulo",en:"Module name",es:"Nombre del módulo",fr:"Nom du module",de:"Name des Moduls"},
+  phPaName:{it:"es. PA rosso",en:"e.g. Red PA",es:"p. ej. PA rojo",fr:"ex. PA rouge",de:"z. B. PA rot"},
+  btnPaName:{it:"Scrivi nome",en:"Write name",es:"Escribir nombre",fr:"Écrire le nom",de:"Namen schreiben"},
+  paNameHint:{
+    it:"Registro <code>0x83</code>: <b>14 caratteri ASCII</b>, completati con spazi; le lettere accentate perdono l'accento e gli altri simboli non ASCII si scartano. Sul modulo gli spazi <b>restano spazi</b> (non diventano «.» come sul controller). Il modulo salva subito; il nome Bluetooth nuovo (<code>SCP3A-</code> più il nome) compare <b>dopo una riaccensione</b>, e a quella riaccensione il modulo si riavvia da solo una volta.",
+    en:"Register <code>0x83</code>: <b>14 ASCII characters</b>, padded with spaces; accented letters lose the accent and other non-ASCII symbols are dropped. On the module spaces <b>stay spaces</b> (they do not become \".\" as on the controller). The module saves at once; the new Bluetooth name (<code>SCP3A-</code> plus the name) shows up <b>after a power cycle</b>, and at that power-up the module restarts by itself once.",
+    es:"Registro <code>0x83</code>: <b>14 caracteres ASCII</b>, completados con espacios; las letras acentuadas pierden el acento y los demás símbolos no ASCII se descartan. En el módulo los espacios <b>siguen siendo espacios</b> (no se vuelven «.» como en el mando). El módulo guarda enseguida; el nombre Bluetooth nuevo (<code>SCP3A-</code> más el nombre) aparece <b>tras apagar y encender</b>, y en ese encendido el módulo se reinicia solo una vez.",
+    fr:"Registre <code>0x83</code> : <b>14 caractères ASCII</b>, complétés par des espaces ; les lettres accentuées perdent leur accent et les autres symboles non ASCII sont ignorés. Sur le module, les espaces <b>restent des espaces</b> (ils ne deviennent pas « . » comme sur la manette). Le module enregistre tout de suite ; le nouveau nom Bluetooth (<code>SCP3A-</code> plus le nom) apparaît <b>après un redémarrage</b>, et à ce redémarrage le module se relance tout seul une fois.",
+    de:"Register <code>0x83</code>: <b>14 ASCII-Zeichen</b>, mit Leerzeichen aufgefüllt; Buchstaben mit Akzent oder Umlaut verlieren ihn, andere Nicht-ASCII-Zeichen werden verworfen. Am Modul <b>bleiben Leerzeichen Leerzeichen</b> (sie werden nicht zu „.“ wie am Handregler). Das Modul speichert sofort; der neue Bluetooth-Name (<code>SCP3A-</code> plus der Name) erscheint <b>nach einem Aus- und Einschalten</b>, und bei diesem Start startet das Modul einmal von selbst neu."
+  },
+  paCtrlTitle:{
+    it:"ID, canale, abbinamento: si cambiano sul controller",
+    en:"ID, channel, pairing: they are changed on the controller",
+    es:"ID, canal, vinculación: se cambian en el mando",
+    fr:"ID, canal, appairage : ils se changent sur la manette",
+    de:"ID, Kanal, Kopplung: werden am Handregler geändert"
+  },
+  paCtrlHint:{
+    it:"Il modulo non ha impostazioni di guida sue: <b>ID</b>, indirizzo O2 (il «MAC O2»), canale, abbinamento e curve stanno nel <b>controller</b>, che li passa al modulo a ogni ciclo. Per cambiarli collega questa pagina al controller: spegni l'SCP-3, riaccendilo tenendo premute le due frecce, premi <b>▼</b> (<code>hAndLE -</code>), conferma col tondo <b>●</b> (display <code>hn</code>), poi <b>Connetti</b>. Il firmware del modulo non si aggiorna da qui: si aggiorna dal menu dell'SCP-3, <code>dFU</code> → <code>PA CHIP</code>.",
+    en:"The module has no driving settings of its own: <b>ID</b>, O2 address (the \"O2 MAC\"), channel, pairing and curves live in the <b>controller</b>, which passes them to the module on every cycle. To change them, connect this page to the controller: switch the SCP-3 off, switch it on again holding both arrows, press <b>▼</b> (<code>hAndLE -</code>), confirm with the round button <b>●</b> (display <code>hn</code>), then <b>Connect</b>. The module's firmware is not updated from here: it is updated from the SCP-3 menu, <code>dFU</code> → <code>PA CHIP</code>.",
+    es:"El módulo no tiene ajustes de conducción propios: <b>ID</b>, dirección O2 (el «MAC O2»), canal, vinculación y curvas están en el <b>mando</b>, que se los pasa al módulo en cada ciclo. Para cambiarlos conecta esta página al mando: apaga el SCP-3, vuelve a encenderlo con las dos flechas pulsadas, pulsa <b>▼</b> (<code>hAndLE -</code>), confirma con el botón redondo <b>●</b> (pantalla <code>hn</code>) y luego <b>Conectar</b>. El firmware del módulo no se actualiza desde aquí: se actualiza desde el menú del SCP-3, <code>dFU</code> → <code>PA CHIP</code>.",
+    fr:"Le module n'a pas de réglages de pilotage à lui : l'<b>ID</b>, l'adresse O2 (le « MAC O2 »), le canal, l'appairage et les courbes sont dans la <b>manette</b>, qui les transmet au module à chaque cycle. Pour les changer, connecte cette page à la manette : éteins la SCP-3, rallume-la en maintenant les deux flèches, appuie sur <b>▼</b> (<code>hAndLE -</code>), confirme avec la touche ronde <b>●</b> (écran <code>hn</code>), puis <b>Connecter</b>. Le firmware du module ne se met pas à jour d'ici : il se met à jour depuis le menu de la SCP-3, <code>dFU</code> → <code>PA CHIP</code>.",
+    de:"Das Modul hat keine eigenen Fahreinstellungen: <b>ID</b>, O2-Adresse (die „O2-MAC“), Kanal, Kopplung und Kurven liegen im <b>Handregler</b>, der sie dem Modul in jedem Zyklus übergibt. Um sie zu ändern, verbinde diese Seite mit dem Handregler: SCP-3 ausschalten, mit beiden Pfeilen gedrückt wieder einschalten, <b>▼</b> drücken (<code>hAndLE -</code>), mit der runden Taste <b>●</b> bestätigen (Display <code>hn</code>), dann <b>Verbinden</b>. Die Firmware des Moduls wird nicht hier aktualisiert, sondern über das Menü des SCP-3, <code>dFU</code> → <code>PA CHIP</code>."
+  },
+  rgPaActDate:{
+    it:"data di attivazione: senza, il modulo non fa la radio (qui solo lettura)",
+    en:"activation date: without it the module does not do the radio (read-only here)",
+    es:"fecha de activación: sin ella el módulo no hace la radio (aquí solo lectura)",
+    fr:"date d'activation : sans elle, le module ne fait pas la radio (ici en lecture seule)",
+    de:"Aktivierungsdatum: ohne macht das Modul keinen Funk (hier nur lesbar)"
+  },
+  rgPaName:{
+    it:"nome (14 caratteri ASCII; gli spazi restano spazi)",
+    en:"name (14 ASCII characters; spaces stay spaces)",
+    es:"nombre (14 caracteres ASCII; los espacios siguen siendo espacios)",
+    fr:"nom (14 caractères ASCII ; les espaces restent des espaces)",
+    de:"Name (14 ASCII-Zeichen; Leerzeichen bleiben Leerzeichen)"
+  },
+  blkPaCtrl:{
+    it:"sul modulo questo registro si salva ma non serve: ID, MAC O2 e impostazioni di guida arrivano dal controller, e al riavvio si perdono. Si cambiano sul controller.",
+    en:"on the module this register is saved but useless: ID, O2 MAC and driving settings come from the controller, and they are lost on restart. Change them on the controller.",
+    es:"en el módulo este registro se guarda pero no sirve: ID, MAC O2 y ajustes de conducción llegan del mando, y al reiniciar se pierden. Se cambian en el mando.",
+    fr:"sur le module, ce registre est enregistré mais ne sert à rien : l'ID, le MAC O2 et les réglages de pilotage viennent de la manette, et ils se perdent au redémarrage. Ils se changent sur la manette.",
+    de:"Am Modul wird dieses Register gespeichert, nützt aber nichts: ID, O2-MAC und Fahreinstellungen kommen vom Handregler und gehen beim Neustart verloren. Sie werden am Handregler geändert."
+  },
+  blkPaDfu:{
+    it:"il modulo non si aggiorna via Bluetooth: il suo firmware si aggiorna dal menu dell'SCP-3 (dFU → PA CHIP).",
+    en:"the module is not updated over Bluetooth: its firmware is updated from the SCP-3 menu (dFU → PA CHIP).",
+    es:"el módulo no se actualiza por Bluetooth: su firmware se actualiza desde el menú del SCP-3 (dFU → PA CHIP).",
+    fr:"le module ne se met pas à jour en Bluetooth : son firmware se met à jour depuis le menu de la SCP-3 (dFU → PA CHIP).",
+    de:"Das Modul wird nicht über Bluetooth aktualisiert: Seine Firmware wird über das Menü des SCP-3 aktualisiert (dFU → PA CHIP)."
+  },
+  blkPaUnknown:{
+    it:"registro fuori dalla tabella del modulo, non lo mando: il modulo risponderebbe «DO» lo stesso e riscriverebbe tutta la pagina delle impostazioni.",
+    en:"register not in the module's table, not sent: the module would answer \"DO\" anyway and rewrite its whole settings page.",
+    es:"registro fuera de la tabla del módulo, no lo envío: el módulo respondería «DO» igualmente y reescribiría toda la página de ajustes.",
+    fr:"registre hors du tableau du module, je ne l'envoie pas : le module répondrait quand même « DO » et réécrirait toute sa page de réglages.",
+    de:"Register nicht in der Tabelle des Moduls, wird nicht gesendet: Das Modul würde trotzdem „DO“ antworten und seine ganze Einstellungsseite neu schreiben."
+  },
+  blkPaUnknownR:{
+    it:"registro fuori dalla tabella del modulo, non lo leggo: non risponde.",
+    en:"register not in the module's table, not read: it does not answer.",
+    es:"registro fuera de la tabla del módulo, no lo leo: no responde.",
+    fr:"registre hors du tableau du module, je ne le lis pas : il ne répond pas.",
+    de:"Register nicht in der Tabelle des Moduls, wird nicht gelesen: Es antwortet nicht."
+  },
+  logIsPa:{
+    it:"[risponde col byte 0x0B: è il modulo Power Amplifier, non il controller]",
+    en:"[it answers to byte 0x0B: it is the Power Amplifier module, not the controller]",
+    es:"[responde al byte 0x0B: es el módulo Power Amplifier, no el mando]",
+    fr:"[il répond à l'octet 0x0B : c'est le module Power Amplifier, pas la manette]",
+    de:"[antwortet auf Byte 0x0B: Es ist das Power-Amplifier-Modul, nicht der Handregler]"
+  },
+  logIsCtrl:{
+    it:"[risponde col byte 0x0A: è il controller, non il modulo Power Amplifier]",
+    en:"[it answers to byte 0x0A: it is the controller, not the Power Amplifier module]",
+    es:"[responde al byte 0x0A: es el mando, no el módulo Power Amplifier]",
+    fr:"[il répond à l'octet 0x0A : c'est la manette, pas le module Power Amplifier]",
+    de:"[antwortet auf Byte 0x0A: Es ist der Handregler, nicht das Power-Amplifier-Modul]"
+  },
+  /* ---- le note dei riscontri ---- */
+  esNoteCtrl:{
+    it:"vale dal prossimo riavvio; aspetta un paio di secondi prima di spegnere",
+    en:"it applies from the next restart; wait a couple of seconds before switching off",
+    es:"vale desde el próximo reinicio; espera un par de segundos antes de apagar",
+    fr:"s'applique au prochain redémarrage ; attends quelques secondes avant d'éteindre",
+    de:"gilt ab dem nächsten Neustart; warte ein paar Sekunden vor dem Ausschalten"
+  },
+  esNoteCtrlName:{
+    it:"vale dal prossimo riavvio, e allora si rileggerà «{n}»; aspetta un paio di secondi prima di spegnere",
+    en:"it applies from the next restart, and then it will read back as “{n}”; wait a couple of seconds before switching off",
+    es:"vale desde el próximo reinicio, y entonces se releerá «{n}»; espera un par de segundos antes de apagar",
+    fr:"s'applique au prochain redémarrage, et se relira alors « {n} » ; attends quelques secondes avant d'éteindre",
+    de:"gilt ab dem nächsten Neustart, dann liest es sich als „{n}“; warte ein paar Sekunden vor dem Ausschalten"
+  },
+  esNotePa:{
+    it:"il nome Bluetooth nuovo compare dopo una riaccensione",
+    en:"the new Bluetooth name shows up after a power cycle",
+    es:"el nombre Bluetooth nuevo aparece tras apagar y encender",
+    fr:"le nouveau nom Bluetooth apparaît après un redémarrage",
+    de:"der neue Bluetooth-Name erscheint nach einem Aus- und Einschalten"
+  },
+  esNameEmpty:{it:"nome vuoto: non scritto",en:"empty name: not written",es:"nombre vacío: no escrito",fr:"nom vide : non écrit",de:"leerer Name: nicht geschrieben"},
+  esBrakeUnset:{
+    it:"non scelto: scegli Default o Manopola",
+    en:"not chosen: pick Default or Knob",
+    es:"sin elegir: elige Predeterminado o Potenciómetro",
+    fr:"non choisi : choisis Par défaut ou Molette",
+    de:"nicht gewählt: Standard oder Drehknopf wählen"
   },
   logCurveOff:{
     it:"[curva letta: offset di fine corsa = {v}, fuori da 1..9 — il grilletto potrebbe non frenare al rilascio o non accelerare]",
@@ -435,11 +599,20 @@ window.I18N_STRINGS = {
   noResp:{it:"(nessuna risposta)",en:"(no response)",es:"(sin respuesta)",fr:"(pas de réponse)",de:"(keine Antwort)"}
 };
 </script>
+<!-- Una sequenza alla volta, il riscontro delle scritture e la lettura di tutti
+     i registri sono in comune col configuratore auto: stanno in ../oxigen/ble.js,
+     che aggiunge i suoi testi a quelli qui sopra. -->
+<script src="../oxigen/ble.js"></script>
 <script src="../i18n.js"></script>
 <script>
-const APP="remote-config",APP_VERSION="1.8.0";
+const APP="remote-config",APP_VERSION="1.9.0";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-const PFX=0x0a;                                  // byte del dispositivo in BLE: 0x0a = telecomando (l'auto usa 0x09)
+/* Due dispositivi dietro la stessa pagina, ognuno col suo byte in BLE:
+   0x0a = il controller (l'auto usa 0x09), 0x0b = il modulo Power Amplifier.
+   Il modulo si riconosce dal nome (SCP3A-…) e, se il nome non lo dice, dalla
+   versione: risponde solo ai frame col suo byte. */
+const BYTE={ctrl:0x0a,pa:0x0b};
+let modo="ctrl",PFX=BYTE.ctrl;
 const TYPE_STR="SCP3 Handle", VER_STR="O2 / Analog";   // display fissi della schermata SCP3
 /* I registri del TELECOMANDO. Solo questi si leggono e si scrivono, e ciascuno
  * con la sua lunghezza.
@@ -452,7 +625,7 @@ const TYPE_STR="SCP3 Handle", VER_STR="O2 / Analog";   // display fissi della sc
  *   min / max (+ rangeK) = intervallo ammesso per i registri a un byte
  *   check = controllo in più sul valore: torna [chiave, parametri] se va rifiutato
  *   hide = non compare in tabella (serve solo a spiegare il blocco) */
-const REGS=[
+const REGS_CTRL=[
   {reg:0x00,k:"rgVer",r:3,noW:"blkRO"},
   {reg:0x01,k:"rgChipMac",r:6,noW:"blkRO"},
   {reg:0x81,k:"rgActDate",r:5,noW:"blkAct"},
@@ -476,7 +649,26 @@ const REGS=[
   {reg:0x9f,k:"rgRstId",w:1,noR:"blkWO"},          // rimette l'identità di fabbrica: mai dopo una scrittura di 0x90
   {reg:0x80,noR:"blkDfu",noW:"blkDfu",hide:true}   // aggiornamento firmware: non esposto
 ];
-const REG={};for(const d of REGS)REG[d.reg]=d;
+/* I registri del MODULO POWER AMPLIFIER. Il modulo fa solo la radio: ID, MAC O2
+ * e impostazioni di guida glieli passa il controller a ogni ciclo. Di suo ha
+ * versione, MAC del chip, data di attivazione e nome, e da qui si scrive SOLO
+ * il nome.
+ * ⚠️ A un registro che non gestisce il modulo risponde "DO" lo stesso, e intanto
+ *    riscrive tutta la pagina delle impostazioni: fuori tabella non parte niente.
+ * ⚠️ 0x88..0x8b, 0x8e..0x90 il modulo li salva, ma non servono (arrivano dal
+ *    controller e al riavvio si perdono): bloccati, col perché.
+ * ⚠️ 0x80 non porta il modulo in aggiornamento: il suo firmware si aggiorna dal
+ *    menu dell'SCP-3. La data di attivazione la scrive l'app ufficiale. */
+const REGS_PA=[
+  {reg:0x00,k:"rgVer",r:3,noW:"blkRO"},
+  {reg:0x01,k:"rgChipMac",r:6,noW:"blkRO"},
+  {reg:0x81,k:"rgPaActDate",r:5,noW:"blkAct"},
+  {reg:0x83,k:"rgPaName",r:14,w:14},
+  ...[0x88,0x89,0x8a,0x8b,0x8e,0x8f,0x90].map(reg=>({reg,noR:"blkPaCtrl",noW:"blkPaCtrl",hide:true})),
+  {reg:0x80,noR:"blkPaDfu",noW:"blkPaDfu",hide:true}
+];
+const indice=l=>{const o={};for(const d of l)o[d.reg]=d;return o;};
+let REGS=REGS_CTRL,REG=indice(REGS);
 let dev,rxc,txc,waiter=null;
 const $=id=>document.getElementById(id);
 const hx=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -484,13 +676,13 @@ const asc=b=>[...b].map(x=>x>=32&&x<127?String.fromCharCode(x):".").join("");
 const log=s=>{const l=$("log");l.textContent+=s+"\n";l.scrollTop=l.scrollHeight;};
 const xorsum=a=>{let x=0;for(const b of a)x^=b;return x&0xff;};
 const h2=n=>"0x"+n.toString(16).padStart(2,"0");
-const p2=n=>String(n).padStart(2,"0");
 
 /* Perché un registro non si può leggere o scrivere da qui (chiave i18n +
    parametri), oppure null se si può. Lo usano sia la console sia readReg e
-   writeReg: un frame vietato non parte da nessuna strada. */
-function vietaLettura(reg){const d=REG[reg];if(!d)return["blkUnknownR"];if(d.noR)return[d.noR];if(!d.r)return["blkWO"];return null;}
-function vietaScrittura(reg,val){const d=REG[reg];if(!d)return["blkUnknown"];if(d.noW)return[d.noW];if(!d.w)return["blkRO"];
+   writeReg: un frame vietato non parte da nessuna strada. Vale la tabella del
+   dispositivo collegato. */
+function vietaLettura(reg){const d=REG[reg];if(!d)return[modo==="pa"?"blkPaUnknownR":"blkUnknownR"];if(d.noR)return[d.noR];if(!d.r)return["blkWO"];return null;}
+function vietaScrittura(reg,val){const d=REG[reg];if(!d)return[modo==="pa"?"blkPaUnknown":"blkUnknown"];if(d.noW)return[d.noW];if(!d.w)return["blkRO"];
   if(val.length!==d.w)return["blkLen",{reg:h2(reg),n:d.w,m:val.length}];
   if(d.min!=null&&(val[0]<d.min||val[0]>d.max))return[d.rangeK||"blkRange",{min:d.min,max:d.max}];
   if(d.check)return d.check(val);
@@ -506,31 +698,57 @@ const isE7=v=>!!v&&v.length===2&&v[0]===0xe7&&v[1]===0xe7;
 const NAME_LEN=14;
 const pulisciNome=s=>(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\x20-\x7e]/g,"").slice(0,NAME_LEN);
 function byteNome(s){const p=pulisciNome(s);if(!p.trim())return null;return[...p.padEnd(NAME_LEN," ")].map(c=>c.charCodeAt(0));}
-/* In rilettura via il riempimento in coda. Il telecomando trasforma in "." gli
-   spazi in posizione pari (contando da 0), riempimento compreso: un "." in coda
-   in posizione pari era uno spazio, e se ne va con gli altri. */
+/* In rilettura via il riempimento in coda. Il controller, al riavvio, trasforma
+   in "." gli spazi in posizione pari (contando da 0), riempimento compreso: un
+   "." in coda in posizione pari era uno spazio, e se ne va con gli altri. */
 function leggiNome(v){const b=[...v];
   while(b.length){const i=b.length-1,x=b[i];if(x===0x20||x===0xff||x===0x00||(x===0x2e&&i%2===0))b.pop();else break;}
+  return b.map(x=>x>=32&&x<127?String.fromCharCode(x):"?").join("");}
+/* Come si rileggerà il nome dopo il riavvio del controller. */
+const nomeDopoRiavvio=v=>leggiNome(v.map((x,i)=>x===0x20&&i%2===0?0x2e:x));
+/* Sul modulo gli spazi restano spazi: si toglie solo il riempimento in coda. */
+function leggiNomePa(v){const b=[...v];while(b.length&&[0x20,0xff,0x00].includes(b[b.length-1]))b.pop();
   return b.map(x=>x>=32&&x<127?String.fromCharCode(x):"?").join("");}
 
 let _conn=false;
 function renderStatus(){$("st").textContent=I18N.t(_conn?"stConnected":"stDisconnected");$("st").className="pill"+(_conn?" on":"");}
-function setConn(on){_conn=on;renderStatus();
-  $("btnConn").disabled=on;$("btnDisc").disabled=!on;
-  document.querySelectorAll(".cfg,#btnReadAll").forEach(b=>b.disabled=!on);}
+/* Una sequenza alla volta (../oxigen/ble.js): mentre gira, i pulsanti che
+   mandano frame restano spenti. */
+function aggiornaPulsanti(){
+  $("btnConn").disabled=_conn||!navigator.bluetooth;$("btnDisc").disabled=!_conn;
+  document.querySelectorAll(".cfg,#btnReadAll").forEach(b=>b.disabled=!_conn||coda.occupata);}
+const coda=OxBle.coda(aggiornaPulsanti);
+function setConn(on){_conn=on;renderStatus();aggiornaPulsanti();}
+
+/* Controller o modulo: cambia il byte dei frame, la tabella dei registri e le
+   schede a video (le schede del controller hanno .solo-ctrl, quella del modulo
+   .solo-pa). */
+function impostaModo(m){
+  modo=m;PFX=BYTE[m];REGS=m==="pa"?REGS_PA:REGS_CTRL;REG=indice(REGS);
+  document.querySelectorAll(".solo-ctrl").forEach(e=>e.hidden=m==="pa");
+  document.querySelectorAll(".solo-pa").forEach(e=>e.hidden=m!=="pa");
+  costruisciTabella();aggiornaPulsanti();}
+
 async function connect(){
   if(!navigator.bluetooth){log(I18N.t("logNoBt1"));return;}
   try{
     dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});
-    dev.addEventListener("gattserverdisconnected",()=>{setConn(false);$("devname").textContent="";$("paNote").hidden=true;log(I18N.t("logDisconnected"));});
+    dev.addEventListener("gattserverdisconnected",()=>{setConn(false);$("devname").textContent="";log(I18N.t("logDisconnected"));});
     /* Il modulo Power Amplifier si presenta come SCP3A-…: è un altro dispositivo
-       (byte 0x0B), che questa app non gestisce. Lo si dice subito. */
-    $("paNote").hidden=!/^SCP3A/i.test(dev.name||"");
+       (byte 0x0B). Se il nome non lo dice, lo dice la versione (readAll). */
+    impostaModo(/^SCP3A/i.test(dev.name||"")?"pa":"ctrl");
     const g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
     rxc=await s.getCharacteristic(RX);txc=await s.getCharacteristic(TX);
     await txc.startNotifications();txc.addEventListener("characteristicvaluechanged",onNotify);
-    setConn(true);$("devname").textContent=dev.name||dev.id;log("["+I18N.t("logConnPrefix")+" "+(dev.name||dev.id)+"]");
-  }catch(e){log("["+I18N.t("logErrorPrefix")+" "+e+"]");}
+    setConn(true);$("devname").textContent=dev.name||dev.id;$("pBle").textContent=dev.name||"—";
+    log("["+I18N.t("logConnPrefix")+" "+(dev.name||dev.id)+"]");
+  }catch(e){log("["+I18N.t("logErrorPrefix")+" "+e+"]");return;}
+  /* Quello che si sapeva della connessione di prima (un altro controller, un
+     altro modulo) non vale più: campi e riscontri ripartono vuoti. */
+  pa.fw=pa.mac=pa.act=null;ctrlAct=null;renderPa();renderCtrl();
+  document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
+  /* Appena connessi si legge tutto, come col pulsante. */
+  await readAll();
 }
 function onNotify(e){
   const v=new Uint8Array(e.target.value.buffer);
@@ -547,99 +765,188 @@ function onNotify(e){
 const wait=(ms=1200)=>new Promise(r=>{
   const w=v=>{clearTimeout(t);if(waiter===w)waiter=null;r(v);};
   waiter=w;const t=setTimeout(()=>w(null),ms);});
-const send=b=>rxc.writeValueWithoutResponse(new Uint8Array(b));
+/* Un frame che non parte (dispositivo appena scollegato) si scrive nel registro
+   e vale come «nessuna risposta». */
+async function send(b){try{await rxc.writeValueWithoutResponse(new Uint8Array(b));return true;}
+  catch(e){log("["+I18N.t("logErrorPrefix")+" "+e+"]");return false;}}
 async function readReg(reg){
   const no=vietaLettura(reg);
   if(no){log("READ "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   log("READ "+h2(reg));
-  // la versione (0x00) risponde solo al frame da 5 byte '0a 12 00 00 02'; gli altri sono '0a 12 <reg>'
-  await send(reg===0x00?[PFX,0x12,0x00,0x00,0x02]:[PFX,0x12,reg]);
+  // la versione (0x00) risponde solo al frame da 5 byte '<dev> 12 00 00 02'; gli altri sono '<dev> 12 <reg>'
+  if(!await send(reg===0x00?[PFX,0x12,0x00,0x00,0x02]:[PFX,0x12,reg]))return null;
   return await wait();
 }
+/* Il modulo salva la pagina prima di rispondere: alle scritture si lasciano 2 s
+   (WR_S), e il riscontro dice quanti. */
+const WR_S=2;
 async function writeReg(reg,val){
   const no=vietaScrittura(reg,val);
   if(no){log("WRITE "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   const body=[PFX,0x02,reg,...val];body.push(xorsum(body));
-  log("WRITE "+h2(reg)+" = "+hx(val)+(asc(val).match(/^[ -~]+$/)?" |"+asc(val)+"|":""));await send(body);return await wait();}
+  log("WRITE "+h2(reg)+" = "+hx(val)+(asc(val).match(/^[ -~]+$/)?" |"+asc(val)+"|":""));
+  if(!await send(body))return null;
+  return await wait(WR_S*1000);}
 
 /* decodifiche leggibili */
 function fwStr(v){return v&&v.length>=3?v[0]+"."+v[1]+(v[2]>=32&&v[2]<127?String.fromCharCode(v[2]).toUpperCase():""):"—";}
-function dateStr(v){return v&&v.length>=5?p2(v[0])+"/"+p2(v[1])+"/"+(2000+v[2])+" "+p2(v[3])+":"+p2(v[4]):"—";}
-function fmt(reg,v){if(!v)return I18N.t("noResp");if(reg===0x00)return hx(v)+" → "+fwStr(v);return hx(v)+" |"+asc(v)+"|";}
+function fmt(reg,v){if(!v)return I18N.t("noResp");if(reg===0x00)return hx(v)+" → "+fwStr(v);
+  if(reg===0x81)return hx(v)+" → "+OxBle.attivazione(v);
+  if(reg===0x01&&v.length>=6)return hx(v)+" → "+OxBle.macSchermo(v);
+  return hx(v)+" |"+asc(v)+"|";}
 
-/* leggi tutta la config e popola i campi (solo i registri leggibili della tabella) */
-async function readAll(){
-  for(const d of REGS){if(!d.r||d.noR)continue;const r=d.reg;
-    const v=await readReg(r);const c=$("v"+r);if(c)c.textContent=fmt(r,v);
-    if(v){
-      if(r===0x00)$("fFw").textContent=fwStr(v);
-      if(r===0x81)$("fDate").textContent=dateStr(v);
-      if(r===0x83)$("cName").value=leggiNome(v);
-      if(r===0x8c){
-        /* Solo 0 e 1 sono offerti: un altro valore lascia il menu vuoto e lo dice. */
-        if(v[0]===0||v[0]===1)$("cBrake").value=String(v[0]);
-        else{$("cBrake").value="";log(I18N.t("logBrakeOdd",{v:v[0]}));}
-      }
-      if(r===0x8f){$("cId").value=v[0];$("fId").textContent=v[0];}
-      if(r===0x90){$("cMac").value=hx(v);$("cMac").dispatchEvent(new Event("input"));$("fMac").textContent=[...v].map(x=>x.toString(16).padStart(2,"0")).join(" ").toUpperCase();
-        if(isE7(v))log(I18N.t("warnE7"));}
-      if(r===0x93&&v.length>=5&&(v[4]<1||v[4]>9))log(I18N.t("logCurveOff",{v:v[4]}));
-    }
-    await new Promise(x=>setTimeout(x,110));
+/* L'ultima lettura del modulo, per ridisegnarne la scheda al cambio lingua. */
+const pa={fw:null,mac:null,act:null};
+function renderPa(){
+  $("pFw").textContent=pa.fw?fwStr(pa.fw):"—";$("pMac").textContent=pa.mac?OxBle.macSchermo(pa.mac):"—";
+  $("pAct").textContent=pa.act?OxBle.attivazione(pa.act):"—";
+  /* Lo stato vero è la data, non il nome Bluetooth: «SCP3A-inactive» resta finché
+     nessuno scrive un nome, anche a modulo attivato. */
+  $("paNoAct").hidden=!pa.act||OxBle.attivato(pa.act);
+  $("paInactName").hidden=!(pa.act&&OxBle.attivato(pa.act)&&/inactive/i.test((dev&&dev.name)||""));}
+/* Il controller: la data si dice a parole, ridisegnata al cambio lingua. */
+let ctrlAct=null;
+function renderCtrl(){$("fDate").textContent=ctrlAct?OxBle.attivazione(ctrlAct):"—";}
+
+/* Un valore letto (dalla lettura completa o dalla rilettura dopo una scrittura)
+   va nella tabella e nei campi del dispositivo collegato. v null = silenzio. */
+function mostra(r,v){const c=$("v"+r);if(c)c.textContent=fmt(r,v);
+  if(!v)return;
+  if(modo==="pa"){
+    if(r===0x00)pa.fw=v;
+    if(r===0x01)pa.mac=v;
+    if(r===0x81)pa.act=v;
+    if(r===0x83)$("paName").value=leggiNomePa(v);
+    renderPa();return;
   }
-  $("fType").textContent=TYPE_STR;$("fVer").textContent=VER_STR;   // display fissi della schermata SCP3
+  if(r===0x00)$("fFw").textContent=fwStr(v);
+  if(r===0x81){ctrlAct=v;renderCtrl();}
+  if(r===0x83)$("cName").value=leggiNome(v);
+  if(r===0x8c){
+    /* Solo 0 e 1 sono offerti: un altro valore lascia il menu vuoto e lo dice. */
+    if(v[0]===0||v[0]===1)$("cBrake").value=String(v[0]);
+    else{$("cBrake").value="";log(I18N.t("logBrakeOdd",{v:v[0]}));}
+  }
+  if(r===0x8f){$("cId").value=v[0];$("fId").textContent=v[0];}
+  if(r===0x90){$("cMac").value=hx(v);$("cMac").dispatchEvent(new Event("input"));$("fMac").textContent=[...v].map(x=>x.toString(16).padStart(2,"0")).join(" ").toUpperCase();
+    if(isE7(v))log(I18N.t("warnE7"));}
+  if(r===0x93&&v.length>=5&&(v[4]<1||v[4]>9))log(I18N.t("logCurveOff",{v:v[4]}));
 }
+
+/* La versione per prima, col byte del dispositivo che il nome fa pensare; se
+   tace, con l'altro: chi risponde dice se è il controller o il modulo. Sono due
+   letture, e a un byte che non è il suo nessuno dei due risponde. */
+async function leggiVersione(){
+  let v=await readReg(0x00);
+  if(v||!_conn)return v;
+  const prima=modo,altro=modo==="pa"?"ctrl":"pa";
+  impostaModo(altro);await OxBle.pausa(110);
+  v=await readReg(0x00);
+  if(v){log(I18N.t(altro==="pa"?"logIsPa":"logIsCtrl"));return v;}
+  impostaModo(prima);return null;}
+/* I registri che «Leggi configurazione» legge: solo quelli leggibili della
+   tabella del dispositivo collegato (mai 0x80, né il comando 0x9f). */
+const daLeggere=()=>REGS.filter(d=>d.r&&!d.noR&&d.reg!==0x00).map(d=>d.reg);
+function readAll(){return coda.esegui(async()=>{
+  await OxBle.leggiTutto({versione:leggiVersione,regs:daLeggere,leggi:readReg,mostra,
+    connesso:()=>_conn,el:$("rdStato"),prog:$("rdProg"),log});
+  if(modo==="ctrl"){$("fType").textContent=TYPE_STR;$("fVer").textContent=VER_STR;}   // display fissi della schermata SCP3
+});}
+
 /* Byte in esadecimale: "32", "0x32", "1a 2b", "1a:2b". Una cifra sola vale un byte ("5" → 05). */
 function parseHex(s){s=(s||"").trim().replace(/0x/gi,"").replace(/[\s:,.-]/g,"");
   if(!s||!/^[0-9a-f]+$/i.test(s))return null;if(s.length%2)s="0"+s;
   return[...s.matchAll(/../g)].map(m=>parseInt(m[0],16));}
 function parseReg(s){const m=(s||"").trim().replace(/^0x/i,"");return/^[0-9a-f]{1,2}$/i.test(m)?parseInt(m,16):null;}
 
+/* Una scrittura col suo riscontro (../oxigen/ble.js): «DO»/«AB»/silenzio, poi la
+   rilettura e il confronto. Il controller e il modulo rileggono subito il
+   valore salvato; il controller lo applica dal riavvio, e la nota lo dice. */
+const NOTA={ctrl:"esNoteCtrl",pa:"esNotePa"};
+function opzioni(el,reg,val,extra){return Object.assign({reg,val,scrivi:writeReg,leggi:readReg,vieta:vietaScrittura,
+  rileggi:reg,atteso:val,nota:NOTA[modo],dopo:v=>mostra(reg,v),el:$(el),log,limite:WR_S},extra||{});}
+/* Il nome del controller: al riavvio gli spazi in posizione pari diventano «.»,
+   e la nota dice come si rileggerà. */
+function notaNome(b){const dopo=nomeDopoRiavvio(b);return dopo!==leggiNome(b)?{nota:"esNoteCtrlName",np:{n:dopo}}:{};}
+/* Come rileggere dopo una scrittura dalla console: lo stesso registro se si
+   rilegge con la stessa lunghezza; 0x9f rimette l'identità di fabbrica, e si
+   mostra 0x90. */
+function rilettura(r,val){
+  if(r===0x9f)return{rileggi:0x90,atteso:null,dopo:v=>mostra(0x90,v)};
+  if(r===0x83&&modo==="ctrl")return notaNome(val);
+  const d=REG[r];if(d&&d.r&&!d.noR&&d.r===d.w)return{};
+  return{rileggi:null};}
+
 /* Messaggio della console: si ricorda chiave e parametri per ridisegnarsi al cambio lingua. */
 let rawMsg=null;
 function setRawMsg(m){rawMsg=m;renderRawMsg();}
 function renderRawMsg(){$("rawMsg").textContent=rawMsg?(rawMsg.reg!=null?h2(rawMsg.reg)+": ":"")+I18N.t(rawMsg.k,rawMsg.p):"";}
 const fns={
-  /* "Scrivi": Nome (0x83) + modo freno (0x8c), come il tasto Scrivi dell'app */
-  write:async()=>{
-    const nb=byteNome($("cName").value);
-    if(nb)await writeReg(0x83,nb);else log(I18N.t("logNameSkip"));
-    const b=$("cBrake").value;
-    if(b==="")log(I18N.t("logBrakeUnset"));
-    else await writeReg(0x8c,[parseInt(b)]);
+  /* "Scrivi": Nome (0x83) + modo freno (0x8c), come il tasto Scrivi dell'app.
+     Uno dopo l'altro, ognuno col suo riscontro nella stessa riga; se il primo non
+     va, il secondo non parte (una risposta in ritardo finirebbe al secondo). */
+  write:()=>{if(modo!=="ctrl")return;
+    const el=$("eWrite"),nb=byteNome($("cName").value),b=$("cBrake").value;
+    return coda.esegui(async()=>{
+      let prima=[];
+      /* La nota sul riavvio una volta sola, in fondo: al nome solo se è l'ultimo,
+         o se al riavvio cambierà (gli spazi in posizione pari diventano «.»). */
+      const nn=notaNome(nb||[]),notaN=nn.nota?nn:{nota:b===""?NOTA.ctrl:null};
+      if(nb){const r=await OxBle.scrivi(opzioni("eWrite",0x83,nb,Object.assign({et:"lblName"},notaN)));
+        prima=[r.parte];
+        if(!r.ok){OxBle.riscontro(el,prima.concat({k:"bleSkip",cls:"muted",et:"lblBrake"}));return;}}
+      else{log(I18N.t("logNameSkip"));prima=[{k:"esNameEmpty",cls:"muted",et:"lblName"}];}
+      if(b===""){log(I18N.t("logBrakeUnset"));OxBle.riscontro(el,prima.concat({k:"esBrakeUnset",cls:"warn",et:"lblBrake"}));return;}
+      await OxBle.pausa(150);
+      await OxBle.scrivi(opzioni("eWrite",0x8c,[parseInt(b)],{et:"lblBrake",prima}));});
   },
-  id:()=>writeReg(0x8f,[Math.max(1,Math.min(20,parseInt($("cId").value)||1))]),
+  id:()=>{if(modo!=="ctrl")return;
+    return coda.esegui(()=>OxBle.scrivi(opzioni("eId",0x8f,[Math.max(1,Math.min(20,parseInt($("cId").value)||1))])));},
   /* Scrive SOLO 0x90. 0x9f rimette l'identità di fabbrica (ricavata dal MAC del
    * chip): mandato dopo, annullerebbe la scrittura. È il pulsante a parte. */
-  clone:()=>{const b=parseHex($("cMac").value);if(!b||b.length!==2)return alert(I18N.t("alertMac"));
+  clone:()=>{if(modo!=="ctrl")return;
+    const b=parseHex($("cMac").value);if(!b||b.length!==2)return alert(I18N.t("alertMac"));
     const q=I18N.t("confirmClone",{mac:hx(b).toUpperCase()})+(isE7(b)?"\n\n"+I18N.t("warnE7"):"");
-    if(confirm(q))return writeReg(0x90,b);},
-  rstmac:()=>{if(confirm(I18N.t("confirmRstMac")))return writeReg(0x9f,[0x00]);},
-  rawread:async()=>{const r=parseReg($("rReg").value);
+    if(confirm(q))return coda.esegui(()=>OxBle.scrivi(opzioni("eMac",0x90,b)));},
+  rstmac:()=>{if(modo!=="ctrl")return;
+    if(confirm(I18N.t("confirmRstMac")))return coda.esegui(()=>OxBle.scrivi(opzioni("eMac",0x9f,[0x00],rilettura(0x9f))));},
+  /* Il nome del modulo: l'unica scrittura che si fa al modulo. */
+  paname:()=>{if(modo!=="pa")return;
+    const nb=byteNome($("paName").value);
+    if(!nb)return OxBle.riscontro($("ePaName"),{k:"esNameEmpty",cls:"bad"});
+    return coda.esegui(()=>OxBle.scrivi(opzioni("ePaName",0x83,nb)));},
+  rawread:()=>{const r=parseReg($("rReg").value);
     if(r==null)return setRawMsg({k:"blkBadReg"});
     const no=vietaLettura(r);if(no)return setRawMsg({reg:r,k:no[0],p:no[1]});
-    setRawMsg(null);const v=await readReg(r);const c=$("v"+r);if(c)c.textContent=fmt(r,v);},
-  rawwrite:async()=>{const r=parseReg($("wReg").value);
+    setRawMsg(null);return coda.esegui(async()=>mostra(r,await readReg(r)));},
+  rawwrite:()=>{const r=parseReg($("wReg").value);
     if(r==null)return setRawMsg({k:"blkBadReg"});
     const s=$("wVal").value;
     const val=r===0x83?(byteNome(s)||[]):parseHex(s);   // il nome si scrive in chiaro
     if(!val)return setRawMsg({reg:r,k:"blkBadVal"});
-    const no=vietaScrittura(r,val);if(no)return setRawMsg({reg:r,k:no[0],p:no[1]});
+    const no=vietaScrittura(r,val);if(no){OxBle.riscontro($("eRaw"),null);return setRawMsg({reg:r,k:no[0],p:no[1]});}
     /* E7:E7 nel MAC O2 parte lo stesso, ma la console lo ricorda */
-    setRawMsg(r===0x90&&isE7(val)?{reg:r,k:"warnE7"}:null);await writeReg(r,val);},
+    setRawMsg(modo==="ctrl"&&r===0x90&&isE7(val)?{reg:r,k:"warnE7"}:null);
+    return coda.esegui(()=>OxBle.scrivi(opzioni("eRaw",r,val,rilettura(r,val))));},
 };
 document.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>fns[b.dataset.fn]&&fns[b.dataset.fn]());
-/* Tabella dei registri. Il pulsante "leggi" c'è solo dove leggere è lecito. */
-(function(){const tb=$("regtab").querySelector("tbody");for(const d of REGS){if(d.hide)continue;const r=d.reg;
-  const tr=document.createElement("tr");
-  tr.innerHTML=`<td><code>${h2(r)}</code></td><td data-i18n="${d.k}"></td><td class="val" id="v${r}"></td><td></td>`;tb.appendChild(tr);
-  if(!d.r||d.noR)continue;
-  const bt=document.createElement("button");bt.className="sec cfg";bt.disabled=true;bt.setAttribute("data-i18n","regReadBtn");
-  bt.onclick=async()=>{const v=await readReg(r);$("v"+r).textContent=fmt(r,v);};tr.lastElementChild.appendChild(bt);}})();
+/* Tabella dei registri del dispositivo collegato. Il pulsante "leggi" c'è solo
+   dove leggere è lecito. Si rifà quando cambia il dispositivo: i testi si
+   mettono subito, e data-i18n li ritraduce al cambio lingua. */
+function costruisciTabella(){const tb=$("regtab").querySelector("tbody");tb.textContent="";
+  for(const d of REGS){if(d.hide)continue;const r=d.reg;
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><code>${h2(r)}</code></td><td data-i18n="${d.k}"></td><td class="val" id="v${r}"></td><td></td>`;
+    tr.children[1].textContent=I18N.t(d.k);tb.appendChild(tr);
+    if(!d.r||d.noR)continue;
+    const bt=document.createElement("button");bt.className="sec cfg";bt.disabled=!_conn||coda.occupata;
+    bt.setAttribute("data-i18n","regReadBtn");bt.textContent=I18N.t("regReadBtn");
+    bt.onclick=()=>coda.esegui(async()=>mostra(r,await readReg(r)));tr.lastElementChild.appendChild(bt);}}
+costruisciTabella();
 
 /* Nome: si ripulisce mentre lo scrivi, così vedi subito cosa partirà. */
-(function(){const c=$("cName");c.addEventListener("input",()=>{const v=c.value,p=pulisciNome(v);if(p===v)return;
-  const pos=Math.max(0,(c.selectionStart||0)-(v.length-p.length));c.value=p;try{c.setSelectionRange(pos,pos);}catch(e){}});})();
+for(const id of ["cName","paName"]){const c=$(id);c.addEventListener("input",()=>{const v=c.value,p=pulisciNome(v);if(p===v)return;
+  const pos=Math.max(0,(c.selectionStart||0)-(v.length-p.length));c.value=p;try{c.setSelectionRange(pos,pos);}catch(e){}});}
 
 $("btnConn").onclick=connect;
 $("btnDisc").onclick=()=>{if(dev&&dev.gatt.connected)dev.gatt.disconnect();};
@@ -653,7 +960,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").cat
 function initDynamic(){renderStatus();if(!navigator.bluetooth)log(I18N.t("logNoBt2"));}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initDynamic);
 else initDynamic();
-document.addEventListener("i18n:changed",()=>{renderStatus();renderRawMsg();});
+document.addEventListener("i18n:changed",()=>{renderStatus();renderRawMsg();renderCtrl();renderPa();});
 
 /* versione: nel piè, e la fascia «Aggiorna» se quella pubblicata è un'altra */
 document.getElementById("appver").textContent=APP_VERSION;
