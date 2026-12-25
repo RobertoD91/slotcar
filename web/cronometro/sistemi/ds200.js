@@ -46,8 +46,9 @@
          A3  il via (lo dice lo stato: il motore esce da «Pronti…» verso «In gara»)
      Che A2 corrisponda alle luci della scatola è un'ipotesi: la pagina scrive
      «Semaforo», non dei secondi. Alla ripresa la centralina rimanda A2 e A3, e
-     le luci si riaccendono. ⚠️ Ogni frame arriva TRE volte: un evento per fase
-     (`_accendi` manda solo se il numero di luci cambia), quindi un bip solo. */
+     le luci si riaccendono. ⚠️ Ogni frame arriva TRE volte, e l'evento parte a
+     ogni frame (dice com'è il semaforo, come lo stato dice com'è la gara): il
+     bip è uno solo perché app.js suona solo se le luci accese AUMENTANO. */
   var LUCI_DS = 5;
   var LUCI_FASE = { start_race_phase_1: 0, start_race_phase_2: LUCI_DS };
 
@@ -82,7 +83,6 @@
     this.leggo = false;
     this.ok = 0;
     this.tot = 0;
-    this._luci = null;          // luci accese annunciate per la fase in corso (null = nessuna)
   }
   Ds200Sistema.prototype = Object.create(SISTEMI.Sistema.prototype);
   Ds200Sistema.prototype.constructor = Ds200Sistema;
@@ -102,7 +102,6 @@
     this.port = port;
     this.leggo = true;
     this.ok = 0; this.tot = 0;
-    this._luci = null;
     this.setStatus(SISTEMI.STATUS.ON, this.baud + " baud");
 
     var self = this;
@@ -185,9 +184,14 @@
         this.raw("   programma di gara: " + PROGRAMMA[f.dataType] + " = " + val);
       }
       if (st) this.send({ type: "state", state: st });
-      /* Dopo lo stato: le luci valgono solo in «Pronti…». */
-      if (f.function in LUCI_FASE) this._accendi(LUCI_FASE[f.function]);
-      else this._luci = null;
+      /* Dopo lo stato: le luci valgono solo in «Pronti…». ⚠️ A OGNI frame, come
+         lo stato, e non una volta per fase: l'evento dice com'è il semaforo, non
+         che cosa è cambiato, e i doppioni li scarta chi suona (app.js suona solo
+         se le luci accese aumentano). Una cache qui («questa fase l'ho già
+         detta») sopravviveva ad «Azzera», che col DS è solo locale: le copie
+         dopo di A2 rimettevano il motore in «Pronti…» e le luci non tornavano,
+         con un via senza verde e senza suono. */
+      if (f.function in LUCI_FASE) this.send({ type: "semaforo", luci: LUCI_DS, accese: LUCI_FASE[f.function] });
       return;
     }
 
@@ -221,15 +225,7 @@
     this.raw(f.rawHex + "   " + f.dataType);
   };
 
-  /* Una fase, un evento: il frame ripetuto non riaccende niente. */
-  Ds200Sistema.prototype._accendi = function (k) {
-    if (this._luci === k) return;
-    this._luci = k;
-    this.send({ type: "semaforo", luci: LUCI_DS, accese: k });
-  };
-
   Ds200Sistema.prototype.disconnect = async function () {
-    this._luci = null;
     this.leggo = false;
     try { if (this.reader) await this.reader.cancel(); } catch (e) {}
     try { if (this.port) await this.port.close(); } catch (e) {}

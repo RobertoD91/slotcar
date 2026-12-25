@@ -229,7 +229,11 @@
       else { this.startedAt = null; this.endedAt = null; this._pausedAt = null; this._pausedMs = 0; }
     } else if (next === STATE.FINISHED || next === STATE.ABORTED) {
       if (this.startedAt != null && this.endedAt == null) {
-        if (prev === STATE.PAUSED && this._pausedAt != null) this._pausedMs += t - this._pausedAt;
+        /* La sosta in corso si chiude qui, da qualunque stato: non solo dalla
+           pausa, anche dal semaforo di ripresa del DS200 (A7 o A4 mentre le
+           luci della ripresa sono accese). Prima valeva solo da «In pausa», e
+           da «Pronti…» il semaforo di ripresa finiva nel tempo di gara. */
+        if (this._pausedAt != null) this._pausedMs += t - this._pausedAt;
         this.endedAt = t;
       }
       this._pausedAt = null;
@@ -328,7 +332,11 @@
     if (this.state === STATE.FINISHED || this.state === STATE.ABORTED) return;
     this._setState(STATE.FINISHED, t);
     var st = this.standings();
-    this.emit("end", { winner: winner || st[0] || null, standings: st, t: t });
+    /* Vince chi è in testa, ma solo se ha fatto almeno un giro: una gara chiusa
+       senza un giro (Stop subito dopo il via, la centralina che chiude durante
+       il semaforo) non ha un vincitore, e la voce diceva «Vince Corsia 1!». */
+    var primo = st[0] && st[0].laps > 0 ? st[0] : null;
+    this.emit("end", { winner: winner || primo, standings: st, t: t });
   };
 
   /* -- eventi dal sistema ---------------------------------------------------- */

@@ -30,9 +30,10 @@ su hardware)
          le 5 luci che si accendono coi loro bip, l'attesa, il verde con «VIA!» e il suono
          acuto, e l'orologio che ricompare già in corsa. Prova «Stop» durante le luci (luci
          ambra che lampeggiano, due toni che scendono, «Partenza annullata», stato
-         «Interrotta») e «Azzera» (le luci spariscono in silenzio). Poi le scelte «2 s»,
-         «3 s», «5 s» e «Subito» (la tendina «Semaforo» della simulazione). Dimmi se suoni e
-         animazioni piacciono, o se vanno cambiati altezza, volume, durata.
+         «Interrotta») e «Azzera» (le luci spariscono in silenzio). Dopo lo Stop premi subito
+         di nuovo «Via!»: la riga «Partenza annullata.» deve sparire alla prima luce. Poi le
+         scelte «2 s», «3 s», «5 s» e «Subito» (la tendina «Semaforo» della simulazione).
+         Dimmi se suoni e animazioni piacciono, o se vanno cambiati altezza, volume, durata.
       2. **iPad, Safari, pagina servita in http dal dispositivo collegato** (arriva solo
          quando gli carichi le pagine nuove): a 2 m, col tema chiaro e scuro e con la luce
          della finestra, si contano le luci? Lo spegnimento e il verde si notano anche
@@ -56,9 +57,13 @@ su hardware)
          rosse, A3 via) coincidono con le luci o col cicalino della centralina? Fra A1 e A2
          passa molto tempo? Alla ripresa dopo una pausa ci devono essere di nuovo rosso e
          via, ma la voce **non** deve ripetere «Via!, gara a 25 giri» (era un bug, corretto).
+         Se premi «Azzera» mentre la centralina fa il semaforo, le luci devono tornare alla
+         fase dopo, col via verde e il suo suono. Se la centralina chiude la gara mentre le
+         luci sono accese, la voce deve dire solo «Partenza annullata», senza «Vince …».
       5. Facoltativo, per il daltonismo: in Chrome, DevTools → Rendering → «Emulate vision
          deficiencies» (deuteranopia, protanopia); meglio ancora se guarda una persona
-         daltonica.
+         daltonica. Su Windows, con un tema a contrasto elevato (Impostazioni → Accessibilità
+         → Temi a contrasto), le luci devono restare rosse su barra scura.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
 - [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
@@ -723,7 +728,7 @@ cd web && python3 -m http.server 8099 &
 node tools/smoke-test.js                      # tutte le app: link, i18n, errori JS
 node tools/test-cronometro.js                 # una gara simulata dentro il cronometro
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, ?sistemi=, voce come su iPhone
-node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, temi
+node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -897,20 +902,33 @@ cifre**, con un bip per luce e un suono al via. Quattro regole, e il perché:
   lascia le luci accese: Stop, Azzera, Disconnetti, dongle staccato, GARA rifiutato dal
   dongle, pagina in secondo piano (`visibilitychange` → `comando('stop')`, perché a pagina
   nascosta i timer rallentano e un via in un istante qualunque è peggio di una partenza da
-  rifare), la centralina che annulla o chiude. Rete di sicurezza: un sistema che si chiude
-  con le luci accese senza dire niente sulla gara (il DS) le spegne in silenzio. Stop
-  durante le luci lascia il dongle in **STOP** anche con «A fine gara: Gara libera»: una
-  partenza annullata non è una fine gara.
-- **Un evento per fase, dove nasce**: il DS200 manda ogni frame tre volte, e `ds200.js`
-  traduce A1 in «0 luci su 5» e A2 in «5 su 5» **una volta per fase**; in più l'interfaccia
-  suona solo se le luci accese aumentano. Col DS i tempi non si inventano: A1 = barra
+  rifare; e se la pagina è **già** nascosta quando le luci partirebbero — «Via!» da
+  scollegati aspetta fino a 1 s la versione del dongle — `comando('start')` non le fa
+  partire: `visibilitychange` scatta solo al passaggio), la centralina che annulla o chiude.
+  Rete di sicurezza: un sistema che si chiude con le luci accese senza dire niente sulla
+  gara (il DS) le spegne in silenzio. Stop durante le luci lascia il dongle in **STOP** anche
+  con «A fine gara: Gara libera»: una partenza annullata non è una fine gara. Se la gara si
+  chiude da «Pronti…» (A4 durante le luci) parla solo l'annullo: 'end' non aggiunge «Vince
+  …», e comunque il motore dà un vincitore solo a chi ha fatto almeno un giro. La riga
+  «Partenza annullata.» se ne va alla prima luce del semaforo dopo (o al via), non dopo i
+  suoi 12 s: `nota(testo, 'ann')` ricorda di chi è, e le note degli altri restano.
+- **Le luci del DS a ogni frame, il bip uno solo**: il DS200 manda ogni frame tre volte, e
+  `ds200.js` traduce **ogni** A1 in «0 luci su 5» e **ogni** A2 in «5 su 5», come fa con lo
+  stato: l'evento dice com'è il semaforo, non che cosa è cambiato. I doppioni li scarta chi
+  suona: l'interfaccia suona solo se le luci accese aumentano e ridisegna solo se cambia il
+  numero. ⚠️ C'era una cache nel sistema («questa fase l'ho già detta»): sopravviveva ad
+  «Azzera», che col DS è solo locale, e le copie dopo di A2 rimettevano «Pronti…» senza
+  luci, con un via senza verde né suono. Col DS i tempi non si inventano: A1 = barra
   spenta, A2 = tutte rosse insieme, A3 = il via (che A2 sia il rosso della scatola è
   un'ipotesi: la pagina scrive «Semaforo», non secondi).
 Dettagli: le cifre restano nella cella, trasparenti con `opacity` (con `visibility` il loro
 `innerText` diventa vuoto); le classi del semaforo stanno su `#clockFace`, perché
 `renderState` riscrive la classe di `#clockPanel`; la barra è **scura in entrambi i temi**
 (token `--sem-*` uguali nei quattro blocchi di `ui.css`: in pieno sole le luci si leggono
-solo su fondo scuro); col movimento ridotto niente ingrandimenti, dissolvenze né lampeggi.
+solo su fondo scuro); col movimento ridotto niente ingrandimenti, dissolvenze né lampeggi;
+coi **colori forzati** (i temi a contrasto elevato di Windows) la barra ha
+`forced-color-adjust:none` e tiene i suoi colori: senza, il browser dava a barra e lampade il
+fondo del tema e, con le cifre trasparenti, il pannello restava vuoto per tutta la partenza.
 La voce al via è quella di prima («Via!, gara a N giri» in GP, «Via!» in pratica), ma solo
 quando lo stato porta **`partenza: true`** (lo mette il motore): col DS200 la ripresa dalla
 pausa passa da «Pronti…», e prima la voce ridiceva «Via!» a metà gara.
@@ -965,6 +983,15 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   perde o se ci si collega a gara iniziata.
 
 ## Trappole già pagate
+
+- ⭐ **Un test che nessuno fa girare.** `test-cronometro-semaforo.js` era fra i controlli
+  di questo file ma non nel workflow `ci.yml`, dove i test del browser sono elencati **a
+  mano**: suoni, primo bip, annulli a video e movimento ridotto non giravano mai a ogni
+  push. Un test nuovo entra nel workflow nello stesso commit che lo crea.
+- **Una cache nel sistema sopravvive ai comandi locali.** Col DS200 «Azzera» non arriva
+  alla centralina: tutto quello che il sistema ricorda («questa fase l'ho già annunciata»)
+  resta vero per lui e falso per il motore. Un evento che descrive uno stato si manda ogni
+  volta, e i doppioni li scarta chi ne trae un effetto (il bip, la voce).
 
 - ⭐ **`resume()` di Web Audio è asincrono, e il primo bip cade nello stesso tocco.** Il
   contesto si sblocca dentro il tocco su «Via!», ma la prima luce parte nello stesso

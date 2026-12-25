@@ -122,6 +122,8 @@ jobs:
         run: node tools/test-cronometro.js
       - name: Il cronometro con oXigen (semaforo, stati del dongle, giri scartati)
         run: node tools/test-cronometro-oxigen.js
+      - name: Il semaforo del cronometro (luci, suoni, annulli, movimento ridotto, colori forzati, temi)
+        run: node tools/test-cronometro-semaforo.js
       - name: Contagiri DS200/DS300 (il numero non avanza da solo)
         run: node tools/test-ds200-ui.js
       - name: Contagiri Ninco

@@ -455,6 +455,33 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(/Connetti/.test(await txt('#connect')) && !(await page.locator('#sys').isDisabled()), 'si può ricollegare');
   ok(await page.locator('#sysState').isHidden(), 'stato del collegamento spento');
 
+  console.log('\n== VIA! DA SCOLLEGATI, E LA PAGINA SI NASCONDE PRIMA DELLA VERSIONE ==');
+  /* «Via!» da scollegati aspetta la versione del dongle (fino a 1 s). Se in quel
+     secondo la pagina va in secondo piano il semaforo non deve partire: a pagina
+     nascosta nessuno lo annullerebbe (`visibilitychange` scatta solo al
+     passaggio), e GARA uscirebbe in un istante che nessuno guarda. */
+  const nascosteDi = async () => ((await logTxt()).match(/pagina in secondo piano/g) || []).length;
+  const nascostePrima = await nascosteDi();
+  m = await count();
+  await page.click('#start');
+  await wait(150);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await push(VERSION);
+  await wait(2800);
+  nuovi = await since(m);
+  ok(nuovi.length >= 2 && !nuovi.some(b => b.length > 4 && st(b) === RUN),
+     'nessun GARA con la pagina nascosta (' + nuovi.length + ' frame, ' + nuovi.map(b => hex(b.slice(0, 1))).join(' ') + ')');
+  ok(!/Pronti|In gara/.test(await stato()) && await page.locator('#luci').isHidden(), 'e nessun semaforo: ' + await stato());
+  ok((await nascosteDi()) === nascostePrima + 1, 'il registro dice perché');
+  ok(/agganciato/.test(await txt('#sysState')), 'il dongle resta agganciato: ' + await txt('#sysState'));
+  ok(/Partenza annullata/.test(await txt('#raceNote')), 'e la riga lo dice: ' + await txt('#raceNote'));
+  await page.evaluate(() => { delete document.hidden; });
+  await page.click('#connect');                         // scollega, come prima di questo blocco
+  await wait(400);
+
   console.log('\n== RICONNESSIONE SENZA STACCARE: LA VERSIONE NON ARRIVA ==');
   m = await count();
   const aperture = await page.evaluate(() => window.__aperture);

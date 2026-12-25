@@ -663,6 +663,43 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     eq(evs[evs.length - 1].ev, { type: 'state', state: 'aborted' }, 'Disconnetti durante le luci: aborted');
     T.avanza(10000);
     eq(evs.some((x) => x.ev.state === 'running'), false);
+
+    /* ⭐ Disconnetti a gara in corso: interrotta anche lei, col motore vero
+       dietro. Prima il motore restava «In gara» e il cronometro scorreva su una
+       gara che nessuno correva più (e si poteva passare a un altro sistema col
+       motore ancora «In gara» e «Via!» spento). */
+    for (const sem of [0, 'f1']) {
+      ({ s, evs } = crea(sem));
+      const r = new RACE.Race({ now: () => Date.now(), mode: 'pratica' });
+      s.on('event', (ev) => r.feed(ev));
+      if (sem === 0) r.command('start');                   // «Subito»: il via lo dà il motore
+      s.command('start');
+      T.avanza(12000);
+      eq(r.state, RACE.STATE.RUNNING, (sem || 'Subito') + ': la gara gira');
+      s.disconnect();
+      eq(evs[evs.length - 1].ev, { type: 'state', state: 'aborted' }, (sem || 'Subito') + ': Disconnetti a gara in corso → aborted');
+      eq(r.state, RACE.STATE.ABORTED, 'e il motore la dà per interrotta');
+      const fermo = r.elapsedMs();
+      T.avanza(5000);
+      eq(r.elapsedMs(), fermo, 'col cronometro fermo');
+    }
+    /* Ma una gara già chiusa (Stop) o azzerata non si interrompe di nuovo. */
+    for (const cmd of ['stop', 'reset']) {
+      ({ s, evs } = crea(0));
+      s.command('start');
+      T.avanza(9000);
+      s.command(cmd);
+      const n = evs.length;
+      s.disconnect();
+      eq(evs.length, n, 'Disconnetti dopo ' + cmd + ': nessun evento');
+    }
+    /* E in pausa: interrotta. */
+    ({ s, evs } = crea(0));
+    s.command('start');
+    T.avanza(9000);
+    s.command('pause');
+    s.disconnect();
+    eq(evs[evs.length - 1].ev, { type: 'state', state: 'aborted' }, 'Disconnetti in pausa: aborted');
   } finally { T.ripristina(); }
 }
 
@@ -791,7 +828,7 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
   eq(r.guidatore(1).laps, 1, 'e la classifica resta');
 }
 
-/* ---------- DS200: le fasi della centralina accendono le luci, una volta per fase ---------- */
+/* ---------- DS200: le fasi della centralina accendono le luci, a ogni frame ---------- */
 {
   const CATTURA = [
     'E0 20 15 02 00 00 00 3C A1 00 25 00 00 00 00 00 00 00 39 00 EB',   // fase 1 + programma
@@ -817,11 +854,71 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     else r.feed(ev);
   });
   for (const f of CATTURA) for (let k = 0; k < 3; k++) s._frame(f);   // ogni frame TRE volte
-  eq(luci, ['0/5@countdown', '5/5@countdown', '5/5@countdown'],
-     'A1 = barra spenta, A2 = tutte rosse, l\'A2 di ripresa = di nuovo rosse: una volta per fase, non tre');
+  /* L'evento dice com'è il semaforo, come lo stato dice com'è la gara: parte a
+     ogni frame, e il bip unico lo garantisce chi suona (solo se le luci accese
+     aumentano: tools/test-cronometro.js). */
+  const tre = (x) => [x, x, x];
+  eq(luci, [].concat(tre('0/5@countdown'), tre('5/5@countdown'), tre('5/5@countdown')),
+     'A1 = barra spenta, A2 = tutte rosse, l\'A2 di ripresa = di nuovo rosse: a ogni frame, come lo stato');
   eq(stati, ['countdown', 'running!', 'paused', 'running', 'countdown', 'running'],
      'gli stati di sempre, con la partenza solo al primo via');
   eq(r.guidatore(1).laps, 3, 'e i giri come prima');
+
+  /* ⭐ Azzera fra due copie di A2: col DS è solo locale (la centralina non riceve
+     comandi), e le copie dopo rimettono il motore in «Pronti…». Le luci devono
+     tornare con lui: prima una cache nel sistema («questa fase l'ho già detta»)
+     sopravviveva all'Azzera, e il via arrivava senza barra né suono. */
+  const s2 = DS.def.create({ values: {} });
+  const r2 = newRace({ mode: 'gp', authority: 'sistema', guidatori: [{ slot: 1 }, { slot: 2 }] });
+  const luci2 = [];
+  s2.on('event', (ev) => {
+    if (ev.type === 'semaforo') luci2.push(ev.accese + '@' + r2.state);
+    else r2.feed(ev);
+  });
+  for (let k = 0; k < 3; k++) s2._frame(CATTURA[0]);
+  s2._frame(CATTURA[1]);
+  eq(r2.command('reset'), true);
+  eq(r2.state, RACE.STATE.IDLE, 'Azzera: «In attesa»');
+  luci2.length = 0;
+  s2._frame(CATTURA[1]); s2._frame(CATTURA[1]);
+  eq(r2.state, RACE.STATE.COUNTDOWN, 'le copie dopo di A2 rimettono «Pronti…»');
+  eq(luci2, ['5@countdown', '5@countdown'], 'e con loro le cinque luci rosse');
+}
+
+/* ---------- DS200: A7 o A4 durante il semaforo di ripresa ----------
+   La sosta del semaforo di ripresa resta fuori dal tempo di gara anche se la
+   gara si chiude lì: prima la si sommava solo uscendo da «In pausa». */
+for (const fine of ['aborted', 'finished']) {
+  const r = newRace({ mode: 'pratica', authority: 'sistema', guidatori: [{ slot: 1 }] });
+  const c = r._clock;
+  r.command('newrace');
+  r.feed({ type: 'state', state: 'countdown' });
+  r.feed({ type: 'state', state: 'running' });          // A3, t = 0
+  c.adv(10000); r.feed({ type: 'state', state: 'paused' });     // A5 a 10 s
+  c.adv(60000); r.feed({ type: 'state', state: 'running' });    // A6 a 70 s
+  r.feed({ type: 'state', state: 'countdown' });                // A2 di ripresa
+  c.adv(5000); r.feed({ type: 'state', state: fine });          // A7 / A4 a 75 s
+  eq(r.elapsedMs(), 10000, fine + ' durante il semaforo di ripresa: 10 s di gara, non 15 (' + r.elapsedMs() + ')');
+  c.adv(5000);
+  eq(r.elapsedMs(), 10000, 'e il tempo resta fermo');
+}
+
+/* ---------- una gara chiusa senza nessun giro non ha un vincitore ---------- */
+{
+  const r = newRace({ mode: 'gp', targetLaps: 5, guidatori: [{ slot: 1 }, { slot: 2 }] });
+  let fine = null;
+  r.on('end', (e) => { fine = e; });
+  r.command('start');
+  r._clock.adv(2000);
+  r.command('stop');
+  eq(fine && fine.winner, null, 'Stop a giri zero: nessun vincitore (la voce diceva «Vince Auto 1!»)');
+  const r2 = newRace({ mode: 'gp', targetLaps: 5, guidatori: [{ slot: 1 }, { slot: 2 }] });
+  let fine2 = null;
+  r2.on('end', (e) => { fine2 = e; });
+  r2.command('start');
+  r2._clock.adv(7000); r2.feed({ type: 'lap', slot: 2, laps: 1, lapMs: 7000 });
+  r2.command('stop');
+  eq(fine2 && fine2.winner && fine2.winner.slot, 2, 'con un giro fatto, vince chi è in testa');
 }
 
 /* ---------- simulatore: riproduzione a tempo reale (accelerata) ---------- */

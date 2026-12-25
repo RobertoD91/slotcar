@@ -205,6 +205,24 @@ function finti(cfg) {
   ok(/Interrotta/.test(await stato()) && (await giri()).every(x => x === 0), 'dopo 10 s: nessun via, nessun giro');
   ok(await page.locator('#luci').isHidden(), 'e le luci se ne sono andate');
 
+  console.log('\n== UN ALTRO VIA SUBITO DOPO L\'ANNULLO: LA RIGA SE NE VA ==');
+  /* La riga «Partenza annullata.» vale fino alla partenza dopo. Prima restava i
+     suoi 12 s anche con un semaforo nuovo acceso, e poi sopra una gara in corso. */
+  await page.click('#start');
+  await page.clock.runFor(2500);
+  await page.click('#stop');
+  ok(/Partenza annullata/.test(await txt('#raceNote')), 'annullo: «' + await txt('#raceNote') + '»');
+  await page.clock.runFor(1500);
+  await page.click('#start');
+  await page.clock.runFor(100);
+  ok(/Pronti/.test(await stato()) && await page.locator('#raceNote').isHidden(),
+     'Via! di nuovo dopo 1,5 s: alla prima luce la riga se ne va');
+  await page.clock.runFor(7000);
+  ok(/In gara/.test(await stato()) && await page.locator('#raceNote').isHidden(),
+     'e non torna dopo il via: ' + await stato());
+  await page.click('#stop');
+  await page.clock.runFor(300);
+
   console.log('\n== AZZERA DURANTE LE LUCI: SPARISCONO IN SILENZIO ==');
   await page.evaluate(() => { window.__osc = []; window.__detto = []; });
   await page.click('#start');
@@ -354,6 +372,36 @@ function finti(cfg) {
   await pr.clock.runFor(300);
   ok(await pr.locator('#luci').isHidden(), 'a 1,6 s se n\'è andata');
   await pr.close();
+
+  console.log('\n== COLORI FORZATI (CONTRASTO ELEVATO) ==');
+  /* Con i colori forzati il browser darebbe a barra e lampade il colore di fondo
+     del tema: accesa e spenta uguali, e con le cifre trasparenti il pannello
+     restava vuoto per tutta la partenza. Il semaforo tiene i suoi colori. */
+  const pf = await nuovaPagina(ctx, CFG);
+  await pf.emulateMedia({ forcedColors: 'active' });
+  ok(await pf.evaluate(() => matchMedia('(forced-colors: active)').matches), 'colori forzati attivi');
+  await pf.click('#connect');
+  await pf.clock.pauseAt((await pf.evaluate(() => Date.now())) + 500);
+  await pf.click('#start');
+  await pf.clock.runFor(2200);
+  const fc = await pf.evaluate(() => {
+    const sonda = (v) => { const p = document.createElement('i'); p.style.background = 'var(' + v + ')';
+      p.style.forcedColorAdjust = 'none'; document.body.appendChild(p);
+      const c = getComputedStyle(p).backgroundColor; p.remove(); return c; };
+    const l = [...document.querySelectorAll('#luci .lamp')];
+    return { on: l.filter(x => x.classList.contains('on')).map(x => getComputedStyle(x).backgroundColor),
+             off: l.filter(x => !x.classList.contains('on')).map(x => getComputedStyle(x).backgroundColor),
+             box: getComputedStyle(document.getElementById('luci')).backgroundColor,
+             rosso: sonda('--sem-red'), spenta: sonda('--sem-off'), sbox: sonda('--sem-box') };
+  });
+  ok(fc.on.length === 3 && fc.off.length === 2, 'tre accese e due spente');
+  ok(fc.on.every(c => c === fc.rosso) && fc.off.every(c => c === fc.spenta),
+     'accesa e spenta coi loro colori, diversi: ' + fc.on[0] + ' / ' + fc.off[0]);
+  ok(fc.box === fc.sbox, 'e la barra resta scura: ' + fc.box);
+  await pf.clock.runFor(6000);
+  ok(await pf.evaluate(() => document.getElementById('clockFace').classList.contains('go')) ||
+     /In gara/.test(await pf.locator('#stateVal').innerText()), 'e il via arriva come sempre');
+  await pf.close();
   await ctx.close();
 
   console.log('\n== ERRORI JS ==');

@@ -134,6 +134,15 @@ button.ghost{font-weight:500;color:var(--mut)}
 @media (prefers-reduced-motion:reduce){
   #clock,.lamp,.lamp.on,.face.ann .lamp,.face.go .luci,.face.go #clock{animation:none;transition:none}
 }
+/* Colori forzati (i temi a contrasto elevato di Windows): il browser darebbe a
+   barra e lampade il colore di fondo del tema e toglierebbe gli aloni, e con le
+   cifre trasparenti il pannello resterebbe vuoto per tutta la partenza: accesa e
+   spenta uguali. Il semaforo è un'immagine, non testo: tiene i suoi colori
+   (`forced-color-adjust` si eredita, vale anche per lampade e «VIA!»), che sono
+   già scuro contro luce. */
+@media (forced-colors:active){
+  .luci{forced-color-adjust:none}
+}
 
 /* ---- barra dei numeri ----------------------------------------------------
    Restano su UNA riga anche sul telefono: sono tre riquadri corti, impilarli

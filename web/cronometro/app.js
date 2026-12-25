@@ -845,12 +845,13 @@
     sem.fase = "rosso"; sem.di = n; sem.accese = k;
     scriviSem();
     if (k > prima) suono("luce");
-    if (nuovo) scorriAlPannello();
+    if (nuovo) { togliNotaAnnullo(); scorriAlPannello(); }
   }
 
   /* Il via: luci spente tutte insieme, barra verde con «VIA!», suono acuto. */
   function semVia() {
     fermaTimerSem();
+    togliNotaAnnullo();
     sem.fase = "via";
     els.clockFace.classList.remove("ann");
     els.clockFace.classList.add("sem", "go");
@@ -870,7 +871,7 @@
     scriviSem();
     suono("annullato");
     speak(t("tts.startAborted"), true);
-    nota(t("sem.cancelled"));
+    nota(t("sem.cancelled"), "ann");
     semTimer = setTimeout(semPulisci, movimentoRidotto() ? 1500 : 1200);
   }
 
@@ -905,14 +906,21 @@
     renderBoard(); renderState();
   }
 
-  /* Riga di avviso sopra la barra dei numeri: sparisce da sola. */
-  var notaTimer = null;
-  function nota(testo) {
+  /* Riga di avviso sopra la barra dei numeri: sparisce da sola. `di` dice di
+     chi è, per toglierla solo quando è la sua (per ora solo "ann", l'annullo). */
+  var notaTimer = null, notaDi = null;
+  function nota(testo, di) {
     els.raceNote.textContent = testo;
     els.raceNote.hidden = !testo;
+    notaDi = testo ? (di || null) : null;
     if (notaTimer) clearTimeout(notaTimer);
-    if (testo) notaTimer = setTimeout(function () { els.raceNote.hidden = true; }, 12000);
+    if (testo) notaTimer = setTimeout(function () { els.raceNote.hidden = true; notaDi = null; }, 12000);
   }
+  /* «Partenza annullata.» vale fino alla partenza dopo: alla prima luce di un
+     semaforo nuovo (o al via) se ne va. Prima restava i suoi 12 s, e durante le
+     luci nuove e dopo il via diceva l'opposto dello stato. Le note degli altri
+     (il programma del DS200, scritto poco prima di A1) restano. */
+  function togliNotaAnnullo() { if (notaDi === "ann") nota(""); }
 
   /* ---- collegamento del sistema -------------------------------------------- */
 
@@ -998,6 +1006,17 @@
        girerebbe e la voce direbbe «Via!» mentre le auto sono ancora ferme al
        rosso. */
     var viaDelSistema = cmd === "start" && sistema && caps.control && caps.startSequence;
+    /* ⭐ La pagina già in secondo piano quando le luci partirebbero: «Via!»
+       premuto da scollegati aspetta la versione del dongle (fino a 1 s), e se in
+       quel secondo cambi app il semaforo partiva a pagina nascosta, dove nessuno
+       lo annulla (`visibilitychange` scatta solo al passaggio). Stessa regola
+       dell'annullo qui sotto: a pagina nascosta il via non parte. */
+    if (viaDelSistema && document.hidden) {
+      logga(t("log.startHidden"));
+      nota(t("sem.cancelled"), "ann");
+      renderState();
+      return;
+    }
     /* ⭐ Pausa e Riprendi, con un sistema che comanda la gara, valgono solo se
        arrivano alle auto. Se il sistema non è pronto (il dongle non è agganciato)
        il comando non parte: il motore NON cambia stato, altrimenti la pagina
@@ -1084,14 +1103,19 @@
   /* ---- annunci ------------------------------------------------------------- */
   var detti = Object.create(null);   // "posto:giro" gia' annunciati
   var leaderPrec = null;
+  /* La gara chiusa durante le luci (il DS200 che manda A4 mentre il semaforo è
+     acceso): l'annullo ha già parlato, e 'end' — che arriva subito dopo — non
+     aggiunge «Vince …» a una gara che nessuno ha corso. Una frase sola. */
+  var fineDaAnnullo = false;
 
   race.on("state", function (e) {
     /* Il semaforo esce da «Pronti…»: l'esito lo dice lo stato (vedi `luci`).
        Prima della voce, così il suono del via arriva per primo. */
+    fineDaAnnullo = false;
     if (sem.fase === "rosso" && e.prev === "countdown") {
       if (e.state === "running") semVia();
       else if (e.state === "idle") semPulisci();
-      else semAnnullato();
+      else { semAnnullato(); fineDaAnnullo = e.state === "finished"; }
     }
     /* ⭐ L'annuncio del via solo alla PARTENZA (`e.partenza`, lo dice il
        motore), non a ogni «In gara» che non viene dalla pausa: col DS200 la
@@ -1136,7 +1160,8 @@
 
   race.on("end", function (e) {
     if (sistema && caps.control && !sistema.command("stop") && sistema.pronto && !sistema.pronto()) nota(t("ctrl.notSent"));
-    speak(e.winner ? t("tts.winner", { who: nomeDi(e.winner) }) : t("tts.finished"), true);
+    if (fineDaAnnullo) fineDaAnnullo = false;
+    else speak(e.winner ? t("tts.winner", { who: nomeDi(e.winner) }) : t("tts.finished"), true);
     renderState(); renderBoard();
   });
 

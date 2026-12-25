@@ -117,8 +117,9 @@ un suono al via (generati nel browser con Web Audio; si spengono con «🔔 Suon
 spengono tutte e la barra diventa verde con «VIA!». In alternativa 2, 3 o 5 s. La
 simulazione ha lo stesso semaforo (oppure «Subito»), e col DS200/DS300 le luci seguono le
 fasi della centralina, senza inventare tempi. Se la pagina passa in secondo piano durante
-le luci, la partenza si annulla: il browser rallenta i timer, e un via in un istante
-qualunque è peggio di una partenza da rifare.
+le luci, la partenza si annulla (e se è già in secondo piano quando le luci partirebbero,
+non partono): il browser rallenta i timer, e un via in un istante qualunque è peggio di
+una partenza da rifare. Coi temi a contrasto elevato le luci tengono i loro colori.
 
 Col DS200/DS300 l'app **segue la centralina invece di comandarla**: legge dal frame di
 partenza com'è programmata la gara (a giri, e quanti) e si configura da sola; i pulsanti

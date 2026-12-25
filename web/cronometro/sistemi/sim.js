@@ -153,10 +153,15 @@
   };
 
   SimSistema.prototype.disconnect = function () {
-    var eraSem = this._annullaSem();
+    /* Interrotta durante le luci, ma anche a gara partita e non chiusa (il piano
+       c'è finché Stop, Azzera o la fine gara non lo tolgono): senza, il motore
+       restava «In gara» e il cronometro scorreva su una gara che nessuno corre
+       più. È quello che fa oXigen con `inGara`. */
+    var interrotta = this._annullaSem() || !!this._plan;
     this._stopTimer();
     this._plan = null;
-    if (eraSem) this.send({ type: "state", state: "aborted" });
+    this._pausedAt = null;
+    if (interrotta) this.send({ type: "state", state: "aborted" });
     this.setStatus(SISTEMI.STATUS.OFF);
     return Promise.resolve();
   };

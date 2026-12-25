@@ -448,6 +448,42 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
   await ds.waitForTimeout(300);
   ok((await ds.locator('#clock').innerText()) === orologio, 'cronometro fermo a fine gara');
 
+  /* ⭐ Azzera fra due copie di A2. Col DS Azzera è solo locale: le copie dopo
+     rimettono «Pronti…», e le luci devono tornare con lo stato. Prima una cache
+     nel sistema («questa fase l'ho già detta») sopravviveva all'Azzera: stato
+     «Pronti…» senza barra, e all'A3 un via senza verde e senza suono. */
+  console.log('\n-- Azzera fra due copie di A2 --');
+  const una = (f) => ds.evaluate(x => window.__feed(x), f);
+  await feed(frames[0]);                          // A1 ×3: una gara nuova
+  await ds.evaluate(() => { window.__osc = []; window.__detto = []; });
+  await una(frames[1]); await ds.waitForTimeout(80);   // la prima copia di A2
+  ok((await luciDs()).on === 5 && (await oscDs()).join() === '660', 'prima copia di A2: cinque rosse, un bip');
+  await ds.locator('#reset').click();
+  await ds.waitForTimeout(80);
+  ok(/attesa|waiting|espera|attente|wartet/i.test(await ds.locator('#stateVal').innerText()) && !(await luciDs()).vis,
+     'Azzera: «In attesa», luci sparite');
+  await una(frames[1]); await una(frames[1]); await ds.waitForTimeout(120);   // le altre due copie
+  ld = await luciDs();
+  ok(ld.vis && ld.on === 5, 'le copie dopo di A2: di nuovo «Pronti…» e le cinque luci rosse (' + JSON.stringify(ld) + ')');
+  ok((await oscDs()).join() === '660,660', 'col loro bip, uno solo per le due copie: ' + (await oscDs()).join());
+  await feed(frames[2]);                          // A3
+  ld = await luciDs();
+  ok(ld.go && (await oscDs()).join() === '660,660,1320', 'A3: il via col verde e il suo suono: ' + (await oscDs()).join());
+
+  /* ⭐ Fine gara (A4) mentre il semaforo è acceso: l'annullo dice «Partenza
+     annullata», e la fine gara che arriva subito dopo non aggiunge «Vince
+     Corsia 1!» a una gara che nessuno ha corso. Una frase sola. */
+  console.log('\n-- A4 durante le luci --');
+  await feed(frames[0]); await feed(frames[1]);   // A1, A2: luci rosse
+  ok((await luciDs()).on === 5, 'semaforo acceso');
+  await ds.evaluate(() => { window.__detto = []; });
+  await feed(fineGara);
+  const a4 = await ds.evaluate(() => ({ detto: window.__detto, ann: I18N.t('tts.startAborted') }));
+  ok(/finita|finished|terminada|terminée|beendet/i.test(await ds.locator('#stateVal').innerText()) &&
+     (await ds.evaluate(() => document.getElementById('clockFace').classList.contains('ann'))),
+     'stato «Finita», luci ambra dell\'annullo');
+  ok(a4.detto.length === 1 && a4.detto[0] === a4.ann, 'una frase sola, «' + a4.ann + '»: ' + JSON.stringify(a4.detto));
+
 
   /* ⭐ Il ponte ESP32 NON è un protocollo nuovo: il firmware mette il frame
      grezzo dentro il JSON, e il sistema lo dà allo STESSO decoder del cavo. La
