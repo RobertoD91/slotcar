@@ -626,11 +626,11 @@ window.I18N_STRINGS = {
 
   /* ---- esito di una scrittura: conta SOLO la risposta ai dati ---- */
   wrHdrAb:{
-    it:"intestazione rifiutata (AB): l'eco del dispositivo non coincideva. I dati non sono stati mandati e niente è cambiato, ma da ora il dongle risponde AB a ogni comando: esci (STOPBOOT) e rientra in boot.",
-    en:"header rejected (AB): the device's echo did not match. The data was not sent and nothing changed, but from now on the dongle answers AB to every command: leave (STOPBOOT) and re-enter boot mode.",
-    es:"cabecera rechazada (AB): el eco del dispositivo no coincidía. Los datos no se han enviado y no ha cambiado nada, pero desde ahora el dongle responde AB a cada comando: sal (STOPBOOT) y vuelve a entrar en boot.",
-    fr:"en-tête refusé (AB) : l'écho de l'appareil ne correspondait pas. Les données n'ont pas été envoyées et rien n'a changé, mais désormais le dongle répond AB à chaque commande : quitte (STOPBOOT) et rentre en mode boot.",
-    de:"Header abgelehnt (AB): Das Echo des Geräts stimmte nicht. Die Daten wurden nicht gesendet, nichts hat sich geändert, aber ab jetzt antwortet der Dongle auf jeden Befehl mit AB: Beende (STOPBOOT) und starte den Boot-Modus neu."
+    it:"intestazione rifiutata (AB): i dati non sono stati mandati e niente è cambiato. Con ogni probabilità l'eco del dispositivo non coincideva, e da ora il dongle risponde AB a ogni comando: esci (STOPBOOT) e rientra in boot.",
+    en:"header rejected (AB): the data was not sent and nothing changed. Most likely the device's echo did not match, and from now on the dongle answers AB to every command: leave (STOPBOOT) and re-enter boot mode.",
+    es:"cabecera rechazada (AB): los datos no se han enviado y no ha cambiado nada. Con toda probabilidad el eco del dispositivo no coincidía, y desde ahora el dongle responde AB a cada comando: sal (STOPBOOT) y vuelve a entrar en boot.",
+    fr:"en-tête refusé (AB) : les données n'ont pas été envoyées et rien n'a changé. Très probablement, l'écho de l'appareil ne correspondait pas, et désormais le dongle répond AB à chaque commande : quitte (STOPBOOT) et rentre en mode boot.",
+    de:"Header abgelehnt (AB): Die Daten wurden nicht gesendet, nichts hat sich geändert. Höchstwahrscheinlich stimmte das Echo des Geräts nicht, und ab jetzt antwortet der Dongle auf jeden Befehl mit AB: Beende (STOPBOOT) und starte den Boot-Modus neu."
   },
   wrHdrNone:{
     it:"nessun DO all'intestazione: i dati non sono stati mandati. Il dongle aspetta ancora la risposta del dispositivo, senza un tempo limite: esci (STOPBOOT) e rientra in boot prima di mandare altro.",
@@ -2221,9 +2221,11 @@ function fldFrames(k){
    Solo letture, una alla volta, al massimo 5 byte, con PAUSA_RADIO dopo ogni
    risposta. Il ciclo del programma ufficiale, visto nelle catture, è sul controller
    0x40, flash 0x82, flash 0x80, 0x02 (1), 0x20 (5), 0x11 (2), 0x10 (2), 0x00 (2),
-   0x10 (5), e sull'auto flash 0x82, flash 0x80, 0x02 (1), 0x16 (1), 0x20 (5). Lì le
-   scritture vengono sempre alla fine del ciclo, dopo una lettura di 5 byte, o dopo il
-   DO di un'altra scrittura. Qui 0x02 e 0x16 si leggono con 2 byte (il valore è nel
+   0x10 (5), e sull'auto flash 0x82, flash 0x80, 0x02 (1), 0x16 (1), 0x20 (5). Lì una
+   scrittura non viene mai subito dopo una lettura di 1 byte: nelle catture le 47
+   intestazioni vengono 42 dopo una lettura di 5 byte (di solito la fine del ciclo), 4
+   dopo il DO di un'altra scrittura e 1 dopo una lettura di 2 byte (0x70 sul
+   controller). Qui 0x02 e 0x16 si leggono con 2 byte (il valore è nel
    primo, ripetuto nel secondo), perché dopo una lettura di 1 byte la scrittura
    seguente riceverebbe AB (vedi MAX_LETTURA), e sull'auto il nostro ciclo finisce
    proprio con 0x16. Lo stesso contenuto con meno domande: 0x10 a 5 byte dà

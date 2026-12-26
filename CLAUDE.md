@@ -321,10 +321,17 @@ su hardware)
           console: nel registro deve comparire «l'ultima lettura era di 1 byte: prima della
           scrittura rileggo la versione (2 byte)», poi `DO`, `DO` e la rilettura. Se invece vedi
           `AB` all'intestazione, copia il registro e mandamelo. Rimetti poi la velocità di prima.
-          Facoltativo, per vedere il difetto: lo stesso con la 2.0.0, o un terminale seriale con
-          `09 12 00 02 01` e, 10 ms dopo la risposta, `09 02 00 10 01 22`: oggi `AB` invece di
-          `DO`, ma il comando dopo (`09 12 00 00 02`) deve avere la sua risposta, non un altro
-          `AB` (quell'AB lo manda il controller, non il dongle).
+          ⚠️ Prima di tutto guarda nel piè che la pagina sia la **2.0.1**: il dispositivo che
+          serve le pagine via USB ha ancora una versione precedente, che legge l'ID con 1 byte e
+          non ha nemmeno i blocchi della 2.0.0. Lì «Leggi» l'ID e poi «Scrivi» riceve `AB`:
+          quella pagina usala solo per leggere, finché non gli carichi le pagine nuove, e per
+          queste prove usa il sito, dal computer.
+          Facoltativo, per vedere il difetto con un terminale seriale: `09 12 00 10 02` e annota
+          il primo byte, `vv` (la velocità pit lane), poi `09 12 00 02 01` e, 10 ms dopo la
+          risposta, `09 02 00 10 01 vv` (riscrive lo stesso valore): oggi `AB` invece di `DO`,
+          ma il comando dopo (`09 12 00 00 02`) deve avere la sua risposta, non un altro `AB`
+          (quell'AB lo manda il controller, non il dongle). Se `vv` vale `ff` la prova non vale:
+          annotalo e dimmelo.
       Se le prove per «beta» vanno, la targhetta può passare a gialla «beta» (nell'indice
       `badge partial` + `badgeBeta`, e la nota in cima alla pagina): la decisione è tua.
 - [ ] ⭐ **Riprovare `chron02` dopo il rifacimento (v1.4.0, 14/10/2026)**: prima non mandava lo
@@ -590,7 +597,7 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   sbagliato (dettagli ancora da chiedere: voce «Cosa è successo alla cartuccia SCP-2»).
   Targhetta rossa (`broken`, «difettoso») e nota rossa in cima; la pagina parla solo coi suoi
   tre dispositivi e legge al massimo 5 byte. Le prove per riportarla su stanno nella voce
-  «Configuratore dongle 2.0.0».
+  «Configuratore dongle 2.0.1».
 - ✅ **Configuratore scambio usato su uno scambio vero** (`lane-config/`, 25/12/2026):
   l'utente ha scoperto che il pulsante si preme **da fuori**, vicino al LED di stato, con un
   oggetto sottile (spillo, attrezzo della SIM, pin di un cavetto Dupont): il LED diventa
@@ -1154,9 +1161,13 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   dongle decide se il comando è una scrittura dal **secondo** byte di quello che ha
   ricevuto: con un'eco di un byte solo guarda un byte rimasto da prima, che dice «lettura».
   L'intestazione di scrittura diventa una lettura, il dispositivo (che aspettava i dati)
-  risponde `AB`, e la pagina crede l'AB a tutto. Una **lettura** dopo una lettura di 1 byte
+  risponde `AB`, e la pagina non lo distingue dall'AB a tutto dell'eco che non coincide
+  (questo invece lo manda il dispositivo, e il comando dopo ha la sua risposta: per questo il
+  riscontro della pagina dice «con ogni probabilità»). Una **lettura** dopo una lettura di 1 byte
   invece va, ed è per questo che il programma ufficiale ci convive: legge ID e modo con 1
-  byte, ma scrive sempre dopo una lettura di 5 byte o dopo un `DO`. La 2.0.0 leggeva ID e modo
+  byte, ma non scrive mai subito dopo una lettura di 1 byte (nelle sue catture le 47
+  intestazioni di scrittura vengono 42 dopo una lettura di 5 byte, 4 dopo il `DO` dei dati di
+  un'altra scrittura, 1 dopo una lettura di 2 byte). La 2.0.0 leggeva ID e modo
   con 1 byte e sull'auto il ciclo finiva col modo: ogni scrittura sull'auto dopo la lettura
   automatica, con ogni probabilità, riceveva `AB`. Il dongle finto dei test rispondeva `DO` a
   ogni intestazione e non poteva vederlo; ora fa come quello vero (eco lunga quanto l'ultima
