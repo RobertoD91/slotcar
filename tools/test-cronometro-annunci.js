@@ -383,6 +383,59 @@ function finti(cfg) {
   await page.close();
   await ctx.close();
 
+  /* ⭐ Il registro della voce: un GP simulato a seme fisso, con TUTTE le parti
+     della voce e tutti i suoni di gara accesi, scritti per esteso nelle
+     preferenze (così un predefinito che cambia non lo tocca). Frasi e suoni,
+     nell'ordine e coi millesimi dal primo, devono restare quelli presi sulla
+     0.8.0, prima di cambiare lo schermo: il GP cambia disegno, non quello che
+     dice e suona. Il registro atteso sta in test-cronometro-annunci.registro.json;
+     si riscrive (AGGIORNA=1) solo per un cambio della voce voluto, da dire nel
+     commit. */
+  console.log('\n== IL REGISTRO DELLA VOCE (GP SIMULATO, TUTTO ACCESO) ==');
+  {
+    const fs = require('fs');
+    const FILE = require('path').join(__dirname, 'test-cronometro-annunci.registro.json');
+    const CFG_REG = {
+      sys: 'sim', mode: 'gp', laps: 5, tts: true, suoni: true, slots: [1, 2, 3, 4],
+      opts: { sim: { seed: 4242, speed: 5, semaforo: 3 } },
+      voce: { chi: true, giro: true, tempo: true, veloce: true, testa: true, ultimo: true, gara: true, quali: 'tutti' },
+      suoniGara: { passaggio: true, personale: true, record: true, ultimo: true, bandiera: true }
+    };
+    const cr = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+    const pr = await cr.newPage();
+    pr.on('pageerror', e => errors.push(String(e)));
+    await pr.addInitScript(finti, CFG_REG);
+    await pr.clock.install();
+    await pr.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+    /* l'orologio si ferma: da qui il tempo passa solo con runFor, e i millesimi
+       del registro non dipendono da quanto è lenta la macchina */
+    await pr.clock.pauseAt((await pr.evaluate(() => Date.now())) + 500);
+    await pr.click('#start');                           // un tocco vero: accende voce e audio
+    for (let i = 0; i < 260 && !/Finita/.test(await pr.locator('#stateVal').innerText()); i++) await pr.clock.runFor(100);
+    await pr.clock.runFor(3000);                        // la bandiera, poi «Vince …»
+    const reg = await pr.evaluate(() => {
+      const r = window.__osc.map(x => ({ seq: x.seq, t: x.t, v: 'suono ' + x.tipo + ' ' + Math.round(x.f) }))
+        .concat(window.__detto.map(x => ({ seq: x.seq, t: x.t, v: 'voce ' + x.testo })))
+        .sort((a, b) => a.seq - b.seq);
+      const t0 = r.length ? r[0].t : 0;
+      return r.map(x => Math.round(x.t - t0) + " " + x.v);
+    });
+    ok(/Finita/.test(await pr.locator('#stateVal').innerText()), 'la gara simulata finisce: ' + await pr.locator('#stateVal').innerText());
+    if (process.env.AGGIORNA) {
+      fs.writeFileSync(FILE, JSON.stringify(reg, null, 1) + '\n');
+      console.log('  registro riscritto: ' + reg.length + ' righe');
+    }
+    const atteso = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    let primo = -1;
+    for (let i = 0; i < Math.max(atteso.length, reg.length); i++) if (atteso[i] !== reg[i]) { primo = i; break; }
+    ok(primo < 0, primo < 0
+      ? `frasi e suoni identici al registro della 0.8.0 (${reg.length} righe: ${reg.filter(x => / voce /.test(x)).length} frasi, ${reg.filter(x => / suono /.test(x)).length} note)`
+      : `diverso alla riga ${primo}: atteso «${atteso[primo]}», ora «${reg[primo]}»`);
+    ok(reg.some(x => / voce Ultimo giro$/.test(x)) && reg.some(x => / voce Vince /.test(x)) && reg.some(x => / voce Via!, gara a 5 giri$/.test(x)),
+       'dentro ci sono il via coi giri, l\'ultimo giro e il vincitore');
+    await cr.close();
+  }
+
   console.log('\n== ERRORI JS ==');
   const veri = errors.filter(e => !/Failed to load resource/.test(e));
   ok(veri.length === 0, 'nessun errore JS' + (veri.length ? ': ' + veri.slice(0, 3).join(' / ') : ''));

@@ -984,6 +984,8 @@ cd cli && python3 -m pytest tests/ -q         # parser DS200 — Python
 g++ -std=c++17 -I esp32/test_host -I esp32/src esp32/test_host/test_ds200.cpp -o /tmp/t && /tmp/t
 node web/ninco/ninco.test.js                  # parser Ninco
 node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti)
+node web/cronometro/race.test.js              # motore di gara, semaforo e simulatore, senza browser
+node tools/test-motore-gp.js                  # il GP e la pratica restano identici: 414 gare contro le impronte della 0.8.0
 cd esp32 && pio run && pio run -t buildfs      # firmware + immagine LittleFS
 
 # col sito servito in locale (servono Playwright e NODE_PATH=/opt/node22/lib/node_modules)
@@ -992,7 +994,7 @@ node tools/smoke-test.js                      # tutte le app: link, i18n, errori
 node tools/test-cronometro.js                 # una gara simulata dentro il cronometro
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, ?sistemi=, voce come su iPhone
 node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
-node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono
+node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono, il registro della voce
 node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, colore del posto, giro veloce a parole
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
