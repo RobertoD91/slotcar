@@ -37,6 +37,8 @@
   .card .ico{font-size:30px}
   .card h3{margin:8px 0 4px;font-size:17px}
   .card p{margin:0;color:var(--mut);font-size:13px}
+  /* Il nome di prima, in piccolo sotto il titolo (chron02): per chi la conosce così. */
+  .card p.aka{margin:-2px 0 6px;font-size:11.5px;font-family:ui-monospace,Menlo,Consolas,monospace}
   /* Logo Bluetooth: non esiste come emoji, quindi è una maschera SVG che
      prende currentColor — così segue il tema chiaro/scuro da sola. */
   .bt::before{content:"";display:inline-block;width:.62em;height:.95em;
@@ -105,7 +107,7 @@
       <div class="tech"><span>Web Bluetooth</span></div>
     </a>
     <a class="card" href="lane-config/">
-      <span class="badge untested" data-i18n="badgeUntested"></span>
+      <span class="badge partial" data-i18n="badgeBeta"></span>
       <div class="ico">🔀</div>
       <h3 class="bt" data-i18n="laneTitle"></h3>
       <p data-i18n-html="laneDesc"></p>
@@ -115,11 +117,14 @@
       <span class="badge partial" data-i18n="badgeBeta"></span>
       <div class="ico">🏁</div>
       <h3 data-i18n="lapsTitle"></h3>
+      <p class="aka" data-i18n="akaChron"></p>
       <p data-i18n-html="lapsDesc"></p>
       <div class="tech"><span>Web Serial</span></div>
     </a>
     <a class="card" href="o2-bootloader/">
-      <span class="badge untested" data-i18n="badgeUntested"></span>
+      <!-- Rossa dal 26/12/2026: provata, e una cartuccia per SCP-1/SCP-2 è rimasta
+           in uno stato sbagliato. -->
+      <span class="badge broken" data-i18n="badgeBroken"></span>
       <div class="ico">🔧</div>
       <h3 data-i18n="bootTitle"></h3>
       <p data-i18n-html="bootDesc"></p>
@@ -255,6 +260,8 @@ window.I18N_STRINGS = {
   /* Gialla come «funziona in parte» (classe partial): provata poco, va, ma non
      sappiamo ancora tutto. È il nome che ha chiesto l'utente per chron02. */
   badgeBeta:{it:"beta",en:"beta",es:"beta",fr:"bêta",de:"Beta"},
+  badgeBroken:{it:"difettoso",en:"buggy",es:"con fallos",fr:"bogué",de:"fehlerhaft"},
+  akaChron:{it:"si chiamava «chron02»",en:"formerly “chron02”",es:"antes «chron02»",fr:"anciennement « chron02 »",de:"früher „chron02“"},
   badgeAlpha:{it:"molto acerbo",en:"very rough",es:"muy verde",fr:"très brut",de:"sehr unausgereift"},
   chronoTitle:{it:"Cronometro web",en:"Web lap timer",es:"Cronómetro web",fr:"Chronomètre web",de:"Web-Zeitmessung"},
   chronoDesc:{
@@ -292,11 +299,11 @@ window.I18N_STRINGS = {
   },
   laneTitle:{it:"Configuratore scambio BLE",en:"Lane changer configurator BLE",es:"Configurador del cambio de carril BLE",fr:"Configurateur d'aiguillage BLE",de:"Weichen-Konfigurator BLE"},
   laneDesc:{
-    it:"Legge/scrive le opzioni dello scambio (lane changer XXLC) via BLE: nome, quando aprire ciascun flipper in base alle frecce del controller, modo e tempo di apertura, anticollisione, tempo di riabilitazione. Spiega anche come mettere lo scambio in configurazione.",
-    en:"Reads/writes the lane changer's settings (XXLC) over BLE: name, when each flipper opens according to the controller's arrows, opening mode and time, anti-collision, re-enable time. It also explains how to put the lane changer into configuration mode.",
-    es:"Lee/escribe las opciones del cambio de carril (XXLC) por BLE: nombre, cuándo abrir cada flipper según las flechas del mando, modo y tiempo de apertura, anticolisión, tiempo de rehabilitación. También explica cómo poner el cambio en modo configuración.",
-    fr:"Lit/écrit les options de l'aiguillage (lane changer XXLC) via BLE : nom, quand ouvrir chaque flipper selon les flèches de la manette, mode et temps d'ouverture, anticollision, temps de réactivation. Explique aussi comment mettre l'aiguillage en mode configuration.",
-    de:"Liest/schreibt die Optionen der Weiche (Lane Changer XXLC) über BLE: Name, wann jeder Flipper je nach Pfeilen des Handreglers öffnet, Öffnungsmodus und -zeit, Kollisionsschutz, Wiederfreigabezeit. Erklärt auch, wie man die Weiche in den Konfigurationsmodus bringt."
+    it:"Legge/scrive le opzioni dello scambio (lane changer XXLC) via BLE: nome, quando aprire ciascun flipper in base alle frecce del controller, modo e tempo di apertura, anticollisione, tempo di riabilitazione. Legge tutto appena connesso, e spiega come mettere lo scambio in configurazione: il pulsante si preme da fuori, senza smontarlo.",
+    en:"Reads/writes the lane changer's settings (XXLC) over BLE: name, when each flipper opens according to the controller's arrows, opening mode and time, anti-collision, re-enable time. It reads everything as soon as it connects, and explains how to put the lane changer into configuration mode: the button is pressed from outside, without taking it apart.",
+    es:"Lee/escribe las opciones del cambio de carril (XXLC) por BLE: nombre, cuándo abrir cada flipper según las flechas del mando, modo y tiempo de apertura, anticolisión, tiempo de rehabilitación. Lo lee todo nada más conectarse, y explica cómo poner el cambio en modo configuración: el pulsador se pulsa desde fuera, sin desmontarlo.",
+    fr:"Lit/écrit les options de l'aiguillage (lane changer XXLC) via BLE : nom, quand ouvrir chaque flipper selon les flèches de la manette, mode et temps d'ouverture, anticollision, temps de réactivation. Lit tout dès la connexion, et explique comment mettre l'aiguillage en mode configuration : le bouton s'actionne de l'extérieur, sans le démonter.",
+    de:"Liest/schreibt die Optionen der Weiche (Lane Changer XXLC) über BLE: Name, wann jeder Flipper je nach Pfeilen des Handreglers öffnet, Öffnungsmodus und -zeit, Kollisionsschutz, Wiederfreigabezeit. Liest gleich nach dem Verbinden alles und erklärt, wie man die Weiche in den Konfigurationsmodus bringt: Der Taster wird von außen gedrückt, ohne die Weiche zu zerlegen."
   },
   modesTitle:{it:"Guida rapida oXigen",en:"oXigen quick guide",es:"Guía rápida oXigen",fr:"Guide rapide oXigen",de:"oXigen-Kurzanleitung"},
   modesDesc:{
@@ -306,21 +313,21 @@ window.I18N_STRINGS = {
     fr:"Ce que fait chaque combinaison de touches et ce que veut dire chaque clignotement : allumage, conduite, LED, appairage et DFU de la manette et de la puce de voiture. À consulter la manette en main.",
     de:"Was jede Tastenkombination bewirkt und was jedes Blinken bedeutet: Einschalten, Fahren, LEDs, Pairing und DFU von Handregler und Fahrzeugchip. Zum Nachschlagen mit dem Handregler in der Hand."
   },
-  lapsTitle:{it:"Contagiri gara (chron02)",en:"Race lap counter (chron02)",es:"Cuentavueltas de carrera (chron02)",fr:"Compte-tours de course (chron02)",de:"Renn-Rundenzähler (chron02)"},
+  lapsTitle:{it:"Debug del dongle oXigen",en:"oXigen dongle debugger",es:"Depuración del dongle oXigen",fr:"Débogage du dongle oXigen",de:"oXigen-Dongle-Debugger"},
   lapsDesc:{
-    it:"Gestione gara via dongle: classifica live, giri, tempi e pit dalla telemetria <code>rf_data_x</code>; start/pausa/stop e comandi per singola auto con <code>race_status</code>. <b>Per la gara c'è il Cronometro web, che parla col dongle allo stesso modo: questo resta lo strumento per guardare i dati.</b>",
-    en:"Race management over the dongle: live standings, laps, times and pit from <code>rf_data_x</code> telemetry; start/pause/stop and per-car commands with <code>race_status</code>. <b>For racing there is the Web lap timer, which talks to the dongle the same way: this one stays the tool to look at the data.</b>",
-    es:"Gestión de carrera vía dongle: clasificación en vivo, vueltas, tiempos y pit desde la telemetría <code>rf_data_x</code>; start/pausa/stop y comandos por coche con <code>race_status</code>. <b>Para la carrera está el Cronómetro web, que habla con el dongle igual: este sigue siendo la herramienta para mirar los datos.</b>",
-    fr:"Gestion de course via le dongle : classement en direct, tours, temps et stands depuis la télémétrie <code>rf_data_x</code> ; départ/pause/stop et commandes par voiture avec <code>race_status</code>. <b>Pour la course, il y a le Chronomètre web, qui parle au dongle de la même façon : celui-ci reste l'outil pour regarder les données.</b>",
-    de:"Rennverwaltung über den Dongle: Live-Wertung, Runden, Zeiten und Box aus der Telemetrie <code>rf_data_x</code>; Start/Pause/Stop und Befehle pro Auto mit <code>race_status</code>. <b>Für Rennen gibt es die Web-Zeitmessung, die genauso mit dem Dongle spricht: Dieses Werkzeug bleibt zum Ansehen der Daten.</b>"
+    it:"Strumento di debug per il dongle: classifica dal vivo, giri, tempi e pit dalla telemetria <code>rf_data_x</code>; start/pausa/stop e comandi per singola auto con <code>race_status</code>, per vedere cosa arriva dal dongle e provare i comandi. <b>Per la gara c'è il Cronometro web, che parla col dongle allo stesso modo.</b>",
+    en:"Debugging tool for the dongle: live standings, laps, times and pit from <code>rf_data_x</code> telemetry; start/pause/stop and per-car commands with <code>race_status</code>, to see what comes from the dongle and try the commands. <b>For racing there is the Web lap timer, which talks to the dongle the same way.</b>",
+    es:"Herramienta de depuración para el dongle: clasificación en vivo, vueltas, tiempos y pit desde la telemetría <code>rf_data_x</code>; start/pausa/stop y comandos por coche con <code>race_status</code>, para ver qué llega del dongle y probar los comandos. <b>Para la carrera está el Cronómetro web, que habla con el dongle igual.</b>",
+    fr:"Outil de débogage pour le dongle : classement en direct, tours, temps et stands depuis la télémétrie <code>rf_data_x</code> ; départ/pause/stop et commandes par voiture avec <code>race_status</code>, pour voir ce qui arrive du dongle et essayer les commandes. <b>Pour la course, il y a le Chronomètre web, qui parle au dongle de la même façon.</b>",
+    de:"Debug-Werkzeug für den Dongle: Live-Wertung, Runden, Zeiten und Box aus der Telemetrie <code>rf_data_x</code>; Start/Pause/Stop und Befehle pro Auto mit <code>race_status</code>, um zu sehen, was vom Dongle kommt, und die Befehle auszuprobieren. <b>Für Rennen gibt es die Web-Zeitmessung, die genauso mit dem Dongle spricht.</b>"
   },
   bootTitle:{it:"Configuratore dongle",en:"Dongle configurator",es:"Configurador del dongle",fr:"Configurateur du dongle",de:"Dongle-Konfigurator"},
   bootDesc:{
-    it:"Configura via dongle il controller SCP-3 e il chip auto: <b>ID</b>, <b>abbinamento</b> dell'auto al suo controller, <b>velocità in corsia box</b> e <b>MAC O2</b> del controller. Legge versione e MAC del dongle, inoltra la <b>chiave di attivazione</b> ricevuta da Slot.it e ha una console a registri con i limiti di sicurezza.",
-    en:"Configures the SCP-3 controller and the car chip through the dongle: <b>ID</b>, the car's <b>pairing</b> to its controller, <b>pit-lane speed</b> and the controller's <b>O2 MAC</b>. Reads the dongle's version and MAC, forwards the <b>activation key</b> received from Slot.it, and has a register console with safety limits.",
-    es:"Configura vía dongle el mando SCP-3 y el chip del coche: <b>ID</b>, la <b>vinculación</b> del coche a su mando, la <b>velocidad en el pit lane</b> y el <b>MAC O2</b> del mando. Lee la versión y el MAC del dongle, reenvía la <b>clave de activación</b> recibida de Slot.it y tiene una consola de registros con límites de seguridad.",
-    fr:"Configure via le dongle la manette SCP-3 et la puce de voiture : <b>ID</b>, <b>appairage</b> de la voiture à sa manette, <b>vitesse dans la voie des stands</b> et <b>MAC O2</b> de la manette. Lit la version et le MAC du dongle, transmet la <b>clé d'activation</b> reçue de Slot.it et dispose d'une console de registres avec des limites de sécurité.",
-    de:"Konfiguriert über den Dongle den Handregler SCP-3 und den Fahrzeugchip: <b>ID</b>, <b>Kopplung</b> des Autos an seinen Handregler, <b>Geschwindigkeit in der Boxengasse</b> und <b>O2-MAC</b> des Handreglers. Liest Version und MAC des Dongles, leitet den von Slot.it erhaltenen <b>Aktivierungsschlüssel</b> weiter und hat eine Register-Konsole mit Sicherheitsgrenzen."
+    it:"Configura via dongle il controller SCP-3 e il chip auto, e legge tutto da solo appena in boot: <b>ID</b>, <b>abbinamento</b> e <b>modo</b> dell'auto; <b>velocità in corsia box</b>, <b>MAC O2</b> con <b>De Clone</b>, <b>modo del tondo</b> e <b>schema delle frequenze</b> del controller. Tiene nel browser un elenco dei tuoi controller (collega un'auto, clona). Legge versione e MAC del dongle e inoltra la <b>chiave di attivazione</b> ricevuta da Slot.it. <b>Difettoso</b>: una cartuccia per SCP-1/SCP-2 è rimasta in uno stato sbagliato; non usarlo coi dispositivi vecchi.",
+    en:"Configures the SCP-3 controller and the car chip through the dongle, and reads everything by itself once in boot mode: the car's <b>ID</b>, <b>pairing</b> and <b>mode</b>; the controller's <b>pit-lane speed</b>, <b>O2 MAC</b> with <b>De Clone</b>, <b>round-button mode</b> and <b>frequency pattern</b>. It keeps a list of your controllers in the browser (link a car, clone). It reads the dongle's version and MAC and forwards the <b>activation key</b> received from Slot.it. <b>Buggy</b>: an SCP-1/SCP-2 cartridge was left in a wrong state; do not use it with older devices.",
+    es:"Configura vía dongle el mando SCP-3 y el chip del coche, y lo lee todo solo en cuanto entra en boot: <b>ID</b>, <b>vinculación</b> y <b>modo</b> del coche; <b>velocidad en el pit lane</b>, <b>MAC O2</b> con <b>De Clone</b>, <b>modo del botón redondo</b> y <b>esquema de frecuencias</b> del mando. Guarda en el navegador una lista de tus mandos (vincular un coche, clonar). Lee la versión y el MAC del dongle y reenvía la <b>clave de activación</b> recibida de Slot.it. <b>Con fallos</b>: un cartucho para SCP-1/SCP-2 se quedó en un estado incorrecto; no lo uses con dispositivos antiguos.",
+    fr:"Configure via le dongle la manette SCP-3 et la puce de voiture, et lit tout d'elle-même une fois en mode boot : <b>ID</b>, <b>appairage</b> et <b>mode</b> de la voiture ; <b>vitesse dans la voie des stands</b>, <b>MAC O2</b> avec <b>De Clone</b>, <b>mode du bouton rond</b> et <b>schéma des fréquences</b> de la manette. Garde dans le navigateur une liste de tes manettes (appairer une voiture, cloner). Lit la version et le MAC du dongle et transmet la <b>clé d'activation</b> reçue de Slot.it. <b>Bogué</b> : une cartouche pour SCP-1/SCP-2 est restée dans un mauvais état ; ne l'utilise pas avec les anciens appareils.",
+    de:"Konfiguriert über den Dongle den Handregler SCP-3 und den Fahrzeugchip und liest im Boot-Modus alles von selbst: <b>ID</b>, <b>Kopplung</b> und <b>Modus</b> des Autos; <b>Geschwindigkeit in der Boxengasse</b>, <b>O2-MAC</b> mit <b>De Clone</b>, <b>Modus der runden Taste</b> und <b>Frequenzschema</b> des Handreglers. Führt im Browser eine Liste deiner Handregler (Auto koppeln, klonen). Liest Version und MAC des Dongles und leitet den von Slot.it erhaltenen <b>Aktivierungsschlüssel</b> weiter. <b>Fehlerhaft</b>: Eine Kartusche für SCP-1/SCP-2 blieb in einem falschen Zustand; nicht mit älteren Geräten benutzen."
   },
   dsTitle:{it:"Contagiri DS200 / DS300",en:"DS200 / DS300 lap counter",es:"Cuentavueltas DS200 / DS300",fr:"Compte-tours DS200 / DS300",de:"Rundenzähler DS200 / DS300"},
   dsDesc:{
@@ -353,7 +360,7 @@ window.I18N_STRINGS = {
 </script>
 <script src="i18n.js"></script>
 <script>
-const SITE_VERSION="2.39.0";
+const SITE_VERSION="2.40.0";
 function reloadFresh(){location.href=location.pathname+"?v="+Date.now();}
 // Il selettore lingua sta in alto a sinistra su tutte le pagine (vedi i18n.js):
 // qui non serve nessuna eccezione, il nastro "Fork me on GitHub" è dall'altra parte.

@@ -239,6 +239,9 @@ a{color:var(--acc)}
 .note.info{background:rgba(93,176,255,.12);border-color:var(--acc)}
 .note b{color:var(--warn)}
 .note.info b{color:var(--acc)}
+/* La nota rossa: «provata, e non funziona» (come la targhetta `broken`). */
+.note.bad{background:rgba(255,92,92,.12);border-color:var(--err)}
+.note.bad b{color:var(--err)}
 .hint{color:var(--mut);font-size:12.5px}
 .hint.warn{color:var(--warn)}
 

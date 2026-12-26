@@ -230,30 +230,78 @@ su hardware)
       4. **Riconnessione**: «Disconnetti» mentre legge, poi subito «Connetti» su un'altra auto
          (o sul modulo): deve ripartire la lettura dell'altra, coi suoi valori, e un registro
          che lì non risponde deve restare vuoto, non col valore della prima.
-- [ ] ⭐ **Configuratore scambio** (`lane-config/` 1.0.0, BLE sullo scambio XXLC P090, nuovo
-      dell'08/12/2026, **mai provato**): metti lo scambio in configurazione (da attivato: il
-      pulsante sta sulla scheda dentro lo scambio, che va smontato; tienilo premuto un paio di
-      secondi) e premi «Connetti». La lettura deve partire da sola e mostrare firmware **4.03b**,
-      il MAC del chip (lo stesso dell'app ufficiale) e la data di attivazione, e riempire nome e
-      sei opzioni. Cambia un'opzione (per esempio il flipper sinistro), «Scrivi nome e opzioni»,
-      togli e ridai corrente, rientra in configurazione e rileggi: deve essere rimasta. Prova a
-      mettere 40 nel tempo di riabilitazione: la pagina non deve mandarlo (sotto 50 non scende).
-      Scrivi un nome nuovo: dopo il riavvio, nell'elenco Bluetooth lo scambio deve chiamarsi
-      `LnChg-<nome>`. Se va, la targhetta passa da «non testato» a «funziona». Già che ci sei:
-      quanto va tenuto il pulsante, e cosa fanno i LED.
-- [ ] ⭐ **`o2-bootloader` 1.7.0 — reset prima del BOOT**: apri `chron02`, chiudilo **senza
-      staccare il dongle**, poi entra in boot da `o2-bootloader`. Nel registro deve comparire
-      STOPBOOT → «aspetto che il dongle ricompaia» → porta riaperta → BOOT → BOOTOK, e **nessuna
-      auto deve partire**. Poi «Esci» e un altro boot: la porta deve riaprirsi da sola.
-- [ ] **`o2-bootloader` — campi per dispositivo** (`0x09` = SCP-3, `0x0a` = auto, prima erano
-      invertiti): ID, velocità pit lane e MAC O2 su un SCP-3; ID e abbinamento su un chip auto,
-      **annotando prima i valori**. Le scritture valgono dopo il riavvio del dispositivo. Se il
-      dispositivo rifiuta una scrittura (`AB` ai dati), l'app deve dire «NON eseguita».
-- [ ] **`o2-bootloader` — attivazione** (con la pennetta non attivata): all'apertura deve dire
-      «non attivato»; «Leggi il MAC» deve dare lo stesso MAC del programma ufficiale; prova una
-      chiave sbagliata (`ACTIVFAKE`), poi quella giusta (`ACTIVDONE`), poi il boot. Su un dongle
-      già attivato «Leggi il MAC» deve dire «già attivato». In boot sul dongle (`0c`) il MAC deve
-      comparire nello stesso ordine del programma ufficiale.
+- [ ] ⭐ **Configuratore scambio, ora beta** (`lane-config/` 1.1.0, BLE sullo scambio XXLC
+      P090): il 25/12 l'hai usato su uno scambio vero e sembra andare (vedi «Fatto»), ma non
+      hai provato tutto. Il pulsante si preme **da fuori**, vicino al LED di stato, con un
+      oggetto sottile: il LED diventa rosso e la pagina si collega. Restano da provare:
+      1. **La lettura a video** (nuova nella 1.1.0): dopo «Connetti», accanto a «Leggi tutto»
+         deve comparire «lettura in corso… n/10», poi «✓ letti 10 registri», coi campi pieni
+         (firmware 4.03b, MAC del chip uguale all'app ufficiale, data di attivazione).
+      2. **Un'opzione cambiata resta**: cambia per esempio il flipper sinistro, «Scrivi nome e
+         opzioni», togli e ridai corrente, rientra in configurazione e rileggi.
+      3. **Il nome**: scrivine uno nuovo; dopo il riavvio, nell'elenco Bluetooth lo scambio
+         deve chiamarsi `LnChg-<nome>`.
+      4. Un tempo di riabilitazione di 40 non deve partire (sotto 50 la pagina non scende).
+      5. **Il pulsante**: quanto va tenuto perché il LED diventi rosso, se il rosso è fisso o
+         lampeggia, e gli altri colori del LED, se li vedi: lo scrivo nella pagina.
+      Se va tutto, la targhetta passa da «beta» a «funziona».
+- [ ] ⭐ **Cosa è successo alla cartuccia SCP-2** (26/12/2026): il 25/12 hai usato il
+      configuratore del dongle (`o2-bootloader`) con una cartuccia oXigen per SCP-1/SCP-2, e la
+      cartuccia è rimasta in uno stato sbagliato. Per capire cosa è successo, dimmi: quale
+      dispositivo avevi scelto nel selettore (dongle, chip auto, controller SCP-3) e cosa hai
+      premuto (boot, letture, scritture, console); cosa diceva il registro in fondo alla pagina
+      (se ce l'hai ancora, «Scarica registro»); cosa fa la cartuccia adesso (LED, display del
+      controller, se l'auto risponde); che versione aveva, se la conosci. Intanto la pagina è
+      segnata **difettosa** (targhetta rossa) e rifiuta ogni dispositivo che non sia il dongle,
+      un SCP-3 o un chip auto.
+- [ ] ⭐ **Configuratore dongle 2.0.0 — le prove per toglierlo dal rosso** (`o2-bootloader`,
+      26/12/2026, mai provato su hardware). Novità: lettura automatica dopo BOOTOK e dopo ogni
+      scrittura, riscontro accanto a ogni pulsante, letture di al massimo 5 byte, solo i tre
+      dispositivi (`0c`, `09`, `0a`), modo dell'auto, modo del tondo, De Clone, schema delle
+      frequenze (sperimentale) e database dei controller nel browser. **Non usarla coi
+      dispositivi vecchi** (cartuccia di SCP-1/SCP-2, interfaccia delle cartucce, auto A/B e B1).
+      **Per «beta»** (gialla) bastano queste:
+      1. boot sul **dongle**: versione e MAC compaiono da soli, uguali al programma ufficiale;
+      2. **reset prima del boot**: apri il debug del dongle (`chron02`), chiudilo **senza
+         staccare il dongle**, poi entra in boot da qui: nel registro STOPBOOT → «aspetto che il
+         dongle ricompaia» → porta riaperta → BOOT → BOOTOK, e **nessuna auto deve partire**;
+      3. **SCP-3 in boot**: ID, pit lane e MAC O2 si leggono da soli; scrivi l'ID (accanto al
+         pulsante «✓ scritto e riletto uguale»), riavvia il controller, rientra in boot e
+         rileggi: dev'essere rimasto;
+      4. **chip auto in boot**: ID e abbinamento si leggono da soli; scrivi l'ID e rileggi.
+      **Per «funziona»** (verde), in più:
+      5. **abbinamento via dongle provato in pista**: dopo il riavvio l'auto risponde al
+         controller scritto nell'abbinamento (anche con «Collega l'auto a questo controller»);
+      6. **MAC O2 cambiato e rimesso**: sul tuo SCP-3 vecchio, che ha MAC O2 `00:00`, «De Clone»
+         deve leggere da `0x70` il MAC di fabbrica, chiederti conferma, scriverlo e rileggerlo
+         uguale; dopo il riavvio le auto vanno riabbinate a quel MAC;
+      7. **velocità pit lane**: scritta, rimasta dopo il riavvio, e vista in pista;
+      8. **dispositivo che smette di rispondere**: in boot su un SCP-3, spegnilo e premi
+         «Rileggi tutto» → «lettura fermata… non ha risposto», comandi spenti, e la riga dice di
+         uscire, riaccendere il dispositivo in programmazione e rientrare; poi tutto torna a
+         posto. Se ti capita un `AB` all'intestazione, annotalo: non sappiamo provocarlo apposta;
+      9. **attivazione** su una pennetta non attivata: «non attivato» all'apertura, «Leggi il
+         MAC» uguale al programma ufficiale, una chiave sbagliata (`ACTIVFAKE`), quella giusta
+         (`ACTIVDONE`), poi il boot; su un dongle già attivato «Leggi il MAC» dice «già attivato»;
+      10. **SCP-3 col modulo PA**: il boot deve funzionare come senza modulo (in boot si parla
+          con la radio dell'SCP-3, il modulo non c'entra), con la versione dell'SCP-3.
+      **Le funzioni nuove**, una per una:
+      11. **lettura automatica**: dopo BOOTOK «lettura in corso… n/5» (n/4 sull'auto, n/2 sul
+          dongle), poi «✓ letto tutto»; annota quanto dura sull'hardware vero;
+      12. **modo dell'auto**: sul chip in boot i quattro pulsanti oXigen, oXigen-SSD, SSD, D132;
+          dopo il riavvio l'auto deve comportarsi così, e il configuratore Bluetooth dell'auto
+          deve mostrare lo stesso numero nel «modo LED IR»;
+      13. **modo del tondo**: su un SCP-3 prova RCS e TrackCall, ognuno col suo riavvio. A
+          grilletto rilasciato, in TrackCall una pressione breve accende e spegne le luci e
+          tenuto più di mezzo secondo il display mostra il canale (e il debug del dongle vede la
+          track call); in RCS ogni pressione va subito al dongle e le luci non si accendono più;
+      14. **schema delle frequenze** (sperimentale): prova 2 e 4, riavvio e una gara col dongle;
+          annota se cambia qualcosa (risposta dell'auto, giri persi), poi rimetti 3;
+      15. **database**: salva due SCP-3 coi loro nomi, esporta il JSON, cancella tutto,
+          reimporta; «Collega» su un'auto; «Clona» su un altro SCP-3, poi «De Clone» per
+          tornare indietro.
+      Se le prove per «beta» vanno, la targhetta può passare a gialla «beta» (nell'indice
+      `badge partial` + `badgeBeta`, e la nota in cima alla pagina): la decisione è tua.
 - [ ] ⭐ **Riprovare `chron02` dopo il rifacimento (v1.4.0, 14/10/2026)**: prima non mandava lo
       `0x06` all'avvio, quindi il dongle teneva la radio spenta. Ora all'avvio deve mostrare
       «dongle v4.xx · agganciato» e le auto devono guidare subito (lo stato iniziale è la gara
@@ -307,12 +355,6 @@ su hardware)
       deve partire e funzionare in pista, e gli altri quattro limiti devono restare attivi
       sui controller (li rimanda l'app). Che il dongle butti davvero un sesto codice non si
       prova da qui: l'app lo ferma prima.
-- [ ] **`o2-bootloader` 1.9.0 — dispositivo che smette di rispondere in boot**: entra in boot
-      su un SCP-3, spegnilo e premi «Leggi» su un campo → dopo «nessuna risposta» i comandi
-      a registri devono spegnersi e la riga deve dire di uscire e rientrare; «Esci» e poi
-      «Entra in boot» (col controller riacceso in programmazione) devono rimettere tutto a
-      posto. Se ti capita un **`AB` all'intestazione** di una scrittura deve succedere lo
-      stesso: annotalo, perché è il caso che non sappiamo provocare apposta.
 - [ ] **Modulo Power Amplifier** (ora ne hai due, montati sugli SCP-3 nuovi): in `chron02` la
       versione del controller deve essere quella del modulo; il tondo (il freno) deve
       comparire come track call 🏳️, mentre freno e batteria scarica non devono comparire
@@ -513,6 +555,23 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       Per un sito 100% autonomo va incorporata: serve un bundler, è un modulo ES con
       dipendenze sue. Finché resta, quella pagina **non funziona offline** — ed è l'unica.
 ### Fatto (per non riaprirlo)
+- ✅ **Configuratore dongle degradato a «difettoso»** (`o2-bootloader/` 2.0.0, 26/12/2026,
+  decisione dell'utente: «aggiungi tutto, ma degradiamolo a buggato»). Il 25/12 l'utente
+  l'ha usato con una cartuccia oXigen per SCP-1/SCP-2, e la cartuccia è rimasta in uno stato
+  sbagliato (dettagli ancora da chiedere: voce «Cosa è successo alla cartuccia SCP-2»).
+  Targhetta rossa (`broken`, «difettoso») e nota rossa in cima; la pagina parla solo coi suoi
+  tre dispositivi e legge al massimo 5 byte. Le prove per riportarla su stanno nella voce
+  «Configuratore dongle 2.0.0».
+- ✅ **Configuratore scambio usato su uno scambio vero** (`lane-config/`, 25/12/2026):
+  l'utente ha scoperto che il pulsante si preme **da fuori**, vicino al LED di stato, con un
+  oggetto sottile (spillo, attrezzo della SIM, pin di un cavetto Dupont): il LED diventa
+  rosso e la pagina si collega. Ha cambiato le impostazioni e sembra andare, senza provare
+  tutto → targhetta **beta** e testo del pulsante corretto in 1.1.0 (26/12). Era la voce
+  «Configuratore scambio … mai provato»; quello che resta sta nella voce «ora beta».
+- ✅ **`chron02` rinominata «Debug del dongle oXigen»** (26/12/2026, richiesta dell'utente:
+  si confondeva col Cronometro). «chron02» resta in piccolo sotto il titolo, e l'indirizzo
+  resta `chron02/` (link, segnalibri, il dongle di rete che serve le pagine). Nel codice e
+  nei documenti tecnici il nome `chron02` resta.
 - ✅ **Configuratore controller promosso a «funziona»** (`remote-config/` 1.9.0, 25/12/2026,
   decisione dell'utente): ha cambiato MAC O2 e nome di un SCP-3 dalla pagina, una lettura
   della memoria del controller conferma i valori salvati, e il controller comanda l'auto
@@ -618,7 +677,9 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   tace si ferma lì), il riscontro
   di ogni scrittura (`scrivi`: DO/AB/silenzio, poi rilettura e confronto, in una zona
   `role="status"` accanto al pulsante) e la data di attivazione a parole. Lo usano
-  `car-config` e `remote-config`; registri, byte del dispositivo e divieti restano nella
+  `car-config` e `remote-config`; `lane-config` ne usa la lettura di tutti i registri, e
+  `o2-bootloader` (che non è Bluetooth) solo il disegno dei riscontri (`riscontro`) e i
+  testi: il suo riscontro ha le fasi del dongle (intestazione, dati, rilettura). Registri, byte del dispositivo e divieti restano nella
   pagina, perché cambiano da un dispositivo all'altro. I suoi testi stanno nello stesso
   file (`OXIGEN_BLE_TESTI`, si aggiungono da soli a quelli della pagina: va caricato prima
   di `../i18n.js`), e li controlla `check-i18n.js`. ⚠️ La rilettura non si fa MAI dopo un
@@ -1058,6 +1119,15 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
 
 ## Trappole già pagate
 
+- ⭐ **Il dongle in boot inoltra qualunque cosa, a chiunque.** Dopo `BOOT` il dongle manda
+  via radio ogni messaggio così com'è, e accetta in `BOOT` codici di dispositivi che il
+  configuratore non conosce (auto A/B e B1, controller vecchi, l'interfaccia delle cartucce).
+  Il 25/12/2026 una cartuccia oXigen per SCP-1/SCP-2 è rimasta in uno stato sbagliato dopo
+  l'uso della pagina. Da allora `o2-bootloader` parla **solo** con `0c`, `09` e `0a`, e il
+  controllo sta in `write()`, non solo nella console: un divieto messo solo in un pulsante
+  si scavalca dalla strada accanto. Stessa lezione per le letture: con più di 5 byte il
+  comando dopo riceve `AB` e la sessione resta bloccata finché non si riaccende il
+  dispositivo, e la console lo permetteva per i registri senza nome (fino a 8).
 - ⭐ **Un test che nessuno fa girare.** `test-cronometro-semaforo.js` era fra i controlli
   di questo file ma non nel workflow `ci.yml`, dove i test del browser sono elencati **a
   mano**: suoni, primo bip, annulli a video e movimento ridotto non giravano mai a ogni

@@ -80,6 +80,31 @@ async function openPage(ctx, errors) {
   const lapsOf = id => page.locator(`#boardRows tr[data-id="${id}"] td.laps`).innerText();
   const logTxt = () => page.evaluate(() => document.getElementById('log').textContent);
 
+  /* Il nome a video è «Debug del dongle oXigen» (si confondeva col Cronometro), con
+     «chron02» in piccolo sotto; l'indirizzo resta chron02/, per link, segnalibri e
+     per chi serve le pagine. Nelle cinque lingue, e uguale nella card dell'indice. */
+  console.log('\n== NOME: DEBUG DEL DONGLE OXIGEN, INDIRIZZO chron02/ ==');
+  ok(new URL(page.url()).pathname.endsWith('/chron02/'), 'indirizzo invariato: ' + new URL(page.url()).pathname);
+  const nomi = { it: 'Debug del dongle oXigen', en: 'oXigen dongle debugger', es: 'Depuración del dongle oXigen',
+    fr: 'Débogage du dongle oXigen', de: 'oXigen-Dongle-Debugger' };
+  const idx = await ctx.newPage();
+  await idx.goto(BASE + '/', { waitUntil: 'networkidle' });
+  for (const [l, n] of Object.entries(nomi)) {
+    await page.selectOption('#__langsel', l);
+    await idx.selectOption('#__langsel', l);
+    await wait(120);
+    const h1 = (await page.locator('h1 [data-i18n="h1title"]').innerText()).trim();
+    const aka = await txt('.aka');
+    const card = (await idx.locator('a.card[href="chron02/"] h3').innerText()).trim();
+    const akaCard = await idx.locator('a.card[href="chron02/"] .aka').innerText();
+    ok(h1 === n && (await page.title()) === n + ' — Slot Car Web Tools' && /chron02/.test(aka) && card === n && /chron02/.test(akaCard),
+       `${l}: «${h1}», «${aka}», titolo e card uguali`);
+  }
+  await idx.close();
+  await page.selectOption('#__langsel', 'it');
+  await wait(120);
+  ok(!/Contagiri gara/.test(await page.locator('body').innerText()), 'il nome vecchio non compare più');
+
   console.log('\n== PRIMA DI CONNETTERSI ==');
   ok(await raceBtnsOff(), 'pulsanti di gara spenti');
   /* Un debugger non inventa dati: niente cronometro che scorre da solo. */

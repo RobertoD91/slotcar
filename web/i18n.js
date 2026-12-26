@@ -68,26 +68,6 @@
         "Nutze sie nur mit eigener Hardware und <b>auf eigenes Risiko</b>."
     },
     langLabel: { it: "Lingua", en: "Language", es: "Idioma", fr: "Langue", de: "Sprache" },
-    // Per le app oXigen rifatte sulla specifica del protocollo ma non ancora
-    // provate su un dispositivo vero: è la targhetta gialla "mai provata".
-    oxigenUntested: {
-      it: "🧪 <b>Rifatta sulla specifica del protocollo, mai provata su hardware vero.</b> " +
-        "I frame sono quelli giusti sulla carta: se qualcosa non va, il registro in fondo alla " +
-        "pagina mostra cosa è partito e cosa è tornato.",
-      en: "🧪 <b>Rebuilt on the protocol specification, never tried on real hardware.</b> " +
-        "The frames are right on paper: if something goes wrong, the log at the bottom of the " +
-        "page shows what was sent and what came back.",
-      es: "🧪 <b>Rehecha según la especificación del protocolo, nunca probada en hardware real.</b> " +
-        "Las tramas son correctas sobre el papel: si algo falla, el registro al final de la " +
-        "página muestra qué se envió y qué volvió.",
-      fr: "🧪 <b>Refaite d'après la spécification du protocole, jamais essayée sur du vrai matériel.</b> " +
-        "Les trames sont correctes sur le papier : si quelque chose ne va pas, le journal en bas de la " +
-        "page montre ce qui est parti et ce qui est revenu.",
-      de: "🧪 <b>Nach der Protokollspezifikation neu geschrieben, nie auf echter Hardware getestet.</b> " +
-        "Auf dem Papier stimmen die Frames: Wenn etwas nicht klappt, zeigt das Protokoll unten auf der " +
-        "Seite, was gesendet wurde und was zurückkam."
-    },
-
     updateAvail: {
       it: "🔄 Nuova versione disponibile.",
       en: "🔄 A new version is available.",

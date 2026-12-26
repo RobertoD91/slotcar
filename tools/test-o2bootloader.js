@@ -3,14 +3,24 @@
  *  - che i frame costruiti siano *esattamente* quelli delle catture USB del
  *    programma ufficiale (cambio ID, MAC e velocità pit lane, fatte su un SCP-3:
  *    prefisso 09);
- *  - che una scrittura sia confermata SOLO dal DO ai dati (un AB sui dati è un errore);
+ *  - la lettura automatica dopo BOOTOK e dopo ogni scrittura: solo letture, una
+ *    alla volta, al massimo 5 byte, con una pausa dopo ogni risposta; si ferma
+ *    se un registro tace (il dongle aspetterebbe per sempre) o se la versione
+ *    non risponde;
+ *  - il riscontro di ogni scrittura: DO o AB ai dati, poi la rilettura e il
+ *    confronto (uguale, diverso);
  *  - che dopo un AB all'intestazione (il dongle poi risponde AB a tutto) o un
  *    comando senza risposta (il dongle aspetta ancora, senza tempo limite) i
  *    comandi si spengano fino a un nuovo boot, e che niente parta nel frattempo;
- *  - l'avviso su E7:E7 nel registro 0x20 (avviso, non divieto);
+ *  - che la pagina parli solo coi suoi tre dispositivi (0c, 09, 0a): nessun
+ *    altro primo byte, nemmeno dalla console, e nessuna lettura oltre 5 byte;
+ *  - modo dell'auto (0x16), modo del tondo (scrittura 0x12, lettura dal 3° byte
+ *    di 0x10 a 5 byte), schema delle frequenze (0x11), De Clone (0x70 poi 0x20);
+ *  - il database dei controller nel browser: salva, collega un'auto (anche a
+ *    metà), clona, esporta, importa, togli, cancella;
  *  - che BOOT parta solo dopo un riavvio con STOPBOOT come primo messaggio;
  *  - l'attivazione: READACTIV, MAC mostrato nell'ordine di READMACVL, chiave inoltrata;
- *  - i blocchi: registro 0x80 in scrittura, lunghezze, 32 byte, comandi 0c del dongle.
+ *  - la targhetta rossa nell'indice e l'avviso in cima alla pagina.
  * Nessun hardware.
  *
  *   cd web && python3 -m http.server 8099 &
@@ -20,7 +30,9 @@
  * del dongle vero dove conviene: BOOT e STOPBOOT valgono SOLO come primo messaggio
  * dopo l'apertura (o dopo BOOT 05), e la porta di partenza è «sporca», come se
  * fosse appena stata chiusa dal contagiri: lì il primo messaggio verrebbe letto
- * anche come frame di gara, e il simulatore lo annota in `dangerous`.
+ * anche come frame di gara, e il simulatore lo annota in `dangerous`. I due
+ * dispositivi hanno un modello di registri: una scrittura confermata cambia il
+ * valore che la lettura dopo restituisce, come sul dispositivo vero.
  *
  * L'app dichiara `aria-busy` sul body mentre lavora: il test aspetta che torni a
  * "false" invece di indovinare quanto dura un'operazione (un riavvio del dongle
@@ -42,9 +54,16 @@ function dongleStub(opts) {
     key: [0x0a, 0x1b, 0x2c, 0x3d, 0x4e, 0x5f],   // la chiave "giusta" del test
     bootOk: { 9: true, 10: true, 12: true },
     reads: {}, headerReply: 'DO', dataReply: 'DO', reappearMs: 300, noMacvl: false,
+    ignoraDati: false,      // true = risponde DO ai dati ma non salva (riletto diverso)
+    abDatiReg: null,        // registro i cui DATI ricevono AB
+    /* i modelli dei due dispositivi (inventati: la repo è pubblica) */
+    dev: {
+      9:  { ver: [4, 20], id: 5, hi: 0x52, lo: 0x5d, pit: 204, freq: 3, tc: 0xff, chip: [0x34, 0x12], idmode: 0 },
+      10: { ver: [4, 12], id: 1, hi: 0xe7, lo: 0xe7, mode: 3, freq: 3, pit: 0xff },
+    },
   }, opts || {});
   Object.assign(sim, {
-    state: 'wait', target: null, pendingData: false, last: [], actWait: false,
+    state: 'wait', target: null, pendingData: null, last: [], actWait: false,
     clean: false, onlyBoot05: true,
     /* abAll: dopo un'eco sbagliata il dongle risponde AB a tutto fino a STOPBOOT.
        waiting: il dispositivo non ha risposto e il dongle, che non ha un tempo
@@ -52,12 +71,17 @@ function dongleStub(opts) {
     abAll: false, waiting: false, whileWaiting: [],
     sent: [], events: [], dangerous: [], late: [], radioTooLong: [], dfu: [],
     dongleUnknown: [], resets: 0, ports: [],
+    readTooLong: [],        // letture con più di 5 byte verso un dispositivo radio
+    foreign: [],            // messaggi in boot radio col primo byte di un altro dispositivo
+    overlap: [],            // messaggi mandati prima che arrivasse la risposta al precedente
+    tooSoon: [],            // messaggi mandati meno di 10 ms dopo una risposta
+    writes: [],             // scritture confermate: {t, reg, data}
   });
   const listeners = {};
   const ascii = s => [...s].map(c => c.charCodeAt(0));
   const h2 = x => x.toString(16).padStart(2, '0');
   const hex = b => b.map(h2).join(' ');
-  let current = null;
+  let current = null, pending = 0, lastReplyAt = 0;
 
   function makePort() {
     let ctrl = null, stream = null, lost = false, opened = false;
@@ -89,7 +113,10 @@ function dongleStub(opts) {
     };
     return p;
   }
-  const reply = (arr, ms = 15) => { const p = current; setTimeout(() => p && p._push(arr), ms); };
+  const reply = (arr, ms = 15) => {
+    const p = current; pending++;
+    setTimeout(() => { pending--; lastReplyAt = performance.now(); if (p) p._push(arr); }, ms);
+  };
   const label = b => {
     const s = String.fromCharCode(...b);
     if (s.startsWith('BOOT') && b.length === 5) return 'BOOT ' + h2(b[4]);
@@ -99,7 +126,7 @@ function dongleStub(opts) {
   function reset() {
     sim.resets++; sim.events.push('reset');
     const old = current;
-    Object.assign(sim, { state: 'wait', target: null, pendingData: false, actWait: false, abAll: false, waiting: false });
+    Object.assign(sim, { state: 'wait', target: null, pendingData: null, actWait: false, abAll: false, waiting: false });
     setTimeout(() => {
       old._lose();
       sim.ports = sim.ports.filter(x => x !== old);
@@ -111,9 +138,38 @@ function dongleStub(opts) {
       }, sim.reappearMs);
     }, 40);
   }
+  /* Lettura delle impostazioni (op 0x12) dal modello del dispositivo. */
+  function leggi(t, reg, len) {
+    const d = sim.dev[t], c = t === 9;
+    let r;
+    if (reg === 0x00) r = d.ver;
+    else if (reg === 0x02) r = [d.id, d.id];
+    else if (reg === 0x20) r = [d.hi, d.hi, d.hi, 0xff, d.lo];
+    else if (reg === 0x10) r = c && len === 5 ? [d.pit, d.freq, d.tc, d.tc, d.tc] : [d.pit, d.pit];
+    else if (reg === 0x11) r = [d.freq, d.freq];
+    else if (reg === 0x16) r = c ? [d.idmode, d.idmode] : [d.mode, d.mode];
+    else if (reg === 0x70 && c) r = d.chip;
+    else if (reg === 0x40) r = [0xff, 0xff];
+    else r = [];
+    const out = r.slice(0, len);
+    while (out.length < len) out.push(0xff);
+    return out;
+  }
+  function salva(t, reg, data) {
+    const d = sim.dev[t], c = t === 9;
+    if (reg === 0x02) d.id = data[0];
+    else if (reg === 0x20) { d.hi = data[0]; d.lo = data[4]; }
+    else if (reg === 0x10 && c) d.pit = data[0];
+    else if (reg === 0x11) d.freq = data[0];
+    else if (reg === 0x12 && c) d.tc = data[0];
+    else if (reg === 0x16) { if (c) d.idmode = data[0]; else d.mode = data[0]; }
+    sim.writes.push({ t, reg, data: hex(data) });
+  }
   function handle(b) {
     const s = String.fromCharCode(...b);
     sim.sent.push(hex(b)); sim.events.push('w:' + label(b));
+    if (pending > 0) sim.overlap.push(hex(b));
+    else if (lastReplyAt && performance.now() - lastReplyAt < 10) sim.tooSoon.push(hex(b));
     const first = sim.onlyBoot05;
     sim.onlyBoot05 = sim.onlyBoot05 && s === 'BOOT\x05';
 
@@ -137,6 +193,7 @@ function dongleStub(opts) {
         if (!first) { sim.late.push(label(b)); return; }
         const t = b[4];
         if (t === 5) return;
+        if (![9, 10, 12].includes(t)) sim.foreign.push(label(b));
         if (sim.bootOk[t]) { sim.state = 'boot'; sim.target = t; reply(ascii('BOOTOK'), 20); }
         else setTimeout(reset, 200);               // il dongle chiama ~1 s, poi si riavvia
       }
@@ -156,21 +213,28 @@ function dongleStub(opts) {
     if (sim.waiting) sim.whileWaiting.push(hex(b)); // mandato prima della risposta al comando precedente
     if (sim.abAll) { reply(ascii('AB'), 5); return; }
     if (sim.pendingData) {                         // il secondo messaggio di una scrittura
-      sim.pendingData = false;
-      if (sim.dataReply) reply(ascii(sim.dataReply), 30); else sim.waiting = true;
+      const w = sim.pendingData; sim.pendingData = null;
+      const cks = b.reduce((a, x) => (a + x) & 0xff, 0);
+      if (!sim.dataReply) { sim.waiting = true; return; }
+      let r = sim.dataReply;
+      if (b.length !== w.len || cks !== w.cks || w.reg === sim.abDatiReg) r = 'AB';
+      if (r === 'DO' && !sim.ignoraDati) salva(sim.target, w.reg, b);
+      reply(ascii(r), 30);
       return;
     }
     if (b.length > 6) sim.radioTooLong.push(hex(b)); // un comando così lungo blocca il dispositivo
-    if (b[0] !== sim.target) return;
+    if (b[0] !== sim.target) { sim.foreign.push(hex(b)); return; }
     if (b.length === 6 && b[1] === 0x02) {
       if (b[3] === 0x80) sim.dfu.push(hex(b));
       if (sim.headerReply) reply(ascii(sim.headerReply), 5); else sim.waiting = true;
       if (sim.headerReply === 'AB') sim.abAll = true;   // eco sbagliata: da qui AB a tutto
-      sim.pendingData = sim.headerReply === 'DO';
+      sim.pendingData = sim.headerReply === 'DO' ? { reg: b[3], len: b[4], cks: b[5] } : null;
       return;
     }
     if (b.length === 5) {
-      const r = sim.reads[hex(b)] || Array(b[4]).fill(0xff);
+      if (b[4] > 5) sim.readTooLong.push(hex(b));
+      let r = sim.reads[hex(b)];
+      if (!r) r = b[1] === 0x11 ? (b[3] === 0x80 ? sim.dev[sim.target].ver : b.slice(0, b[4])) : leggi(sim.target, b[3], b[4]);
       if (!r.length) { sim.waiting = true; return; }   // il dispositivo tace: il dongle aspetta
       reply(r, 20);
     }
@@ -206,7 +270,8 @@ const idle = page => page.waitForFunction(() => document.body.getAttribute('aria
 const pulisci = page => page.evaluate(() => { __sim.sent = []; __sim.events = []; });
 const sim = page => page.evaluate(() => JSON.parse(JSON.stringify(__sim)));
 const setSim = (page, o) => page.evaluate(o => Object.assign(__sim, o), o);
-const setRead = (page, k, v) => page.evaluate(([k, v]) => { __sim.reads[k] = v; }, [k, v]);
+const setDev = (page, t, o) => page.evaluate(([t, o]) => Object.assign(__sim.dev[t], o), [t, o]);
+const setRead = (page, k, v) => page.evaluate(([k, v]) => { if (v === null) delete __sim.reads[k]; else __sim.reads[k] = v; }, [k, v]);
 async function act(page, sel) {
   await pulisci(page);
   await page.click(sel);
@@ -220,51 +285,92 @@ const logTxt = page => page.evaluate(() => document.getElementById('log').textCo
 const prima = (arr, a, b) => arr.indexOf(a) >= 0 && arr.indexOf(a) < arr.indexOf(b);
 /* le scritture dopo l'ultima apertura della porta */
 const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e => e.startsWith('w:'));
+/* solo BOOT e STOPBOOT fra i messaggi */
+const soloBoot = ev => ev.filter(e => /^w:(STOP)?BOOT/.test(e));
+const CICLO_CTRL = ['09 11 00 80 02', '09 12 00 02 01', '09 12 00 20 05', '09 12 00 10 05', '09 12 00 70 02'];
+const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12 00 16 01'];
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext({ acceptDownloads: true });
   const errors = [];
+
+  // ===================================================================
+  console.log('\n== INDICE: TARGHETTA ROSSA ==');
+  {
+    const p = await ctx.newPage();
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await p.selectOption('#__langsel', 'it');
+    const b = p.locator('a.card[href="o2-bootloader/"] .badge');
+    ok(await b.evaluate(e => e.classList.contains('broken')), 'card del configuratore dongle: targhetta di classe broken (rossa)');
+    ok(/difettoso/.test(await b.innerText()), 'col testo «difettoso»: ' + await b.innerText());
+    await p.close();
+  }
 
   // ===================================================================
   console.log('\n== CONNESSIONE ==');
   const page = await apri(ctx, {}, errors);
+  const nota = page.locator('#brokenNote');
+  ok(await nota.isVisible() && await nota.evaluate(e => e.classList.contains('bad')), 'avviso rosso in cima alla pagina');
+  const notaTxt = await nota.innerText();
+  ok(/25\/12\/2026/.test(notaTxt) && /SCP-1\/SCP-2/.test(notaTxt) && /stato sbagliato/.test(notaTxt),
+     'l\'avviso dice della cartuccia per SCP-1/SCP-2 del 25/12/2026: ' + notaTxt.slice(0, 90) + '…');
+  ok(/A\/B/.test(notaTxt) && /B1/.test(notaTxt) && /interfaccia universale/.test(notaTxt) && /0c/.test(notaTxt) && /09/.test(notaTxt) && /0a/.test(notaTxt),
+     'e dice con cosa non usarla e quali tre dispositivi accetta');
   let s = await act(page, '#btnConn');
   ok(prima(s.events, 'open', 'dtr'), 'porta aperta con DTR attivo: ' + s.events.join(' '));
   ok(s.sent.length === 0, 'alla connessione non parte nessun messaggio');
   ok(/connesso/.test(await txt(page, '#st')), 'stato connessione: ' + await txt(page, '#st'));
   ok(/verificare/.test(await txt(page, '#actSt')), 'attivazione da verificare: ' + await txt(page, '#actSt'));
-
-  /* Fuori dal boot il dongle non risponde ai comandi a registri: i pulsanti
-     restano spenti e una riga dice perché. */
-  for (const id of ['#btnFw', '#btnMac', '#btnRead', '#btnWrite', '#btnRaw']) {
+  for (const id of ['#btnFw', '#btnMac', '#btnRead', '#btnWrite', '#btnRaw', '#btnReadAll', '#bDeclone', '#bFreqW']) {
     ok(await page.locator(id).isDisabled(), `${id} spento finché non si entra in boot`);
   }
   ok(await page.locator('#bootHint').isVisible(), 'ed è scritto perché: ' + (await txt(page, '#bootHint')).slice(0, 50) + '…');
+  ok(await page.locator('#tgt option').count() === 3, 'il selettore offre solo tre dispositivi');
 
   // ===================================================================
-  console.log('\n== RESET PRIMA DEL BOOT (STOPBOOT come primo messaggio) ==');
+  console.log('\n== RESET PRIMA DEL BOOT E LETTURA AUTOMATICA (controller) ==');
   await page.selectOption('#tgt', 'controller');
   s = await act(page, '#btnBoot');
   ok(s.events.indexOf('w:STOPBOOT') === s.events.findIndex(e => e.startsWith('w:')),
      'il primo messaggio dopo l\'apertura è STOPBOOT');
   ok(prima(s.events, 'w:STOPBOOT', 'reset') && prima(s.events, 'reset', 'open') &&
      prima(s.events, 'open', 'dtr') && prima(s.events, 'dtr', 'w:BOOT 09'),
-     'STOPBOOT → riavvio → riapertura con DTR → BOOT 09: ' + s.events.join(' | '));
-  ok(!s.events.slice(0, s.events.indexOf('reset')).some(e => e.startsWith('w:BOOT')),
-     'nessun BOOT prima del riavvio');
+     'STOPBOOT → riavvio → riapertura con DTR → BOOT 09: ' + soloBoot(s.events).join(' | '));
+  ok(!s.events.slice(0, s.events.indexOf('reset')).some(e => e.startsWith('w:BOOT')), 'nessun BOOT prima del riavvio');
   ok(s.dangerous.length === 0, 'nessun messaggio letto come comando di gara');
-  ok(/boot/.test(await txt(page, '#bootSt')) && /controller/i.test(await txt(page, '#bootSt')),
-     'in boot sul controller: ' + await txt(page, '#bootSt'));
-  for (const id of ['#btnFw', '#btnRead', '#btnWrite', '#btnRaw']) {
+  let dopoBoot = s.sent.slice(s.sent.indexOf('42 4f 4f 54 09') + 1);
+  ok(JSON.stringify(dopoBoot) === JSON.stringify(CICLO_CTRL),
+     'dopo BOOTOK parte da sola la lettura: ' + dopoBoot.join(' | '));
+  ok(/boot/.test(await txt(page, '#bootSt')) && /controller/i.test(await txt(page, '#bootSt')), 'in boot sul controller: ' + await txt(page, '#bootSt'));
+  ok(/letto tutto: 5 letture/.test(await txt(page, '#rdStato')), 'stato della lettura: ' + await txt(page, '#rdStato'));
+  ok((await page.inputValue('#vCtrlId')) === '5' && (await page.inputValue('#vPit')) === '204' && (await page.inputValue('#vMacCtrl')) === '52 5d',
+     'campi pieni: ID 5, pit lane 204, MAC O2 52 5d');
+  ok(/TrackCall/.test(await txt(page, '#curTondo')) && /^3/.test(await txt(page, '#curFreq')) && (await txt(page, '#curFab')) === '12:34' && (await txt(page, '#curMacNow')) === '52:5d',
+     'tondo, frequenze, MAC di fabbrica e MAC attuale: ' + [await txt(page, '#curTondo'), await txt(page, '#curFreq'), await txt(page, '#curFab'), await txt(page, '#curMacNow')].join(' · '));
+  ok((await txt(page, '#infoOut')).includes('v4.20'), 'versione dalla lettura automatica: ' + await txt(page, '#infoOut'));
+  ok(await page.locator('.tondo[data-v="255"]').getAttribute('aria-pressed') === 'true', 'il pulsante TrackCall è quello premuto');
+  s = await sim(page);
+  ok(s.overlap.length === 0, 'nessun messaggio prima della risposta al precedente' + (s.overlap.length ? ': ' + s.overlap.join(', ') : ''));
+  ok(s.tooSoon.length === 0, 'mai meno di 10 ms fra una risposta e il messaggio dopo' + (s.tooSoon.length ? ': ' + s.tooSoon.join(', ') : ''));
+  for (const id of ['#btnFw', '#btnRead', '#btnWrite', '#btnRaw', '#btnReadAll', '#bDeclone', '#bFreqW']) {
     ok(!(await page.locator(id).isDisabled()), `${id} acceso dopo BOOTOK`);
   }
   ok(await page.locator('#btnMac').isDisabled(), 'READMACVL spento sul controller (esiste solo sul dongle)');
   ok(!(await page.locator('#bootHint').isVisible()), 'e l\'avviso sparisce');
 
+  /* Durante la lettura i pulsanti sono spenti e lo stato dice a che punto è. */
+  await pulisci(page);
+  await page.click('#btnReadAll');
+  await page.waitForFunction(() => /\d\/5/.test(document.getElementById('rdProg').textContent), null, { timeout: 3000 });
+  ok(/lettura in corso/.test(await txt(page, '#rdStato')) && /\d\/5/.test(await txt(page, '#rdProg')),
+     'mentre legge: ' + await txt(page, '#rdStato') + ' ' + await txt(page, '#rdProg'));
+  ok(await page.locator('#bPitW').isDisabled() && await page.locator('#btnBoot').isDisabled(), 'e i pulsanti sono spenti');
+  await idle(page);
+  ok(JSON.stringify((await sim(page)).sent) === JSON.stringify(CICLO_CTRL), '«Rileggi tutto» rifà lo stesso ciclo');
+
   // ===================================================================
   console.log('\n== VERSIONE FIRMWARE (controller) ==');
-  await setRead(page, '09 11 00 80 02', [0x04, 0x14]);
   s = await act(page, '#btnFw');
   ok(s.sent[0] === '09 11 00 80 02', 'versione con la lettura flash di 0x80: ' + s.sent[0]);
   ok((await txt(page, '#infoOut')).includes('v4.20'), 'decodifica: ' + await txt(page, '#infoOut'));
@@ -277,30 +383,40 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
        pit lane 26  cattura "scp3 cambio velocita pit"  09 02 00 10 01 1a + 1a
        MAC 12:34    cattura "scp3 cambio mac …12-34…"   09 02 00 20 08 d0 + 12 12 12 ff 34 34 34 ff */
   console.log('\n== CAMPI DEL CONTROLLER (frame delle catture) ==');
-  const campo = async (page, f, val, lettura, risposta, scrittura, riletto) => {
+  const campo = async (page, f, val, lettura, scrittura, riletto, ciclo) => {
     await page.selectOption('#tgt', f.tgt);
-    await page.fill(f.input, val);
-    await page.waitForTimeout(60);
-    await setRead(page, lettura, risposta);
     let s = await act(page, f.read);
     ok(s.sent[0] === lettura, `${f.nome}: lettura ${s.sent[0]} (attesa ${lettura})`);
-    ok((await txt(page, f.out)).includes(riletto), `${f.nome}: riletto → ${await txt(page, f.out)}`);
+    await page.fill(f.input, val);
+    await page.waitForTimeout(60);
     s = await act(page, f.write);
-    ok(JSON.stringify(s.sent) === JSON.stringify(scrittura), `${f.nome}: scrittura ${s.sent.join(' | ')}`);
-    ok(/✓/.test(await txt(page, f.out)), `${f.nome}: confermata dal DO ai dati`);
+    ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(scrittura), `${f.nome}: scrittura ${s.sent.slice(0, 2).join(' | ')}`);
+    ok(JSON.stringify(s.sent.slice(2)) === JSON.stringify(ciclo), `${f.nome}: poi la rilettura di tutto (${s.sent.length - 2} letture)`);
+    const o = await txt(page, f.out);
+    ok(/✓ scritto e riletto uguale/.test(o) && /riavvio/.test(o), `${f.nome}: riscontro → ${o}`);
+    ok((await page.inputValue(f.input)).replace(/\s/g, '') === riletto, `${f.nome}: il campo mostra il valore riletto`);
   };
   const ID_CTRL = { nome: 'ID controller', tgt: 'controller', input: '#vCtrlId', read: '#bCtrlIdR', write: '#bCtrlIdW', out: '#oCtrlId' };
   const PIT = { nome: 'velocità pit lane', tgt: 'controller', input: '#vPit', read: '#bPitR', write: '#bPitW', out: '#oPit' };
   const MAC_CTRL = { nome: 'MAC O2 controller', tgt: 'controller', input: '#vMacCtrl', read: '#bMacCtrlR', write: '#bMacCtrlW', out: '#oMacCtrl' };
-  await campo(page, ID_CTRL, '5', '09 12 00 02 01', [0x05], ['09 02 00 02 03 0f', '05 05 05'], '5');
-  await campo(page, PIT, '26', '09 12 00 10 02', [0x1a, 0x1a], ['09 02 00 10 01 1a', '1a'], '26');
+  await setDev(page, 9, { id: 4 });
+  await campo(page, ID_CTRL, '5', '09 12 00 02 01', ['09 02 00 02 03 0f', '05 05 05'], '5', CICLO_CTRL);
+  await campo(page, PIT, '26', '09 12 00 10 05', ['09 02 00 10 01 1a', '1a'], '26', CICLO_CTRL);
   page.__dialogs.length = 0;
-  await campo(page, MAC_CTRL, '12 34', '09 12 00 20 05', [0x12, 0x12, 0x12, 0xff, 0x34],
-              ['09 02 00 20 08 d0', '12 12 12 ff 34 34 34 ff'], '12:34');
+  await campo(page, MAC_CTRL, '12 34', '09 12 00 20 05', ['09 02 00 20 08 d0', '12 12 12 ff 34 34 34 ff'], '1234', CICLO_CTRL);
   const dlg = page.__dialogs.join(' ');
-  ok(/MAC O2/.test(dlg) && /12:34/.test(dlg), 'la conferma dice cosa cambia e ricorda il valore letto: ' + dlg.slice(0, 90) + '…');
-  ok(await page.locator('[data-tgt="controller"].warnbox').isVisible(), 'avviso sul MAC O2 del controller visibile');
-  ok(/0x70/.test(await txt(page, '[data-tgt="controller"].warnbox')), 'e spiega che 0x70 non riporta il MAC originale');
+  ok(/MAC O2/.test(dlg) && /52:5d/.test(dlg), 'la conferma dice cosa cambia e ricorda il valore letto: ' + dlg.slice(0, 90) + '…');
+  ok(await page.locator('[data-tgt="controller"].warnbox').first().isVisible(), 'avviso sul MAC O2 del controller visibile');
+  const mw = await txt(page, '[data-tgt="controller"].warnbox >> nth=0');
+  ok(/0x70/.test(mw) && /fabbrica/.test(mw) && !/non serve allo scopo/.test(mw), 'e dice che 0x70 è il MAC di fabbrica (De Clone): ' + mw.slice(-110));
+
+  /* Riletto diverso: il dispositivo risponde DO ma il valore non cambia. */
+  await setSim(page, { ignoraDati: true });
+  await page.fill('#vCtrlId', '7');
+  s = await act(page, '#bCtrlIdW');
+  let out = await txt(page, '#oCtrlId');
+  ok(/riletto 5 invece di 7/.test(out) && !/✓ scritto e riletto/.test(out), 'DO ma riletto diverso → lo dice: ' + out);
+  await setSim(page, { ignoraDati: false });
 
   /* E7:E7 come MAC O2: le auto dalla 4.12b lo prendono per «non abbinata». Si
      avvisa nella conferma, ma la scrittura parte lo stesso. */
@@ -308,7 +424,7 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   await page.fill('#vMacCtrl', 'e7 e7');
   await page.waitForTimeout(60);
   s = await act(page, '#bMacCtrlW');
-  ok(s.sent.length === 2 && s.sent[1] === 'e7 e7 e7 ff e7 e7 e7 ff', 'MAC O2 E7:E7: scritto lo stesso (avviso, non divieto): ' + s.sent.join(' | '));
+  ok(s.sent[1] === 'e7 e7 e7 ff e7 e7 e7 ff', 'MAC O2 E7:E7: scritto lo stesso (avviso, non divieto): ' + s.sent.slice(0, 2).join(' | '));
   ok(/E7:E7/.test(page.__dialogs.join(' ')) && /4\.12b/.test(page.__dialogs.join(' ')),
      'e la conferma avvisa che le auto dalla 4.12b non restano abbinate: ' + page.__dialogs.join(' ').slice(-120));
   page.__dialogs.length = 0;
@@ -329,38 +445,87 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   await page.fill('#vCtrlId', '5');
 
   // ===================================================================
-  console.log('\n== CONFERMA DI SCRITTURA: CONTA SOLO IL DO AI DATI ==');
-  /* Il bug: l'app cercava "DO" nelle due risposte messe insieme, quindi un AB sui
-     dati passava per "scritto ✓" grazie al DO dell'intestazione. */
+  console.log('\n== MODO DEL TONDO (scrittura 0x12, lettura da 0x10 a 5 byte) ==');
+  s = await act(page, '.tondo[data-v="0"]');
+  ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['09 02 00 12 01 00', '00']), 'RCS: 09 02 00 12 01 00 + 00 → ' + s.sent.slice(0, 2).join(' | '));
+  ok(s.sent.includes('09 12 00 10 05') && !s.sent.some(f => /^09 12 00 12/.test(f)), 'si rilegge da 0x10 a 5 byte, mai da 0x12');
+  ok(/RCS/.test(await txt(page, '#curTondo')) && /✓ scritto e riletto uguale/.test(await txt(page, '#oTondo')),
+     'ora RCS, riletto uguale: ' + await txt(page, '#curTondo') + ' — ' + await txt(page, '#oTondo'));
+  ok(await page.locator('.tondo[data-v="0"]').getAttribute('aria-pressed') === 'true', 'e il pulsante RCS risulta premuto');
+  s = await act(page, '.tondo[data-v="255"]');
+  ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['09 02 00 12 01 ff', 'ff']), 'TrackCall: 09 02 00 12 01 ff + ff');
+  ok(/TrackCall/.test(await txt(page, '#curTondo')), 'ora TrackCall');
+  const th = await txt(page, '#fldTondo .mutbox');
+  ok(/mezzo secondo/.test(th) && /luci/.test(th) && /Bluetooth/.test(th) && /riavvio/.test(th), 'la spiegazione del tondo c\'è: ' + th.slice(0, 80) + '…');
+  await setDev(page, 9, { tc: 0x55 });
+  await act(page, '#btnReadAll');
+  ok(/non valido/.test(await txt(page, '#curTondo')) && /TrackCall/.test(await txt(page, '#curTondo')), 'valore strano: ' + await txt(page, '#curTondo'));
+  await setDev(page, 9, { tc: 0xff });
+
+  // ===================================================================
+  console.log('\n== SCHEMA DELLE FREQUENZE (0x11, sperimentale) ==');
+  ok(/sperimentale/i.test(await txt(page, '#fldFreq')), 'segnato «sperimentale»');
+  ok(JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#vFreq option')].map(o => o.value))) === '["2","3","4"]', 'valori offerti: 2, 3, 4');
+  await page.selectOption('#vFreq', '4');
+  s = await act(page, '#bFreqW');
+  ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['09 02 00 11 01 04', '04']), 'schema 4: 09 02 00 11 01 04 + 04');
+  ok(/^4/.test(await txt(page, '#curFreq')) && /✓/.test(await txt(page, '#oFreq')), 'ora 4: ' + await txt(page, '#oFreq'));
+  await setDev(page, 9, { freq: 9 });
+  await act(page, '#btnReadAll');
+  ok(/torna a 3/.test(await txt(page, '#curFreq')), 'valore fuori da 2..4: ' + await txt(page, '#curFreq'));
+  await setDev(page, 9, { freq: 3 });
+
+  // ===================================================================
+  console.log('\n== DE CLONE (0x70, poi 0x20) ==');
+  await setDev(page, 9, { hi: 0x45, lo: 0x67 });
+  await act(page, '#btnReadAll');
+  page.__dialogs.length = 0;
+  s = await act(page, '#bDeclone');
+  ok(s.sent[0] === '09 12 00 70 02', 'prima legge 0x70 con 2 byte: ' + s.sent[0]);
+  ok(JSON.stringify(s.sent.slice(1, 3)) === JSON.stringify(['09 02 00 20 08 d0', '12 12 12 ff 34 34 34 ff']),
+     'poi scrive 0x20 = hi hi hi ff lo lo lo ff col MAC di fabbrica: ' + s.sent.slice(1, 3).join(' | '));
+  ok(JSON.stringify(s.sent.slice(3)) === JSON.stringify(CICLO_CTRL), 'e rilegge tutto, 0x20 compreso');
+  const dd = page.__dialogs.join(' ');
+  ok(/12:34/.test(dd) && /45:67/.test(dd) && /riabbinate/.test(dd), 'la conferma dice fabbrica, attuale e che le auto vanno riabbinate: ' + dd.slice(0, 100) + '…');
+  ok(/✓ scritto e riletto uguale/.test(await txt(page, '#oDeclone')) && (await txt(page, '#curMacNow')) === '12:34',
+     'riscontro: ' + await txt(page, '#oDeclone'));
+  page.__dialogs.length = 0;
+  s = await act(page, '#bDeclone');
+  ok(s.sent.length === 1 && page.__dialogs.length === 0 && /già quello di fabbrica/.test(await txt(page, '#oDeclone')),
+     'già di fabbrica: legge 0x70 e non scrive niente → ' + await txt(page, '#oDeclone'));
+
+  // ===================================================================
+  console.log('\n== CONFERMA DI SCRITTURA: DO, AB, SILENZIO ==');
   await setSim(page, { dataReply: 'AB' });
+  await page.fill('#vPit', '30');
   s = await act(page, '#bPitW');
-  ok(s.sent.length === 2, 'intestazione e dati inviati: ' + s.sent.join(' | '));
-  let out = await txt(page, '#oPit');
-  ok(!/✓/.test(out) && /AB/.test(out), 'AB sui dati → errore, non «scritto»: ' + out);
-  /* Un AB ai DATI è il dispositivo che rifiuta il valore: il dongle torna normale. */
+  out = await txt(page, '#oPit');
+  ok(!/✓/.test(out) && /AB/.test(out) && /vale ancora 26/.test(out), 'AB sui dati → rifiutato, e dice cosa vale: ' + out);
+  ok(JSON.stringify(s.sent.slice(2)) === JSON.stringify(CICLO_CTRL), 'dopo un AB ai dati si rilegge (la sessione è buona)');
   ok(!(await page.locator('#bPitW').isDisabled()), 'dopo un AB ai dati i comandi restano accesi');
+  await setSim(page, { dataReply: 'DO' });
 
   /* Il dongle non ha un tempo limite: senza risposta aspetta ancora, e un comando
      mandato adesso si mescolerebbe con quella. I comandi si spengono fino a un
-     nuovo boot, e la riga dice di uscire e rientrare. */
+     nuovo boot, e la riga dice di uscire, riaccendere e rientrare. */
   const spenti = async (descr) => {
     const tutti = [];
-    for (const id of ['#bPitR', '#bPitW', '#btnFw', '#btnRead', '#btnWrite', '#btnRaw']) tutti.push(await page.locator(id).isDisabled());
+    for (const id of ['#bPitR', '#bPitW', '#btnFw', '#btnRead', '#btnWrite', '#btnRaw', '#btnReadAll', '#bDeclone']) tutti.push(await page.locator(id).isDisabled());
     ok(tutti.every(Boolean), `${descr}: comandi a registri spenti`);
     const h = await page.locator('#bootHint').isVisible() ? await txt(page, '#bootHint') : '';
-    ok(/Esci/.test(h) && /Entra in boot/.test(h), `${descr}: e la riga dice di uscire e rientrare — ${h.slice(0, 80)}…`);
+    ok(/Esci/.test(h) && /Entra in boot/.test(h) && /riaccendi/.test(h), `${descr}: e la riga dice di uscire, riaccendere e rientrare — ${h.slice(0, 80)}…`);
     ok(!(await page.locator('#btnStop').isDisabled()) && !(await page.locator('#btnBoot').isDisabled()), `${descr}: «Esci» ed «Entra in boot» restano accesi`);
   };
   const rientra = async (descr) => {
     const s = await act(page, '#btnBoot');
-    ok(prima(s.events, 'w:STOPBOOT', 'reset') && s.events.includes('w:BOOT 09'), `${descr}: nuovo boot con STOPBOOT prima: ` + s.events.filter(e => e.startsWith('w:')).join(' | '));
+    ok(prima(s.events, 'w:STOPBOOT', 'reset') && s.events.includes('w:BOOT 09'), `${descr}: nuovo boot con STOPBOOT prima: ` + soloBoot(s.events).join(' | '));
     ok(!(await page.locator('#bPitW').isDisabled()) && !(await page.locator('#bootHint').isVisible()), `${descr}: dopo il nuovo boot i comandi si riaccendono`);
   };
   await setSim(page, { dataReply: null });
   s = await act(page, '#bPitW');
   out = await txt(page, '#oPit');
-  ok(!/✓/.test(out), 'nessuna risposta ai dati → non confermata: ' + out);
-  ok(/STOPBOOT/.test(out), 'e dice di uscire con STOPBOOT: ' + out);
+  ok(!/✓/.test(out) && /STOPBOOT/.test(out), 'nessuna risposta ai dati → non confermata, e dice di uscire con STOPBOOT: ' + out);
+  ok(s.sent.length === 2, 'e niente rilettura: il dongle aspetta ancora');
   await spenti('dati senza risposta');
   await setSim(page, { dataReply: 'DO' });
   await rientra('dati senza risposta');
@@ -384,21 +549,44 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   await rientra('intestazione senza risposta');
 
   /* Anche una LETTURA senza risposta lascia il dongle in attesa. */
-  await setRead(page, '09 12 00 10 02', []);
+  await setRead(page, '09 12 00 10 05', []);
   s = await act(page, '#bPitR');
   await spenti('lettura senza risposta');
-  await setRead(page, '09 12 00 10 02', [0x1a, 0x1a]);
+  await setRead(page, '09 12 00 10 05', null);
   await rientra('lettura senza risposta');
+
+  /* Nella lettura automatica: un registro muto ferma tutto (il dongle aspetta). */
+  await setRead(page, '09 12 00 70 02', []);
+  s = await act(page, '#btnReadAll');
+  ok(JSON.stringify(s.sent) === JSON.stringify(CICLO_CTRL), 'la lettura arriva fino al registro muto e lì si ferma');
+  ok(/fermata/.test(await txt(page, '#rdStato')) && /0x70/.test(await txt(page, '#rdStato')) && /riaccendi/.test(await txt(page, '#rdStato')),
+     'e dice dove e cosa fare: ' + await txt(page, '#rdStato'));
+  await spenti('registro muto nella lettura automatica');
+  await setRead(page, '09 12 00 70 02', null);
+  await rientra('registro muto nella lettura automatica');
+  /* La versione che non risponde come deve: ci si ferma subito. */
+  await setRead(page, '09 11 00 80 02', [0x04]);
+  s = await act(page, '#btnReadAll');
+  ok(s.sent.length === 1 && /versione non ha dato una risposta valida/.test(await txt(page, '#rdStato')),
+     'versione storta → ci si ferma alla prima lettura: ' + await txt(page, '#rdStato'));
+  await setRead(page, '09 11 00 80 02', null);
+  /* Una risposta di lunghezza sbagliata (non un silenzio): si dice e si va avanti. */
+  await setRead(page, '09 12 00 70 02', [0x12]);
+  s = await act(page, '#btnReadAll');
+  ok(s.sent.length === 5 && /4 su 5/.test(await txt(page, '#rdStato')) && /0x70/.test(await txt(page, '#rdStato')),
+     'una risposta storta in mezzo: avanti, e alla fine lo dice → ' + await txt(page, '#rdStato'));
+  await setRead(page, '09 12 00 70 02', null);
+  await act(page, '#btnReadAll');
   ok((await sim(page)).whileWaiting.length === 0,
      'nessun comando mandato mentre il dongle aspettava ancora una risposta: ' + (await sim(page)).whileWaiting.join(', '));
 
   // ===================================================================
   console.log('\n== CONSOLE REGISTRI (controller) ==');
+  ok(await page.getAttribute('#regL', 'max') === '5', 'il campo «byte da leggere» arriva a 5');
   await page.fill('#regA', '20');
   await page.fill('#regL', '5');
   await page.waitForTimeout(60);
   ok((await txt(page, '#prevR')).includes('09 12 00 20 05'), 'anteprima lettura: ' + await txt(page, '#prevR'));
-  await setRead(page, '09 12 00 20 05', [0x12, 0x12, 0x12, 0xff, 0x34]);
   s = await act(page, '#btnRead');
   ok(s.sent[0] === '09 12 00 20 05', 'frame di lettura inviato');
   out = await txt(page, '#regOut');
@@ -408,87 +596,168 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   s = await act(page, '#btnRead');
   out = await txt(page, '#regOut');
   ok(!/✓/.test(out) && /5/.test(out) && /2/.test(out), 'lunghezza diversa segnalata: ' + out);
+  await setRead(page, '09 12 00 20 05', null);
 
-  const nonParte = async (descr, prep, btn = '#btnRead') => {
+  const nonParte = async (descr, prep, btn = '#btnRead', re = null) => {
     await prep();
     await page.waitForTimeout(60);
     const s = await act(page, btn);
     const o = await txt(page, '#regOut');
-    ok(s.sent.length === 0 && o.length > 15, `${descr}: non inviato — ${o.slice(0, 80)}`);
+    ok(s.sent.length === 0 && o.length > 15 && (!re || re.test(o)), `${descr}: non inviato — ${o.slice(0, 80)}`);
   };
   await nonParte('lettura impostazioni di 0x80', async () => {
     await page.fill('#regA', '80'); await page.fill('#regL', '2'); await page.selectOption('#regOp', '12'); });
   await page.selectOption('#regOp', '11');
-  await setRead(page, '09 11 00 80 02', [0x04, 0x14]);
   s = await act(page, '#btnRead');
   ok(s.sent[0] === '09 11 00 80 02', 'lettura flash di 0x80 (la versione) consentita: ' + s.sent[0]);
+  await nonParte('lettura flash di 6 byte', async () => { await page.fill('#regA', '33'); await page.fill('#regL', '6'); }, '#btnRead', /da 1 a 5/);
   await page.selectOption('#regOp', '12');
-  await nonParte('0x20 letto con 6 byte (ne ha 5)', async () => { await page.fill('#regA', '20'); await page.fill('#regL', '6'); });
+  for (const n of ['6', '7', '8']) {
+    await nonParte(`0x33 letto con ${n} byte (il difetto di prima)`, async () => { await page.fill('#regA', '33'); await page.fill('#regL', n); }, '#btnRead', /da 1 a 5/);
+  }
+  await nonParte('0x20 letto con 6 byte', async () => { await page.fill('#regA', '20'); await page.fill('#regL', '6'); });
   await nonParte('lettura di 9 byte', async () => { await page.fill('#regA', '33'); await page.fill('#regL', '9'); });
+  s = await (async () => { await page.fill('#regA', '33'); await page.fill('#regL', '5'); return act(page, '#btnRead'); })();
+  ok(s.sent[0] === '09 12 00 33 05', 'un registro senza nome si legge fino a 5 byte: ' + s.sent[0]);
   await nonParte('scrittura di 0x80 (DFU)', async () => { await page.fill('#regA', '80'); await page.fill('#regV', 'b1'); }, '#btnWrite');
   await nonParte('MAC con 7 byte invece di 8', async () => { await page.fill('#regA', '20'); await page.fill('#regV', '12 12 12 ff 34 34 34'); }, '#btnWrite');
   await nonParte('scrittura di 0x00 (sola lettura)', async () => { await page.fill('#regA', '00'); await page.fill('#regV', '04'); }, '#btnWrite');
   await nonParte('scrittura di un registro non gestito', async () => { await page.fill('#regA', '33'); await page.fill('#regV', '01'); }, '#btnWrite');
 
-  /* Scrittura in DUE messaggi: intestazione con lunghezza e checksum, poi i dati. */
+  /* Scrittura in DUE messaggi: intestazione con lunghezza e checksum, poi i dati,
+     poi la rilettura e il riscontro come nei campi. */
   await page.fill('#regA', '10');
   await page.fill('#regV', 'cc');
   await page.waitForTimeout(60);
   ok((await txt(page, '#prevW')).includes('09 02 00 10 01 cc') && (await txt(page, '#prevW')).includes('+ cc'),
      'anteprima scrittura, due messaggi: ' + await txt(page, '#prevW'));
   s = await act(page, '#btnWrite');
-  ok(JSON.stringify(s.sent) === JSON.stringify(['09 02 00 10 01 cc', 'cc']), 'scrittura in due messaggi: ' + s.sent.join(' | '));
-  ok(/✓/.test(await txt(page, '#regOut')), 'confermata: ' + await txt(page, '#regOut'));
+  ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['09 02 00 10 01 cc', 'cc']) && JSON.stringify(s.sent.slice(2)) === JSON.stringify(CICLO_CTRL),
+     'scrittura in due messaggi, poi la rilettura: ' + s.sent.slice(0, 2).join(' | '));
+  ok(/✓ scritto e riletto uguale/.test(await txt(page, '#regOut')), 'confermata e riletta: ' + await txt(page, '#regOut'));
   await setSim(page, { dataReply: 'AB' });
   s = await act(page, '#btnWrite');
-  ok(!/✓/.test(await txt(page, '#regOut')) && /AB/.test(await txt(page, '#regOut')),
-     'console: AB sui dati → errore: ' + await txt(page, '#regOut'));
+  ok(!/✓/.test(await txt(page, '#regOut')) && /AB/.test(await txt(page, '#regOut')), 'console: AB sui dati → errore: ' + await txt(page, '#regOut'));
   await setSim(page, { dataReply: 'DO' });
 
   // ===================================================================
-  console.log('\n== CONSOLE GREZZA (controller) ==');
+  console.log('\n== SOLO I TRE DISPOSITIVI (console grezza e scritture) ==');
   await page.locator('details summary').click();
-  const grezzo = async (val, deveUscire, descr) => {
+  const grezzo = async (val, deveUscire, descr, re = null) => {
     await page.fill('#rawIn', val);
     const s = await act(page, '#btnRaw');
-    ok(deveUscire ? s.sent.length === 1 : s.sent.length === 0,
-       `${descr}: ${deveUscire ? 'inviato ' + s.sent[0] : 'non inviato — ' + (await txt(page, '#rawOut')).slice(0, 70)}`);
+    const o = await txt(page, '#rawOut');
+    ok((deveUscire ? s.sent.length >= 1 && s.sent[0] === val.toLowerCase() : s.sent.length === 0) && (!re || re.test(o)),
+       `${descr}: ${deveUscire ? 'inviato ' + s.sent[0] : 'non inviato — ' + o.slice(0, 70)}`);
   };
+  for (const pfx of ['02', '03', '04', '06', '07', '08', '0b', 'ff']) {
+    await grezzo(pfx + ' 12 00 02 01', false, `primo byte ${pfx} (non è uno dei tre)`, /solo con dongle/);
+  }
   await grezzo('09 02 00 80 01 b1', false, 'scrittura di 0x80 scritta in esadecimale');
   await grezzo('0a 02 00 80 01 b1', false, '… anche con l\'altro prefisso');
   await grezzo('09 12 00 80 02', false, 'lettura impostazioni di 0x80');
   await grezzo('09 11 00 80 02', true, 'lettura flash di 0x80');
+  await grezzo('09 12 00 33 06', false, 'lettura di 6 byte dalla console grezza', /da 1 a 5/);
   await grezzo('09 02 00 10 01 1a', false, 'intestazione di scrittura (va fatta dalla console)');
-  await grezzo('0a 12 00 02 01', false, 'prefisso di un altro dispositivo');
+  await grezzo('0a 12 00 02 01', false, 'prefisso di un altro dei tre dispositivi');
   await grezzo('09 12 00 02 01 00 00', false, 'comando più lungo di 6 byte');
   await grezzo(Array(33).fill('09').join(' '), false, '33 byte');
   await grezzo('BOOT', false, 'BOOT a mano');
   await grezzo('DFU', false, 'comando di aggiornamento forzato');
   await grezzo('READLICVL', false, 'lettura della licenza');
+  /* E alla radice: write() rifiuta un BOOT o un comando verso un altro dispositivo
+     anche se qualcuno lo chiamasse senza passare dai controlli della console. */
+  const diretto = await page.evaluate(async () => {
+    const r = [];
+    for (const b of [[0x06, 0x12, 0, 2, 1], [0x02, 0x12, 0, 2, 1], [0x42, 0x4f, 0x4f, 0x54, 0x06], [0x42, 0x4f, 0x4f, 0x54, 0x03]]) {
+      try { await write(b); r.push('inviato'); } catch (e) { r.push(e.message); }
+    }
+    return r;
+  });
+  ok(diretto.every(m => m !== 'inviato') && /solo con dongle/.test(diretto[0]) && /BOOT vale solo/.test(diretto[2]),
+     'write() rifiuta altri dispositivi e altri BOOT: ' + diretto.map(m => m.slice(0, 30)).join(' | '));
   s = await sim(page);
+  ok(s.foreign.length === 0, 'nessun messaggio è arrivato con un altro codice dispositivo' + (s.foreign.length ? ': ' + s.foreign.join(', ') : ''));
+  ok(s.readTooLong.length === 0, 'nessuna lettura oltre 5 byte è arrivata a un dispositivo' + (s.readTooLong.length ? ': ' + s.readTooLong.join(', ') : ''));
   ok(s.dfu.length === 0, 'nessuna scrittura di 0x80 è arrivata al dispositivo');
   ok(s.radioTooLong.length === 0, 'nessun comando radio più lungo di 6 byte');
+
+  // ===================================================================
+  console.log('\n== DATABASE DEI CONTROLLER: SALVA ==');
+  await page.evaluate(() => localStorage.removeItem('o2-bootloader.controller'));
+  await page.evaluate(() => { renderDb(); syncUi(); });
+  ok(await page.locator('#dbEmpty').isVisible(), 'elenco vuoto: lo dice');
+  ok(await page.locator('#btnDbSave').isDisabled(), '«Salva» spento senza un nome');
+  await setDev(page, 9, { id: 5, hi: 0x52, lo: 0x5d });
+  await page.fill('#dbNome', 'SCP-3 rosso');
+  s = await act(page, '#btnDbSave');
+  ok(JSON.stringify(s.sent) === JSON.stringify(['09 12 00 02 01', '09 12 00 20 05']), 'rilegge ID e MAC O2 dal controller in boot: ' + s.sent.join(' | '));
+  let db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')));
+  ok(db.length === 1 && db[0].nome === 'SCP-3 rosso' && db[0].id === 5 && db[0].mac === '52:5d', 'salvato nel localStorage: ' + JSON.stringify(db));
+  ok(/salvato/.test(await txt(page, '#eDbSave')) && (await page.locator('#dbRows tr').count()) === 1, 'e compare in tabella: ' + await txt(page, '#eDbSave'));
+  await page.fill('#dbNome', 'SCP-3 rosso bis');
+  await act(page, '#btnDbSave');
+  db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')));
+  ok(db.length === 1 && db[0].nome === 'SCP-3 rosso bis' && /aggiornato/.test(await txt(page, '#eDbSave')), 'stesso MAC: aggiorna, non duplica');
+  ok(await page.inputValue('#dbSel') === '52:5d', 'e resta scelto nella tendina');
+  ok(!(await page.locator('#btnDbClone').isDisabled()), '«Clona» acceso sul controller con una voce scelta');
+  const fuori = fs.readFileSync(path.join(__dirname, '..', 'web', 'o2-bootloader', 'index.html'), 'utf8');
+  ok(!/52:5d/.test(fuori), 'niente dati del database nel file della pagina');
+
+  // ===================================================================
+  console.log('\n== DATABASE: CLONA SU UN ALTRO SCP-3 ==');
+  await setDev(page, 9, { hi: 0x45, lo: 0x67 });
+  await act(page, '#btnReadAll');
+  page.__dialogs.length = 0;
+  s = await act(page, '#btnDbClone');
+  ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['09 02 00 20 08 0b', '52 52 52 ff 5d 5d 5d ff']),
+     'scrive in 0x20 il MAC salvato: ' + s.sent.slice(0, 2).join(' | '));
+  ok(/stesse auto/.test(page.__dialogs.join(' ')) && /De Clone/.test(page.__dialogs.join(' ')) && /45:67/.test(page.__dialogs.join(' ')),
+     'la conferma spiega il clone e come tornare indietro: ' + page.__dialogs.join(' ').slice(0, 100) + '…');
+  ok(/✓ scritto e riletto uguale/.test(await txt(page, '#eDbClone')), 'riscontro: ' + await txt(page, '#eDbClone'));
+  s = await act(page, '#btnDbClone');
+  ok(s.sent.length === 0 && /già il MAC O2/.test(await txt(page, '#eDbClone')), 'già uguale: niente da scrivere');
 
   // ===================================================================
   console.log('\n== USCITA DAL BOOT E AUTO (prefisso 0a) ==');
   s = await act(page, '#btnStop');
   ok(prima(s.events, 'w:STOPBOOT', 'reset') && prima(s.events, 'reset', 'open') && prima(s.events, 'open', 'dtr'),
      'Esci: STOPBOOT, riavvio, porta riaperta da sola: ' + s.events.join(' | '));
-  ok(/connesso/.test(await txt(page, '#st')) && /non in boot/.test(await txt(page, '#bootSt')),
-     'di nuovo connesso, fuori dal boot');
+  ok(/connesso/.test(await txt(page, '#st')) && /non in boot/.test(await txt(page, '#bootSt')), 'di nuovo connesso, fuori dal boot');
+  ok((await txt(page, '#curFab')) === '—' && !(await txt(page, '#rdStato')), 'uscendo, i valori letti si azzerano');
   await page.selectOption('#tgt', 'chip');
   s = await act(page, '#btnBoot');
-  ok(JSON.stringify(s.events.filter(e => e.startsWith('w:'))) === JSON.stringify(['w:BOOT 0a']),
-     'porta appena riaperta dopo un riavvio: BOOT 0a diretto, senza un altro STOPBOOT: ' + s.events.join(' | '));
+  ok(JSON.stringify(soloBoot(s.events)) === JSON.stringify(['w:BOOT 0a']),
+     'porta appena riaperta dopo un riavvio: BOOT 0a diretto, senza un altro STOPBOOT: ' + soloBoot(s.events).join(' | '));
+  ok(JSON.stringify(s.sent.slice(1)) === JSON.stringify(CICLO_AUTO), 'lettura automatica dell\'auto: ' + s.sent.slice(1).join(' | '));
   ok(/chip/.test(await txt(page, '#bootSt')), 'in boot sul chip auto: ' + await txt(page, '#bootSt'));
+  ok((await txt(page, '#curMode')) === '3 = oXigen-SSD (di serie)' && (await page.inputValue('#vPair')) === 'e7 e7',
+     'modo e abbinamento letti: ' + await txt(page, '#curMode'));
+
+  console.log('\n== MODO DELL\'AUTO (0x16) ==');
+  const modi = await page.evaluate(() => [...document.querySelectorAll('.carmode')].map(b => b.textContent.trim() + '=' + b.dataset.v).join(' '));
+  ok(modi === 'oXigen=2 oXigen-SSD=3 SSD=0 D132=4', 'i quattro pulsanti del programma ufficiale: ' + modi);
+  s = await act(page, '.carmode[data-v="2"]');
+  ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['0a 02 00 16 01 02', '02']) && JSON.stringify(s.sent.slice(2)) === JSON.stringify(CICLO_AUTO),
+     'oXigen: 0a 02 00 16 01 02 + 02, poi la rilettura');
+  ok((await txt(page, '#curMode')) === '2 = oXigen' && /✓ scritto e riletto uguale/.test(await txt(page, '#oMode')), 'ora oXigen: ' + await txt(page, '#oMode'));
+  ok(await page.locator('.carmode[data-v="2"]').getAttribute('aria-pressed') === 'true', 'e il pulsante risulta premuto');
+  s = await act(page, '.carmode[data-v="4"]');
+  ok(s.sent[0] === '0a 02 00 16 01 04' && (await txt(page, '#curMode')) === '4 = D132', 'D132 = 4');
+  for (const [v, re] of [[1, /SSD ibrido/], [5, /D132 ibrido/], [7, /non valido.*3/]]) {
+    await setDev(page, 10, { mode: v });
+    await act(page, '#btnReadAll');
+    ok(re.test(await txt(page, '#curMode')), `in lettura ${v}: ` + await txt(page, '#curMode'));
+  }
+  await setDev(page, 10, { mode: 3 });
+  ok(/configuratore Bluetooth/.test(await txt(page, '#fldMode .mutbox')) && /riavvio/.test(await txt(page, '#fldMode .mutbox')), 'la spiegazione rimanda al configuratore Bluetooth');
 
   /* Sull'auto i frame sono gli stessi delle catture SCP-3, col prefisso 0a. */
   const ID_CAR = { nome: 'ID auto', tgt: 'chip', input: '#vCarId', read: '#bCarIdR', write: '#bCarIdW', out: '#oCarId' };
   const PAIR = { nome: 'abbinamento auto', tgt: 'chip', input: '#vPair', read: '#bPairR', write: '#bPairW', out: '#oPair' };
-  await campo(page, ID_CAR, '5', '0a 12 00 02 01', [0x05], ['0a 02 00 02 03 0f', '05 05 05'], '5');
+  await campo(page, ID_CAR, '5', '0a 12 00 02 01', ['0a 02 00 02 03 0f', '05 05 05'], '5', CICLO_AUTO);
   page.__dialogs.length = 0;
-  await campo(page, PAIR, '12 34', '0a 12 00 20 05', [0x12, 0x12, 0x12, 0xff, 0x34],
-              ['0a 02 00 20 08 d0', '12 12 12 ff 34 34 34 ff'], '12:34');
+  await campo(page, PAIR, '12 34', '0a 12 00 20 05', ['0a 02 00 20 08 d0', '12 12 12 ff 34 34 34 ff'], '1234', CICLO_AUTO);
   ok(/abbinamento/i.test(page.__dialogs.join(' ')) && !/clon/i.test(page.__dialogs.join(' ')),
      'sull\'auto 0x20 è l\'abbinamento, non un clone: ' + page.__dialogs.join(' ').slice(0, 80) + '…');
   ok(/Abbinamento/.test(await txt(page, 'label[for="vPair"]')), 'etichetta: ' + await txt(page, 'label[for="vPair"]'));
@@ -496,15 +765,66 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   await page.fill('#vPair', 'e7e7');
   await page.waitForTimeout(60);
   s = await act(page, '#bPairW');
-  ok(s.sent.length === 2 && /non abbinata/.test(page.__dialogs.join(' ')),
+  ok(s.sent[1] === 'e7 e7 e7 ff e7 e7 e7 ff' && /non abbinata/.test(page.__dialogs.join(' ')),
      'abbinamento E7:E7 sull\'auto: scritto, con l\'avviso «non abbinata»: ' + page.__dialogs.join(' ').slice(-110));
-  await page.fill('#vPair', '12 34');
   ok(!(await page.locator('#vPit').isVisible()), 'niente velocità pit lane sull\'auto (la ignora)');
-  ok(!(await page.locator('#vMacCtrl').isVisible()), 'niente «MAC O2» sull\'auto');
+  ok(!(await page.locator('#vMacCtrl').isVisible()) && !(await page.locator('#fldFreq').isVisible()) && !(await page.locator('#fldTondo').isVisible()) && !(await page.locator('#fldDeclone').isVisible()),
+     'niente MAC O2, frequenze, tondo né De Clone sull\'auto');
   ok(await page.locator('[data-tgt="chip"].warnbox').isVisible() &&
-     !(await page.locator('[data-tgt="controller"].warnbox').isVisible()), 'avviso dell\'abbinamento, non quello del MAC O2');
+     !(await page.locator('[data-tgt="controller"].warnbox >> nth=0').isVisible()), 'avviso dell\'abbinamento, non quello del MAC O2');
   await nonParte('pit lane (0x10) scritto sull\'auto', async () => { await page.fill('#regA', '10'); await page.fill('#regV', '1a'); }, '#btnWrite');
   await nonParte('0x70 scritto sull\'auto', async () => { await page.fill('#regA', '70'); await page.fill('#regV', '12 34'); }, '#btnWrite');
+  await nonParte('0x12 (tondo) scritto sull\'auto', async () => { await page.fill('#regA', '12'); await page.fill('#regV', '00'); }, '#btnWrite');
+
+  // ===================================================================
+  console.log('\n== DATABASE: COLLEGA L\'AUTO A UN CONTROLLER ==');
+  ok(!(await page.locator('#btnDbLink').isDisabled()) && !(await page.locator('#btnDbLink').isHidden()), '«Collega» acceso sull\'auto, col controller scelto');
+  page.__dialogs.length = 0;
+  await setDev(page, 10, { id: 3, hi: 0xe7, lo: 0xe7 });
+  await act(page, '#btnReadAll');
+  s = await act(page, '#btnDbLink');
+  ok(JSON.stringify(s.sent.slice(0, 4)) === JSON.stringify(['0a 02 00 02 03 0f', '05 05 05', '0a 02 00 20 08 0b', '52 52 52 ff 5d 5d 5d ff']),
+     'ID 5 e poi abbinamento 52:5d: ' + s.sent.slice(0, 4).join(' | '));
+  ok(JSON.stringify(s.sent.slice(4)) === JSON.stringify(CICLO_AUTO), 'poi una rilettura sola, alla fine');
+  ok(/SCP-3 rosso bis/.test(page.__dialogs.join(' ')) && /ID 3/.test(page.__dialogs.join(' ')) && /e7:e7/.test(page.__dialogs.join(' ')),
+     'la conferma ricorda i valori attuali: ' + page.__dialogs.join(' ').slice(0, 110) + '…');
+  out = await txt(page, '#eDbLink');
+  ok(/ID: ✓ scritto e riletto uguale/.test(out) && /abbinamento: ✓ scritto e riletto uguale/.test(out), 'riscontro dei due: ' + out);
+  /* Metà fatto: l'ID passa, l'abbinamento no. */
+  await setDev(page, 10, { id: 3, hi: 0xe7, lo: 0xe7 });
+  await setSim(page, { abDatiReg: 0x20 });
+  await act(page, '#btnReadAll');
+  s = await act(page, '#btnDbLink');
+  out = await txt(page, '#eDbLink');
+  ok(/metà fatto/.test(out) && /ID: ✓/.test(out) && /abbinamento: ✗/.test(out), 'seconda scrittura rifiutata → «metà fatto»: ' + out);
+  await setSim(page, { abDatiReg: null });
+
+  // ===================================================================
+  console.log('\n== DATABASE: ESPORTA, IMPORTA, TOGLI, CANCELLA ==');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnDbExport')]);
+  const esportato = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+  ok(esportato.app === 'o2-bootloader' && esportato.controller.length === 1 && esportato.controller[0].mac === '52:5d' && /\.json$/.test(dl.suggestedFilename()),
+     'esportato: ' + dl.suggestedFilename() + ' ' + JSON.stringify(esportato.controller));
+  const importa = { app: 'o2-bootloader', tipo: 'controller', formato: 1, controller: [
+    { nome: 'Verde', id: 7, mac: '0a:0b' }, { nome: '', id: 3, mac: '01:02' }, { nome: 'Rotto', id: 40, mac: '0c:0d' }, { nome: 'Rosso', id: 5, mac: '52:5D' }] };
+  await page.setInputFiles('#dbFile', { name: 'db.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(importa)) });
+  await page.waitForTimeout(300);
+  db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')));
+  ok(db.length === 2 && db.some(v => v.nome === 'Verde' && v.mac === '0a:0b') && db.some(v => v.nome === 'Rosso' && v.mac === '52:5d'),
+     'importato: uno nuovo, uno aggiornato (stesso MAC): ' + db.map(v => v.nome + ' ' + v.mac).join(', '));
+  ok(/importati 2/.test(await txt(page, '#eDb')) && /1 nuovi/.test(await txt(page, '#eDb')) && /scartati 2/.test(await txt(page, '#eDb')), 'e lo dice: ' + await txt(page, '#eDb'));
+  await page.setInputFiles('#dbFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('non json') });
+  await page.waitForTimeout(300);
+  ok(/file non valido/.test(await txt(page, '#eDb')) && (await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')).length)) === 2,
+     'file non valido: rifiutato, elenco intatto');
+  page.__dialogs.length = 0;
+  await page.click('#dbRows .dbdel[data-mac="0a:0b"]');
+  await page.waitForTimeout(150);
+  ok(/Verde/.test(page.__dialogs.join(' ')) && (await page.locator('#dbRows tr').count()) === 1, 'togli una voce, con conferma');
+  await page.click('#btnDbClear');
+  await page.waitForTimeout(150);
+  ok(await page.evaluate(() => localStorage.getItem('o2-bootloader.controller')) === null && await page.locator('#dbEmpty').isVisible(), 'cancella tutto');
+  ok(await page.locator('#btnDbLink').isDisabled(), 'senza voci «Collega» si spegne');
 
   // da boot su un dispositivo a boot su un altro
   await page.selectOption('#tgt', 'controller');
@@ -513,14 +833,16 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   ok(/controller/i.test(await txt(page, '#bootHint')), 'e la riga dice di rientrare in boot: ' + (await txt(page, '#bootHint')).slice(0, 70));
   s = await act(page, '#btnBoot');
   ok(prima(s.events, 'w:STOPBOOT', 'reset') && prima(s.events, 'dtr', 'w:BOOT 09') && !s.events.includes('close'),
-     'in boot STOPBOOT basta, senza riaprire prima: ' + s.events.join(' | '));
+     'in boot STOPBOOT basta, senza riaprire prima: ' + soloBoot(s.events).join(' | '));
 
   // ===================================================================
   console.log('\n== DONGLE (prefisso 0c) ==');
   await page.selectOption('#tgt', 'dongle');
   s = await act(page, '#btnBoot');
   const scr = dopoUltimaApertura(s.events);
-  ok(JSON.stringify(scr) === JSON.stringify(['w:BOOT 05', 'w:BOOT 0c']), 'BOOT 05 poi BOOT 0c dopo il riavvio: ' + s.events.join(' | '));
+  ok(JSON.stringify(scr.slice(0, 2)) === JSON.stringify(['w:BOOT 05', 'w:BOOT 0c']), 'BOOT 05 poi BOOT 0c dopo il riavvio: ' + scr.join(' | '));
+  ok(JSON.stringify(scr.slice(2)) === JSON.stringify(['w:0c 11 00 00 02', 'w:READMACVL']), 'poi da solo versione e MAC del dongle');
+  ok((await txt(page, '#infoOut')).includes('v4.15') && (await txt(page, '#infoOut')).includes('12:34:56:78:9A:BC'), 'info dalla lettura automatica: ' + await txt(page, '#infoOut')); // allow-secret
   s = await act(page, '#btnFw');
   ok(s.sent[0] === '0c 11 00 00 02' && (await txt(page, '#infoOut')).includes('v4.15'), 'versione dongle: ' + await txt(page, '#infoOut'));
   s = await act(page, '#btnMac');
@@ -532,6 +854,8 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   s = await act(page, '#btnMac');
   ok(/4\.10a/.test(await txt(page, '#infoOut')), 'READMACVL senza risposta: ' + await txt(page, '#infoOut'));
   ok(!(await page.locator('#btnFw').isDisabled()), 'sul dongle il silenzio non spegne i comandi (non passa dalla radio)');
+  s = await act(page, '#btnReadAll');
+  ok(/1 su 2/.test(await txt(page, '#rdStato')), 'nella lettura automatica il MAC muto si dice, senza fermare niente: ' + await txt(page, '#rdStato'));
   await setSim(page, { noMacvl: false });
   ok(await page.locator('#btnWrite').isDisabled(), 'sul dongle «Scrivi» è spento');
   ok(await page.locator('#conHint').isVisible(), 'e la console dice quali sono le due letture del dongle');
@@ -542,6 +866,7 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   ok(s.sent[0] === '0c 12 00 40 01' && /ff/.test(await txt(page, '#regOut')), 'stato aggiornamento: ' + await txt(page, '#regOut'));
   await grezzo('0c 11 04 0e 01', false, 'il vecchio «imposta» del dongle');
   await grezzo('0c 11 00 00 02', true, 'versione dongle a mano');
+  await grezzo('06 11 00 00 02', false, 'un altro primo byte anche in boot sul dongle', /solo con dongle/);
   ok((await sim(page)).dongleUnknown.length === 0, 'al dongle non è arrivato nessun 0c che non esiste');
   ok(await page.locator('#btnActRead').isDisabled(), 'READACTIV spento in boot');
 
@@ -559,37 +884,43 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   s = await sim(page);
   ok(s.dangerous.length === 0, 'in tutta la sessione nessun messaggio letto come comando di gara: ' + s.dangerous.join(', '));
   ok(s.late.length === 0, 'nessun BOOT/STOPBOOT mandato quando non era il primo messaggio: ' + s.late.join(', '));
+  ok(s.foreign.length === 0 && s.readTooLong.length === 0, 'in tutta la sessione solo 0c/09/0a e mai letture oltre 5 byte');
+  ok(s.overlap.length === 0 && s.tooSoon.length === 0, 'in tutta la sessione mai un messaggio sopra una risposta in arrivo, né prima di 10 ms' +
+     (s.overlap.length + s.tooSoon.length ? ': ' + s.overlap.concat(s.tooSoon).join(', ') : ''));
 
   // ===================================================================
   console.log('\n== TESTI ==');
   const corpo = await page.locator('body').innerText();
   ok((await page.locator('#regTbody tr').count()) === 11, 'tabella dei registri: 11 righe');
-  ok(/0x70/.test(await txt(page, '#regTbody')) && /ignorato/.test(await txt(page, '#regTbody')),
-     'la tabella dice cosa l\'auto ignora');
+  ok(/0x70/.test(await txt(page, '#regTbody')) && /ignorato/.test(await txt(page, '#regTbody')), 'la tabella dice cosa l\'auto ignora');
+  ok(/RCS/.test(await txt(page, '#regTbody')) && /TrackCall/.test(await txt(page, '#regTbody')) && /D132/.test(await txt(page, '#regTbody')), 'e i valori di 0x12 e 0x16');
   /* Repo pubblica: i testi dicono i registri col numero e un nome descrittivo, mai
      con gli identificatori interni del firmware (nomi_con_trattino_basso), e non
-     citano i sorgenti. Si controllano tutte le stringhe delle tre lingue, non solo
-     quelle a video in questo momento. */
+     citano i sorgenti. Si controllano tutte le stringhe delle cinque lingue, non
+     solo quelle a video in questo momento. */
   const stringhe = await page.evaluate(() =>
     Object.values(window.I18N_STRINGS).flatMap(o => Object.values(o)).join(' \n '));
   const ident = stringhe.match(/\b\w+_\w+\b/g) || [];
   ok(ident.length === 0, 'nei testi nessun identificatore interno' + (ident.length ? ': ' + ident.join(', ') : ''));
   const sorgente = fs.readFileSync(path.join(__dirname, '..', 'web', 'o2-bootloader', 'index.html'), 'utf8');
   const vietati = /sorgent|nomi del firmware|firmware names|issue #|reverse(?!\(\))|farsi passare|impersona/i;
-  ok(!vietati.test(sorgente), 'nel file nessun riferimento ai sorgenti' +
-     (vietati.test(sorgente) ? ': ' + sorgente.match(vietati)[0] : ''));
+  ok(!vietati.test(sorgente), 'nel file nessun riferimento ai sorgenti' + (vietati.test(sorgente) ? ': ' + sorgente.match(vietati)[0] : ''));
   ok(!/READLICVL|CLEARLICV/.test(sorgente), 'l\'app non usa READLICVL né CLEARLICV');
+  ok(!/non serve allo scopo|is no use for this/.test(sorgente), 'via la frase «0x70 non serve allo scopo»');
+  ok(!/non è documentato|is not documented/.test(sorgente), 'via la frase «il significato dei singoli valori non è documentato»');
+  ok(/ARC-Pro/.test(corpo) && /SCP-1 e SCP-2/.test(corpo) && /B1/.test(corpo), 'in «Cosa questa app non fa»: SCP-1/SCP-2, auto A/B e B1, ARC-Pro');
+  ok(/debug del dongle \(chron02\)/.test(corpo) && !/aperto il contagiri/.test(corpo), 'chron02 citato col nome nuovo');
   ok(!/spegni i controller|13 byte ogni 10 ms/i.test(corpo), 'niente avviso sulla telemetria in boot (in boot non ne arriva)');
   ok(/04 0f/.test(corpo) && /4\.15b/.test(corpo), 'spiega che la lettera della versione non viene trasmessa');
-  ok(/AB<\/code> a ogni comando finché non riceve <code>STOPBOOT/.test(sorgente) && /Un comando alla volta/.test(sorgente),
-     'le regole del frame dicono dell\'AB a tutto e di un comando alla volta');
+  ok(/AB<\/code> a ogni comando finché non riceve <code>STOPBOOT/.test(sorgente) && /Un comando alla volta/.test(sorgente) && /al massimo 5 byte/.test(sorgente),
+     'le regole del frame dicono dell\'AB a tutto, di un comando alla volta e dei 5 byte');
 
-  await page.selectOption('#__langsel', 'en');
-  await page.waitForTimeout(150);
-  ok(/read/.test(await txt(page, '#prevR')), 'anteprima tradotta dopo il cambio lingua: ' + await txt(page, '#prevR'));
-  await page.selectOption('#__langsel', 'es');
-  await page.waitForTimeout(150);
-  ok(/lectura/.test(await txt(page, '#regTbody')), 'tabella tradotta in spagnolo');
+  for (const [l, re] of [['en', /read/], ['es', /lectura/], ['fr', /lecture/], ['de', /Lesen|gelesen/]]) {
+    await page.selectOption('#__langsel', l);
+    await page.waitForTimeout(150);
+    ok(re.test(await txt(page, '#prevR')) || re.test(await txt(page, '#regTbody')), `anteprima/tabella tradotte in ${l}`);
+    ok((await txt(page, '#brokenNote')).length > 100 && !/stato sbagliato/.test(await txt(page, '#brokenNote')), `avviso tradotto in ${l}`);
+  }
   await page.selectOption('#__langsel', 'it');
 
   await page.fill('#noteIn', 'cambiato ID del controller da 4 a 5');
@@ -634,7 +965,7 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
   s = await act(p2, '#btnBoot');
   ok(prima(s.events, 'close', 'open') && prima(s.events, 'w:STOPBOOT', 'reset') && s.events.includes('w:BOOT 09') &&
      /boot/.test(await txt(p2, '#bootSt')),
-     'dopo l\'attivazione: riapre, STOPBOOT, riavvio, BOOT 09: ' + s.events.join(' | '));
+     'dopo l\'attivazione: riapre, STOPBOOT, riavvio, BOOT 09: ' + soloBoot(s.events).join(' | '));
   ok((await sim(p2)).dangerous.length === 0, 'nessun messaggio letto come comando di gara');
   await p2.close();
 
@@ -660,6 +991,7 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
      'il dongle si riavvia da solo e l\'app riapre la porta: ' + s.events.join(' | '));
   ok(/connesso/.test(await txt(p4, '#st')) && /non in boot/.test(await txt(p4, '#bootSt')), 'connesso, fuori dal boot');
   ok(/modalità programmazione/.test(await logTxt(p4)), 'il registro suggerisce la modalità programmazione');
+  ok(!(await txt(p4, '#rdStato')), 'e nessuna lettura automatica è partita');
   await p4.close();
 
   // ===================================================================

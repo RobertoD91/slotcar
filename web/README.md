@@ -25,8 +25,8 @@ cronometro/       ⭐ Cronometro web: gara su qualsiasi sistema — PWA autonoma
 car-config/       chip auto oXigen — Web Bluetooth
 remote-config/    controller SCP-3 oXigen — Web Bluetooth
 lane-config/      scambio oXigen (lane changer XXLC) — Web Bluetooth
-chron02/          contagiri e gestione gara oXigen — Web Serial (WebUSB su Android)
-o2-bootloader/    configuratore oXigen (boot, info, registri) — Web Serial (WebUSB su Android)
+chron02/          debug del dongle oXigen (il nome di prima resta nell'indirizzo) — Web Serial (WebUSB su Android)
+o2-bootloader/    configuratore oXigen (boot, lettura automatica, campi, database) — Web Serial (WebUSB su Android)
 guida-oxigen/     guida rapida tasti/LED/pairing — pagina statica con ricerca
 modes/            stub: rimanda a guida-oxigen/ (vecchio nome della guida)
 ds200-ds300/      contagiri DS200/DS300 — Web Serial, PWA autonoma

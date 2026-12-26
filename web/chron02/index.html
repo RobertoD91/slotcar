@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
-<title data-i18n="h1title">Contagiri gara (chron02) — Slot Car Web Tools</title>
+<title data-i18n="h1title">Debug del dongle oXigen — Slot Car Web Tools</title>
 <link rel="stylesheet" href="../ui.css">
 <style>
   /* Qui dentro solo quello che è di QUESTA pagina: la cornice sta in ../ui.css. */
@@ -26,6 +26,9 @@
   /* Giri arrivati ma scartati (STOP, PAUSA, ripresa): restano visibili, smorzati. */
   tr.lapx td{color:var(--mut)}
   #ccMsg:empty,#ccPrev:empty,#ccQueue:empty{display:none}
+  /* Il nome di prima, in piccolo sotto il titolo: per chi la conosce come chron02.
+     L'indirizzo resta chron02/ (segnalibri, link e chi serve le pagine). */
+  .aka{margin:0 0 6px;font-size:12px;color:var(--mut);font-family:ui-monospace,Menlo,Consolas,monospace}
 </style>
 </head>
 <body class="app">
@@ -39,6 +42,7 @@
        che resta per o2-bootloader. -->
   <div class="note" data-i18n-html="betaNote"></div>
   <h1><span data-i18n="h1title"></span> <span id="st" class="pill"></span></h1>
+  <p class="aka" data-i18n="akaName"></p>
   <p class="sub" data-i18n-html="sub"></p>
 
   <div class="card">
@@ -193,11 +197,11 @@
 <script>
 window.I18N_STRINGS = {
   sub:{
-    it:"Contagiri e gestione gara oXigen col dongle USB Slot.it (<b>Web Serial</b>, su Android <b>WebUSB</b>; VID 1FEE/PID 0002): comanda la gara, manda i limiti ai controller e mostra telemetria e classifica dal vivo. <b>Solo su hardware tuo.</b>",
-    en:"oXigen lap counter and race manager with the Slot.it USB dongle (<b>Web Serial</b>, <b>WebUSB</b> on Android; VID 1FEE/PID 0002): it runs the race, sends limits to the controllers and shows live telemetry and leaderboard. <b>Only on your own hardware.</b>",
-    es:"Cuentavueltas y gestor de carrera oXigen con el dongle USB Slot.it (<b>Web Serial</b>, en Android <b>WebUSB</b>; VID 1FEE/PID 0002): manda la carrera, envía los límites a los mandos y muestra telemetría y clasificación en vivo. <b>Solo en tu propio hardware.</b>",
-    fr:"Compte-tours et gestion de course oXigen avec le dongle USB Slot.it (<b>Web Serial</b>, <b>WebUSB</b> sur Android ; VID 1FEE/PID 0002) : il dirige la course, envoie les limites aux manettes et affiche en direct la télémétrie et le classement. <b>Uniquement sur ton propre matériel.</b>",
-    de:"Rundenzähler und Rennsteuerung für oXigen mit dem USB-Dongle von Slot.it (<b>Web Serial</b>, auf Android <b>WebUSB</b>; VID 1FEE/PID 0002): steuert das Rennen, schickt die Limits an die Handregler und zeigt Telemetrie und Wertung live. <b>Nur mit eigener Hardware.</b>"
+    it:"Strumento di debug per il dongle USB Slot.it (<b>Web Serial</b>, su Android <b>WebUSB</b>; VID 1FEE/PID 0002): comanda la gara, manda i limiti ai controller e mostra telemetria e classifica così come arrivano dal dongle. <b>Per gestire una gara c'è il <a href=\"../cronometro/\">Cronometro web</a></b>, che parla col dongle allo stesso modo. <b>Solo su hardware tuo.</b>",
+    en:"Debugging tool for the Slot.it USB dongle (<b>Web Serial</b>, <b>WebUSB</b> on Android; VID 1FEE/PID 0002): it runs the race, sends limits to the controllers and shows telemetry and leaderboard as they come from the dongle. <b>To run a race there is the <a href=\"../cronometro/\">Web lap timer</a></b>, which talks to the dongle the same way. <b>Only on your own hardware.</b>",
+    es:"Herramienta de depuración para el dongle USB Slot.it (<b>Web Serial</b>, en Android <b>WebUSB</b>; VID 1FEE/PID 0002): manda la carrera, envía los límites a los mandos y muestra telemetría y clasificación tal como llegan del dongle. <b>Para gestionar una carrera está el <a href=\"../cronometro/\">Cronómetro web</a></b>, que habla con el dongle igual. <b>Solo en tu propio hardware.</b>",
+    fr:"Outil de débogage pour le dongle USB Slot.it (<b>Web Serial</b>, <b>WebUSB</b> sur Android ; VID 1FEE/PID 0002) : il dirige la course, envoie les limites aux manettes et affiche la télémétrie et le classement tels qu'ils arrivent du dongle. <b>Pour gérer une course, il y a le <a href=\"../cronometro/\">Chronomètre web</a></b>, qui parle au dongle de la même façon. <b>Uniquement sur ton propre matériel.</b>",
+    de:"Debug-Werkzeug für den USB-Dongle von Slot.it (<b>Web Serial</b>, auf Android <b>WebUSB</b>; VID 1FEE/PID 0002): steuert das Rennen, schickt die Limits an die Handregler und zeigt Telemetrie und Wertung so, wie sie vom Dongle kommen. <b>Für ein Rennen gibt es die <a href=\"../cronometro/\">Web-Zeitmessung</a></b>, die genauso mit dem Dongle spricht. <b>Nur mit eigener Hardware.</b>"
   },
   betaNote:{
     it:"🧪 <b>Beta: provata poco su hardware vero, e funziona.</b> Nel registro grezzo (in fondo, «Avanzate e registro grezzo») possono comparire messaggi che l'app non sa ancora interpretare («messaggio non riconosciuto»): se li vedi, copiali (testo o screenshot) e segnalali, servono a capirli.",
@@ -206,7 +210,8 @@ window.I18N_STRINGS = {
     fr:"🧪 <b>Bêta : peu essayée sur du vrai matériel, et elle fonctionne.</b> Le journal brut (en bas, « Avancé et journal brut ») peut afficher des messages que l'app ne sait pas encore interpréter (« message non reconnu ») : si tu en vois, copie-les (texte ou capture d'écran) et signale-les, ils nous aident à les comprendre.",
     de:"🧪 <b>Beta: kaum auf echter Hardware getestet, und sie funktioniert.</b> Im Rohprotokoll (unten, „Erweitert und Rohprotokoll“) können Nachrichten erscheinen, die die App noch nicht deuten kann („unbekannte Nachricht“): Wenn du welche siehst, kopiere sie (Text oder Screenshot) und melde sie, damit wir sie verstehen."
   },
-  h1title:{it:"Contagiri gara (chron02)",en:"Race lap counter (chron02)",es:"Cuentavueltas de carrera (chron02)",fr:"Compte-tours de course (chron02)",de:"Renn-Rundenzähler (chron02)"},
+  h1title:{it:"Debug del dongle oXigen",en:"oXigen dongle debugger",es:"Depuración del dongle oXigen",fr:"Débogage du dongle oXigen",de:"oXigen-Dongle-Debugger"},
+  akaName:{it:"si chiamava «chron02»",en:"formerly “chron02”",es:"antes «chron02»",fr:"anciennement « chron02 »",de:"früher „chron02“"},
   btnConnectDongle:{it:"🔌 Connetti dongle",en:"🔌 Connect dongle",es:"🔌 Conectar dongle",fr:"🔌 Connecter le dongle",de:"🔌 Dongle verbinden"},
   btnDisconnect:{it:"Disconnetti",en:"Disconnect",es:"Desconectar",fr:"Déconnecter",de:"Trennen"},
 
@@ -478,7 +483,7 @@ for (const k in window.OXIGEN_TESTI) if (!(k in window.I18N_STRINGS)) window.I18
 <script src="../seriale.js"></script>
 <script src="../oxigen/dongle.js"></script>
 <script>
-const APP="chron02",APP_VERSION="1.8.1";
+const APP="chron02",APP_VERSION="1.9.0";
 
 /* ===== Il protocollo sta in ../oxigen/dongle.js =====
  *

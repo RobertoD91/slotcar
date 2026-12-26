@@ -31,7 +31,8 @@
   <div id="nobt" class="banner nope" hidden data-i18n-html="noBt"></div>
   <div id="upd" class="banner upd" hidden><span data-i18n="updateAvail"></span> <button onclick="reloadFresh()" data-i18n="updateBtn"></button></div>
   <a class="back" href="../">← Slot Car Web Tools</a>
-  <div class="note" data-i18n-html="untestedNote"></div>
+  <!-- Beta (25/12/2026): provata su uno scambio vero, sembra andare, non tutto provato. -->
+  <div class="note" id="betaNote" data-i18n-html="betaNote"></div>
   <h1><span data-i18n="h1title"></span> <span id="st" class="pill"></span></h1>
   <p class="sub" data-i18n-html="sub"></p>
 
@@ -57,8 +58,12 @@
   <!-- ===== Informazioni (sola lettura) ===== -->
   <div class="card">
     <p class="cardtitle" data-i18n="cardInfo"></p>
+    <!-- Lo stato della lettura (in corso, finita, chi non ha risposto) è una zona
+         role="status", come nei configuratori di auto e controller (oxigen/ble.js);
+         il contatore n/m no, i lettori di schermo non lo leggono a ogni passo. -->
     <div class="row"><button id="btnReadAll" class="sec" disabled data-i18n="btnReadAll"></button>
-      <span class="hint" data-i18n="readAllHint"></span></div>
+      <span id="rdStato" class="esito" role="status"></span><span id="rdProg" class="val" aria-hidden="true"></span></div>
+    <div class="hint" data-i18n="readAllHint"></div>
     <div class="grid">
       <div class="fld"><div class="k" data-i18n="fldFw"></div><div class="v" id="fFw">—</div></div>
       <div class="fld"><div class="k" data-i18n="fldMac"></div><div class="v" id="fMac">—</div></div>
@@ -172,12 +177,12 @@ window.I18N_STRINGS = {
     fr:"Lit et écrit les options de l'<b>aiguillage oXigen</b> (lane changer XXLC) via Bluetooth : nom, commande des deux flippers, temps, anticollision. Chrome/Edge sur ordinateur ou Chrome sur Android. <b>Uniquement sur ton propre matériel.</b>",
     de:"Liest und schreibt die Optionen der <b>oXigen-Weiche</b> (Lane Changer XXLC) über Bluetooth: Name, Steuerung der beiden Flipper, Zeiten, Kollisionsschutz. Chrome/Edge am Computer oder Chrome auf Android. <b>Nur mit eigener Hardware.</b>"
   },
-  untestedNote:{
-    it:"🧪 <b>Pagina nuova, mai provata su uno scambio vero.</b> I frame sono quelli che manda l'app ufficiale: se qualcosa non va, il registro in fondo alla pagina mostra cosa è partito e cosa è tornato.",
-    en:"🧪 <b>New page, never tried on a real lane changer.</b> The frames are the ones the official app sends: if something goes wrong, the log at the bottom of the page shows what was sent and what came back.",
-    es:"🧪 <b>Página nueva, nunca probada en un cambio de carril real.</b> Las tramas son las que envía la app oficial: si algo falla, el registro al final de la página muestra qué se envió y qué volvió.",
-    fr:"🧪 <b>Nouvelle page, jamais essayée sur un vrai aiguillage.</b> Les trames sont celles qu'envoie l'app officielle : si quelque chose ne va pas, le journal en bas de la page montre ce qui est parti et ce qui est revenu.",
-    de:"🧪 <b>Neue Seite, nie an einer echten Weiche getestet.</b> Die Frames sind die, die die offizielle App sendet: Wenn etwas nicht klappt, zeigt das Protokoll unten auf der Seite, was gesendet wurde und was zurückkam."
+  betaNote:{
+    it:"🧪 <b>Beta: provata il 25/12/2026 su uno scambio vero, e sembra andare.</b> Sono state cambiate le impostazioni, ma non è stato provato tutto. Se qualcosa non va, il registro in fondo alla pagina mostra cosa è partito e cosa è tornato.",
+    en:"🧪 <b>Beta: tried on 25/12/2026 on a real lane changer, and it seems to work.</b> The settings were changed, but not everything was tried. If something goes wrong, the log at the bottom of the page shows what was sent and what came back.",
+    es:"🧪 <b>Beta: probada el 25/12/2026 en un cambio de carril real, y parece funcionar.</b> Se cambiaron las opciones, pero no se ha probado todo. Si algo falla, el registro al final de la página muestra qué se envió y qué volvió.",
+    fr:"🧪 <b>Bêta : essayée le 25/12/2026 sur un vrai aiguillage, et elle semble fonctionner.</b> Les options ont été modifiées, mais tout n'a pas été essayé. Si quelque chose ne va pas, le journal en bas de la page montre ce qui est parti et ce qui est revenu.",
+    de:"🧪 <b>Beta: am 25.12.2026 an einer echten Weiche getestet, und sie scheint zu funktionieren.</b> Die Optionen wurden geändert, aber nicht alles wurde ausprobiert. Wenn etwas nicht klappt, zeigt das Protokoll unten auf der Seite, was gesendet wurde und was zurückkam."
   },
   h1title:{it:"Configuratore scambio BLE",en:"Lane changer configurator BLE",es:"Configurador del cambio de carril BLE",fr:"Configurateur d'aiguillage BLE",de:"Weichen-Konfigurator BLE"},
   stConnected:{it:"connesso",en:"connected",es:"conectado",fr:"connecté",de:"verbunden"},
@@ -199,11 +204,11 @@ window.I18N_STRINGS = {
     de:"Die Weiche schaltet Bluetooth <b>nur im Konfigurationsmodus</b> ein. Von selbst tut sie das nur beim Einschalten, und nur wenn sie <b>noch nicht aktiviert</b> ist: In der Bluetooth-Liste erscheint sie als <code>LnChg-inactive</code>."
   },
   how2:{
-    it:"Se è <b>già attivato</b> serve il suo <b>pulsante</b>, che sta sulla scheda <b>dentro lo scambio</b>: per raggiungerlo lo scambio va <b>smontato</b>. Con lo scambio alimentato, <b>tieni premuto il pulsante per un paio di secondi</b>.",
-    en:"If it is <b>already activated</b> you need its <b>button</b>, which sits on the circuit board <b>inside the lane changer</b>: to reach it the lane changer has to be <b>taken apart</b>. With the lane changer powered, <b>hold the button down for a couple of seconds</b>.",
-    es:"Si <b>ya está activado</b> hace falta su <b>pulsador</b>, que está en la placa <b>dentro del cambio de carril</b>: para llegar a él hay que <b>desmontar</b> el cambio. Con el cambio alimentado, <b>mantén pulsado el pulsador un par de segundos</b>.",
-    fr:"S'il est <b>déjà activé</b>, il faut son <b>bouton</b>, qui se trouve sur la carte <b>à l'intérieur de l'aiguillage</b> : pour l'atteindre, il faut <b>démonter</b> l'aiguillage. Aiguillage alimenté, <b>maintiens le bouton enfoncé pendant environ deux secondes</b>.",
-    de:"Ist sie <b>bereits aktiviert</b>, brauchst du ihren <b>Taster</b>, der auf der Platine <b>im Inneren der Weiche</b> sitzt: Um ihn zu erreichen, muss die Weiche <b>zerlegt</b> werden. Halte bei eingeschalteter Weiche <b>den Taster etwa zwei Sekunden gedrückt</b>."
+    it:"Se è <b>già attivato</b> serve il suo <b>pulsante</b>: sta <b>vicino al LED di stato</b> e si preme <b>da fuori</b>, senza smontare niente, con un oggetto sottile (uno spillo, l'attrezzo per la SIM, il pin di un cavetto Dupont). Con lo scambio alimentato tienilo premuto finché il <b>LED non diventa rosso</b>: lo scambio è in configurazione.",
+    en:"If it is <b>already activated</b> you need its <b>button</b>: it sits <b>next to the status LED</b> and is pressed <b>from outside</b>, without taking anything apart, with something thin (a pin, a SIM tool, the pin of a Dupont jumper wire). With the lane changer powered, hold it down until the <b>LED turns red</b>: the lane changer is now in configuration mode.",
+    es:"Si <b>ya está activado</b> hace falta su <b>pulsador</b>: está <b>junto al LED de estado</b> y se pulsa <b>desde fuera</b>, sin desmontar nada, con un objeto fino (un alfiler, la herramienta de la SIM, el pin de un cable Dupont). Con el cambio alimentado, mantenlo pulsado hasta que el <b>LED se ponga rojo</b>: el cambio está en modo configuración.",
+    fr:"S'il est <b>déjà activé</b>, il faut son <b>bouton</b> : il se trouve <b>à côté de la LED d'état</b> et s'actionne <b>de l'extérieur</b>, sans rien démonter, avec un objet fin (une épingle, l'outil pour la carte SIM, la broche d'un câble Dupont). Aiguillage alimenté, maintiens-le enfoncé jusqu'à ce que la <b>LED devienne rouge</b> : l'aiguillage est en mode configuration.",
+    de:"Ist sie <b>bereits aktiviert</b>, brauchst du ihren <b>Taster</b>: Er sitzt <b>neben der Status-LED</b> und wird <b>von außen</b> gedrückt, ohne etwas zu zerlegen, mit etwas Dünnem (einer Nadel, dem SIM-Werkzeug, dem Stift eines Dupont-Kabels). Halte ihn bei eingeschalteter Weiche gedrückt, bis die <b>LED rot</b> wird: Die Weiche ist jetzt im Konfigurationsmodus."
   },
   how3:{
     it:"Il Bluetooth resta acceso <b>circa 3 minuti</b>: premi <b>Connetti</b> e scegli lo scambio (<code>LnChg-…</code>). Finché è in configurazione lo scambio <b>non cambia corsia</b>.",
@@ -553,9 +558,12 @@ window.I18N_STRINGS = {
   }
 };
 </script>
+<!-- ble.js: la lettura di tutti i registri con l'avanzamento a video (OxBle.leggiTutto),
+     come in car-config e remote-config. Prima di i18n.js: aggiunge i suoi testi. -->
+<script src="../oxigen/ble.js"></script>
 <script src="../i18n.js"></script>
 <script>
-const APP="lane-config",APP_VERSION="1.0.0";
+const APP="lane-config",APP_VERSION="1.1.0";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 const DEV=0x0C;          // byte del dispositivo in BLE: 0x0C = scambio (0x09 auto, 0x0a controller)
 /* I registri dello scambio. Solo questi si leggono e si scrivono, ciascuno con
@@ -739,20 +747,26 @@ function daCampo(o){const s=$(o.id).value.trim();
   return riabilitazioneOk(n)?{val:[n]}:{err:["msgReenBad",{v:s+" ms"}]};}
 
 /* Leggi tutto: prima la versione, che dice anche se è uno scambio. Se tace, ci
-   si ferma: non si mandano altre letture a un dispositivo che non è uno scambio. */
+   si ferma: non si mandano altre letture a un dispositivo che non è uno scambio.
+   La sequenza la fa OxBle.leggiTutto (oxigen/ble.js), come per auto e
+   controller: «lettura in corso… n/m» accanto al pulsante, poi l'esito, con i
+   registri che non hanno risposto. */
+function mostra(r,v){
+  cella(r,v);if(!v)return;
+  if(r===0x00)info.fw=v;
+  if(r===0x01)info.mac=v;
+  if(r===0x81)info.act=v;
+  if(r===0x83){$("cName").value=leggiNome(v);lastName=[...v];}
+  const o=OPZ.find(x=>x.reg===r);if(o&&v.length===1)aCampo(o,v[0]);
+  renderInfo();
+}
 async function readAll(){return esclusivo(async()=>{
-  const v0=await readReg(0x00);info.fw=v0;cella(0x00,v0);renderInfo();
-  $("notLc").hidden=!!v0;
-  if(!v0){log(I18N.t("logNotLc"));return;}
-  for(const d of REGS){if(d.reg===0x00||!d.r||d.noR)continue;const r=d.reg;
-    await pausa(110);
-    const v=await readReg(r);cella(r,v);if(!v)continue;
-    if(r===0x01)info.mac=v;
-    if(r===0x81)info.act=v;
-    if(r===0x83){$("cName").value=leggiNome(v);lastName=[...v];}
-    const o=OPZ.find(x=>x.reg===r);if(o&&v.length===1)aCampo(o,v[0]);
-    renderInfo();
-  }});}
+  await OxBle.leggiTutto({
+    versione:async()=>{const v0=await readReg(0x00);info.fw=v0;renderInfo();
+      $("notLc").hidden=!!v0;if(!v0)log(I18N.t("logNotLc"));return v0;},
+    regs:REGS.filter(d=>d.reg!==0x00&&d.r&&!d.noR).map(d=>d.reg),
+    leggi:readReg,mostra,connesso:()=>_conn,el:$("rdStato"),prog:$("rdProg"),log});
+  });}
 
 /* Riga sotto «Scrivi»: chiave e parametri, per ridisegnarla al cambio lingua. */
 let wrMsg=null;

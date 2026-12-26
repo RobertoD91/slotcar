@@ -132,13 +132,45 @@ function stub(mac) {
     await clear(p); await p.click('[data-fn=rawread]'); await p.waitForTimeout(250);
   }
 
+  /* ============================ INDICE E TESTI ============================ */
+  console.log('\n== BETA: INDICE, NOTA IN CIMA E PULSANTE DA FUORI ==');
+  {
+    const q = await ctx.newPage();
+    await q.addInitScript(() => { try { localStorage.setItem('lang', 'it'); } catch (e) {} });
+    await q.goto(BASE + '/', { waitUntil: 'networkidle' });
+    const b = q.locator('a.card[href="lane-config/"] .badge');
+    ok(await b.evaluate((e) => e.classList.contains('partial')) && /^beta$/i.test(await b.innerText()),
+       'nell\'indice la targhetta è «beta» (gialla, classe partial): ' + await b.innerText());
+    ok(/senza smontarlo/.test(await q.locator('a.card[href="lane-config/"] p').innerText()), 'e la card dice che non va smontato');
+    await q.close();
+  }
+  let p = await apri();
+  const nota = await p.locator('#betaNote').innerText();
+  ok(/Beta/.test(nota) && /25\/12\/2026/.test(nota) && !/mai provata/.test(nota), 'nota «beta» in cima alla pagina: ' + nota.slice(0, 80) + '…');
+  /* Il pulsante: vicino al LED, da fuori, con un oggetto sottile; il LED diventa
+     rosso. Nelle cinque lingue, e senza più il «va smontato». */
+  const how2 = await p.evaluate(() => window.I18N_STRINGS.how2);
+  const attesi = { it: [/da fuori/, /LED/, /rosso/, /spillo/], en: [/from outside/, /LED/, /red/, /pin/], es: [/desde fuera/, /LED/, /rojo/],
+    fr: [/de l'extérieur/, /LED/, /rouge/], de: [/von außen/, /LED/, /rot/] };
+  const vecchi = /va <b>smontato<\/b>|has to be <b>taken apart<\/b>|hay que <b>desmontar<\/b>|il faut <b>démonter<\/b>|muss die Weiche <b>zerlegt<\/b>/;
+  for (const l of Object.keys(attesi)) {
+    ok(attesi[l].every((re) => re.test(how2[l])) && !vecchi.test(how2[l]), `come si entra in configurazione (${l}): ` + how2[l].replace(/<[^>]+>/g, '').slice(0, 90) + '…');
+  }
+
   /* ========================= CONNETTI = LEGGI TUTTO ========================= */
   console.log('\n== CONNETTI: LA LETTURA PARTE DA SOLA ==');
-  let p = await apri();
   ok(!(await p.locator('#btnReadAll').isEnabled()), 'scollegato: «Leggi tutto» spento');
   ok(!(await p.locator('#btnWriteAll').isEnabled()), 'scollegato: «Scrivi» spento');
   await p.click('#btnConn');
+  /* La lettura si vede: «lettura in corso… n/m» accanto al pulsante, poi l'esito. */
+  await p.waitForFunction(() => /\d+\/10/.test(document.getElementById('rdProg').textContent), null, { timeout: 5000 });
+  ok(/lettura in corso/.test(await p.locator('#rdStato').innerText()) && /\d+\/10/.test(await p.locator('#rdProg').innerText()),
+     'mentre legge: ' + await p.locator('#rdStato').innerText() + ' ' + await p.locator('#rdProg').innerText());
+  ok(await p.locator('#btnWriteAll').isDisabled(), 'e intanto «Scrivi» è spento');
   await aspettaFrame(p, '0c 12 8b', 'dopo «Connetti» la lettura arriva fino all\'ultima opzione');
+  await p.waitForFunction(() => document.getElementById('rdStato').dataset.fase === 'fatta', null, { timeout: 5000 });
+  ok(/✓ letti 10 registri/.test(await p.locator('#rdStato').innerText()) && !(await p.locator('#rdProg').innerText()),
+     'alla fine l\'esito: ' + await p.locator('#rdStato').innerText());
   let s = await sent(p);
   ok(s[0] === '0c 12 00 00 02', 'versione letta col frame da 5 byte: ' + s[0]);
   ok(s[1] === '0c 12 01 00 06', 'MAC del chip letto come l\'app ufficiale: ' + s[1]);
@@ -329,6 +361,7 @@ function stub(mac) {
   ok(s.length === 1 && s[0] === '0c 12 00 00 02', 'solo la richiesta di versione, poi si ferma → ' + s.join(' | '));
   ok(await p.locator('#notLc').isVisible() && /configuratore auto/.test(await p.locator('#notLc').innerText()),
      'avviso: non è uno scambio, con i rimandi agli altri configuratori');
+  ok(/versione non ha risposto/.test(await p.locator('#rdStato').innerText()), 'e lo stato della lettura dice dove si è fermata: ' + await p.locator('#rdStato').innerText());
   ok(/LnChg-/.test(await p.locator('#log').textContent()), 'il registro nota che il nome non comincia con LnChg-');
   await p.close();
 
