@@ -22,8 +22,17 @@
  * E si può guastare apposta, per provare i riscontri delle scritture:
  *   __muti[reg]   il registro tace (lettura e scrittura);
  *   __mutiR[reg]  tace solo in lettura (la rilettura dopo una scrittura);
- *   __rifiuta[reg] la scrittura risponde "AB";
- *   __storto[reg] la scrittura salva quei byte invece di quelli mandati.
+ *   __rifiuta[reg] la scrittura risponde "AB" senza salvare;
+ *   __abDopo[reg] la scrittura salva il valore e POI risponde "AB" (un
+ *                 salvataggio che non si conferma: il valore è già dentro);
+ *   __storto[reg] la scrittura salva quei byte invece di quelli mandati;
+ *   __ritardo[reg] la risposta arriva dopo quei ms (oltre il tempo limite);
+ *   __vuoto[reg]  la lettura risponde con una notifica vuota;
+ *   __risposta[reg] la lettura risponde con quei byte (lunghezza sbagliata);
+ *   __rotto       il frame non parte (writeValue lancia un errore).
+ * E si scollega e si ricollega: «Disconnetti» manda gattserverdisconnected, e
+ * __cambia({tipo, nome, regs}) fa diventare il dispositivo un altro (un'altra
+ * auto, o il modulo al posto del controller) prima di «Connetti».
  *
  * Cosa conta qui, e che a leggere il diff non si vede: i frame che partono
  * davvero. I due esempi della specifica (09 02 84 32 bd e 0a 02 8f 01 86) sono
@@ -38,13 +47,13 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
    dei registri sono di fantasia (niente MAC veri: la repo è pubblica). */
 function stub() {
   const pagina = location.pathname.includes('remote-config') ? 0x0a : 0x09;
-  const dev = window.__tipo || (pagina === 0x0a && /^SCP3A/i.test(window.__nome || '') ? 0x0b : pagina);
+  let dev = window.__tipo || (pagina === 0x0a && /^SCP3A/i.test(window.__nome || '') ? 0x0b : pagina);
   const pad = (s) => [...s.padEnd(14, ' ')].map((c) => c.charCodeAt(0));
   /* Il controller trasforma gli spazi in posizione pari del nome in "." quando
      si riavvia: il nome di partenza è già passato da un riavvio. */
   const nomeTelecomando = (b) => b.map((x, i) => (x === 0x20 && i % 2 === 0 ? 0x2e : x));
   const MAC = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66];
-  const regs = dev === 0x09 ? {
+  const tabella = (dev) => dev === 0x09 ? {
     0x00: [4, 14, 0x63], 0x01: MAC, 0x81: [1, 2, 24, 10, 30],
     0x82: [0xff, 0xff, 0xff, 0xff], 0x83: pad('Auto prova'), 0x84: [200], 0x85: [0], 0x86: [255],
     0x87: [1], 0x8d: [255], 0x8e: [0], 0x8f: [4], 0x90: [0x12, 0x34], 0x91: [2], 0x94: [200],
@@ -61,6 +70,7 @@ function stub() {
     0x82: [0xff, 0xff, 0xff, 0xff], 0x83: new Array(14).fill(0xff),
     0x88: [0], 0x89: [0], 0x8a: [0], 0x8b: [0], 0x8e: [0], 0x8f: [0], 0x90: [0, 0],
   };
+  let regs = tabella(dev);
   let notify = null;
   window.__sent = [];
   window.__frozen = false;
@@ -74,6 +84,8 @@ function stub() {
       if (guasto('__mutiR', reg)) return null;
       if (reg === 0x9a && dev === 0x09) { window.__frozen = true; return null; }
       if (reg === 0x00 && !(f.length === 5 && f[3] === 0x00 && f[4] === 0x02)) return null;
+      if (guasto('__vuoto', reg)) return [];
+      if (guasto('__risposta', reg)) return window.__risposta[reg].slice();
       const v = regs[reg];
       return v ? v.slice() : null;
     }
@@ -81,6 +93,7 @@ function stub() {
       const x = f.slice(0, -1).reduce((a, b) => a ^ b, 0);
       if (x !== f[f.length - 1]) return [0x41, 0x42];
       if (guasto('__rifiuta', reg)) return [0x41, 0x42];
+      if (guasto('__abDopo', reg)) { regs[reg] = f.slice(3, -1); return [0x41, 0x42]; }
       if (dev === 0x09 && (reg === 0x9a || reg === 0x9b)) return [reg];
       if (dev === 0x09 && reg === 0x8e) return [0x41, 0x42];
       if (dev === 0x0b && !(reg in regs)) { window.__paginaRiscritta++; return [0x44, 0x4f]; }
@@ -93,10 +106,12 @@ function stub() {
   window.__riavvia = () => { if (dev === 0x0a) regs[0x83] = nomeTelecomando(regs[0x83]); };
   const rx = {
     async writeValueWithoutResponse(buf) {
+      if (window.__rotto) throw new Error('NetworkError: GATT Server is disconnected (finto)');
       const f = [...new Uint8Array(buf.buffer || buf)];
       window.__sent.push(f);
       const r = risposta(f);
-      if (r && notify) setTimeout(() => notify({ target: { value: new DataView(new Uint8Array(r).buffer) } }), 20);
+      const ms = (window.__ritardo && window.__ritardo[f[2]]) || 20;
+      if (r && notify) setTimeout(() => notify({ target: { value: new DataView(new Uint8Array(r).buffer) } }), ms);
     },
   };
   const tx = {
@@ -104,10 +119,23 @@ function stub() {
     addEventListener(t, cb) { if (t === 'characteristicvaluechanged') notify = cb; },
   };
   const service = { async getCharacteristic(u) { return u.startsWith('6e400002') ? rx : tx; } };
+  /* Come il browser: lo STESSO oggetto a ogni «Connetti», coi suoi gestori. */
+  const ascolta = [];
+  let collegato = false;
   const device = {
     name: window.__nome || (dev === 0x09 ? 'CarC -prova' : 'SCP3H-prova'), id: 'stub',
-    addEventListener() {},
-    gatt: { connected: true, async connect() { return { async getPrimaryService() { return service; } }; }, disconnect() {} },
+    addEventListener(t, cb) { if (t === 'gattserverdisconnected') ascolta.push(cb); },
+    gatt: {
+      get connected() { return collegato; },
+      async connect() { collegato = true; return { async getPrimaryService() { return service; } }; },
+      disconnect() { collegato = false; setTimeout(() => ascolta.forEach((cb) => cb({ target: device })), 0); },
+    },
+  };
+  window.__gestori = () => ascolta.length;
+  window.__cambia = (o) => {
+    if (o.tipo) { dev = o.tipo; regs = tabella(dev); }
+    if (o.regs) Object.assign(regs, o.regs);
+    if (o.nome) device.name = o.nome;
   };
   Object.defineProperty(navigator, 'bluetooth', {
     configurable: true,
@@ -144,6 +172,14 @@ function stub() {
     await p.waitForFunction(() => document.getElementById('rdStato').dataset.fase === 'fatta', null, { timeout })
       .catch(() => { finita = false; });
     return finita;
+  }
+  /* Dopo una riconnessione `fase` è già «fatta» (della lettura di prima): si
+     aspetta il testo finale della lettura nuova. */
+  async function attendiLettura(p, re, timeout = 15000) {
+    return p.waitForFunction((src) => {
+      const e = document.getElementById('rdStato');
+      return e.dataset.fase === 'fatta' && new RegExp(src).test(e.textContent);
+    }, re.source, { timeout }).then(() => true, () => false);
   }
   const hexs = (a) => a.map((x) => x.toString(16).padStart(2, '0')).join(' ');
   const sent = (p) => p.evaluate(() => window.__sent.map((a) => a.map((x) => x.toString(16).padStart(2, '0')).join(' ')));
@@ -201,6 +237,7 @@ function stub() {
      'e lo stato lo dice: «' + await testoDi(p, '#rdStato') + ' ' + await testoDi(p, '#rdProg') + '»');
   /* Una scrittura chiesta lo stesso (da programma: il pulsante è spento) non deve
      infilarsi fra le letture. */
+  await p.fill('#cId', '5');
   await p.evaluate(() => fns.id());
   ok(await fineLettura(p), 'la lettura automatica finisce da sola');
   let s = await sent(p);
@@ -219,6 +256,74 @@ function stub() {
      'la data di attivazione detta a parole: ' + await p.locator('#v129').textContent());
   ok(await p.locator('.esito').evaluateAll((l) => l.every((e) => e.getAttribute('role') === 'status')),
      'ogni riscontro è una zona role="status" (annunciata dai lettori di schermo)');
+  /* Vuota resta nell'albero dell'accessibilità: con display:none il primo testo
+     entrerebbe insieme alla zona, e spesso non verrebbe annunciato. */
+  ok(await p.locator('#eLimits').evaluate((e) => !e.textContent && getComputedStyle(e).display !== 'none' &&
+     e.getBoundingClientRect().width <= 1), 'un riscontro vuoto è nascosto alla vista, non tolto (niente display:none)');
+  await p.close();
+
+  console.log('\n== AUTO: IL DISPOSITIVO SBAGLIATO, CHE NON RISPONDE NEMMENO ALLA VERSIONE ==');
+  p = await apri('car-config/', null, { __tipo: 0x0a }, false);   // in realtà è un controller: ignora il byte 0x09
+  let t0 = Date.now();
+  let finita = await fineLettura(p, 8000);
+  let dt = Date.now() - t0;
+  ok(finita && dt < 2500, 'la lettura si ferma alla versione muta, senza tenere spenti i pulsanti per tutto l\'elenco: ' + dt + ' ms');
+  s = await sent(p);
+  ok(s.length === 1 && s[0] === '09 12 00 00 02', 'parte solo la versione: ' + s.join(' | '));
+  ok(/la versione non ha risposto/.test(await testoDi(p, '#rdStato')) && /\bbad\b/.test(await classeDi(p, '#rdStato')),
+     'e lo dice: «' + await testoDi(p, '#rdStato') + '»');
+  ok(await p.locator('[data-fn=id]').isEnabled(), 'i pulsanti tornano accesi');
+  await p.close();
+
+  console.log('\n== AUTO: UNA RISPOSTA IN RITARDO NON FINISCE AL REGISTRO DOPO ==');
+  /* 0x8e risponde dopo 1350 ms, oltre il tempo limite. Senza la quiete dopo il
+     silenzio la sua risposta (0) la prendeva 0x8f, e il campo ID diceva 0. */
+  p = await apri('car-config/', null, { __ritardo: { 0x8e: 1350 } });
+  ok((await p.inputValue('#cId')) === '4', 'l\'ID (0x8f, letto subito dopo 0x8e) è quello vero: ' + await p.inputValue('#cId'));
+  ok(/16 registri su 17; senza risposta: 0x8e$/.test(await testoDi(p, '#rdStato')), 'muto solo 0x8e: «' + await testoDi(p, '#rdStato') + '»');
+  ok(/non la aspettava nessuno/.test(await registro(p)), 'e la risposta in ritardo nel registro è scartata');
+  await p.close();
+
+  console.log('\n== AUTO: NOTIFICA VUOTA E RISPOSTA DELLA LUNGHEZZA SBAGLIATA ==');
+  p = await apri('car-config/', null, { __vuoto: { 0x8f: true }, __risposta: { 0x84: [1, 2] } });
+  let st = await testoDi(p, '#rdStato');
+  ok(/15 registri su 17/.test(st) && /0x84/.test(st) && /0x8f/.test(st), 'le due contano come senza risposta: «' + st + '»');
+  ok((await p.inputValue('#cId')) === '' && (await p.locator('#cSpeedV').textContent()) === '–',
+     'e i loro campi restano vuoti: ID «' + await p.inputValue('#cId') + '», velocità «' + await p.locator('#cSpeedV').textContent() + '»');
+  ok(/risposta inattesa per 0x84 \(01 02\)/.test(await registro(p)), 'il registro dice della risposta da 2 byte su un registro da 1');
+  await p.close();
+
+  console.log('\n== AUTO: RICONNESSIONE A LETTURA IN CORSO ==');
+  p = await apri('car-config/', null, {}, false);
+  await p.waitForTimeout(400);
+  await p.click('#btnDisc');
+  await p.waitForTimeout(30);
+  await p.evaluate(() => {
+    window.__cambia({ nome: 'CarC -B', regs: { 0x83: [...'Auto B'.padEnd(14, ' ')].map((c) => c.charCodeAt(0)), 0x8f: [9] } });
+    window.__sent = [];
+  });
+  await p.click('#btnConn');
+  ok(await attendiLettura(p, /letti 17 registri/), 'la lettura della connessione nuova parte e finisce: «' + await testoDi(p, '#rdStato') + '»');
+  s = await sent(p);
+  ok(s.length === 17 && s[0] === '09 12 00 00 02', 'sull\'auto nuova partono solo i 17 frame della sua lettura, dalla versione: ' + s.length + ', primo ' + s[0]);
+  ok((await p.inputValue('#cName')) === 'Auto B' && (await p.inputValue('#cId')) === '9',
+     'e i campi sono della nuova: «' + await p.inputValue('#cName') + '», ID ' + await p.inputValue('#cId'));
+  ok(await p.evaluate(() => window.__gestori()) === 1, 'un solo gestore di disconnessione, anche dopo due «Connetti»');
+  await p.close();
+
+  console.log('\n== AUTO: UN\'ALTRA AUTO, CON DUE REGISTRI MUTI ==');
+  p = await apri('car-config/');
+  await p.click('#btnDisc');
+  await p.waitForTimeout(50);
+  await p.evaluate(() => { window.__muti = { 0x8f: true, 0x83: true }; window.__cambia({ nome: 'CarC -C' }); });
+  await p.click('#btnConn');
+  ok(await attendiLettura(p, /15 registri su 17/), 'letta la seconda: «' + await testoDi(p, '#rdStato') + '»');
+  ok((await p.inputValue('#cId')) === '' && (await p.inputValue('#cName')) === '',
+     'ID e nome muti: i campi sono vuoti, non quelli dell\'auto di prima («' + await p.inputValue('#cName') + '», ID «' + await p.inputValue('#cId') + '»)');
+  ok(/nessuna risp/.test(await p.locator('#v143').textContent()), 'in tabella 0x8f: ' + await p.locator('#v143').textContent());
+  await p.click('#btnDisc');
+  await p.waitForTimeout(50);
+  ok(((await registro(p)).match(/\[disconnesso\]/g) || []).length === 2, 'due disconnessioni, due righe nel registro (non una per «Connetti» fatto)');
   await p.close();
 
   console.log('\n== AUTO: UN REGISTRO CHE NON RISPONDE NON FERMA LA LETTURA ==');
@@ -261,8 +366,28 @@ function stub() {
   ok(frameNome(f, 0x09) && testoNome(f) === 'Abc' + ' '.repeat(11), 'nome corto completato con spazi: «' + testoNome(f) + '»');
   await p.fill('#cName', '€€€');
   ok((await p.inputValue('#cName')) === '', 'i simboli non ASCII si scartano');
+  dialogs.length = 0;
   await clic(p, '[data-fn=name]', 300);
   ok((await sent(p)).length === 0, 'nome vuoto: nessun frame');
+  ok(/nome vuoto/.test(await testoDi(p, '#eName')) && dialogs.length === 0, 'e lo dice accanto al pulsante, senza finestre: «' + await testoDi(p, '#eName') + '»');
+
+  console.log('\n== AUTO: CAMPI CHE NON VANNO, DETTI ACCANTO AL PULSANTE ==');
+  for (const v of ['25', '', '0']) {
+    await p.fill('#cId', v);
+    await clic(p, '[data-fn=id]', 200);
+    ok((await sent(p)).length === 0 && /ID non valido: da 1 a 20/.test(await testoDi(p, '#eId')),
+       `ID «${v}»: nessun frame (niente correzione in silenzio), e lo dice: «` + await testoDi(p, '#eId') + '»');
+  }
+  await p.selectOption('#cMode', '');
+  await clic(p, '[data-fn=mode]', 200);
+  ok((await sent(p)).length === 0 && /modalità non scelta/.test(await testoDi(p, '#eMode')), 'modalità non scelta: «' + await testoDi(p, '#eMode') + '»');
+  /* Tre cifre: prima partivano come 01 A2 (lo zero davanti), col bordo rosso. */
+  for (const v of ['1a', '1a2']) {
+    await p.fill('#cMac', v);
+    await clic(p, '[data-fn=mac]', 200);
+    ok((await sent(p)).length === 0 && /4 cifre/.test(await testoDi(p, '#eMac')), `abbinamento «${v}»: nessun frame → «` + await testoDi(p, '#eMac') + '»');
+  }
+  ok(dialogs.length === 0, 'nessuna finestra per un campo che non va');
 
   console.log('\n== AUTO: RISCONTRO DELLE SCRITTURE ==');
   await p.$eval('#cSpeed', (e) => { e.value = '150'; e.dispatchEvent(new Event('input')); });
@@ -275,10 +400,21 @@ function stub() {
   ok(/= 0x84: ✓ scritto e riletto/.test(await registro(p)), 'e il registro lo dice');
 
   await p.evaluate(() => { window.__rifiuta = { 0x86: true }; });
+  await p.$eval('#cBrake', (e) => { e.value = '200'; e.dispatchEvent(new Event('input')); });
   await clic(p, '[data-fn=brake]');
-  ok((await sent(p)).length === 1, 'AB: niente rilettura dopo un rifiuto');
-  ok(/rifiutato \(AB\)/.test(await testoDi(p, '#eBrake')) && /\bbad\b/.test(await classeDi(p, '#eBrake')),
-     'AB: «' + await testoDi(p, '#eBrake') + '»');
+  s = await sent(p);
+  ok(s.length === 2 && s[1] === '09 12 86', 'AB: poi si rilegge lo stesso registro, per dire cosa tiene → ' + s.join(' | '));
+  ok(/rifiutato \(AB\): 0x86 vale ancora ff/.test(await testoDi(p, '#eBrake')) && /\bbad\b/.test(await classeDi(p, '#eBrake')),
+     'AB, valore vecchio: «' + await testoDi(p, '#eBrake') + '»');
+  /* Un AB che arriva quando il valore è già dentro (il salvataggio non si
+     conferma): la rilettura lo mostra, e la pagina non dice «non salvato». */
+  await p.evaluate(() => { window.__rifiuta = {}; window.__abDopo = { 0x86: true }; });
+  await p.$eval('#cBrake', (e) => { e.value = '200'; e.dispatchEvent(new Event('input')); });   // la rilettura l'aveva rimesso a 255
+  await clic(p, '[data-fn=brake]');
+  ok(/rifiutato \(AB\), ma ora 0x86 vale c8, cioè il valore scritto/.test(await testoDi(p, '#eBrake')) && /\bbad\b/.test(await classeDi(p, '#eBrake')),
+     'AB col valore già dentro: «' + await testoDi(p, '#eBrake') + '»');
+  ok(!/non salvato/.test(await testoDi(p, '#eBrake')), 'mai «non salvato» dopo un AB');
+  await p.evaluate(() => { window.__abDopo = {}; });
 
   await p.evaluate(() => { window.__muti = { 0x85: true }; });
   await clear(p);
@@ -319,6 +455,13 @@ function stub() {
   ok(/written and read back the same/.test(await testoDi(p, '#eSpeed')) && /next restart/.test(await testoDi(p, '#eSpeed')),
      'riscontro tradotto: «' + await testoDi(p, '#eSpeed') + '»');
   await p.selectOption('#__langsel', 'it');
+
+  /* Un frame che non parte non è un silenzio: lo si dice subito. */
+  await p.evaluate(() => { window.__rotto = true; });
+  await clic(p, '[data-fn=limits]', 300);
+  ok(/non inviato: il dispositivo non è collegato/.test(await testoDi(p, '#eLimits')) && !/2 s/.test(await testoDi(p, '#eLimits')),
+     'frame che non parte: «' + await testoDi(p, '#eLimits') + '»');
+  await p.evaluate(() => { window.__rotto = false; });
 
   console.log('\n== AUTO: CONSOLE GREZZA ==');
   await p.locator('details summary').first().click();
@@ -426,6 +569,12 @@ function stub() {
   ok(s[0] === '0a 02 8f 01 86' && s[1] === '0a 12 8f', 'esempio della specifica: 0a 02 8f 01 86, poi la rilettura → ' + s.join(' | '));
   ok(/scritto e riletto uguale/.test(await testoDi(p, '#eId')) && /riavvio/.test(await testoDi(p, '#eId')),
      'riscontro: «' + await testoDi(p, '#eId') + '»');
+  await p.fill('#cId', '21');
+  await clic(p, '[data-fn=id]', 200);
+  ok((await sent(p)).length === 0 && /ID non valido/.test(await testoDi(p, '#eId')), 'ID 21: nessun frame, e lo dice: «' + await testoDi(p, '#eId') + '»');
+  await p.fill('#cMac', '1a2');
+  await clic(p, '[data-fn=clone]', 200);
+  ok((await sent(p)).length === 0 && /4 cifre/.test(await testoDi(p, '#eMac')), 'MAC O2 a metà: «' + await testoDi(p, '#eMac') + '»');
   await p.fill('#cName', 'Roberto Scp3 A');
   await p.selectOption('#cBrake', '1');
   await clic(p, '[data-fn=write]', 1000);
@@ -447,6 +596,7 @@ function stub() {
   ok((await scritture(p)).length === 1, 'nome rifiutato: il freno non parte');
   ok(/rifiutato/.test(await testoDi(p, '#eWrite')) && /fermo dopo l'errore/.test(await testoDi(p, '#eWrite')),
      'e lo dice: «' + await testoDi(p, '#eWrite') + '»');
+  ok(/0x83 vale ancora «Roberto Scp3\.A»/.test(await testoDi(p, '#eWrite')), 'dopo l\'AB rilegge, e il nome lo mostra come testo, non in esadecimale');
   await p.evaluate(() => { window.__rifiuta = {}; });
 
   dialogs.length = 0;
@@ -486,6 +636,13 @@ function stub() {
   ok(/scritto e riletto uguale/.test(await testoDi(p, '#eRaw')), 'riscontro della console: «' + await testoDi(p, '#eRaw') + '»');
   await leggi(p, '8a');
   ok((await sent(p)).length === 0, 'lettura di 0x8a: nessun frame');
+  /* La nota giusta per registro: 0x8e torna a O2 al riavvio, 0x88 non ha effetto. */
+  await scrivi(p, '8e', '01');
+  ok(/torna a O2/.test(await testoDi(p, '#eRaw')) && !/prossimo riavvio/.test(await testoDi(p, '#eRaw')),
+     '0x8e dalla console: «' + await testoDi(p, '#eRaw') + '»');
+  await scrivi(p, '88', '01');
+  ok(/scritto e riletto uguale/.test(await testoDi(p, '#eRaw')) && !/riavvio/.test(await testoDi(p, '#eRaw')),
+     '0x88 (senza effetto): niente nota sul riavvio → «' + await testoDi(p, '#eRaw') + '»');
 
   /* 0x93: il 5° byte (offset di fine corsa) va da 1 a 9, e il controller non lo
      controlla. Fuori intervallo la console non lo manda. */
@@ -545,6 +702,9 @@ function stub() {
   const righe = await p.$$eval('#regtab tbody code', (l) => l.map((x) => x.textContent));
   ok(JSON.stringify(righe) === JSON.stringify(['0x00', '0x01', '0x81', '0x83']), 'tabella della console: i registri del modulo → ' + righe.join(' '));
   ok(/letti 4 registri/.test(await testoDi(p, '#rdStato')), 'stato: «' + await testoDi(p, '#rdStato') + '»');
+  ok(await p.locator('[data-i18n-html="curveHint"]').isHidden() && (await p.getAttribute('#rReg', 'placeholder')) === '0x83' &&
+     (await p.getAttribute('#wVal', 'placeholder')) === 'nome per 0x83',
+     'nella console niente curva né rampa del controller, e i suggerimenti sono registri del modulo');
 
   console.log('\n== MODULO PA: IL NOME ==');
   await p.fill('#paName', 'PA  rosso 1');
@@ -556,6 +716,8 @@ function stub() {
   ok(/scritto e riletto uguale/.test(await testoDi(p, '#ePaName')) && /riaccensione/.test(await testoDi(p, '#ePaName')),
      'riscontro: «' + await testoDi(p, '#ePaName') + '»');
   ok((await p.inputValue('#paName')) === 'PA  rosso 1', 'campo riletto: «' + await p.inputValue('#paName') + '»');
+  ok(await p.locator('#paInactName').isHidden() && (await testoDi(p, '#pBle')) === 'SCP3A-inactive',
+     'col nome scritto la nota su «SCP3A-inactive» sparisce (conta 0x83, non il nome che il browser ricorda)');
   await p.fill('#paName', '   ');
   await clic(p, '[data-fn=paname]', 300);
   ok((await sent(p)).length === 0 && /vuoto/.test(await testoDi(p, '#ePaName')), 'nome vuoto: nessun frame, e lo dice');
@@ -591,6 +753,44 @@ function stub() {
      'non attivato: «' + await testoDi(p, '#pAct') + '», con la spiegazione (niente radio dal modulo)');
   ok(/non fa la radio/.test(await p.locator('#paNoAct').innerText()), 'la spiegazione: ' + (await p.locator('#paNoAct').innerText()).slice(0, 80));
   ok((await scritture(p)).length === 0, 'nessuna scrittura (la data di attivazione si legge soltanto)');
+  await p.close();
+
+  console.log('\n== CONTROLLER: IL DISPOSITIVO SBAGLIATO (UN\'AUTO) ==');
+  p = await apri('remote-config/', null, { __tipo: 0x09 }, false);
+  t0 = Date.now();
+  finita = await fineLettura(p, 10000);
+  dt = Date.now() - t0;
+  ok(finita && dt < 4000, 'due versioni mute (0x0a e 0x0b) e la lettura si ferma: ' + dt + ' ms');
+  s = await sent(p);
+  ok(JSON.stringify(s) === JSON.stringify(['0a 12 00 00 02', '0b 12 00 00 02']), 'solo le due versioni: ' + s.join(' | '));
+  ok(/la versione non ha risposto/.test(await testoDi(p, '#rdStato')) && await p.locator('#cardInfo').isVisible() &&
+     await p.locator('#cardPa').isHidden(), 'lo dice, e resta sulle schede del controller (dal nome)');
+  await p.close();
+
+  console.log('\n== CONTROLLER: VERSIONE IN RITARDO ==');
+  /* La versione del controller arriva a 1,5 s, dopo il tempo limite. Senza la
+     quiete la prendeva la domanda col byte del modulo, e la pagina mostrava la
+     scheda del modulo per un controller. */
+  p = await apri('remote-config/', null, { __ritardo: { 0x00: 1500 } }, false);
+  ok(await attendiLettura(p, /versione non ha risposto/, 10000), 'la lettura si ferma: «' + await testoDi(p, '#rdStato') + '»');
+  ok(await p.locator('#cardPa').isHidden() && await p.locator('#cardInfo').isVisible(), 'niente scheda del modulo per un controller lento');
+  ok(!/è il modulo Power Amplifier, non il controller/.test(await registro(p)), 'e il registro non dice che è il modulo');
+  ok(/non la aspettava nessuno/.test(await registro(p)), 'la risposta in ritardo è scartata');
+  await p.close();
+
+  console.log('\n== RICONNESSIONE: DAL CONTROLLER AL MODULO, A LETTURA IN CORSO ==');
+  p = await apri('remote-config/', null, {}, false);
+  await p.waitForTimeout(400);
+  await p.click('#btnDisc');
+  await p.waitForTimeout(30);
+  await p.evaluate(() => { window.__cambia({ tipo: 0x0b, nome: 'SCP3A-inactive' }); window.__sent = []; });
+  await p.click('#btnConn');
+  ok(await attendiLettura(p, /letti 4 registri/), 'la lettura del modulo parte e finisce: «' + await testoDi(p, '#rdStato') + '»');
+  s = await sent(p);
+  ok(s.length === 4 && s.every((x) => x.startsWith('0b 12 ')), 'sul modulo solo le sue 4 letture, niente coda del controller: ' + s.join(' | '));
+  ok(await p.locator('#cardPa').isVisible() && (await testoDi(p, '#pFw')) === '4.16B' && /attivato il 25\/12\/2026/.test(await testoDi(p, '#pAct')),
+     'scheda del modulo piena: ' + await testoDi(p, '#pFw') + ', ' + await testoDi(p, '#pAct'));
+  ok((await p.inputValue('#cName')) === '' && (await p.inputValue('#cId')) === '', 'e i campi del controller di prima sono vuoti');
   await p.close();
 
   console.log('\n== CONTROLLER CON UN NOME CHE SEMBRA DEL MODULO ==');

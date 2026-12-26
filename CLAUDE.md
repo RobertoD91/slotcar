@@ -184,25 +184,31 @@ su hardware)
          (display `PA`), poi «Connetti» e scegli `SCP3A-…`. Senza premere altro la pagina deve
          leggere da sola versione (4.16B sui moduli che hai), MAC del chip (lo stesso dell'app
          ufficiale, nello stesso ordine) e attivazione: «attivato il gg/mm/aaaa hh:mm» col
-         giorno giusto. Su un modulo attivato che si chiama ancora `SCP3A-inactive` deve
-         comparire la nota «conta la data, non il nome»; su uno non attivato, se ne hai uno,
-         «non attivato» con la spiegazione (il modulo non fa la radio, il controller usa la
-         sua).
+         giorno giusto. Su un modulo attivato e senza nome (`SCP3A-inactive`) deve comparire
+         la nota «conta la data, non il nome»; su uno non attivato, se ne hai uno, «non
+         attivato» con la spiegazione (il modulo non fa la radio, il controller usa la sua).
       2. Scrivi un nome con due spazi di fila (per esempio «PA  rosso»): accanto al pulsante
-         deve comparire «✓ scritto e riletto uguale». Spegni e riaccendi (a quella accensione
-         il modulo si riavvia da solo una volta): nell'elenco Bluetooth deve chiamarsi
-         `SCP3A-PA  rosso`, con gli spazi e senza punti.
+         deve comparire «✓ scritto e riletto uguale», e la nota su `SCP3A-inactive` deve
+         sparire (la pagina guarda il nome letto, 0x83, non quello che ricorda il browser).
+         Spegni e riaccendi (a quella accensione il modulo si riavvia da solo una volta):
+         nell'elenco Bluetooth deve chiamarsi `SCP3A-PA  rosso`, con gli spazi e senza punti.
       3. Nella console avanzata la tabella deve avere solo 0x00, 0x01, 0x81 e 0x83, e ogni
          altra scrittura (0x80, 0x81, 0x8f, 0x90…) deve restare ferma col suo perché.
       4. La scheda dice come tornare al controller (▼ = `hAndLE -`): fallo e controlla che la
          pagina torni alle schede del controller.
-      Se va, si toglie «mai provata» dalla scheda (`paNew` in `remote-config/`) e dalla card
-      dell'indice (`ctrlDesc`).
+      Se va, si toglie «mai provata» dalla scheda (`paNew` in `remote-config/`), dalla card
+      dell'indice (`ctrlDesc`) e dalla riga di `remote-config` nel `README.md` della radice.
 - [ ] ⭐ **Lettura automatica e riscontro delle scritture** (configuratore auto 1.8.0,
       configuratore controller 1.9.0, nuovo del 25/12/2026, mai provato su hardware): la
       configurazione si legge da sola dopo «Connetti» (il pulsante resta, e rilegge), e ogni
       scrittura dice accanto al suo pulsante com'è andata: «✓ scritto e riletto uguale»,
-      «rifiutato (AB)», «nessuna risposta in 2 s», «riletto … invece di …».
+      «rifiutato (AB)», «nessuna risposta in 2 s», «riletto … invece di …». Dopo un «AB» la
+      pagina rilegge e dice cosa tiene il dispositivo («vale ancora …», oppure «ma ora vale
+      …, il valore scritto»: un AB può arrivare a valore già preso). Se il dispositivo non
+      risponde nemmeno alla versione, la lettura si ferma subito (non ~20 s coi pulsanti
+      spenti); un ID fuori da 1..20 o un MAC O2 senza 4 cifre non parte e lo dice accanto al
+      pulsante, senza finestre. Le note «lettura automatica e riscontri sono nuovi» stanno in
+      `readAllHint` delle due pagine: si tolgono quando questa voce va in «Fatto».
       1. **Auto**: «Connetti» e basta. Accanto a «Leggi configurazione» deve comparire
          «lettura in corso… n/17», poi «✓ letti 17 registri», coi campi pieni; mentre legge
          gli altri pulsanti sono spenti. L'auto **non** deve bloccarsi: la lettura non tocca
@@ -216,9 +222,14 @@ su hardware)
          riavvio. Dopo ogni scrittura aspetta un paio di secondi prima di spegnere. (Qui dentro
          c'è la vecchia voce «`remote-config` v1.5.0 sull'SCP-3».)
       3. Se compare «riletto … invece di …», «rifiutato» o «nessuna risposta», copia il
-         registro in fondo alla pagina e mandamelo. Annota anche quanto ci mette la lettura
-         automatica sull'hardware vero (fra un registro e l'altro la pagina aspetta 110 ms, e
-         fino a 1,2 s per una risposta).
+         registro in fondo alla pagina e mandamelo; anche se nel registro trovi righe
+         «risposta inattesa … scartata» o «non la aspettava nessuno» (una risposta arrivata
+         tardi o della forma sbagliata). Annota anche quanto ci mette la lettura automatica
+         sull'hardware vero (fra un registro e l'altro la pagina aspetta 110 ms, fino a 1,2 s
+         per una risposta, e mezzo secondo in più dopo un registro muto).
+      4. **Riconnessione**: «Disconnetti» mentre legge, poi subito «Connetti» su un'altra auto
+         (o sul modulo): deve ripartire la lettura dell'altra, coi suoi valori, e un registro
+         che lì non risponde deve restare vuoto, non col valore della prima.
 - [ ] ⭐ **Configuratore scambio** (`lane-config/` 1.0.0, BLE sullo scambio XXLC P090, nuovo
       dell'08/12/2026, **mai provato**): metti lo scambio in configurazione (da attivato: il
       pulsante sta sulla scheda dentro lo scambio, che va smontato; tienilo premuto un paio di
@@ -598,8 +609,13 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   storica `chron02.lapK`, così vale per entrambe. I byte del dongle si leggono come un
   **flusso** (`taglia`), mai lettura per lettura: vedi la trappola delle letture spezzate.
 - ⭐ **Quello che i configuratori Bluetooth fanno uguale sta in `web/oxigen/ble.js`**: una
-  sequenza alla volta (`coda`: mentre gira, i pulsanti che mandano frame sono spenti), la
-  lettura di tutti i registri (`leggiTutto`, anche da sola dopo «Connetti»), il riscontro
+  domanda e una risposta (`canale`: chi aspetta si registra prima del frame, una risposta
+  della lunghezza sbagliata si scarta, e dopo un silenzio c'è mezzo secondo di quiete in
+  cui quello che arriva non lo aspetta nessuno), una
+  sequenza alla volta (`coda`: mentre gira, i pulsanti che mandano frame sono spenti; ogni
+  sequenza sa di quale connessione è, e alla riconnessione quella vecchia si ferma), la
+  lettura di tutti i registri (`leggiTutto`, anche da sola dopo «Connetti»; se la versione
+  tace si ferma lì), il riscontro
   di ogni scrittura (`scrivi`: DO/AB/silenzio, poi rilettura e confronto, in una zona
   `role="status"` accanto al pulsante) e la data di attivazione a parole. Lo usano
   `car-config` e `remote-config`; registri, byte del dispositivo e divieti restano nella
@@ -607,6 +623,8 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   file (`OXIGEN_BLE_TESTI`, si aggiungono da soli a quelli della pagina: va caricato prima
   di `../i18n.js`), e li controlla `check-i18n.js`. ⚠️ La rilettura non si fa MAI dopo un
   comando (test motore e luci dell'auto: `comando:true`): leggere 0x9a blocca l'auto.
+  Dopo un «AB» invece sì: leggere è innocuo, e un dispositivo può rispondere AB dopo
+  aver già preso il valore (il riscontro dice «non confermato», mai «non salvato»).
 - ⚠️ **I TRE PARSER DEL DS200 devono restare equivalenti**: `web/ds200-ds300/ds200.js` (JS),
   `cli/ds_slot_serial.py` (Python) ed `esp32/src/ds200.h` (C++). Se cambia il protocollo si
   aggiornano tutti e tre insieme ai test. Ora stanno nella stessa repo e li verifica un
@@ -1044,6 +1062,21 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   di questo file ma non nel workflow `ci.yml`, dove i test del browser sono elencati **a
   mano**: suoni, primo bip, annulli a video e movimento ridotto non giravano mai a ogni
   push. Un test nuovo entra nel workflow nello stesso commit che lo crea.
+- ⭐ **Una risposta in ritardo risponde alla domanda dopo.** Le risposte Bluetooth dei
+  configuratori non dicono a quale richiesta appartengono: una lettura che arrivava appena
+  oltre il tempo limite (1,2 s) la prendeva la lettura successiva, e il suo valore finiva
+  nel campo sbagliato — l'ID dell'auto diceva 0, e nel riconoscimento controller/modulo un
+  controller lento passava per il modulo. Con la lettura automatica succede senza un clic.
+  Rimedio (`canale` in `oxigen/ble.js`): dopo un silenzio la domanda dopo aspetta mezzo
+  secondo, e quello che arriva lì si scarta; una risposta della lunghezza sbagliata non
+  vale. Lo stub dei test ora sa rispondere in ritardo (`__ritardo`), vuoto, storto, e
+  scollegarsi: uno stub puntuale non l'avrebbe mai visto.
+- **Ricollegarsi mentre la pagina parla ancora col dispositivo di prima.** La lettura
+  della connessione vecchia continuava sulla nuova (guardava solo «connesso sì/no»), e la
+  coda occupata faceva saltare in silenzio la lettura nuova; in più i campi non si
+  svuotavano, e un registro muto sul secondo dispositivo mostrava — e «Imposta» avrebbe
+  riscritto — il valore del primo. Ora ogni sequenza ricorda la sua connessione, la nuova
+  aspetta che la vecchia si fermi, e alla connessione campi e tabella ripartono vuoti.
 - **Uno stub che anticipa il riavvio.** Il controller vero trasforma in «.» gli spazi in
   posizione pari del nome quando si riavvia; prima rilegge quello che ha salvato. Lo stub
   dei configuratori lo faceva a ogni lettura, e con la rilettura dopo la scrittura il nome

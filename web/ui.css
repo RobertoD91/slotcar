@@ -170,9 +170,13 @@ a{color:var(--acc)}
 /* Il riscontro accanto a un pulsante (oxigen/ble.js): com'è andata l'ultima
    scrittura, o a che punto è la lettura. Il colore viene da .ok/.warn/.bad/
    .muted qui sopra; vuoto non occupa posto nella riga. Sta DOPO .muted apposta:
-   a parità di peso vince l'ultima regola, e la dimensione deve restare questa. */
+   a parità di peso vince l'ultima regola, e la dimensione deve restare questa.
+   ⚠️ Vuoto si NASCONDE ALLA VISTA, non con display:none: è una zona
+   role="status", e una zona viva che entra nell'albero dell'accessibilità
+   insieme al suo primo testo spesso non viene annunciata dai lettori di schermo.
+   Così resta lì, larga un pixel e tagliata, e il primo riscontro si sente. */
 :where(body.app) .esito{font-size:13px;font-weight:600}
-:where(body.app) .esito:empty{display:none}
+:where(body.app) .esito:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 
 :where(body.app) table{border-collapse:collapse;width:100%;font-size:13px}
 :where(body.app) td,:where(body.app) th{border-bottom:1px solid var(--bd);padding:6px 8px;text-align:left}

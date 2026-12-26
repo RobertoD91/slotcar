@@ -160,11 +160,11 @@ window.I18N_STRINGS = {
     de:"↺ Konfiguration aus dem Chip lesen"
   },
   readAllHint:{
-    it:"La configurazione si legge da sola appena ti connetti (mai il test motore, che bloccherebbe l'auto); il pulsante la rilegge. Durante la lettura gli altri pulsanti restano spenti. Ogni scrittura dice accanto al pulsante com'è andata, e se si può rilegge il registro per controllare il valore.",
-    en:"The configuration is read automatically as soon as you connect (never the motor test, which would lock the car); the button reads it again. While reading, the other buttons stay disabled. Every write shows next to its button how it went and, where possible, reads the register back to check the value.",
-    es:"La configuración se lee sola en cuanto te conectas (nunca la prueba de motor, que bloquearía el coche); el botón la vuelve a leer. Durante la lectura los demás botones quedan desactivados. Cada escritura indica junto a su botón cómo ha ido y, si se puede, relee el registro para comprobar el valor.",
-    fr:"La configuration se lit toute seule dès que tu te connectes (jamais le test moteur, qui bloquerait la voiture) ; le bouton la relit. Pendant la lecture, les autres boutons restent désactivés. Chaque écriture indique à côté de son bouton comment elle s'est passée et, quand c'est possible, relit le registre pour vérifier la valeur.",
-    de:"Die Konfiguration wird gleich nach dem Verbinden von selbst gelesen (nie der Motortest, der das Auto blockieren würde); die Taste liest sie erneut. Während des Lesens bleiben die anderen Tasten gesperrt. Jeder Schreibvorgang zeigt neben seiner Taste, wie er gelaufen ist, und liest, wo möglich, das Register zurück, um den Wert zu prüfen."
+    it:"La configurazione si legge da sola appena ti connetti (mai il test motore, che bloccherebbe l'auto); il pulsante la rilegge. Durante la lettura gli altri pulsanti restano spenti; se il chip non risponde nemmeno alla versione, la lettura si ferma subito. Ogni scrittura dice accanto al pulsante com'è andata e, se si può, rilegge il registro per controllare il valore. Lettura automatica e riscontri sono nuovi, non ancora provati su un chip vero: se un riscontro non torna, copia il registro in fondo.",
+    en:"The configuration is read automatically as soon as you connect (never the motor test, which would lock the car); the button reads it again. While reading, the other buttons stay disabled; if the chip does not even answer the version, the reading stops at once. Every write shows next to its button how it went and, where possible, reads the register back to check the value. Automatic reading and write feedback are new and not yet tried on a real chip: if a result looks wrong, copy the log at the bottom.",
+    es:"La configuración se lee sola en cuanto te conectas (nunca la prueba de motor, que bloquearía el coche); el botón la vuelve a leer. Durante la lectura los demás botones quedan desactivados; si el chip no responde ni siquiera a la versión, la lectura se detiene enseguida. Cada escritura indica junto a su botón cómo ha ido y, si se puede, relee el registro para comprobar el valor. La lectura automática y los resultados de las escrituras son nuevos, aún sin probar en un chip real: si un resultado no cuadra, copia el registro del final.",
+    fr:"La configuration se lit toute seule dès que tu te connectes (jamais le test moteur, qui bloquerait la voiture) ; le bouton la relit. Pendant la lecture, les autres boutons restent désactivés ; si la puce ne répond même pas à la version, la lecture s'arrête tout de suite. Chaque écriture indique à côté de son bouton comment elle s'est passée et, quand c'est possible, relit le registre pour vérifier la valeur. La lecture automatique et les retours d'écriture sont nouveaux, pas encore essayés sur une vraie puce : si un retour cloche, copie le journal en bas.",
+    de:"Die Konfiguration wird gleich nach dem Verbinden von selbst gelesen (nie der Motortest, der das Auto blockieren würde); die Taste liest sie erneut. Während des Lesens bleiben die anderen Tasten gesperrt; antwortet der Chip nicht einmal auf die Version, hört das Lesen sofort auf. Jeder Schreibvorgang zeigt neben seiner Taste, wie er gelaufen ist, und liest, wo möglich, das Register zurück, um den Wert zu prüfen. Automatisches Lesen und Rückmeldungen sind neu und noch nicht an einem echten Chip getestet: Stimmt eine Rückmeldung nicht, kopiere das Protokoll unten."
   },
   esNoteCar:{
     it:"l'auto lo applica dal prossimo riavvio",
@@ -461,26 +461,19 @@ window.I18N_STRINGS = {
   logDo:{it:"(DO: frame accettato)",en:"(DO: frame accepted)",es:"(DO: trama aceptada)",fr:"(DO : trame acceptée)",de:"(DO: Frame angenommen)"},
   logAb:{it:"(AB: frame rifiutato)",en:"(AB: frame rejected)",es:"(AB: trama rechazada)",fr:"(AB : trame refusée)",de:"(AB: Frame abgelehnt)"},
   noResp:{it:"(nessuna risp.)",en:"(no resp)",es:"(sin resp.)",fr:"(pas de rép.)",de:"(keine Antw.)"},
-  alertMode:{
-    it:'Modalità: premi prima "Leggi configurazione", oppure scegline una.',
-    en:'Mode: press "Read configuration" first, or choose one.',
-    es:'Modo: pulsa primero "Leer configuración", o elige uno.',
-    fr:"Mode : appuie d'abord sur « Lire la configuration », ou choisis-en un.",
-    de:"Modus: Drück zuerst „Konfiguration lesen“ oder wähle einen aus."
+  errName:{
+    it:"✗ nome vuoto: scrivi almeno un carattere",
+    en:"✗ empty name: type at least one character",
+    es:"✗ nombre vacío: escribe al menos un carácter",
+    fr:"✗ nom vide : écris au moins un caractère",
+    de:"✗ leerer Name: Gib mindestens ein Zeichen ein"
   },
-  alertName:{
-    it:"Nome vuoto: scrivi almeno un carattere.",
-    en:"Empty name: type at least one character.",
-    es:"Nombre vacío: escribe al menos un carácter.",
-    fr:"Nom vide : écris au moins un caractère.",
-    de:"Leerer Name: Gib mindestens ein Zeichen ein."
-  },
-  alertMac:{
-    it:"Servono 2 byte, cioè 4 cifre esadecimali (es. 1A2B).",
-    en:"2 bytes are needed, i.e. 4 hex digits (e.g. 1A2B).",
-    es:"Hacen falta 2 bytes, es decir 4 cifras hexadecimales (p. ej. 1A2B).",
-    fr:"Il faut 2 octets, soit 4 chiffres hexadécimaux (ex. 1A2B).",
-    de:"Es braucht 2 Bytes, also 4 Hexadezimalziffern (z. B. 1A2B)."
+  errMode:{
+    it:"✗ modalità non scelta: scegline una (la lettura non l'ha trovata)",
+    en:"✗ no mode chosen: pick one (the read did not find it)",
+    es:"✗ modo no elegido: elige uno (la lectura no lo ha encontrado)",
+    fr:"✗ aucun mode choisi : choisis-en un (la lecture ne l'a pas trouvé)",
+    de:"✗ kein Modus gewählt: Wähle einen (das Lesen hat keinen gefunden)"
   },
   confirmMac:{
     it:"Abbino l'auto al controller con identità O2 {mac} (registro 0x90)? Ha effetto dal prossimo riavvio.",
@@ -532,13 +525,20 @@ const REGS=[
   {reg:0x80,noR:"blkDfu",noW:"blkDfu",hide:true}   // aggiornamento firmware: non esposto
 ];
 const REG={};for(const d of REGS)REG[d.reg]=d;
-let dev,rxc,txc,waiter=null,hallN=0,hallT=null;
+let dev,rxc,txc,hallN=0,hallT=null;
 const $=id=>document.getElementById(id);
 const hx=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
 const asc=b=>[...b].map(x=>x>=32&&x<127?String.fromCharCode(x):".").join("");
 const log=s=>{const l=$("log");l.textContent+=s+"\n";l.scrollTop=l.scrollHeight;};
 const xorsum=a=>{let x=0;for(const b of a)x^=b;return x&0xff;};
 const h2=n=>"0x"+n.toString(16).padStart(2,"0");
+/* Una domanda, una risposta (../oxigen/ble.js): chi aspetta si registra prima
+   che il frame parta, una risposta della forma sbagliata si scarta, e dopo un
+   silenzio una risposta in ritardo non finisce alla domanda dopo. Un frame che
+   non parte (dispositivo appena scollegato) si scrive nel registro e dà false. */
+const canale=OxBle.canale({log,invia:async b=>{
+  try{await rxc.writeValueWithoutResponse(new Uint8Array(b));return true;}
+  catch(e){log("["+I18N.t("logError")+": "+e+"]");return false;}}});
 
 /* Perché un registro non si può leggere o scrivere da qui (chiave i18n +
    parametri), oppure null se si può. Lo usano sia la console sia readReg e
@@ -564,6 +564,12 @@ function leggiNome(v){const b=[...v];while(b.length&&[0x20,0xff,0x00].includes(b
   return b.map(x=>x>=32&&x<127?String.fromCharCode(x):"?").join("");}
 
 let _conn=false;
+/* Conta le connessioni: una sequenza vale solo per quella in cui è partita. Se
+   il dispositivo si scollega e ci si ricollega mentre la lettura di prima gira
+   ancora, quella si ferma al passo dopo invece di continuare sul nuovo. */
+let gen=0;
+const vivo=()=>{const g=gen;return()=>_conn&&g===gen;};
+const ascoltati=new WeakSet();
 function renderStatus(){$("st").textContent=I18N.t(_conn?"stConnected":"stDisconnected");}
 /* Una sequenza alla volta (../oxigen/ble.js): mentre gira, i pulsanti che
    mandano frame restano spenti. «azzera» degli impulsi è solo della pagina. */
@@ -574,57 +580,67 @@ const coda=OxBle.coda(aggiornaPulsanti);
 function setConn(on){_conn=on;renderStatus();$("st").className="pill"+(on?" on":"");aggiornaPulsanti();}
 async function connect(){
   if(!navigator.bluetooth){log(I18N.t("logNoBt"));return;}
+  let d;
   try{
-    dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});
-    dev.addEventListener("gattserverdisconnected",()=>{setConn(false);$("devname").textContent="";log("["+I18N.t("logDisconnected")+"]");});
-    const g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
+    d=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});
+    /* Un gestore per dispositivo: il browser ridà lo stesso oggetto se scegli lo
+       stesso dispositivo, e i gestori si sommerebbero. */
+    if(!ascoltati.has(d)){ascoltati.add(d);d.addEventListener("gattserverdisconnected",()=>{if(d!==dev)return;
+      gen++;setConn(false);$("devname").textContent="";log("["+I18N.t("logDisconnected")+"]");});}
+    dev=d;
+    const g=await d.gatt.connect(),s=await g.getPrimaryService(NUS);
     rxc=await s.getCharacteristic(RX);txc=await s.getCharacteristic(TX);
     await txc.startNotifications();txc.addEventListener("characteristicvaluechanged",onNotify);
-    setConn(true);$("devname").textContent=dev.name||dev.id;log("["+I18N.t("logConnectedTo")+" "+(dev.name||dev.id)+"]");
   }catch(e){log("["+I18N.t("logError")+": "+e+"]");return;}
-  /* I riscontri della connessione di prima parlano di un altro dispositivo. */
-  document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
+  gen++;setConn(true);$("devname").textContent=d.name||d.id;log("["+I18N.t("logConnectedTo")+" "+(d.name||d.id)+"]");
+  /* Se gira ancora la sequenza della connessione di prima, si ferma al passo dopo:
+     la si aspetta. Poi quello che si sapeva del dispositivo di prima non vale più:
+     campi, tabella e riscontri ripartono vuoti, così un registro che qui non
+     risponde non mostra (e non riscrive) il valore di un'altra auto. */
+  await coda.fine();
+  svuota();
   /* Appena connessi si legge tutto, come col pulsante: stesso elenco, mai 0x9a. */
   await readAll();
 }
+function svuota(){
+  for(const id of ["cName","cId","cMac"])$(id).value="";
+  $("cMac").dispatchEvent(new Event("input"));
+  $("cMode").value="";
+  for(const [r,v] of [["cSpeed","cSpeedV"],["cMinSpeed","cMinSpeedV"],["cBrake","cBrakeV"]]){$(r).value="";$(v).textContent="–";}
+  $("cLimits").checked=false;refreshLim();
+  hallN=0;$("hallN").textContent="0";
+  document.querySelectorAll("#regtab td.val").forEach(c=>c.textContent="");
+  document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
+  setRawMsg(null);
+}
 function onNotify(e){
-  const v=new Uint8Array(e.target.value.buffer);
+  const dv=e.target.value,v=new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength);
   if(v.length>=3&&v[0]===0x09&&v[1]===0x02&&v[2]===0x9c){flashHall();return;}  // impulso giro
   /* "DO" dice che il frame è stato accettato, non che il registro esista: per
      questo la console accetta solo i registri della tabella. */
   const ann=hx(v)==="444f"?"  "+I18N.t("logDo"):hx(v)==="4142"?"  "+I18N.t("logAb"):"";
-  log("  <- "+hx(v)+"  |"+asc(v)+"|"+ann);
-  if(waiter)waiter(v);
+  const presa=canale.notifica(v);
+  log("  <- "+hx(v)+"  |"+asc(v)+"|"+ann+(presa?"":"  "+I18N.t("bleStray")));
 }
-/* Ogni attesa ha il SUO gestore e il SUO timer. Prima il timer di un'attesa già
-   risolta, scadendo più tardi, trovava il gestore della richiesta successiva, lo
-   azzerava e risolveva la promessa vecchia: quella nuova restava appesa per sempre
-   e «Leggi configurazione» si fermava a metà, senza errori. */
-const wait=(ms=1200)=>new Promise(r=>{
-  const w=v=>{clearTimeout(t);if(waiter===w)waiter=null;r(v);};
-  waiter=w;const t=setTimeout(()=>w(null),ms);});
-/* Un frame che non parte (dispositivo appena scollegato) si scrive nel registro
-   e vale come «nessuna risposta»: prima l'errore restava una promessa rifiutata. */
-async function send(b){try{await rxc.writeValueWithoutResponse(new Uint8Array(b));return true;}
-  catch(e){log("["+I18N.t("logError")+": "+e+"]");return false;}}
+/* Le letture tornano la risposta, null se tace (o se non ha la lunghezza del
+   registro: è la risposta di un'altra domanda) e false se il frame non è partito. */
 async function readReg(reg){
   const no=vietaLettura(reg);
   if(no){log("READ "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   log("READ "+h2(reg));
   // la versione (0x00) risponde solo al frame da 5 byte '09 12 00 00 02'; con 3 byte tace
-  if(!await send(reg===0x00?[DEV,0x12,0x00,0x00,0x02]:[DEV,0x12,reg]))return null;
-  return await wait();
+  return canale.chiedi(reg===0x00?[DEV,0x12,0x00,0x00,0x02]:[DEV,0x12,reg],1200,v=>v.length===REG[reg].r,reg);
 }
 /* Una scrittura salva la pagina delle impostazioni prima di rispondere: le si
-   lasciano 2 s (WR_S), e il riscontro dice quanti. */
+   lasciano 2 s (WR_S), e il riscontro dice quanti. La risposta è «DO» o «AB»
+   (due byte), o il numero del registro per i due test. */
 const WR_S=2;
 async function writeReg(reg,val){
   const no=vietaScrittura(reg,val);
   if(no){log("WRITE "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   const body=[DEV,0x02,reg,...val];body.push(xorsum(body));
   log("WRITE "+h2(reg)+" = "+hx(val)+(asc(val).match(/^[ -~]+$/)?" |"+asc(val)+"|":""));
-  if(!await send(body))return null;
-  return await wait(WR_S*1000);}
+  return canale.chiedi(body,WR_S*1000,v=>OxBle.isDO(v)||OxBle.isAB(v)||(v.length===1&&v[0]===reg),reg);}
 
 /* Come si mostra un valore letto: esadecimale + ASCII, e la versione per esteso. */
 function fmt(reg,v){if(!v)return I18N.t("noResp");
@@ -654,20 +670,26 @@ function mostra(r,v){const c=$("v"+r);if(c)c.textContent=fmt(r,v);
   if(r===0x87){$("cLimits").checked=v[0]!==0;refreshLim();}
   if(r===0x90){$("cMac").value=hx(v);$("cMac").dispatchEvent(new Event("input"));if(isE7(v))log(I18N.t("logBindE7"));}
 }
-/* I registri che «Leggi configurazione» legge: solo quelli leggibili della
-   tabella. Mai 0x9a (leggerlo blocca l'auto), né i comandi 0x9b/0x9f, né 0x80:
-   sono tutti senza `r` o con `noR`, e readReg li rifiuterebbe comunque. */
-const DA_LEGGERE=REGS.filter(d=>d.r&&!d.noR).map(d=>d.reg);
-/* leggi tutta la config e popola i campi: col pulsante, e da sola appena connessi */
-function readAll(){return coda.esegui(()=>OxBle.leggiTutto({regs:DA_LEGGERE,leggi:readReg,mostra,
-  connesso:()=>_conn,el:$("rdStato"),prog:$("rdProg"),log}));}
+/* I registri che «Leggi configurazione» legge dopo la versione: solo quelli
+   leggibili della tabella. Mai 0x9a (leggerlo blocca l'auto), né i comandi
+   0x9b/0x9f, né 0x80: sono tutti senza `r` o con `noR`, e readReg li
+   rifiuterebbe comunque. */
+const DA_LEGGERE=REGS.filter(d=>d.r&&!d.noR&&d.reg!==0x00).map(d=>d.reg);
+/* leggi tutta la config e popola i campi: col pulsante, e da sola appena
+   connessi. Prima la versione: se tace, la lettura si ferma lì. */
+function readAll(){const c=vivo();return coda.esegui(()=>OxBle.leggiTutto({versione:()=>readReg(0x00),regs:DA_LEGGERE,
+  leggi:readReg,mostra,connesso:c,quieto:canale.quieto,el:$("rdStato"),prog:$("rdProg"),log}));}
 
 /* Una scrittura con il suo riscontro accanto al pulsante (el): «DO»/«AB»/silenzio,
    poi la rilettura del registro e il confronto. Tutto quello che l'auto salva lo
    applica dal riavvio, e il riscontro lo dice. */
-function scrivi(el,reg,val,extra){return coda.esegui(()=>OxBle.scrivi(Object.assign({
-  reg,val,scrivi:writeReg,leggi:readReg,vieta:vietaScrittura,rileggi:reg,atteso:val,
+function scrivi(el,reg,val,extra){const c=vivo();return coda.esegui(()=>OxBle.scrivi(Object.assign({
+  reg,val,scrivi:writeReg,leggi:readReg,vieta:vietaScrittura,rileggi:reg,atteso:val,connesso:c,quieto:canale.quieto,
+  come:reg===0x83?v=>"«"+leggiNome(v)+"»":undefined,
   nota:"esNoteCar",dopo:v=>mostra(reg,v),el:$(el),log,limite:WR_S},extra||{})));}
+/* Un campo che non va: lo si dice accanto al pulsante (e nel registro), come i
+   riscontri delle scritture, invece che con una finestra. Non parte niente. */
+function errore(el,k){OxBle.riscontro($(el),{k,cls:"bad"});log("  "+I18N.t(k));}
 /* Come rileggere dopo una scrittura dalla console: lo stesso registro se si
    rilegge con la stessa lunghezza; 0x9f rimette l'abbinamento, quindi si mostra
    0x90; i test motore e luci rispondono col loro numero e non si rileggono MAI. */
@@ -680,6 +702,8 @@ function rilettura(r){
 function parseHex(s){s=(s||"").trim().replace(/0x/gi,"").replace(/[\s:,.-]/g,"");
   if(!s||!/^[0-9a-f]+$/i.test(s))return null;if(s.length%2)s="0"+s;
   return[...s.matchAll(/../g)].map(m=>parseInt(m[0],16));}
+/* Un ID scritto a mano: un intero da 1 a 20, altrimenti null. */
+const leggiId=s=>{s=String(s||"").trim();if(!/^\d{1,2}$/.test(s))return null;const n=+s;return n>=1&&n<=20?n:null;};
 function parseReg(s){const m=(s||"").trim().replace(/^0x/i,"");return/^[0-9a-f]{1,2}$/i.test(m)?parseInt(m,16):null;}
 
 /* Messaggio della console: si ricorda chiave e parametri per ridisegnarsi al cambio lingua. */
@@ -687,9 +711,11 @@ let rawMsg=null;
 function setRawMsg(m){rawMsg=m;renderRawMsg();}
 function renderRawMsg(){$("rawMsg").textContent=rawMsg?(rawMsg.reg!=null?h2(rawMsg.reg)+": ":"")+I18N.t(rawMsg.k,rawMsg.p):"";}
 const fns={
-  name:()=>{const b=byteNome($("cName").value);if(!b)return alert(I18N.t("alertName"));return scrivi("eName",0x83,b);},
-  id:()=>scrivi("eId",0x8f,[Math.max(1,Math.min(20,parseInt($("cId").value)||1))]),
-  mode:()=>{const m=$("cMode").value;if(m==="")return alert(I18N.t("alertMode"));return scrivi("eMode",0x91,[parseInt(m)]);},
+  name:()=>{const b=byteNome($("cName").value);if(!b)return errore("eName","errName");return scrivi("eName",0x83,b);},
+  /* L'ID parte solo se è un numero da 1 a 20: niente correzioni in silenzio
+     (prima un campo vuoto mandava 1, e 25 mandava 20, col «✓» accanto). */
+  id:()=>{const n=leggiId($("cId").value);if(n==null)return errore("eId","errId");return scrivi("eId",0x8f,[n]);},
+  mode:()=>{const m=$("cMode").value;if(m==="")return errore("eMode","errMode");return scrivi("eMode",0x91,[parseInt(m)]);},
   speed:()=>scrivi("eSpeed",0x84,[+$("cSpeed").value]),
   minspeed:()=>scrivi("eMinSpeed",0x85,[+$("cMinSpeed").value]),
   brake:()=>scrivi("eBrake",0x86,[+$("cBrake").value]),
@@ -698,7 +724,8 @@ const fns={
      leggere 0x9a: blocca l'auto) e niente nota sul riavvio. */
   motor:()=>scrivi("eTest",0x9a,[0x00],{comando:true,rileggi:null,nota:null,et:"btnMotor"}),
   lights:()=>scrivi("eTest",0x9b,[0x00],{comando:true,rileggi:null,nota:null,et:"btnLights"}),
-  mac:()=>{const b=parseHex($("cMac").value);if(!b||b.length!==2)return alert(I18N.t("alertMac"));
+  /* Esattamente 4 cifre: con 3, parseHex metterebbe uno zero davanti. */
+  mac:()=>{const m=$("cMac").value;if(!/^[0-9a-f]{4}$/i.test(m))return errore("eMac","errMac");const b=parseHex(m);
     const q=I18N.t("confirmMac",{mac:hx(b).toUpperCase()})+(isE7(b)?"\n\n"+I18N.t("warnE7"):"");
     if(confirm(q))return scrivi("eMac",0x90,b);},
   /* 0x9f rimette l'abbinamento di fabbrica (ricavato dal MAC del chip). Pulsante a
@@ -760,7 +787,7 @@ fetch("../version.json?_="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then
 /* Il MAC O2 è 2 byte = ESATTAMENTE 4 cifre esadecimali. Il campo non si lascia
    riempire di altro: filtra i caratteri non validi e si ferma a quattro, così
    il valore sbagliato non si può nemmeno digitare. Se resta incompleto il bordo
-   diventa rosso, e la funzione di scrittura rifiuta comunque (alertMac).
+   diventa rosso, e la funzione di scrittura rifiuta comunque (errMac).
    ⚠️ Il pulsante NON viene toccato qui: la sua abilitazione dipende dalla
    connessione (vedi setConn), e metterci le mani lo riaccenderebbe da scollegato. */
 (function(){

@@ -132,7 +132,7 @@
   <div class="card">
     <details><summary style="cursor:pointer;color:var(--mut)" data-i18n="advSummary"></summary>
       <div class="hint" style="margin-top:8px" data-i18n-html="rawHint"></div>
-      <div class="hint" style="margin-top:8px" data-i18n-html="curveHint"></div>
+      <div class="hint solo-ctrl" style="margin-top:8px" data-i18n-html="curveHint"></div>
       <div class="row" style="margin-top:8px"><label data-i18n="lblRawRead"></label><input id="rReg" size="6" placeholder="0x8f">
         <button class="sec cfg" data-fn="rawread" disabled data-i18n="btnRawRead"></button></div>
       <div class="row"><label data-i18n="lblRawWrite"></label><input id="wReg" size="6" placeholder="0x8c"><input id="wVal" size="14" data-i18n-attr="placeholder:phRawWrite" placeholder="">
@@ -212,11 +212,11 @@ window.I18N_STRINGS = {
   cardInfo:{it:"Informazioni (sola lettura)",en:"Information (read-only)",es:"Información (solo lectura)",fr:"Informations (lecture seule)",de:"Informationen (nur lesbar)"},
   btnReadAll:{it:"↺ Leggi configurazione",en:"↺ Read configuration",es:"↺ Leer configuración",fr:"↺ Lire la configuration",de:"↺ Konfiguration lesen"},
   readAllHint:{
-    it:"Appena ti connetti la pagina legge da sola versione e impostazioni (prima la versione, che dice anche se è il controller o il modulo Power Amplifier); il pulsante le rilegge. Durante la lettura gli altri pulsanti restano spenti. Ogni scrittura dice accanto al pulsante com'è andata, e rilegge il registro per controllare il valore.",
-    en:"As soon as you connect, the page reads version and settings by itself (version first, which also tells whether it is the controller or the Power Amplifier module); the button reads them again. While reading, the other buttons stay disabled. Every write shows next to its button how it went, and reads the register back to check the value.",
-    es:"En cuanto te conectas, la página lee sola versión y ajustes (primero la versión, que también dice si es el mando o el módulo Power Amplifier); el botón los vuelve a leer. Durante la lectura los demás botones quedan desactivados. Cada escritura indica junto a su botón cómo ha ido, y relee el registro para comprobar el valor.",
-    fr:"Dès que tu te connectes, la page lit toute seule la version et les réglages (d'abord la version, qui dit aussi s'il s'agit de la manette ou du module Power Amplifier) ; le bouton les relit. Pendant la lecture, les autres boutons restent désactivés. Chaque écriture indique à côté de son bouton comment elle s'est passée, et relit le registre pour vérifier la valeur.",
-    de:"Gleich nach dem Verbinden liest die Seite Version und Einstellungen von selbst (zuerst die Version, die auch sagt, ob es der Handregler oder das Power-Amplifier-Modul ist); die Taste liest sie erneut. Während des Lesens bleiben die anderen Tasten gesperrt. Jeder Schreibvorgang zeigt neben seiner Taste, wie er gelaufen ist, und liest das Register zurück, um den Wert zu prüfen."
+    it:"Appena ti connetti la pagina legge da sola versione e impostazioni (prima la versione, che dice anche se è il controller o il modulo Power Amplifier; se non risponde nemmeno quella, la lettura si ferma subito); il pulsante le rilegge. Durante la lettura gli altri pulsanti restano spenti. Ogni scrittura dice accanto al pulsante com'è andata, e rilegge il registro per controllare il valore. Lettura automatica e riscontri sono nuovi, non ancora provati sull'hardware: se un riscontro non torna, copia il registro in fondo.",
+    en:"As soon as you connect, the page reads version and settings by itself (version first, which also tells whether it is the controller or the Power Amplifier module; if not even that answers, the reading stops at once); the button reads them again. While reading, the other buttons stay disabled. Every write shows next to its button how it went, and reads the register back to check the value. Automatic reading and write feedback are new and not yet tried on hardware: if a result looks wrong, copy the log at the bottom.",
+    es:"En cuanto te conectas, la página lee sola versión y ajustes (primero la versión, que también dice si es el mando o el módulo Power Amplifier; si ni siquiera esa responde, la lectura se detiene enseguida); el botón los vuelve a leer. Durante la lectura los demás botones quedan desactivados. Cada escritura indica junto a su botón cómo ha ido, y relee el registro para comprobar el valor. La lectura automática y los resultados de las escrituras son nuevos, aún sin probar en hardware: si un resultado no cuadra, copia el registro del final.",
+    fr:"Dès que tu te connectes, la page lit toute seule la version et les réglages (d'abord la version, qui dit aussi s'il s'agit de la manette ou du module Power Amplifier ; si même celle-ci ne répond pas, la lecture s'arrête tout de suite) ; le bouton les relit. Pendant la lecture, les autres boutons restent désactivés. Chaque écriture indique à côté de son bouton comment elle s'est passée, et relit le registre pour vérifier la valeur. La lecture automatique et les retours d'écriture sont nouveaux, pas encore essayés sur le matériel : si un retour cloche, copie le journal en bas.",
+    de:"Gleich nach dem Verbinden liest die Seite Version und Einstellungen von selbst (zuerst die Version, die auch sagt, ob es der Handregler oder das Power-Amplifier-Modul ist; antwortet nicht einmal sie, hört das Lesen sofort auf); die Taste liest sie erneut. Während des Lesens bleiben die anderen Tasten gesperrt. Jeder Schreibvorgang zeigt neben seiner Taste, wie er gelaufen ist, und liest das Register zurück, um den Wert zu prüfen. Automatisches Lesen und Rückmeldungen sind neu und noch nicht auf Hardware getestet: Stimmt eine Rückmeldung nicht, kopiere das Protokoll unten."
   },
   fldFw:{it:"Firmware",en:"Firmware",es:"Firmware",fr:"Firmware",de:"Firmware"},
   fldType:{it:"Tipo Chip",en:"Chip type",es:"Tipo de chip",fr:"Type de puce",de:"Chip-Typ"},
@@ -283,6 +283,7 @@ window.I18N_STRINGS = {
   btnRawRead:{it:"Leggi",en:"Read",es:"Leer",fr:"Lire",de:"Lesen"},
   lblRawWrite:{it:"Scrivi reg",en:"Write reg",es:"Escribir reg",fr:"Écrire reg",de:"Reg schreiben"},
   phRawWrite:{it:"01 / 1a2b / nome per 0x83",en:"01 / 1a2b / name for 0x83",es:"01 / 1a2b / nombre para 0x83",fr:"01 / 1a2b / nom pour 0x83",de:"01 / 1a2b / Name für 0x83"},
+  phRawWritePa:{it:"nome per 0x83",en:"name for 0x83",es:"nombre para 0x83",fr:"nom pour 0x83",de:"Name für 0x83"},
   btnRawWrite:{it:"Scrivi",en:"Write",es:"Escribir",fr:"Écrire",de:"Schreiben"},
   thName:{it:"nome",en:"name",es:"nombre",fr:"nom",de:"Name"},
   thValue:{it:"valore",en:"value",es:"valor",fr:"valeur",de:"Wert"},
@@ -327,11 +328,11 @@ window.I18N_STRINGS = {
   /* ---- la scheda del modulo Power Amplifier ---- */
   paTitle:{it:"Modulo Power Amplifier",en:"Power Amplifier module",es:"Módulo Power Amplifier",fr:"Module Power Amplifier",de:"Power-Amplifier-Modul"},
   paNew:{
-    it:"🧪 <b>Scheda nuova, mai provata su un modulo vero.</b> Il resto della pagina (il controller) è provato sull'hardware, questa parte no: se qualcosa non torna, il registro in fondo mostra cosa è partito e cosa è tornato.",
-    en:"🧪 <b>New page, never tried on a real module.</b> The rest of this page (the controller) is tested on hardware, this part is not: if something looks wrong, the log at the bottom shows what was sent and what came back.",
-    es:"🧪 <b>Ficha nueva, nunca probada en un módulo real.</b> El resto de la página (el mando) está probado en hardware, esta parte no: si algo no cuadra, el registro del final muestra qué se envió y qué volvió.",
-    fr:"🧪 <b>Fiche nouvelle, jamais essayée sur un vrai module.</b> Le reste de la page (la manette) est testé sur le matériel, cette partie non : si quelque chose cloche, le journal en bas montre ce qui est parti et ce qui est revenu.",
-    de:"🧪 <b>Neue Seite, nie an einem echten Modul getestet.</b> Der Rest dieser Seite (der Handregler) ist auf Hardware getestet, dieser Teil nicht: Stimmt etwas nicht, zeigt das Protokoll unten, was gesendet wurde und was zurückkam."
+    it:"🧪 <b>Scheda nuova, mai provata su un modulo vero.</b> Sul controller sono provati sull'hardware lettura, nome, ID e MAC O2; questa scheda no. Se qualcosa non torna, il registro in fondo mostra cosa è partito e cosa è tornato.",
+    en:"🧪 <b>New page, never tried on a real module.</b> On the controller, reading, name, ID and O2 MAC are tested on hardware; this page is not. If something looks wrong, the log at the bottom shows what was sent and what came back.",
+    es:"🧪 <b>Ficha nueva, nunca probada en un módulo real.</b> En el mando están probados en hardware la lectura, el nombre, el ID y el MAC O2; esta ficha no. Si algo no cuadra, el registro del final muestra qué se envió y qué volvió.",
+    fr:"🧪 <b>Nouvelle fiche, jamais essayée sur un vrai module.</b> Sur la manette, la lecture, le nom, l'ID et le MAC O2 sont testés sur le matériel ; cette fiche non. Si quelque chose cloche, le journal en bas montre ce qui est parti et ce qui est revenu.",
+    de:"🧪 <b>Neue Seite, nie an einem echten Modul getestet.</b> Am Handregler sind Lesen, Name, ID und O2-MAC auf Hardware getestet; diese Seite nicht. Stimmt etwas nicht, zeigt das Protokoll unten, was gesendet wurde und was zurückkam."
   },
   paIntro:{
     it:"Sei collegato al <b>modulo Power Amplifier</b> (byte <code>0x0B</code>), il modulo radio che si monta nell'SCP-3 per la portata lunga, non al controller. Il modulo fa solo la radio, per conto del controller: qui si leggono versione, MAC del chip e attivazione, e si cambia il nome.",
@@ -351,11 +352,11 @@ window.I18N_STRINGS = {
     de:"⚠️ <b>Modul nicht aktiviert.</b> Ohne Aktivierungsdatum <b>macht das Modul keinen Funk</b>: Der Handregler nutzt seinen eigenen, mit normaler Reichweite. Aktiviert wird mit der offiziellen Slot.it-App; diese Seite liest das Datum nur."
   },
   paInactName:{
-    it:"Il nome Bluetooth <code>SCP3A-inactive</code> <b>non vuol dire che il modulo non è attivato</b>: è il nome di serie, e resta finché non gli scrivi un nome. Lo stato vero è la data qui sopra.",
-    en:"The Bluetooth name <code>SCP3A-inactive</code> <b>does not mean the module is not activated</b>: it is the default name, and it stays until you write a name. The real state is the date above.",
-    es:"El nombre Bluetooth <code>SCP3A-inactive</code> <b>no significa que el módulo no esté activado</b>: es el nombre de serie, y se queda hasta que le escribes un nombre. El estado real es la fecha de arriba.",
-    fr:"Le nom Bluetooth <code>SCP3A-inactive</code> <b>ne veut pas dire que le module n'est pas activé</b> : c'est le nom d'origine, et il reste tant que tu ne lui écris pas de nom. Le vrai état, c'est la date ci-dessus.",
-    de:"Der Bluetooth-Name <code>SCP3A-inactive</code> <b>bedeutet nicht, dass das Modul nicht aktiviert ist</b>: Es ist der Standardname, und er bleibt, bis du einen Namen schreibst. Der echte Zustand ist das Datum oben."
+    it:"Il nome Bluetooth <code>SCP3A-inactive</code> <b>non vuol dire che il modulo non è attivato</b>: è il nome di serie di un modulo senza nome (registro <code>0x83</code> vuoto), e cambia quando gli scrivi un nome e lo spegni e riaccendi. Lo stato vero è la data qui sopra.",
+    en:"The Bluetooth name <code>SCP3A-inactive</code> <b>does not mean the module is not activated</b>: it is the default name of a module with no name (register <code>0x83</code> empty), and it changes once you write a name and power the module off and on. The real state is the date above.",
+    es:"El nombre Bluetooth <code>SCP3A-inactive</code> <b>no significa que el módulo no esté activado</b>: es el nombre de serie de un módulo sin nombre (registro <code>0x83</code> vacío), y cambia cuando le escribes un nombre y lo apagas y enciendes. El estado real es la fecha de arriba.",
+    fr:"Le nom Bluetooth <code>SCP3A-inactive</code> <b>ne veut pas dire que le module n'est pas activé</b> : c'est le nom d'origine d'un module sans nom (registre <code>0x83</code> vide), et il change quand tu lui écris un nom puis que tu l'éteins et le rallumes. Le vrai état, c'est la date ci-dessus.",
+    de:"Der Bluetooth-Name <code>SCP3A-inactive</code> <b>bedeutet nicht, dass das Modul nicht aktiviert ist</b>: Es ist der Standardname eines Moduls ohne Namen (Register <code>0x83</code> leer), und er ändert sich, sobald du einen Namen schreibst und das Modul aus- und wieder einschaltest. Der echte Zustand ist das Datum oben."
   },
   lblPaName:{it:"Nome del modulo",en:"Module name",es:"Nombre del módulo",fr:"Nom du module",de:"Name des Moduls"},
   phPaName:{it:"es. PA rosso",en:"e.g. Red PA",es:"p. ej. PA rojo",fr:"ex. PA rouge",de:"z. B. PA rot"},
@@ -364,7 +365,7 @@ window.I18N_STRINGS = {
     it:"Registro <code>0x83</code>: <b>14 caratteri ASCII</b>, completati con spazi; le lettere accentate perdono l'accento e gli altri simboli non ASCII si scartano. Sul modulo gli spazi <b>restano spazi</b> (non diventano «.» come sul controller). Il modulo salva subito; il nome Bluetooth nuovo (<code>SCP3A-</code> più il nome) compare <b>dopo una riaccensione</b>, e a quella riaccensione il modulo si riavvia da solo una volta.",
     en:"Register <code>0x83</code>: <b>14 ASCII characters</b>, padded with spaces; accented letters lose the accent and other non-ASCII symbols are dropped. On the module spaces <b>stay spaces</b> (they do not become \".\" as on the controller). The module saves at once; the new Bluetooth name (<code>SCP3A-</code> plus the name) shows up <b>after a power cycle</b>, and at that power-up the module restarts by itself once.",
     es:"Registro <code>0x83</code>: <b>14 caracteres ASCII</b>, completados con espacios; las letras acentuadas pierden el acento y los demás símbolos no ASCII se descartan. En el módulo los espacios <b>siguen siendo espacios</b> (no se vuelven «.» como en el mando). El módulo guarda enseguida; el nombre Bluetooth nuevo (<code>SCP3A-</code> más el nombre) aparece <b>tras apagar y encender</b>, y en ese encendido el módulo se reinicia solo una vez.",
-    fr:"Registre <code>0x83</code> : <b>14 caractères ASCII</b>, complétés par des espaces ; les lettres accentuées perdent leur accent et les autres symboles non ASCII sont ignorés. Sur le module, les espaces <b>restent des espaces</b> (ils ne deviennent pas « . » comme sur la manette). Le module enregistre tout de suite ; le nouveau nom Bluetooth (<code>SCP3A-</code> plus le nom) apparaît <b>après un redémarrage</b>, et à ce redémarrage le module se relance tout seul une fois.",
+    fr:"Registre <code>0x83</code> : <b>14 caractères ASCII</b>, complétés par des espaces ; les lettres accentuées perdent leur accent et les autres symboles non ASCII sont ignorés. Sur le module, les espaces <b>restent des espaces</b> (ils ne deviennent pas « . » comme sur la manette). Le module enregistre tout de suite ; le nouveau nom Bluetooth (<code>SCP3A-</code> plus le nom) apparaît <b>une fois le module éteint et rallumé</b>, et à ce rallumage le module redémarre tout seul une fois.",
     de:"Register <code>0x83</code>: <b>14 ASCII-Zeichen</b>, mit Leerzeichen aufgefüllt; Buchstaben mit Akzent oder Umlaut verlieren ihn, andere Nicht-ASCII-Zeichen werden verworfen. Am Modul <b>bleiben Leerzeichen Leerzeichen</b> (sie werden nicht zu „.“ wie am Handregler). Das Modul speichert sofort; der neue Bluetooth-Name (<code>SCP3A-</code> plus der Name) erscheint <b>nach einem Aus- und Einschalten</b>, und bei diesem Start startet das Modul einmal von selbst neu."
   },
   paCtrlTitle:{
@@ -456,8 +457,15 @@ window.I18N_STRINGS = {
     it:"il nome Bluetooth nuovo compare dopo una riaccensione",
     en:"the new Bluetooth name shows up after a power cycle",
     es:"el nombre Bluetooth nuevo aparece tras apagar y encender",
-    fr:"le nouveau nom Bluetooth apparaît après un redémarrage",
+    fr:"le nouveau nom Bluetooth apparaît une fois le module éteint et rallumé",
     de:"der neue Bluetooth-Name erscheint nach einem Aus- und Einschalten"
+  },
+  esNoteCode:{
+    it:"al riavvio il controller torna a O2",
+    en:"at restart the controller goes back to O2",
+    es:"al reiniciar, el mando vuelve a O2",
+    fr:"au redémarrage, la manette revient à O2",
+    de:"beim Neustart kehrt der Handregler zu O2 zurück"
   },
   esNameEmpty:{it:"nome vuoto: non scritto",en:"empty name: not written",es:"nombre vacío: no escrito",fr:"nom vide : non écrit",de:"leerer Name: nicht geschrieben"},
   esBrakeUnset:{
@@ -582,13 +590,6 @@ window.I18N_STRINGS = {
     fr:"[nom vide : je ne l'écris pas]",
     de:"[leerer Name: wird nicht geschrieben]"
   },
-  alertMac:{
-    it:"Servono 2 byte, cioè 4 cifre esadecimali (es. 1A2B).",
-    en:"2 bytes are needed, i.e. 4 hex digits (e.g. 1A2B).",
-    es:"Hacen falta 2 bytes, es decir 4 cifras hexadecimales (p. ej. 1A2B).",
-    fr:"Il faut 2 octets, soit 4 chiffres hexadécimaux (ex. 1A2B).",
-    de:"Es braucht 2 Bytes, also 4 Hexadezimalziffern (z. B. 1A2B)."
-  },
   confirmClone:{
     it:"Scrivo {mac} nel registro 0x90 (identità radio O2 del controller). Dal prossimo riavvio il controller comanderà le auto abbinate a questa identità, e non più quelle abbinate alla precedente. Procedo?",
     en:"Write {mac} to register 0x90 (the controller's O2 radio identity)? From the next restart the controller will drive the cars bound to this identity, and no longer those bound to the previous one. Proceed?",
@@ -631,14 +632,16 @@ const REGS_CTRL=[
   {reg:0x81,k:"rgActDate",r:5,noW:"blkAct"},
   {reg:0x82,k:"rgActLock",r:4,noW:"blkAct"},
   {reg:0x83,k:"rgName",r:14,w:14},
-  {reg:0x88,k:"rgSpdMode",r:1,w:1},
-  {reg:0x89,k:"rgSpdMax",r:1,w:1},
+  /* `nota` = cosa dire accanto a una scrittura riuscita al posto di «vale dal
+     prossimo riavvio»: null per i registri che il controller salva ma non usa. */
+  {reg:0x88,k:"rgSpdMode",r:1,w:1,nota:null},
+  {reg:0x89,k:"rgSpdMax",r:1,w:1,nota:null},
   {reg:0x8b,k:"rgBrkVal",r:1,w:1},
   {reg:0x8c,k:"rgBrkMode",r:1,w:1,min:0,max:1,rangeK:"blkSweep"},   // il 2 (Sweep) si perde al riavvio
-  {reg:0x8e,k:"rgCode",r:1,w:1},
+  {reg:0x8e,k:"rgCode",r:1,w:1,nota:"esNoteCode"},     // al riavvio torna a O2
   {reg:0x8f,k:"rgId",r:1,w:1,min:1,max:20},
   {reg:0x90,k:"rgIdent",r:2,w:2},
-  {reg:0x92,k:"rgSpdLim",r:1,w:1},
+  {reg:0x92,k:"rgSpdLim",r:1,w:1,nota:null},
   /* Il 5° byte della curva è l'offset di fine corsa: il controller non lo
      controlla, e con valori grandi il grilletto non frena più al rilascio o non
      accelera. Fuori da 1..9 non parte. */
@@ -669,13 +672,21 @@ const REGS_PA=[
 ];
 const indice=l=>{const o={};for(const d of l)o[d.reg]=d;return o;};
 let REGS=REGS_CTRL,REG=indice(REGS);
-let dev,rxc,txc,waiter=null;
+let dev,rxc,txc;
 const $=id=>document.getElementById(id);
 const hx=b=>[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
 const asc=b=>[...b].map(x=>x>=32&&x<127?String.fromCharCode(x):".").join("");
 const log=s=>{const l=$("log");l.textContent+=s+"\n";l.scrollTop=l.scrollHeight;};
 const xorsum=a=>{let x=0;for(const b of a)x^=b;return x&0xff;};
 const h2=n=>"0x"+n.toString(16).padStart(2,"0");
+/* Una domanda, una risposta (../oxigen/ble.js): chi aspetta si registra prima
+   che il frame parta, una risposta della forma sbagliata si scarta, e dopo un
+   silenzio una risposta in ritardo non finisce alla domanda dopo (né, nel
+   riconoscimento controller/modulo, al byte provato dopo). Un frame che non
+   parte (dispositivo appena scollegato) si scrive nel registro e dà false. */
+const canale=OxBle.canale({log,invia:async b=>{
+  try{await rxc.writeValueWithoutResponse(new Uint8Array(b));return true;}
+  catch(e){log("["+I18N.t("logErrorPrefix")+" "+e+"]");return false;}}});
 
 /* Perché un registro non si può leggere o scrivere da qui (chiave i18n +
    parametri), oppure null se si può. Lo usano sia la console sia readReg e
@@ -711,6 +722,12 @@ function leggiNomePa(v){const b=[...v];while(b.length&&[0x20,0xff,0x00].includes
   return b.map(x=>x>=32&&x<127?String.fromCharCode(x):"?").join("");}
 
 let _conn=false;
+/* Conta le connessioni: una sequenza vale solo per quella in cui è partita. Se
+   il dispositivo si scollega e ci si ricollega mentre la lettura di prima gira
+   ancora, quella si ferma al passo dopo invece di continuare sul nuovo. */
+let gen=0;
+const vivo=()=>{const g=gen;return()=>_conn&&g===gen;};
+const ascoltati=new WeakSet();
 function renderStatus(){$("st").textContent=I18N.t(_conn?"stConnected":"stDisconnected");$("st").className="pill"+(_conn?" on":"");}
 /* Una sequenza alla volta (../oxigen/ble.js): mentre gira, i pulsanti che
    mandano frame restano spenti. */
@@ -727,66 +744,78 @@ function impostaModo(m){
   modo=m;PFX=BYTE[m];REGS=m==="pa"?REGS_PA:REGS_CTRL;REG=indice(REGS);
   document.querySelectorAll(".solo-ctrl").forEach(e=>e.hidden=m==="pa");
   document.querySelectorAll(".solo-pa").forEach(e=>e.hidden=m!=="pa");
+  /* I suggerimenti della console sono registri di quel dispositivo. */
+  $("rReg").placeholder=m==="pa"?"0x83":"0x8f";$("wReg").placeholder=m==="pa"?"0x83":"0x8c";
+  const ph=m==="pa"?"phRawWritePa":"phRawWrite";$("wVal").setAttribute("data-i18n-attr","placeholder:"+ph);$("wVal").placeholder=I18N.t(ph);
   costruisciTabella();aggiornaPulsanti();}
 
 async function connect(){
   if(!navigator.bluetooth){log(I18N.t("logNoBt1"));return;}
+  let d;
   try{
-    dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});
-    dev.addEventListener("gattserverdisconnected",()=>{setConn(false);$("devname").textContent="";log(I18N.t("logDisconnected"));});
-    /* Il modulo Power Amplifier si presenta come SCP3A-…: è un altro dispositivo
-       (byte 0x0B). Se il nome non lo dice, lo dice la versione (readAll). */
-    impostaModo(/^SCP3A/i.test(dev.name||"")?"pa":"ctrl");
-    const g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
+    d=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});
+    /* Un gestore per dispositivo: il browser ridà lo stesso oggetto se scegli lo
+       stesso dispositivo, e i gestori si sommerebbero. */
+    if(!ascoltati.has(d)){ascoltati.add(d);d.addEventListener("gattserverdisconnected",()=>{if(d!==dev)return;
+      gen++;setConn(false);$("devname").textContent="";log(I18N.t("logDisconnected"));});}
+    dev=d;
+    const g=await d.gatt.connect(),s=await g.getPrimaryService(NUS);
     rxc=await s.getCharacteristic(RX);txc=await s.getCharacteristic(TX);
     await txc.startNotifications();txc.addEventListener("characteristicvaluechanged",onNotify);
-    setConn(true);$("devname").textContent=dev.name||dev.id;$("pBle").textContent=dev.name||"—";
-    log("["+I18N.t("logConnPrefix")+" "+(dev.name||dev.id)+"]");
   }catch(e){log("["+I18N.t("logErrorPrefix")+" "+e+"]");return;}
+  gen++;setConn(true);$("devname").textContent=d.name||d.id;
+  log("["+I18N.t("logConnPrefix")+" "+(d.name||d.id)+"]");
+  /* Se gira ancora la sequenza della connessione di prima, si ferma al passo dopo:
+     la si aspetta, prima di cambiare tabella e byte del dispositivo. */
+  await coda.fine();
+  /* Il modulo Power Amplifier si presenta come SCP3A-…: è un altro dispositivo
+     (byte 0x0B). Se il nome non lo dice, lo dice la versione (readAll). */
+  impostaModo(/^SCP3A/i.test(d.name||"")?"pa":"ctrl");
   /* Quello che si sapeva della connessione di prima (un altro controller, un
-     altro modulo) non vale più: campi e riscontri ripartono vuoti. */
-  pa.fw=pa.mac=pa.act=null;ctrlAct=null;renderPa();renderCtrl();
-  document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
+     altro modulo) non vale più: campi e riscontri ripartono vuoti, così un
+     registro che qui non risponde non mostra (e non riscrive) il valore di prima. */
+  svuota();$("pBle").textContent=d.name||"—";
   /* Appena connessi si legge tutto, come col pulsante. */
   await readAll();
 }
+function svuota(){
+  pa.fw=pa.mac=pa.act=pa.nome=null;ctrlAct=null;
+  for(const id of ["cName","cId","cMac","paName"])$(id).value="";
+  $("cMac").dispatchEvent(new Event("input"));
+  $("cBrake").value="";
+  for(const id of ["fFw","fType","fVer","fId","fMac"])$(id).textContent="—";
+  renderPa();renderCtrl();
+  document.querySelectorAll("#regtab td.val").forEach(c=>c.textContent="");
+  document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
+  setRawMsg(null);
+}
 function onNotify(e){
-  const v=new Uint8Array(e.target.value.buffer);
+  const dv=e.target.value,v=new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength);
   /* "DO" dice che il frame è stato accettato, non che il registro esista né
      che sia già in memoria (il telecomando risponde prima di salvare). */
   const ann=hx(v)==="444f"?"  "+I18N.t("logDo"):hx(v)==="4142"?"  "+I18N.t("logAb"):"";
-  log("  <- "+hx(v)+"  |"+asc(v)+"|"+ann);
-  if(waiter)waiter(v);
+  const presa=canale.notifica(v);
+  log("  <- "+hx(v)+"  |"+asc(v)+"|"+ann+(presa?"":"  "+I18N.t("bleStray")));
 }
-/* Ogni attesa ha il SUO gestore e il SUO timer. Prima il timer di un'attesa già
-   risolta, scadendo più tardi, trovava il gestore della richiesta successiva, lo
-   azzerava e risolveva la promessa vecchia: quella nuova restava appesa per sempre
-   e «Leggi configurazione» si fermava a metà, senza errori. */
-const wait=(ms=1200)=>new Promise(r=>{
-  const w=v=>{clearTimeout(t);if(waiter===w)waiter=null;r(v);};
-  waiter=w;const t=setTimeout(()=>w(null),ms);});
-/* Un frame che non parte (dispositivo appena scollegato) si scrive nel registro
-   e vale come «nessuna risposta». */
-async function send(b){try{await rxc.writeValueWithoutResponse(new Uint8Array(b));return true;}
-  catch(e){log("["+I18N.t("logErrorPrefix")+" "+e+"]");return false;}}
+/* Le letture tornano la risposta, null se tace (o se non ha la lunghezza del
+   registro: è la risposta di un'altra domanda) e false se il frame non è partito. */
 async function readReg(reg){
   const no=vietaLettura(reg);
   if(no){log("READ "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   log("READ "+h2(reg));
+  const r=REG[reg].r;
   // la versione (0x00) risponde solo al frame da 5 byte '<dev> 12 00 00 02'; gli altri sono '<dev> 12 <reg>'
-  if(!await send(reg===0x00?[PFX,0x12,0x00,0x00,0x02]:[PFX,0x12,reg]))return null;
-  return await wait();
+  return canale.chiedi(reg===0x00?[PFX,0x12,0x00,0x00,0x02]:[PFX,0x12,reg],1200,v=>v.length===r,reg);
 }
 /* Il modulo salva la pagina prima di rispondere: alle scritture si lasciano 2 s
-   (WR_S), e il riscontro dice quanti. */
+   (WR_S), e il riscontro dice quanti. La risposta è «DO» o «AB», due byte. */
 const WR_S=2;
 async function writeReg(reg,val){
   const no=vietaScrittura(reg,val);
   if(no){log("WRITE "+h2(reg)+" — "+I18N.t("logBlocked")+": "+I18N.t(no[0],no[1]));return null;}
   const body=[PFX,0x02,reg,...val];body.push(xorsum(body));
   log("WRITE "+h2(reg)+" = "+hx(val)+(asc(val).match(/^[ -~]+$/)?" |"+asc(val)+"|":""));
-  if(!await send(body))return null;
-  return await wait(WR_S*1000);}
+  return canale.chiedi(body,WR_S*1000,v=>OxBle.isDO(v)||OxBle.isAB(v),reg);}
 
 /* decodifiche leggibili */
 function fwStr(v){return v&&v.length>=3?v[0]+"."+v[1]+(v[2]>=32&&v[2]<127?String.fromCharCode(v[2]).toUpperCase():""):"—";}
@@ -796,14 +825,20 @@ function fmt(reg,v){if(!v)return I18N.t("noResp");if(reg===0x00)return hx(v)+" �
   return hx(v)+" |"+asc(v)+"|";}
 
 /* L'ultima lettura del modulo, per ridisegnarne la scheda al cambio lingua. */
-const pa={fw:null,mac:null,act:null};
+const pa={fw:null,mac:null,act:null,nome:null};
+/* Un nome mai scritto: tutto ff (o 00, o spazi). */
+const nomeVuoto=v=>!!v&&[...v].every(x=>x===0xff||x===0x00||x===0x20);
 function renderPa(){
   $("pFw").textContent=pa.fw?fwStr(pa.fw):"—";$("pMac").textContent=pa.mac?OxBle.macSchermo(pa.mac):"—";
   $("pAct").textContent=pa.act?OxBle.attivazione(pa.act):"—";
-  /* Lo stato vero è la data, non il nome Bluetooth: «SCP3A-inactive» resta finché
-     nessuno scrive un nome, anche a modulo attivato. */
+  /* Lo stato vero è la data, non il nome Bluetooth: «SCP3A-inactive» è il nome
+     di un modulo senza nome (0x83 vuoto), anche a modulo attivato. Si guarda il
+     nome letto, non quello che il browser ricorda (può essere di prima, e dopo
+     una scrittura il nome Bluetooth cambia solo alla riaccensione); il nome
+     Bluetooth vale solo se 0x83 non ha risposto. */
   $("paNoAct").hidden=!pa.act||OxBle.attivato(pa.act);
-  $("paInactName").hidden=!(pa.act&&OxBle.attivato(pa.act)&&/inactive/i.test((dev&&dev.name)||""));}
+  const senzaNome=pa.nome?nomeVuoto(pa.nome):/inactive/i.test((dev&&dev.name)||"");
+  $("paInactName").hidden=!(pa.act&&OxBle.attivato(pa.act)&&senzaNome);}
 /* Il controller: la data si dice a parole, ridisegnata al cambio lingua. */
 let ctrlAct=null;
 function renderCtrl(){$("fDate").textContent=ctrlAct?OxBle.attivazione(ctrlAct):"—";}
@@ -816,7 +851,7 @@ function mostra(r,v){const c=$("v"+r);if(c)c.textContent=fmt(r,v);
     if(r===0x00)pa.fw=v;
     if(r===0x01)pa.mac=v;
     if(r===0x81)pa.act=v;
-    if(r===0x83)$("paName").value=leggiNomePa(v);
+    if(r===0x83){pa.nome=v;$("paName").value=leggiNomePa(v);}
     renderPa();return;
   }
   if(r===0x00)$("fFw").textContent=fwStr(v);
@@ -836,21 +871,24 @@ function mostra(r,v){const c=$("v"+r);if(c)c.textContent=fmt(r,v);
 /* La versione per prima, col byte del dispositivo che il nome fa pensare; se
    tace, con l'altro: chi risponde dice se è il controller o il modulo. Sono due
    letture, e a un byte che non è il suo nessuno dei due risponde. */
-async function leggiVersione(){
+async function leggiVersione(c){
   let v=await readReg(0x00);
-  if(v||!_conn)return v;
+  if(v||!c())return v;
   const prima=modo,altro=modo==="pa"?"ctrl":"pa";
-  impostaModo(altro);await OxBle.pausa(110);
+  /* Fra le due domande passa almeno il tempo di quiete del canale: una risposta
+     in ritardo al primo byte non viene presa per quella del secondo. */
+  impostaModo(altro);await OxBle.pausa(110);await canale.quieto();
+  if(!c()){impostaModo(prima);return false;}
   v=await readReg(0x00);
   if(v){log(I18N.t(altro==="pa"?"logIsPa":"logIsCtrl"));return v;}
   impostaModo(prima);return null;}
 /* I registri che «Leggi configurazione» legge: solo quelli leggibili della
    tabella del dispositivo collegato (mai 0x80, né il comando 0x9f). */
 const daLeggere=()=>REGS.filter(d=>d.r&&!d.noR&&d.reg!==0x00).map(d=>d.reg);
-function readAll(){return coda.esegui(async()=>{
-  await OxBle.leggiTutto({versione:leggiVersione,regs:daLeggere,leggi:readReg,mostra,
-    connesso:()=>_conn,el:$("rdStato"),prog:$("rdProg"),log});
-  if(modo==="ctrl"){$("fType").textContent=TYPE_STR;$("fVer").textContent=VER_STR;}   // display fissi della schermata SCP3
+function readAll(){const c=vivo();return coda.esegui(async()=>{
+  const r=await OxBle.leggiTutto({versione:()=>leggiVersione(c),regs:daLeggere,leggi:readReg,mostra,
+    connesso:c,quieto:canale.quieto,el:$("rdStato"),prog:$("rdProg"),log});
+  if(modo==="ctrl"&&r.letti){$("fType").textContent=TYPE_STR;$("fVer").textContent=VER_STR;}   // display fissi della schermata SCP3
 });}
 
 /* Byte in esadecimale: "32", "0x32", "1a 2b", "1a:2b". Una cifra sola vale un byte ("5" → 05). */
@@ -864,7 +902,13 @@ function parseReg(s){const m=(s||"").trim().replace(/^0x/i,"");return/^[0-9a-f]{
    valore salvato; il controller lo applica dal riavvio, e la nota lo dice. */
 const NOTA={ctrl:"esNoteCtrl",pa:"esNotePa"};
 function opzioni(el,reg,val,extra){return Object.assign({reg,val,scrivi:writeReg,leggi:readReg,vieta:vietaScrittura,
-  rileggi:reg,atteso:val,nota:NOTA[modo],dopo:v=>mostra(reg,v),el:$(el),log,limite:WR_S},extra||{});}
+  rileggi:reg,atteso:val,nota:NOTA[modo],connesso:vivo(),quieto:canale.quieto,
+  come:reg===0x83?v=>"«"+(modo==="pa"?leggiNomePa:leggiNome)(v)+"»":undefined,dopo:v=>mostra(reg,v),el:$(el),log,limite:WR_S},extra||{});}
+/* Un campo che non va: lo si dice accanto al pulsante (e nel registro), come i
+   riscontri delle scritture, invece che con una finestra. Non parte niente. */
+function errore(el,k){OxBle.riscontro($(el),{k,cls:"bad"});log("  "+I18N.t(k));}
+/* Un ID scritto a mano: un intero da 1 a 20, altrimenti null. */
+const leggiId=s=>{s=String(s||"").trim();if(!/^\d{1,2}$/.test(s))return null;const n=+s;return n>=1&&n<=20?n:null;};
 /* Il nome del controller: al riavvio gli spazi in posizione pari diventano «.»,
    e la nota dice come si rileggerà. */
 function notaNome(b){const dopo=nomeDopoRiavvio(b);return dopo!==leggiNome(b)?{nota:"esNoteCtrlName",np:{n:dopo}}:{};}
@@ -874,8 +918,9 @@ function notaNome(b){const dopo=nomeDopoRiavvio(b);return dopo!==leggiNome(b)?{n
 function rilettura(r,val){
   if(r===0x9f)return{rileggi:0x90,atteso:null,dopo:v=>mostra(0x90,v)};
   if(r===0x83&&modo==="ctrl")return notaNome(val);
-  const d=REG[r];if(d&&d.r&&!d.noR&&d.r===d.w)return{};
-  return{rileggi:null};}
+  const d=REG[r],x=d&&"nota" in d?{nota:d.nota}:{};
+  if(d&&d.r&&!d.noR&&d.r===d.w)return x;
+  return Object.assign({rileggi:null},x);}
 
 /* Messaggio della console: si ricorda chiave e parametri per ridisegnarsi al cambio lingua. */
 let rawMsg=null;
@@ -886,26 +931,31 @@ const fns={
      Uno dopo l'altro, ognuno col suo riscontro nella stessa riga; se il primo non
      va, il secondo non parte (una risposta in ritardo finirebbe al secondo). */
   write:()=>{if(modo!=="ctrl")return;
-    const el=$("eWrite"),nb=byteNome($("cName").value),b=$("cBrake").value;
+    /* La connessione si fissa qui: il freno parte dopo il nome, e se in mezzo ci
+       si è ricollegati non deve finire sul dispositivo nuovo. */
+    const el=$("eWrite"),nb=byteNome($("cName").value),b=$("cBrake").value,c=vivo();
     return coda.esegui(async()=>{
       let prima=[];
       /* La nota sul riavvio una volta sola, in fondo: al nome solo se è l'ultimo,
          o se al riavvio cambierà (gli spazi in posizione pari diventano «.»). */
       const nn=notaNome(nb||[]),notaN=nn.nota?nn:{nota:b===""?NOTA.ctrl:null};
-      if(nb){const r=await OxBle.scrivi(opzioni("eWrite",0x83,nb,Object.assign({et:"lblName"},notaN)));
+      if(nb){const r=await OxBle.scrivi(opzioni("eWrite",0x83,nb,Object.assign({et:"lblName",connesso:c},notaN)));
         prima=[r.parte];
         if(!r.ok){OxBle.riscontro(el,prima.concat({k:"bleSkip",cls:"muted",et:"lblBrake"}));return;}}
       else{log(I18N.t("logNameSkip"));prima=[{k:"esNameEmpty",cls:"muted",et:"lblName"}];}
       if(b===""){log(I18N.t("logBrakeUnset"));OxBle.riscontro(el,prima.concat({k:"esBrakeUnset",cls:"warn",et:"lblBrake"}));return;}
       await OxBle.pausa(150);
-      await OxBle.scrivi(opzioni("eWrite",0x8c,[parseInt(b)],{et:"lblBrake",prima}));});
+      await OxBle.scrivi(opzioni("eWrite",0x8c,[parseInt(b)],{et:"lblBrake",prima,connesso:c}));});
   },
+  /* L'ID parte solo se è un numero da 1 a 20: niente correzioni in silenzio. */
   id:()=>{if(modo!=="ctrl")return;
-    return coda.esegui(()=>OxBle.scrivi(opzioni("eId",0x8f,[Math.max(1,Math.min(20,parseInt($("cId").value)||1))])));},
+    const n=leggiId($("cId").value);if(n==null)return errore("eId","errId");
+    return coda.esegui(()=>OxBle.scrivi(opzioni("eId",0x8f,[n])));},
   /* Scrive SOLO 0x90. 0x9f rimette l'identità di fabbrica (ricavata dal MAC del
    * chip): mandato dopo, annullerebbe la scrittura. È il pulsante a parte. */
   clone:()=>{if(modo!=="ctrl")return;
-    const b=parseHex($("cMac").value);if(!b||b.length!==2)return alert(I18N.t("alertMac"));
+    /* Esattamente 4 cifre: con 3, parseHex metterebbe uno zero davanti. */
+    const m=$("cMac").value;if(!/^[0-9a-f]{4}$/i.test(m))return errore("eMac","errMac");const b=parseHex(m);
     const q=I18N.t("confirmClone",{mac:hx(b).toUpperCase()})+(isE7(b)?"\n\n"+I18N.t("warnE7"):"");
     if(confirm(q))return coda.esegui(()=>OxBle.scrivi(opzioni("eMac",0x90,b)));},
   rstmac:()=>{if(modo!=="ctrl")return;
@@ -971,7 +1021,7 @@ fetch("../version.json?_="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then
 /* Il MAC O2 è 2 byte = ESATTAMENTE 4 cifre esadecimali. Il campo non si lascia
    riempire di altro: filtra i caratteri non validi e si ferma a quattro, così
    il valore sbagliato non si può nemmeno digitare. Se resta incompleto il bordo
-   diventa rosso, e la funzione di scrittura rifiuta comunque (alertMac).
+   diventa rosso, e la funzione di scrittura rifiuta comunque (errMac).
    ⚠️ Il pulsante NON viene toccato qui: la sua abilitazione dipende dalla
    connessione (vedi setConn), e metterci le mani lo riaccenderebbe da scollegato. */
 (function(){

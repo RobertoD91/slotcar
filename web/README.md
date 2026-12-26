@@ -13,7 +13,8 @@ oxigen/           ⭐ il dongle oXigen per chi gli parla: dongle.js = protocollo
                   gara, stati, giri da scartare, code dei comandi), testi.js = i testi in comune.
                   Lo usano chron02/ e il sistema oXigen del cronometro: uno solo, non copiato.
                   ble.js = quello che car-config/ e remote-config/ fanno uguale in Bluetooth: una
-                  sequenza alla volta, la lettura automatica, il riscontro di ogni scrittura
+                  domanda e una risposta (una risposta in ritardo non finisce alla domanda dopo),
+                  una sequenza alla volta, la lettura automatica, il riscontro di ogni scrittura
                   (DO/AB/silenzio e rilettura), la data di attivazione a parole; e i suoi testi
 sw.js             service worker network-first (root)
 version.json      versione del sito e delle singole app
