@@ -19,7 +19,7 @@
   --acc:#5db0ff; --accfg:#04121f;
   --ok:#4ec36b; --warn:#e0a800; --warnfg:#180a00; --err:#ff5c5c; --errfg:#180404;
   --card:#141924; --bd:#242c3a; --chip:#1b2130;
-  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158; --sem-txt:#9aa3b2;
   --best:#c58cff;
   --posto1:#ff5a52; --posto2:#4f9dff; --posto3:#2fd4d4; --posto4:#ff6fb5;
   --posto5:#3ecf6a; --posto6:#ff9a3c; --posto7:#c7ced9; --posto8:#f2c230;
@@ -29,7 +29,8 @@
    semaforo vero, perché in pieno sole le luci si leggono solo così. Una luce
    accesa contro una spenta sta a ~4,6:1, «VIA!» scuro sul verde a ~9:1. Stanno
    lo stesso in ogni blocco perché un token lasciato fuori da uno prenderebbe il
-   valore dell'altro tema (vedi sotto): così il controllo è uno solo, a vista. */
+   valore dell'altro tema (vedi sotto): così il controllo è uno solo, a vista.
+   `--sem-txt` è l'etichetta «SEMAFORO» sulla barra scura (~7,5:1). */
 /* ⭐ Il tabellone del cronometro: `--posto1..8` è il colore del posto (la
    striscia a sinistra della riga, e il pallino accanto a «Auto N» fra i
    guidatori; dal nono posto i colori ricominciano, e a distinguere restano il
@@ -61,7 +62,7 @@
     --acc:#0b63c4; --accfg:#fff;
     --ok:#187a36; --warn:#8a5a00; --warnfg:#fff; --err:#c62828; --errfg:#fff;
     --card:#fff; --bd:#dfe3ea; --chip:#eef1f5;
-    --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+    --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158; --sem-txt:#9aa3b2;
     --best:#7a2fd0;
     --posto1:#d42a20; --posto2:#1f63d6; --posto3:#00838f; --posto4:#c2337f;
     --posto5:#1b8a3c; --posto6:#c25500; --posto7:#5b6472; --posto8:#9a7000;
@@ -77,7 +78,7 @@
   --acc:#5db0ff; --accfg:#04121f;
   --ok:#4ec36b; --warn:#e0a800; --warnfg:#180a00; --err:#ff5c5c; --errfg:#180404;
   --card:#141924; --bd:#242c3a; --chip:#1b2130;
-  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158; --sem-txt:#9aa3b2;
   --best:#c58cff;
   --posto1:#ff5a52; --posto2:#4f9dff; --posto3:#2fd4d4; --posto4:#ff6fb5;
   --posto5:#3ecf6a; --posto6:#ff9a3c; --posto7:#c7ced9; --posto8:#f2c230;
@@ -88,7 +89,7 @@
   --acc:#0b63c4; --accfg:#fff;
   --ok:#187a36; --warn:#8a5a00; --warnfg:#fff; --err:#c62828; --errfg:#fff;
   --card:#fff; --bd:#dfe3ea; --chip:#eef1f5;
-  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+  --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158; --sem-txt:#9aa3b2;
   --best:#7a2fd0;
   --posto1:#d42a20; --posto2:#1f63d6; --posto3:#00838f; --posto4:#c2337f;
   --posto5:#1b8a3c; --posto6:#c25500; --posto7:#5b6472; --posto8:#9a7000;

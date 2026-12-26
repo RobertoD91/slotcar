@@ -3,14 +3,23 @@
  *   cd web && python3 -m http.server 8099 &
  *   NODE_PATH=/opt/node22/lib/node_modules node tools/test-cronometro-tabellone.js
  *
- * Le misure di orologio e classifica le prende app.js dalla pagina (vedi «il
+ * Le misure della classifica le prende app.js dalla pagina (vedi «il
  * tabellone: le misure»), quindi qui si guarda la pagina vera, su cinque
  * schermi (320×568, 390×844, iPad in verticale e in orizzontale, computer
  * 1440×900) e con 2, 4, 10 e 20 guidatori, a gara in corso. Le regole:
  *   - «Stop» dentro la finestra senza scorrere, e anche dopo aver portato in
  *     vista l'ultima riga (la barra dei comandi è appiccicata in fondo);
- *   - l'ultimo giro di ogni riga almeno 24 px, il nome almeno 16 px, l'orologio
- *     almeno 70 px: sotto quei minimi la classifica scorre, non rimpicciolisce;
+ *   - l'ultimo giro di ogni riga almeno 24 px, il nome almeno 16 px: sotto quei
+ *     minimi la classifica scorre, non rimpicciolisce;
+ *   - la striscia in alto (dalla 0.8.1, al posto del grande orologio): cifre
+ *     almeno 20 px, la cella guida («mancano N giri») almeno 30 px;
+ *   - giri e ultimo giro della stessa misura; il migliore piccolo, «in
+ *     sott'ordine», ma mai sotto i 14 px;
+ *   - il distacco sotto il nome nel formato dei tabelloni («+2.3», «+1:02.3»,
+ *     «+1 giro», «+3 giri»), prima di «Auto N»;
+ *   - nessun numero sopra un altro: i rettangoli delle celle di ogni riga non si
+ *     toccano (in una griglia le colonne possono sovrapporre i numeri invece di
+ *     allargare la riga, e `scrollWidth` non se ne accorge);
  *   - nessuno scorrimento orizzontale, né della pagina né della classifica;
  *   - con 2 e 4 guidatori, sugli schermi grandi, tutte le righe in uno schermo,
  *     sopra la barra dei comandi;
@@ -62,6 +71,9 @@ function rileva() {
   const dock = r(document.getElementById('dock'));
   const wrap = document.getElementById('tbwrap');
   const doppia = document.getElementById('race').dataset.righe === 'doppia';
+  /* due rettangoli che si sovrappongono (più di mezzo pixel nei due sensi) */
+  const tocca = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+                          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
   const striscia = (tr) => doppia ? getComputedStyle(tr).borderLeftColor : getComputedStyle(tr.children[0]).borderLeftColor;
   /* il colore di ogni posto (le righe sono in ordine di classifica, non di posto) */
   const perPosto = {};
@@ -72,8 +84,26 @@ function rileva() {
     tsw: wrap.scrollWidth, tcw: wrap.clientWidth,
     stop: { top: stop.top, bottom: stop.bottom, vis: stop.width > 0 && stop.height > 0 },
     dockTop: dock.top,
-    clk: px(document.getElementById('clock')),
+    /* la striscia: le cifre delle tre celle, e la guida */
+    str: Math.min(px(document.getElementById('stateVal')), px(document.getElementById('bestVal'))),
+    guida: px(document.getElementById('targetVal')),
     ultimo: righe.map(tr => px(tr.querySelector('td.last'))),
+    giri: righe.map(tr => px(tr.querySelector('td.laps'))),
+    migliore: righe.map(tr => px(tr.querySelector('td.bst'))),
+    /* il distacco e il posto sotto il nome: il testo, e se il posto viene dopo */
+    distacchi: righe.map(tr => { const g = tr.querySelector('td.who .gap'); return g ? g.textContent : null; }).filter(x => x != null),
+    distaccoPrima: righe.every(tr => {
+      const g = tr.querySelector('td.who .gap'), r = tr.querySelector('td.who .resto');
+      return !g || !r || (g.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (!r.textContent || g.getBoundingClientRect().left < r.getBoundingClientRect().left);
+    }),
+    /* i rettangoli delle celle di ogni riga (numeri, nome, posizione): nessuno
+       ne tocca un altro */
+    celleSovrapposte: righe.filter(tr => {
+      const c = [...tr.children].filter(td => getComputedStyle(td).display !== 'none').map(td => td.getBoundingClientRect());
+      for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (tocca(c[i], c[j])) return true;
+      return false;
+    }).length,
     nome: righe.map(tr => px(tr.querySelector('td.who'))),
     alte: righe.every(tr => r(tr.querySelector('td.last')).height > 0),
     fondoUltima: righe.length ? r(righe[righe.length - 1]).bottom : 0,
@@ -82,10 +112,7 @@ function rileva() {
     posti: Object.keys(perPosto).length,
     fondoRiga: getComputedStyle(document.querySelector('#board td.who')).backgroundColor,
     /* righe doppie: l'ultimo giro (con la sua etichetta) e il migliore non si toccano */
-    sovrapposti: doppia ? righe.filter(tr => {
-      const a = r(tr.querySelector('td.last')), b = r(tr.querySelector('td.bst'));
-      return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    }).length : 0,
+    sovrapposti: doppia ? righe.filter(tr => tocca(r(tr.querySelector('td.last')), r(tr.querySelector('td.bst')))).length : 0,
   };
 }
 
@@ -183,11 +210,16 @@ function targhette() {
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await p.waitForTimeout(150);
       const m = await p.evaluate(rileva);
-      console.log(`\n== ${nome} (${m.doppia ? 'righe doppie' : 'una riga per guidatore'}, ultimo giro ${Math.min(...m.ultimo)} px, orologio ${m.clk} px) ==`);
+      console.log(`\n== ${nome} (${m.doppia ? 'righe doppie' : 'una riga per guidatore'}, ultimo giro ${Math.min(...m.ultimo)} px, striscia ${m.str}/${m.guida} px) ==`);
       ok(m.stop.vis && m.stop.top >= 0 && m.stop.bottom <= m.vh, `«Stop» nella finestra senza scorrere (${Math.round(m.stop.top)}–${Math.round(m.stop.bottom)} su ${m.vh})`);
       ok(m.alte && Math.min(...m.ultimo) >= 24, `ultimo giro di ogni riga ≥ 24 px (${Math.min(...m.ultimo)})`);
       ok(Math.min(...m.nome) >= 16, `nome ≥ 16 px (${Math.min(...m.nome)})`);
-      ok(m.clk >= 70, `orologio ≥ 70 px (${m.clk})`);
+      ok(m.str >= 20 && m.guida >= 30, `striscia: cifre ≥ 20 px (${m.str}), guida ≥ 30 px (${m.guida})`);
+      ok(m.giri.every((g, i) => Math.abs(g - m.ultimo[i]) <= 1), `giri e ultimo giro della stessa misura (${m.giri[0]}/${m.ultimo[0]})`);
+      ok(m.migliore.every((b, i) => b >= 14 && b <= m.ultimo[i] * 0.75 + 0.5), `migliore ≥ 14 px e ≤ 0,75 dell'ultimo giro (${Math.min(...m.migliore)}…${Math.max(...m.migliore)})`);
+      ok(m.celleSovrapposte === 0, `nessun numero sopra un altro: le celle di ogni riga non si toccano (${m.celleSovrapposte} righe)`);
+      ok(m.distacchi.every(x => /^\+(\d+\.\d|\d+:\d\d\.\d|\d+ giri?)$/.test(x)) && m.distaccoPrima,
+         `il distacco nel formato dei tabelloni, prima di «Auto N» (${[...new Set(m.distacchi)].slice(0, 4).join(', ') || 'nessuno ancora'})`);
       ok(m.sw <= m.cw && m.tsw <= m.tcw + 1, `niente scorrimento orizzontale (pagina ${m.sw}/${m.cw}, classifica ${m.tsw}/${m.tcw})`);
       if (m.doppia) ok(m.sovrapposti === 0, `righe doppie: l'ultimo giro non tocca il migliore (${m.sovrapposti} righe sovrapposte)`);
       if (n <= 4 && w >= 820) {
@@ -253,14 +285,14 @@ function targhette() {
             return { m, et };
           }, rileva.toString());
           if (x.m.doppia) doppie++;
-          peggio = Math.max(peggio, x.m.sovrapposti);
+          peggio = Math.max(peggio, x.m.sovrapposti, x.m.celleSovrapposte);
           parole += x.et.length;
           if (x.et.includes(false)) giusto = false;
           largo = Math.max(largo, x.m.sw - x.m.cw, x.m.tsw - x.m.tcw - 1);
         }
         comandi = await p.evaluate(righeComandi);
         console.log(`  · ${nome}: ${doppie} campioni su 30 a righe doppie, ${parole} etichette colorate viste`);
-        ok(peggio === 0, `${nome}: l'ultimo giro non tocca mai il migliore (${peggio})`);
+        ok(peggio === 0, `${nome}: nessun numero sopra un altro, a ogni passaggio (${peggio})`);
         ok(giusto, `${nome}: sopra un tempo colorato l'etichetta è la parola («${await p.evaluate(() => I18N.t('tbl.pb'))}»)`);
         ok(largo <= 0, `${nome}: niente scorrimento orizzontale`);
         ok(comandi <= 2, `${nome}: la barra dei comandi sta in due righe (${comandi})`);
@@ -276,8 +308,8 @@ function targhette() {
   const LUNGHI = ['Massimiliano Bartolomei', 'Anna', 'Giovanni Battista'];
   for (const lang of ['it', 'de']) {
     for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1180, 820]]) {
-      const nome = `oXigen ${lang} ${w}×${h}`;
-      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+      const nome = `oXigen ${lang} ${w}×${h}${lang === 'de' ? ', scuro' : ''}`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: lang === 'de' ? 'dark' : 'light' });
       const p = await ctx.newPage();
       p.on('pageerror', e => errors.push(nome + ': ' + e));
       p.on('console', m => { if (m.type() === 'error') errors.push(nome + ': ' + m.text()); });
@@ -294,10 +326,22 @@ function targhette() {
       await p.waitForTimeout(2400);
       const cnt = [[745, 760, 790], [732, 771, 781], [760, 750, 800]];
       for (let lap = 1; lap <= 3; lap++) {
-        for (let i = 1; i <= 3; i++) await push(rec({ id: i, laps: lap, cnt: cnt[lap - 1][i - 1], b0: 0x80 | (lap === 3 && i !== 2 ? 0x10 : 0) }));
+        /* un'auto dopo l'altra, a 150 ms: i distacchi hanno un tempo vero */
+        for (let i = 1; i <= 3; i++) {
+          await push(rec({ id: i, laps: lap, cnt: cnt[lap - 1][i - 1], b0: 0x80 | (lap === 3 && i !== 2 ? 0x10 : 0) }));
+          await p.waitForTimeout(150);
+        }
         await p.waitForTimeout(300);
       }
+      /* ⭐ Il primo passa sul traguardo, gli altri sono a pochi decimi: il
+         distacco è un tempo, non «+1 giro» (il difetto della 0.8.0, che diceva
+         «+1 giro» finché anche l'altro non passava). */
+      await push(rec({ id: 1, laps: 4, cnt: 750, b0: 0x80 | 0x10 }));   // ancora ai box
       await p.waitForTimeout(1400);
+      const dopoIlPrimo = await p.evaluate(() => [...document.querySelectorAll('#board > tr')].slice(1)
+        .map(tr => { const g = tr.querySelector('td.who .gap'); return g ? g.textContent : ''; }));
+      ok(dopoIlPrimo.length === 2 && dopoIlPrimo.every(x => /^\+\d+\.\d$/.test(x)) && dopoIlPrimo.some(x => x !== '+0.0'),
+         `${nome}: il primo passa sul traguardo, gli altri a pochi decimi: un tempo, non «+1 giro» (${dopoIlPrimo.join(', ')})`);
       const x = await p.evaluate((rileva) => {
         const m = (new Function('return ' + rileva))()();
         const righe = [...document.querySelectorAll('#board > tr')];
@@ -308,14 +352,18 @@ function targhette() {
         const st = document.getElementById('sysState');
         return {
           m, box, benzina: document.body.classList.contains('has-fuel'),
-          fuelVisibili: righe.filter(tr => getComputedStyle(tr.querySelector('td.fuelCol')).display !== 'none').length,
+          /* dalla 0.8.1 la colonna della benzina, senza benzina, non c'è proprio */
+          fuelVisibili: righe.filter(tr => { const f = tr.querySelector('td.fuelCol'); return f && getComputedStyle(f).display !== 'none'; }).length,
+          fuelTesta: !!document.querySelector('#boardHead th.fuelCol'),
           righeGriglia: m.doppia ? getComputedStyle(righe[0]).gridTemplateRows.split(' ').length : 0,
           stato: { testo: st.textContent, title: st.title, vis: !st.hidden },
         };
       }, rileva.toString());
       const comandi = await p.evaluate(righeComandi);
       console.log(`  · ${nome}: ${x.m.doppia ? 'righe doppie' : 'una riga per guidatore'}, ultimo giro ${Math.min(...x.m.ultimo)} px`);
-      ok(!x.benzina && x.fuelVisibili === 0, `${nome}: niente benzina, nemmeno con le righe doppie (${x.fuelVisibili} celle visibili)`);
+      ok(!x.benzina && x.fuelVisibili === 0 && !x.fuelTesta, `${nome}: niente benzina, nemmeno con le righe doppie (${x.fuelVisibili} celle visibili)`);
+      ok(x.m.celleSovrapposte === 0 && x.m.giri.every((g, i) => Math.abs(g - x.m.ultimo[i]) <= 1),
+         `${nome}: giri e ultimo giro uguali, nessun numero sopra un altro (${x.m.celleSovrapposte})`);
       if (x.m.doppia) ok(x.righeGriglia === 2 && x.m.sovrapposti === 0, `${nome}: righe doppie su due linee di griglia (${x.righeGriglia}), ultimo giro e migliore separati`);
       ok(x.box.length === 2 && x.box.every(Boolean), `${nome}: «box» intero accanto ai due nomi lunghi (${JSON.stringify(x.box)})`);
       ok(x.stato.vis && x.stato.title === x.stato.testo, `${nome}: lo stato del collegamento ha il testo intero nel suggerimento («${x.stato.title}»)`);

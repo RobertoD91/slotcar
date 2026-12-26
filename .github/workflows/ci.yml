@@ -49,6 +49,16 @@ jobs:
       - name: Traduzioni complete
         run: node tools/check-i18n.js
 
+      # Nell'interfaccia del cronometro niente rami sulla modalità: cosa cambia da
+      # una modalità all'altra (colonne, traguardo, campo dei giri) lo dice la
+      # sua definizione in race.js, e app.js chiede al motore (vista, traguardo).
+      # Prende anche `"gp" === …`, `cfg.mode == …`, `case "gp":` e
+      # `switch (….mode)`; non scatta sulle assegnazioni (`race.mode = "gp"`) né
+      # su `MODES[race.mode].target`. Un id di modalità nuovo va aggiunto qui.
+      - name: Il cronometro non ha rami sulla modalità (web/cronometro/app.js)
+        run: |
+          ! grep -nE "\.mode *(===|!==|==|!=)|(===|!==|==|!=) *[\"'](gp|pratica|manche)[\"']|[\"'](gp|pratica|manche)[\"'] *(===|!==|==|!=)|case *[\"'](gp|pratica|manche)[\"']|switch *\([^)]*\.mode\)" web/cronometro/app.js
+
       # La workflow «Scansione segreti» gira anche una volta a settimana, e GitHub
       # spegne da solo le workflow programmate quando la repo resta ferma: è
       # successo il 5/10/2026, e da allora non partiva più nemmeno ai push. La
@@ -131,9 +141,9 @@ jobs:
         run: node tools/test-cronometro-oxigen.js
       - name: Il semaforo del cronometro (luci, suoni, annulli, movimento ridotto, colori forzati, temi)
         run: node tools/test-cronometro-semaforo.js
-      - name: Voce e suoni di gara del cronometro (parti della voce, quale suono, la voce dopo il suono)
+      - name: Voce e suoni di gara del cronometro (parti della voce, quale suono, la voce dopo il suono, il registro della voce)
         run: node tools/test-cronometro-annunci.js
-      - name: Il tabellone del cronometro (Stop sempre raggiungibile, minimi, colore del posto, giro veloce a parole)
+      - name: Il tabellone del cronometro (Stop sempre raggiungibile, minimi, striscia, distacco, numeri che non si toccano, colore del posto)
         run: node tools/test-cronometro-tabellone.js
       - name: Contagiri DS200/DS300 (il numero non avanza da solo)
         run: node tools/test-ds200-ui.js

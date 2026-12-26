@@ -35,9 +35,17 @@
     ABORTED: "aborted"      // interrotta
   };
 
+  /* Cosa sa ogni modalità, scritto nella sua definizione e non in rami sparsi
+     nell'interfaccia: `autoStart` (parte al primo passaggio), `target` (su cosa
+     si chiude: "laps" = giri, null = mai da sola), `distacco` (se ha senso dire
+     quanto manca dal primo: in pratica no, lì «+3 giri» vorrebbe dire solo «è
+     entrato dopo»), `vista` e `colonne` (cosa mostra la classifica, nell'ordine:
+     la benzina la aggiunge l'interfaccia, se il sistema ce l'ha). */
   var MODES = {
-    pratica: { autoStart: true, target: null },
-    gp: { autoStart: false, target: "laps" }
+    pratica: { autoStart: true, target: null, distacco: false,
+               vista: "giri", colonne: ["giri", "ultimo", "migliore"] },
+    gp: { autoStart: false, target: "laps", distacco: true,
+          vista: "giri", colonne: ["giri", "ultimo", "migliore"] }
   };
 
   /* Due passaggi piu' ravvicinati di questo, per lo stesso posto, sono un
@@ -116,6 +124,14 @@
     this._finishCount = 0;
     this._leader = null;
     this._ultimoDetto = false;   // «ultimo giro» già annunciato in questa gara
+    this._vincitore = null;      // chi ha vinto, come l'ha detto l'evento 'end'
+    /* I passaggi di ogni guidatore, per il distacco: guidatore → {t:[], ms:[]},
+       per ogni giro l'istante in tempo di gara e il tempo sul giro (o null).
+       ⚠️ In una WeakMap e NON sull'oggetto guidatore: quello viaggia negli
+       eventi, e un campo in più lo cambierebbe (il GP deve restare identico:
+       tools/test-motore-gp.js); e un guidatore tolto e rimesso è un oggetto
+       nuovo, che non si porta dietro i passaggi di prima. */
+    this._passaggi = new WeakMap();
 
     this.guidatori = [];
     this.bySlot = Object.create(null);
@@ -185,11 +201,34 @@
 
   Race.prototype.elapsedMs = function () {
     if (this.startedAt == null) return 0;
-    /* `_pausedAt` valorizzato vuol dire "orologio in sosta", e non solo nello
-       stato di pausa: anche il semaforo di ripresa ferma il cronometro. */
-    var end = this.endedAt != null ? this.endedAt
-            : (this._pausedAt != null ? this._pausedAt : this.now());
-    return Math.max(0, end - this.startedAt - this._pausedMs);
+    return Math.max(0, this._tempoGara(this.now()));
+  };
+
+  /* Il tempo di gara di un istante, pause escluse: lo usano l'orologio e il
+     distacco (con una pausa fra due passaggi il distacco giusto è 7 s, con l'ora
+     sarebbero 67). `_pausedAt` valorizzato vuol dire "orologio in sosta", e non
+     solo nello stato di pausa: anche il semaforo di ripresa ferma il cronometro;
+     a gara chiusa il tempo resta quello della fine. */
+  Race.prototype._tempoGara = function (t) {
+    if (this.startedAt == null) return 0;
+    var fine = this.endedAt != null ? this.endedAt
+             : (this._pausedAt != null ? this._pausedAt : t);
+    return fine - this.startedAt - this._pausedMs;
+  };
+
+  /* Un giro contato: si ricorda quando (in tempo di gara) e in quanto. Se il
+     sistema salta dei giri (da 5 a 7) quelli che mancano prendono lo stesso
+     istante: è un limite superiore, e l'elenco resta in ordine, che è quello che
+     serve alla ricerca del distacco. */
+  Race.prototype._passaggio = function (g, prima, t, lapMs) {
+    var p = this._passaggi.get(g);
+    if (!p) { p = { t: [], ms: [] }; this._passaggi.set(g, p); }
+    var tg = this._tempoGara(t);
+    if (p.t.length && tg < p.t[p.t.length - 1]) tg = p.t[p.t.length - 1];
+    for (var k = prima + 1; k <= g.laps; k++) {
+      p.t.push(tg);
+      p.ms.push(k === g.laps ? lapMs : null);
+    }
   };
 
   /* -- stato ----------------------------------------------------------------- */
@@ -261,6 +300,11 @@
     this._finishCount = 0;
     this._leader = null;
     this._ultimoDetto = false;
+    /* Anche il vincitore: col DS che riparte a contare a gara finita (la rete
+       di sicurezza, in `_lap`) la classifica si azzera, e un vincitore rimasto
+       direbbe «Vince Marta» con Marta a 0 giri. */
+    this._vincitore = null;
+    this._passaggi = new WeakMap();
     this.guidatori.forEach(function (g) {
       g.laps = 0;
       g.lastLapMs = null;
@@ -338,7 +382,11 @@
        senza un giro (Stop subito dopo il via, la centralina che chiude durante
        il semaforo) non ha un vincitore, e la voce diceva «Vince Corsia 1!». */
     var primo = st[0] && st[0].laps > 0 ? st[0] : null;
-    this.emit("end", { winner: winner || primo, standings: st, t: t });
+    /* Il vincitore lo ricorda il motore, così schermo e voce dicono la stessa
+       cosa: prima, dopo uno Stop a metà gara, la voce diceva «Vince X» e lo
+       schermo nessuno (guardava solo chi aveva tagliato il traguardo). */
+    this._vincitore = winner || primo;
+    this.emit("end", { winner: this._vincitore, standings: st, t: t });
   };
 
   /* -- eventi dal sistema ---------------------------------------------------- */
@@ -460,6 +508,7 @@
     g.laps = ev.laps != null ? ev.laps : g.laps + 1;
     if (ev.totalMs != null) g.totalMs = ev.totalMs;
     g.lastCrossAt = t;
+    this._passaggio(g, prevLaps, t, lapMs);
 
     /* Il giro più veloce della gara PRIMA di questo, di chiunque (anche dello
        stesso guidatore): serve a dire se questo è un record della gara. */
@@ -569,6 +618,62 @@
     return best;
   };
 
+  /* -- distacco, traguardo, vista: le domande dello schermo -------------------
+     Sono regole di gara, quindi stanno qui e non nell'interfaccia, che le
+     formatta soltanto. Nessuna cambia lo stato e nessuna emette eventi. */
+
+  /* Il distacco di `g` da `primo`, coi passaggi del motore. null se la modalità
+     non ha distacco (la pratica), se `g` è il primo o se non si sa. */
+  Race.prototype.distacco = function (g, primo) {
+    var def = MODES[this.mode] || MODES.pratica;
+    if (!def.distacco || !g || !primo || g === primo) return null;
+    var a = this._passaggi.get(g) || { t: [] }, b = this._passaggi.get(primo) || { t: [] };
+    /* i passaggi sono quelli dei giri contati: se non tornano coi giri, il
+       distacco non lo sappiamo (meglio niente che un numero inventato) */
+    if (a.t.length !== g.laps || b.t.length !== primo.laps) return null;
+    return distaccoTempi(a.t, g.laps, b.t, primo.laps);
+  };
+
+  /* La cella guida del tabellone: che cosa scrivere al posto del traguardo.
+       {tipo:'giri', n}            GP prima del via (n null se i giri non si sanno)
+       {tipo:'giri', n, mancano}   GP in gara o in pausa: quanti giri mancano al primo
+       {tipo:'pratica'}            pratica
+       {tipo:'vince', guidatore}   gara finita, col vincitore dell'evento 'end'
+       {tipo:'finita'}             gara finita senza vincitore (nessun giro)
+     `opts.prefer` è quello di standings(): «mancano» guarda lo stesso primo della
+     classifica. */
+  Race.prototype.traguardo = function (opts) {
+    if (this.state === STATE.FINISHED) {
+      return this._vincitore ? { tipo: "vince", guidatore: this._vincitore } : { tipo: "finita" };
+    }
+    var def = MODES[this.mode] || MODES.pratica;
+    if (def.target !== "laps") return { tipo: "pratica" };
+    var n = this.targetLaps != null && this.targetLaps > 0 ? this.targetLaps : null;
+    var out = { tipo: "giri", n: n };
+    if (n != null && (this.state === STATE.RUNNING || this.state === STATE.PAUSED)) {
+      var st = this.standings(opts);
+      if (st.length) out.mancano = n - st[0].laps;
+    }
+    return out;
+  };
+
+  /* Cosa mostra la classifica: le colonne (dalla definizione della modalità) e
+     una riga per guidatore, nell'ordine di standings(opts), col distacco già
+     calcolato. */
+  Race.prototype.vista = function (opts) {
+    var def = MODES[this.mode] || MODES.pratica;
+    var st = this.standings(opts);
+    var primo = st[0] || null;
+    var self = this;
+    return {
+      nome: def.vista,
+      colonne: def.colonne.slice(),
+      righe: st.map(function (g, i) {
+        return { g: g, pos: i + 1, arrivato: !!g.finished, distacco: self.distacco(g, primo) };
+      })
+    };
+  };
+
   Race.prototype.snapshot = function () {
     return {
       mode: this.mode,
@@ -610,10 +715,52 @@
     return h > 0 ? h + ":" + (rest.length < 8 ? "0" : "") + rest : rest;
   }
 
+  /* -- il distacco: la regola, pura ----------------------------------------------
+     Chi insegue ha `kI` giri, il primo `kP`; `tI` e `tP` sono gli istanti dei loro
+     passaggi in tempo di gara (pause escluse), uno per giro e in ordine.
+       - chi insegue è a 0 giri: col primo a 2 o più è doppiato di kP−1 giri,
+         altrimenti non si sa;
+       - chi insegue ha più giri del primo: non si sa (non è il primo);
+       - altrimenti n = i giri del primo all'istante dell'ultimo passaggio di chi
+         insegue, e giri = max(n − kI, kP − kI − 1). Con giri ≥ 1 è doppiato (il
+         secondo termine: se da allora il primo ne ha passati due, al prossimo
+         passaggio lo sarà comunque); altrimenti il distacco è un tempo, misurato
+         al passaggio di chi insegue: tI[kI−1] − tP[kI−1].
+     ⭐ Prima (0.8.0) la regola era «ha meno giri del primo»: appena il primo
+     passava sul traguardo, chi era due secondi dietro diventava «+1 giro» finché
+     non passava anche lui (il 18% dei distacchi, in gare simulate).
+     Torna {ms} | {giri} | null. */
+  function distaccoTempi(tI, kI, tP, kP) {
+    if (kI === 0) return kP >= 2 ? { giri: kP - 1 } : null;
+    if (kI > kP) return null;
+    var tu = tI[kI - 1];
+    /* n: quanti passaggi del primo sono arrivati entro tu (ricerca binaria) */
+    var lo = 0, hi = kP;
+    while (lo < hi) {
+      var m = (lo + hi) >> 1;
+      if (tP[m] <= tu) lo = m + 1; else hi = m;
+    }
+    var giri = Math.max(lo - kI, kP - kI - 1);
+    if (giri >= 1) return { giri: giri };
+    return { ms: tI[kI - 1] - tP[kI - 1] };
+  }
+
+  /* Il distacco in tempo come sui tabelloni dei circuiti: «+2.3», «+1:02.3».
+     Un decimale solo: l'istante del passaggio è quello d'arrivo del dato (con
+     oXigen fino a 0,3 s dopo il passaggio vero). I giri li scrive l'interfaccia,
+     che ha le parole. */
+  function formatGap(ms) {
+    if (ms == null || !isFinite(ms)) return "—";
+    var d = Math.floor(Math.max(0, ms) / 100);           // decimi di secondo
+    var m = Math.floor(d / 600), s = Math.floor(d % 600 / 10);
+    return "+" + (m > 0 ? m + ":" + String(s).padStart(2, "0") : String(s)) + "." + (d % 10);
+  }
+
   var RACE = {
     Race: Race, Emitter: Emitter,
     STATE: STATE, MODES: MODES, MIN_LAP_MS: MIN_LAP_MS,
-    formatMs: formatMs, formatClock: formatClock
+    formatMs: formatMs, formatClock: formatClock,
+    distaccoTempi: distaccoTempi, formatGap: formatGap
   };
 
   global.RACE = RACE;

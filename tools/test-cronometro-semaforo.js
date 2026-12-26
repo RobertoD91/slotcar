@@ -138,7 +138,17 @@ function finti(cfg) {
   ok(await page.evaluate(() => getComputedStyle(document.getElementById('clock')).opacity) === '0', 'ma trasparenti');
   ok(await page.locator('#start').isDisabled() && await page.locator('#pause').isDisabled() &&
      !(await page.locator('#stop').isDisabled()), 'Via e Pausa spenti, Stop acceso (annulla)');
-  ok(/Semaforo/i.test(await txt('#semLbl')) && await page.locator('#clockLbl').isHidden(), 'l\'etichetta dice «Semaforo»');
+  /* Dalla 0.8.1 il semaforo è una banda sopra la striscia: «Semaforo» sulla
+     banda; l'etichetta del tempo (solo per il lettore di schermo) tace, come le
+     cifre. */
+  ok(/Semaforo/i.test(await txt('#semLbl')) && (await page.getAttribute('#clockLbl', 'hidden')) !== null,
+     'l\'etichetta della banda dice «Semaforo», quella del tempo tace');
+  const banda = await page.evaluate(() => {
+    const b = document.getElementById('clockFace').getBoundingClientRect(), d = document.getElementById('dock').getBoundingClientRect();
+    const s = document.getElementById('clockPanel').getBoundingClientRect();
+    return { basso: b.bottom, dock: d.top, copre: b.top <= s.top + 1 && b.bottom >= s.bottom - 1, alta: b.height };
+  });
+  ok(banda.copre && banda.basso <= banda.dock, `la banda copre la striscia (alta ${Math.round(banda.alta)} px) e non arriva alla barra dei comandi (${Math.round(banda.basso)} ≤ ${Math.round(banda.dock)})`);
   ok((await page.getAttribute('#luci', 'aria-label')) === 'Semaforo: 1 luce accesa su 5' &&
      (await page.locator('#semSr').textContent()) === 'Semaforo: 1 luce accesa su 5' &&
      (await page.getAttribute('#clock', 'aria-hidden')) === 'true', 'il lettore di schermo: «Semaforo: 1 luce accesa su 5»');
@@ -170,7 +180,7 @@ function finti(cfg) {
   ok(fraseVia && fraseVia.testo === 'Via!, gara a 3 giri', 'la voce: «' + (fraseVia && fraseVia.testo) + '»');
   ok(fraseVia && fraseVia.seq > via[0].seq, 'dopo il suono del via, non prima');
   await page.clock.runFor(1000);
-  ok(await page.locator('#luci').isHidden() && await page.locator('#clockLbl').isVisible(), 'dopo 1 s la barra se ne va');
+  ok(await page.locator('#luci').isHidden() && (await page.getAttribute('#clockLbl', 'hidden')) === null, 'dopo 1 s la barra se ne va');
   ok(await page.evaluate(() => getComputedStyle(document.getElementById('clock')).opacity) === '1' &&
      (await txt('#clock')) !== '0:00.00', 'e resta l\'orologio, già in corsa: ' + await txt('#clock'));
   ok(!(await page.getAttribute('#clock', 'aria-hidden')), 'di nuovo leggibile dal lettore di schermo');
@@ -285,11 +295,13 @@ function finti(cfg) {
       });
       return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
                h: document.getElementById('clockPanel').getBoundingClientRect().height, dentro,
+               sotto: document.getElementById('clockFace').getBoundingClientRect().bottom <= document.getElementById('dock').getBoundingClientRect().top,
                lato: document.querySelector('#luci .lamp').getBoundingClientRect().width };
     });
     ok(m.sw <= m.cw, `${w}×${h}: la pagina non scorre di lato (${m.sw}/${m.cw})`);
     ok(Math.abs(m.h - prima) <= 2, `${w}×${h}: il pannello non cambia altezza (${prima} → ${m.h})`);
     ok(m.dentro, `${w}×${h}: le cinque luci stanno dentro la barra (lato ${Math.round(m.lato)} px)`);
+    ok(m.sotto, `${w}×${h}: la banda non copre la barra dei comandi`);
     await page.click('#reset');
   }
   await page.setViewportSize({ width: 1024, height: 900 });

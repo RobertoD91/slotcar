@@ -109,14 +109,17 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   for (const w of [320, 360]) {
     await page.setViewportSize({ width: w, height: 720 });
     await page.waitForTimeout(120);
-    const m = await page.evaluate(() => ({
-      doc: document.documentElement.scrollWidth,
-      cli: document.documentElement.clientWidth,
-      colonne: getComputedStyle(document.querySelector('.bar'))
-                 .gridTemplateColumns.split(' ').filter(c => parseFloat(c) > 0).length
-    }));
+    const m = await page.evaluate(() => {
+      const c = [...document.querySelectorAll('#clockPanel > .cella')].map(x => x.getBoundingClientRect());
+      return {
+        doc: document.documentElement.scrollWidth,
+        cli: document.documentElement.clientWidth,
+        /* la striscia sul telefono: la guida su una riga, stato e giro veloce affiancati sotto */
+        striscia: c.length === 3 && c[1].top >= c[0].bottom - 1 && Math.abs(c[1].top - c[2].top) < 1 && c[2].left >= c[1].right - 1
+      };
+    });
     ok(m.doc <= m.cli, w + 'px: la pagina non scorre di lato (documento ' + m.doc + ')');
-    ok(m.colonne === 3, w + 'px: i tre riquadri stanno su una riga (' + m.colonne + ')');
+    ok(m.striscia, w + 'px: la striscia: la guida su una riga, stato e giro veloce affiancati sotto');
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(120);

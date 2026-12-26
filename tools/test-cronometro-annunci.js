@@ -141,8 +141,10 @@ function finti(cfg) {
   await page.click('#annunci > summary');
   const predVoce = {};
   for (const k of ['chi', 'giro', 'tempo', 'veloce', 'testa', 'ultimo', 'gara']) predVoce[k] = await casella(k).isChecked();
-  ok(JSON.stringify(predVoce) === JSON.stringify({ chi: true, giro: true, tempo: true, veloce: true, testa: true, ultimo: false, gara: true }),
-     'voce: predefiniti = gli annunci di prima, l\'ultimo giro spento: ' + JSON.stringify(predVoce));
+  /* Dalla 0.8.1 «Ultimo giro» a voce è acceso di serie: succede una volta per
+     gara, e i due rintocchi da soli non dicono di chi è. */
+  ok(JSON.stringify(predVoce) === JSON.stringify({ chi: true, giro: true, tempo: true, veloce: true, testa: true, ultimo: true, gara: true }),
+     'voce: predefiniti = gli annunci di prima, più l\'ultimo giro (acceso dalla 0.8.1): ' + JSON.stringify(predVoce));
   ok((await page.inputValue('#voceQuali')) === 'tutti', 'giri da annunciare: tutti');
   const predSuoni = {};
   for (const k of Object.keys(NOTE)) predSuoni[k] = await suonoBox(k).isChecked();
@@ -162,21 +164,22 @@ function finti(cfg) {
   await page.click('#voceProva');
   await run(20);
   let d = await detto();
-  ok(d.length === 1 && d[0].testo === 'Auto 1, giro 3, 7 secondi e 25, giro veloce', '«Prova» con le parti di serie: «' + (d[0] && d[0].testo) + '»');
+  ok(d.length === 1 && d[0].testo === 'Auto 1, giro 3, 7 secondi e 25, giro veloce. Ultimo giro',
+     '«Prova» con le parti di serie (dalla 0.8.1 anche «Ultimo giro»): «' + (d[0] && d[0].testo) + '»');
   await casella('tempo').uncheck();
   await casella('chi').uncheck();
   await azzeraReg();
   await page.click('#voceProva');
   await run(20);
   d = await detto();
-  ok(d.length === 1 && d[0].testo === 'giro 3, giro veloce', 'senza nome e tempo: «' + (d[0] && d[0].testo) + '»');
-  for (const k of ['giro', 'veloce']) await casella(k).uncheck();
+  ok(d.length === 1 && d[0].testo === 'giro 3, giro veloce. Ultimo giro', 'senza nome e tempo: «' + (d[0] && d[0].testo) + '»');
+  for (const k of ['giro', 'veloce', 'ultimo']) await casella(k).uncheck();
   await azzeraReg();
   await page.click('#voceProva');
   await run(20);
   d = await detto();
-  ok(d.length === 1 && d[0].testo === 'Ai giri non dico niente', 'senza nessuna parte del giro lo dice: «' + (d[0] && d[0].testo) + '»');
-  for (const k of ['chi', 'giro', 'tempo', 'veloce']) await casella(k).check();
+  ok(d.length === 1 && d[0].testo === 'Ai giri non dico niente', 'senza nessuna parte del giro (né «ultimo giro») lo dice: «' + (d[0] && d[0].testo) + '»');
+  for (const k of ['chi', 'giro', 'tempo', 'veloce', 'ultimo']) await casella(k).check();
   await page.click('#snd');                                     // spegne i suoni
   ok(await page.locator('#annunci button[data-prova="record"]').isDisabled(), 'con 🔔 spento i ▶ sono spenti');
   await page.click('#snd');
@@ -236,7 +239,8 @@ function finti(cfg) {
   ok(s.length === 1 && s[0].nome === 'ultimo', 'il primo comincia l\'ultimo giro: la campana, due rintocchi (' + s.map(x => x.nome) + ')');
   await run(DURATA.ultimo + 50);
   d = await detto();
-  ok(d.length === 1 && d[0].testo === 'Auto 1, giro 3, 39 secondi e 29', 'la voce dice solo il giro (l\'«ultimo giro» a voce è spento): ' + d.map(x => x.testo).join(' | '));
+  ok(d.map(x => x.testo).join(' | ') === 'Auto 1, giro 3, 39 secondi e 29 | Ultimo giro',
+     'la voce, dopo la campana: il giro, poi «Ultimo giro» (acceso di serie): ' + d.map(x => x.testo).join(' | '));
 
   await azzeraReg();
   await push(rec({ id: 1, laps: 3, cnt: 3900 }));       // lo stesso giro ripetuto
@@ -434,6 +438,22 @@ function finti(cfg) {
     ok(reg.some(x => / voce Ultimo giro$/.test(x)) && reg.some(x => / voce Vince /.test(x)) && reg.some(x => / voce Via!, gara a 5 giri$/.test(x)),
        'dentro ci sono il via coi giri, l\'ultimo giro e il vincitore');
     await cr.close();
+  }
+
+  /* Chi ha già salvato «ultimo giro» spento (un browser che ha provato la 0.8.0)
+     lo tiene: il predefinito vale solo per una preferenza che manca. */
+  console.log('\n== «ULTIMO GIRO» SPENTO E SALVATO RESTA SPENTO ==');
+  {
+    const cs = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+    const ps = await cs.newPage();
+    ps.on('pageerror', e => errors.push(String(e)));
+    await ps.addInitScript(finti, Object.assign({}, CFG, { voce: { ultimo: false } }));
+    await ps.goto(BASE + '/cronometro/?sistemi=oxigen', { waitUntil: 'networkidle' });
+    await ps.click('#annunci > summary');
+    const v = {};
+    for (const k of ['chi', 'giro', 'ultimo', 'gara']) v[k] = await ps.locator(`#annunci input[data-voce="${k}"]`).isChecked();
+    ok(v.ultimo === false && v.chi && v.giro && v.gara, 'la scelta salvata resta, le altre parti prendono il predefinito: ' + JSON.stringify(v));
+    await cs.close();
   }
 
   console.log('\n== ERRORI JS ==');
