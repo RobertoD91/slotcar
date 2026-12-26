@@ -299,7 +299,9 @@ async function openPage(ctx, errors) {
   ok(r5.includes('4.18'), 'versione telecomando 0x12 → 4.18');
   ok(r6.includes('4.12'), 'versione auto 0x8c → 4.12');
   ok(/non nota/.test(r7), 'versione auto 0x80 → non nota: ' + r7.replace(/\s+/g, ' '));
-  ok(!/spd|\b55\b/.test(r5), 'il byte [4] non si mostra come velocità');
+  /* la riga ha anche l'orario dell'ultimo dato (hh:mm:ss): «55» si cerca fuori di lì,
+     o il controllo fallisce ai minuti e ai secondi 55 */
+  ok(!/spd/.test(r5) && !/\b55\b/.test(r5.replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, '')), 'il byte [4] non si mostra come velocità');
   ok(await page.locator('#boardRows tr[data-id="10"]').count() === 0, 'col byte [4] diverso da zero non sono dati di un dongle: scartati');
   ok(await page.locator('#boardRows tr[data-id="6"] .tbar').count() === 0 && /nessuna auto/.test(r6),
      'grilletto senza bit 7: nessuna auto collegata');

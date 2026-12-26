@@ -252,7 +252,7 @@ const primoCon = (arr, pre) => arr.findIndex(e => e.startsWith(pre));
   console.log('\n== CONFIGURATORE (o2-bootloader): RIAVVIO E RIAPERTURA ==');
   ctx = await browser.newContext();
   page = await apri(ctx, 'o2-bootloader', {}, errors);
-  const idle = () => page.waitForFunction(() => document.body.getAttribute('aria-busy') === 'false', null, { timeout: 20000 });
+  const idle = () => page.waitForFunction(() => document.body.dataset.busy === 'false', null, { timeout: 20000 });
   ok(await page.locator('#noser').isHidden(), 'nessuna fascia «browser non supportato»');
   await page.click('#btnConn');
   await page.waitForTimeout(40);

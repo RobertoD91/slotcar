@@ -274,7 +274,9 @@ su hardware)
          controller scritto nell'abbinamento (anche con «Collega l'auto a questo controller»);
       6. **MAC O2 cambiato e rimesso**: sul tuo SCP-3 vecchio, che ha MAC O2 `00:00`, «De Clone»
          deve leggere da `0x70` il MAC di fabbrica, chiederti conferma, scriverlo e rileggerlo
-         uguale; dopo il riavvio le auto vanno riabbinate a quel MAC;
+         uguale; dopo il riavvio le auto vanno riabbinate a quel MAC. (La pagina non scrive mai
+         `0x70`: se l'ha scritto un altro programma da quando il controller è acceso, fino al
+         riavvio vale quel valore, quindi riavvia il controller prima del De Clone);
       7. **velocità pit lane**: scritta, rimasta dopo il riavvio, e vista in pista;
       8. **dispositivo che smette di rispondere**: in boot su un SCP-3, spegnilo e premi
          «Rileggi tutto» → «lettura fermata… non ha risposto», comandi spenti, e la riga dice di
@@ -290,16 +292,23 @@ su hardware)
           dongle), poi «✓ letto tutto»; annota quanto dura sull'hardware vero;
       12. **modo dell'auto**: sul chip in boot i quattro pulsanti oXigen, oXigen-SSD, SSD, D132;
           dopo il riavvio l'auto deve comportarsi così, e il configuratore Bluetooth dell'auto
-          deve mostrare lo stesso numero nel «modo LED IR»;
+          deve mostrare lo stesso numero nel «modo LED IR» (il 4 là si chiama «Carrera»). SSD e
+          D132 chiedono conferma, perché con quei due gli scambi oXigen non vedono più l'auto:
+          prova che con «Annulla» non parta niente, e in pista che con SSD lo scambio non le
+          faccia più cambiare corsia; poi rimetti 3;
       13. **modo del tondo**: su un SCP-3 prova RCS e TrackCall, ognuno col suo riavvio. A
           grilletto rilasciato, in TrackCall una pressione breve accende e spegne le luci e
-          tenuto più di mezzo secondo il display mostra il canale (e il debug del dongle vede la
-          track call); in RCS ogni pressione va subito al dongle e le luci non si accendono più;
+          tenuto un po' di più il display mostra il canale (e il debug del dongle vede la track
+          call); in RCS ogni pressione va subito al dongle e le luci non si accendono più. Misura
+          quanto va tenuto: dal firmware è circa un terzo di secondo, non il mezzo secondo di un
+          valore precedente (la pagina dice «circa un terzo di secondo, da misurare»);
       14. **schema delle frequenze** (sperimentale): prova 2 e 4, riavvio e una gara col dongle;
           annota se cambia qualcosa (risposta dell'auto, giri persi), poi rimetti 3;
       15. **database**: salva due SCP-3 coi loro nomi, esporta il JSON, cancella tutto,
           reimporta; «Collega» su un'auto; «Clona» su un altro SCP-3, poi «De Clone» per
-          tornare indietro.
+          tornare indietro. Il clone comanda le auto dell'altro solo **a parità di ID** (l'auto
+          ascolta sul canale del suo ID): con ID diversi la conferma lo dice, e in pista l'auto
+          non deve rispondere al clone finché non gli dai lo stesso ID.
       Se le prove per «beta» vanno, la targhetta può passare a gialla «beta» (nell'indice
       `badge partial` + `badgeBeta`, e la nota in cima alla pagina): la decisione è tua.
 - [ ] ⭐ **Riprovare `chron02` dopo il rifacimento (v1.4.0, 14/10/2026)**: prima non mandava lo
@@ -566,8 +575,9 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   l'utente ha scoperto che il pulsante si preme **da fuori**, vicino al LED di stato, con un
   oggetto sottile (spillo, attrezzo della SIM, pin di un cavetto Dupont): il LED diventa
   rosso e la pagina si collega. Ha cambiato le impostazioni e sembra andare, senza provare
-  tutto → targhetta **beta** e testo del pulsante corretto in 1.1.0 (26/12). Era la voce
-  «Configuratore scambio … mai provato»; quello che resta sta nella voce «ora beta».
+  tutto → targhetta **beta** e testo del pulsante corretto in 1.1.0 (26/12), e lo stesso
+  nella guida rapida (1.9.1, riga «Scambio già attivato»). Era la voce «Configuratore
+  scambio … mai provato»; quello che resta sta nella voce «ora beta».
 - ✅ **`chron02` rinominata «Debug del dongle oXigen»** (26/12/2026, richiesta dell'utente:
   si confondeva col Cronometro). «chron02» resta in piccolo sotto il titolo, e l'indirizzo
   resta `chron02/` (link, segnalibri, il dongle di rete che serve le pagine). Nel codice e
@@ -830,9 +840,9 @@ stanno in `web/ui.css`, non ricopiarle.
 | classe | colore | significa |
 |---|---|---|
 | `ok` | verde | provata su hardware vero, **funziona** |
-| `partial` | giallo | provata: qualcosa va, qualcosa no. Col testo **«beta»** (`badgeBeta`): provata poco, va, ma non sappiamo ancora tutto (`chron02`, oXigen nel cronometro: lì `fiducia: "beta"`) |
+| `partial` | giallo | provata: qualcosa va, qualcosa no. Col testo **«beta»** (`badgeBeta`): provata poco, va, ma non sappiamo ancora tutto (`chron02`, `lane-config`, oXigen nel cronometro: lì `fiducia: "beta"`) |
 | `untested` | giallo | **mai** provata su hardware: non lo sappiamo |
-| `broken` | rosso | provata, e **non** funziona |
+| `broken` | rosso | provata, e **non** funziona. Col testo **«difettoso»** (`badgeBroken`): provata, e qualcosa è andato storto (`o2-bootloader` dal 26/12/2026, con la nota rossa `.note.bad` in cima alla pagina) |
 | `wip` | blu | in costruzione, ci stiamo lavorando adesso |
 | `rough` | grigio | esiste ma è appena abbozzata |
 | *(nessuna)* | — | pagina statica: non ha uno stato da dichiarare |
@@ -1124,10 +1134,26 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   configuratore non conosce (auto A/B e B1, controller vecchi, l'interfaccia delle cartucce).
   Il 25/12/2026 una cartuccia oXigen per SCP-1/SCP-2 è rimasta in uno stato sbagliato dopo
   l'uso della pagina. Da allora `o2-bootloader` parla **solo** con `0c`, `09` e `0a`, e il
-  controllo sta in `write()`, non solo nella console: un divieto messo solo in un pulsante
-  si scavalca dalla strada accanto. Stessa lezione per le letture: con più di 5 byte il
-  comando dopo riceve `AB` e la sessione resta bloccata finché non si riaccende il
-  dispositivo, e la console lo permetteva per i registri senza nome (fino a 8).
+  controllo non sta solo nella console: `write()`, da cui passa ogni messaggio, ferma un
+  `BOOT` verso altri codici (e ogni `BOOT` che non sia di 5 byte: il dongle lo riconosce dai
+  primi 4 caratteri, qualunque sia la lunghezza) e, in boot su auto o controller, ogni primo
+  byte diverso dal dispositivo in boot; prima del boot e sul dongle lo fanno `checkRaw` e
+  `checkRead`. Un divieto messo solo in un pulsante si scavalca dalla strada accanto. Stessa
+  lezione per le letture: con più di 5 byte il comando dopo riceve `AB` e la sessione resta
+  bloccata finché non si riaccende il dispositivo, e la console lo permetteva per i registri
+  senza nome (fino a 8).
+- **Un registro che il dispositivo riscrive all'avvio vale quello che gli scrivi, fino
+  all'avvio.** `0x70` sul controller è il MAC O2 di fabbrica, ricavato dal chip a ogni
+  accensione; ma una scrittura lo cambia subito, e la lettura restituisce il valore scritto
+  fino al riavvio. La console lo lasciava scrivere, e il De Clone, nella stessa sessione,
+  rimetteva in `0x20` quel valore come «di fabbrica», con «✓ scritto e riletto uguale». Ora
+  `0x70` è di sola lettura, e il modello dei test lo scrive come il firmware: un finto
+  dispositivo che ignora una scrittura nasconde proprio questo. Lo stesso registro va letto
+  con **3 byte**: con 2, un MAC di fabbrica `42:41` risponderebbe `41 42`, cioè «AB».
+- **Ai dati di una scrittura conta anche la risposta strana.** Il dongle torna ad aspettare
+  un comando solo dopo `DO` o `AB`: con qualunque altra risposta resta ad aspettare altri
+  dati della stessa scrittura, e il messaggio dopo lo prende per quelli. Si spegne tutto
+  come per un silenzio, e si rifà il boot.
 - ⭐ **Un test che nessuno fa girare.** `test-cronometro-semaforo.js` era fra i controlli
   di questo file ma non nel workflow `ci.yml`, dove i test del browser sono elencati **a
   mano**: suoni, primo bip, annulli a video e movimento ridotto non giravano mai a ogni
@@ -1273,7 +1299,7 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   nuovo tag finisce dentro quello vecchio → `SyntaxError: Unexpected token '<'`. L'ha beccato
   lo smoke test, non la lettura del diff.
 - **`maxlength` tronca prima che il JS ripulisca**: su un campo MAC con `maxlength="4"`,
-  incollare `52 5d` dà `52 5` e poi `525` — una cifra persa. Se il valore va normalizzato,
+  incollare `12 34` dà `12 3` e poi `123` — una cifra persa. Se il valore va normalizzato,
   il limite lo deve fare il filtro (prima togli, poi taglia), non l'attributo.
 - ⭐ **`hidden` è un attributo, e qualunque classe con `display:` lo scavalca.** Con
   `.fld{display:flex}`, mettere `hidden` su un campo **non lo nascondeva** — e non lo diceva

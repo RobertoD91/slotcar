@@ -38,8 +38,11 @@
   #dbTab{min-width:0}
   #dbTab td:last-child{text-align:right}
   #dbNome{width:180px}
-  /* Il valore che il dispositivo ha adesso, fra i pulsanti di modo e del tondo. */
-  .carmode[aria-pressed="true"],.tondo[aria-pressed="true"]{outline:2px solid var(--acc);outline-offset:2px}
+  /* Il valore che il dispositivo ha adesso, fra i pulsanti di modo e del tondo: pieno
+     come un pulsante primario. Non un contorno, che sembrerebbe il fuoco della tastiera. */
+  .carmode[aria-pressed="true"],.tondo[aria-pressed="true"]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+  /* Due riquadri d'aiuto di fila: separati, o a video sembrano un paragrafo solo. */
+  .mutbox+.mutbox{margin-top:8px}
 </style>
 </head>
 <body class="app">
@@ -159,8 +162,10 @@
 
     <!-- Modo dell'auto (registro 0x16): i quattro pulsanti del programma ufficiale. -->
     <div class="fld" data-tgt="chip" id="fldMode">
-      <div class="row">
-        <label data-i18n="lblCarMode">Modo dell'auto</label>
+      <!-- La riga è il gruppo dei quattro pulsanti, col nome dell'etichetta: senza, un
+           lettore di schermo li annuncia senza dire di cosa sono. -->
+      <div class="row" role="group" aria-labelledby="gCarMode">
+        <label id="gCarMode" data-i18n="lblCarMode">Modo dell'auto</label>
         <button class="sec needboot carmode" data-v="2" data-i18n="modeO2" disabled>oXigen</button>
         <button class="sec needboot carmode" data-v="3" data-i18n="modeO2Ssd" disabled>oXigen-SSD</button>
         <button class="sec needboot carmode" data-v="0" data-i18n="modeSsd" disabled>SSD</button>
@@ -208,8 +213,8 @@
 
     <!-- De Clone: il MAC O2 di fabbrica sta in 0x70, e si rimette in 0x20. -->
     <div class="fld" data-tgt="controller" id="fldDeclone">
-      <div class="row">
-        <label data-i18n="lblDeclone">De Clone: MAC O2 di fabbrica</label>
+      <div class="row" role="group" aria-labelledby="gDeclone">
+        <label id="gDeclone" data-i18n="lblDeclone">De Clone: MAC O2 di fabbrica</label>
         <button id="bFabR" class="sec needboot" data-i18n="btnFabRead" disabled>Leggi il MAC di fabbrica</button>
         <button id="bDeclone" class="sec needboot" data-i18n="btnDeclone" disabled>De Clone</button>
         <span id="oDeclone" class="esito" role="status"></span>
@@ -221,8 +226,8 @@
 
     <!-- Modo del tondo (scrittura 0x12, lettura dal terzo byte di 0x10). -->
     <div class="fld" data-tgt="controller" id="fldTondo">
-      <div class="row">
-        <label data-i18n="lblTondo">Modo del tondo</label>
+      <div class="row" role="group" aria-labelledby="gTondo">
+        <label id="gTondo" data-i18n="lblTondo">Modo del tondo</label>
         <button class="sec needboot tondo" data-v="255" data-i18n="tondoTc" disabled>TrackCall</button>
         <button class="sec needboot tondo" data-v="0" data-i18n="tondoRcs" disabled>RCS</button>
         <span id="oTondo" class="esito" role="status"></span>
@@ -237,7 +242,7 @@
         <label for="vFreq" data-i18n="lblFreq">Schema delle frequenze</label>
         <select id="vFreq">
           <option value="2" data-i18n="optFreq2">2</option>
-          <option value="3" data-i18n="optFreq3">3 (di serie)</option>
+          <option value="3" data-i18n="optFreq3" selected>3 (di serie)</option>
           <option value="4" data-i18n="optFreq4">4</option>
         </select>
         <button id="bFreqW" class="sec needboot" data-i18n="btnFldWrite" disabled>Scrivi</button>
@@ -282,6 +287,9 @@
       <button id="btnDbClone" class="sec" data-i18n="btnDbClone" disabled>Clona su questo SCP-3</button>
       <span id="eDbClone" class="esito" role="status"></span>
     </div>
+    <!-- Perché «Salva», «Collega» o «Clona» sono spenti, quando il boot c'è ma manca
+         il nome o la scelta: un pulsante spento dice che cosa manca. -->
+    <p id="dbWhy" class="muted" hidden></p>
     <div class="mutbox" data-tgt="chip" data-i18n-html="dbLinkHint"></div>
     <div class="warnbox" data-tgt="controller" data-i18n-html="dbCloneHint"></div>
     <div class="row">
@@ -561,11 +569,11 @@ window.I18N_STRINGS = {
     de:"⚠️ <b>Auf dem Auto-Chip ist Register <code>0x20</code> die Kopplung</b>: die 2 Byte der MAC des Handreglers, auf den das Auto antwortet. Schreibst du es neu, löst sich das Auto von seinem Handregler und wird an den Handregler mit der hier eingetragenen MAC gebunden. Lies den aktuellen Wert aus und notiere ihn, bevor du ihn änderst: Um zurückzukehren, schreibst du diesen Wert wieder hinein."
   },
   macWarn:{
-    it:"⚠️ <b>Sul controller il registro <code>0x20</code> è il suo MAC O2</b>, cioè l'indirizzo radio con cui parla alle auto: ogni auto risponde al controller il cui MAC ha nell'abbinamento. Cambiandolo, le auto abbinate a questo controller non gli rispondono più; con lo stesso MAC di un altro controller, i due usano lo stesso indirizzo e le auto abbinate all'uno rispondono anche all'altro (è la funzione «clone» del programma ufficiale). Leggi e annota il valore attuale prima di cambiarlo: per tornare al MAC originale si riscrive <code>0x20</code> con quel valore. Il registro <code>0x70</code> contiene il MAC O2 <b>di fabbrica</b>, che il controller ricava dal suo chip a ogni accensione: «De Clone», qui sotto, lo legge e lo rimette in <code>0x20</code>.",
-    en:"⚠️ <b>On the controller, register <code>0x20</code> is its O2 MAC</b>, that is the radio address it uses to talk to the cars: each car answers the controller whose MAC is in its pairing. If you change it, the cars paired with this controller stop answering it; with the same MAC as another controller, the two use the same address and the cars paired with one also answer the other (this is the official program's “clone” feature). Read and write down the current value before changing it: to go back to the original MAC, write <code>0x20</code> again with that value. Register <code>0x70</code> holds the <b>factory</b> O2 MAC, which the controller derives from its chip at every power-on: “De Clone”, below, reads it and puts it back into <code>0x20</code>.",
-    es:"⚠️ <b>En el mando el registro <code>0x20</code> es su MAC O2</b>, es decir, la dirección de radio con la que habla con los coches: cada coche responde al mando cuyo MAC tiene en su vinculación. Si lo cambias, los coches vinculados a este mando dejan de responderle; con el mismo MAC que otro mando, los dos usan la misma dirección y los coches vinculados a uno responden también al otro (es la función «clone» del programa oficial). Lee y anota el valor actual antes de cambiarlo: para volver al MAC original se reescribe <code>0x20</code> con ese valor. El registro <code>0x70</code> contiene el MAC O2 <b>de fábrica</b>, que el mando obtiene de su chip en cada encendido: «De Clone», aquí abajo, lo lee y lo vuelve a poner en <code>0x20</code>.",
-    fr:"⚠️ <b>Sur la manette, le registre <code>0x20</code> est son MAC O2</b>, c'est-à-dire l'adresse radio avec laquelle elle parle aux voitures : chaque voiture répond à la manette dont le MAC figure dans son appairage. Si tu le changes, les voitures appairées à cette manette ne lui répondent plus ; avec le même MAC qu'une autre manette, les deux utilisent la même adresse et les voitures appairées à l'une répondent aussi à l'autre (c'est la fonction « clone » du programme officiel). Lis et note la valeur actuelle avant de la changer : pour revenir au MAC d'origine, on réécrit <code>0x20</code> avec cette valeur. Le registre <code>0x70</code> contient le MAC O2 <b>d'usine</b>, que la manette tire de sa puce à chaque mise sous tension : « De Clone », ci-dessous, le lit et le remet dans <code>0x20</code>.",
-    de:"⚠️ <b>Auf dem Handregler ist Register <code>0x20</code> seine O2-MAC</b>, also die Funkadresse, mit der er mit den Autos spricht: Jedes Auto antwortet dem Handregler, dessen MAC in seiner Kopplung steht. Änderst du sie, antworten ihm die mit diesem Handregler gekoppelten Autos nicht mehr; mit derselben MAC wie ein anderer Handregler benutzen beide dieselbe Adresse, und die mit dem einen gekoppelten Autos antworten auch dem anderen (das ist die „Clone“-Funktion des offiziellen Programms). Lies den aktuellen Wert aus und notiere ihn, bevor du ihn änderst: Um zur ursprünglichen MAC zurückzukehren, schreibst du <code>0x20</code> erneut mit diesem Wert. Register <code>0x70</code> enthält die O2-MAC <b>ab Werk</b>, die der Handregler bei jedem Einschalten aus seinem Chip ableitet: „De Clone“ weiter unten liest sie und schreibt sie zurück in <code>0x20</code>."
+    it:"⚠️ <b>Sul controller il registro <code>0x20</code> è il suo MAC O2</b>, cioè l'indirizzo radio con cui parla alle auto: ogni auto risponde al controller il cui MAC ha nell'abbinamento. Cambiandolo, le auto abbinate a questo controller non gli rispondono più; con lo stesso MAC di un altro controller, i due usano lo stesso indirizzo e le auto abbinate all'uno rispondono anche all'altro (è la funzione «clone» del programma ufficiale) — <b>a parità di ID</b>: con lo stesso ID usano anche lo stesso canale; con ID diversi no, perché l'auto ascolta sul canale del suo ID. Leggi e annota il valore attuale prima di cambiarlo: per tornare al MAC originale si riscrive <code>0x20</code> con quel valore. Il registro <code>0x70</code> contiene il MAC O2 <b>di fabbrica</b>, che il controller ricava dal suo chip a ogni accensione: «De Clone», qui sotto, lo legge e lo rimette in <code>0x20</code>.",
+    en:"⚠️ <b>On the controller, register <code>0x20</code> is its O2 MAC</b>, that is the radio address it uses to talk to the cars: each car answers the controller whose MAC is in its pairing. If you change it, the cars paired with this controller stop answering it; with the same MAC as another controller, the two use the same address and the cars paired with one also answer the other (this is the official program's “clone” feature) — <b>with the same ID</b>: with the same ID they also use the same channel; with different IDs they do not, because a car listens on the channel of its ID. Read and write down the current value before changing it: to go back to the original MAC, write <code>0x20</code> again with that value. Register <code>0x70</code> holds the <b>factory</b> O2 MAC, which the controller derives from its chip at every power-on: “De Clone”, below, reads it and puts it back into <code>0x20</code>.",
+    es:"⚠️ <b>En el mando el registro <code>0x20</code> es su MAC O2</b>, es decir, la dirección de radio con la que habla con los coches: cada coche responde al mando cuyo MAC tiene en su vinculación. Si lo cambias, los coches vinculados a este mando dejan de responderle; con el mismo MAC que otro mando, los dos usan la misma dirección y los coches vinculados a uno responden también al otro (es la función «clone» del programa oficial) — <b>con el mismo ID</b>: con el mismo ID usan también el mismo canal; con ID distintos no, porque el coche escucha en el canal de su ID. Lee y anota el valor actual antes de cambiarlo: para volver al MAC original se reescribe <code>0x20</code> con ese valor. El registro <code>0x70</code> contiene el MAC O2 <b>de fábrica</b>, que el mando obtiene de su chip en cada encendido: «De Clone», aquí abajo, lo lee y lo vuelve a poner en <code>0x20</code>.",
+    fr:"⚠️ <b>Sur la manette, le registre <code>0x20</code> est son MAC O2</b>, c'est-à-dire l'adresse radio avec laquelle elle parle aux voitures : chaque voiture répond à la manette dont le MAC figure dans son appairage. Si tu le changes, les voitures appairées à cette manette ne lui répondent plus ; avec le même MAC qu'une autre manette, les deux utilisent la même adresse et les voitures appairées à l'une répondent aussi à l'autre (c'est la fonction « clone » du programme officiel) — <b>à ID égal</b> : avec le même ID elles utilisent aussi le même canal ; avec des ID différents non, car la voiture écoute sur le canal de son ID. Lis et note la valeur actuelle avant de la changer : pour revenir au MAC d'origine, on réécrit <code>0x20</code> avec cette valeur. Le registre <code>0x70</code> contient le MAC O2 <b>d'usine</b>, que la manette tire de sa puce à chaque mise sous tension : « De Clone », ci-dessous, le lit et le remet dans <code>0x20</code>.",
+    de:"⚠️ <b>Auf dem Handregler ist Register <code>0x20</code> seine O2-MAC</b>, also die Funkadresse, mit der er mit den Autos spricht: Jedes Auto antwortet dem Handregler, dessen MAC in seiner Kopplung steht. Änderst du sie, antworten ihm die mit diesem Handregler gekoppelten Autos nicht mehr; mit derselben MAC wie ein anderer Handregler benutzen beide dieselbe Adresse, und die mit dem einen gekoppelten Autos antworten auch dem anderen (das ist die „Clone“-Funktion des offiziellen Programms) — <b>bei gleicher ID</b>: Mit derselben ID benutzen sie auch denselben Kanal; mit verschiedenen IDs nicht, weil das Auto auf dem Kanal seiner ID hört. Lies den aktuellen Wert aus und notiere ihn, bevor du ihn änderst: Um zur ursprünglichen MAC zurückzukehren, schreibst du <code>0x20</code> erneut mit diesem Wert. Register <code>0x70</code> enthält die O2-MAC <b>ab Werk</b>, die der Handregler bei jedem Einschalten aus seinem Chip ableitet: „De Clone“ weiter unten liest sie und schreibt sie zurück in <code>0x20</code>."
   },
   fieldsNote:{
     it:"Del MAC O2 passano da qui 2 byte, come nel programma ufficiale: sono gli stessi che sul Bluetooth stanno sotto un altro numero di registro. La velocità in pit lane è un'impostazione del <b>controller</b>: il chip auto accetta la scrittura dello stesso registro e risponde <code>DO</code>, ma la ignora — per questo sull'auto il campo non c'è.",
@@ -653,11 +661,11 @@ window.I18N_STRINGS = {
     de:"keine Bestätigung für die Daten: Schreiben nicht bestätigt. Der Dongle wartet noch auf die Antwort: Beende (STOPBOOT) und starte den Boot-Modus neu."
   },
   wrDataOther:{
-    it:"risposta inattesa ai dati ({r}): scrittura non confermata.",
-    en:"unexpected reply to the data ({r}): write not confirmed.",
-    es:"respuesta inesperada a los datos ({r}): escritura no confirmada.",
-    fr:"réponse inattendue aux données ({r}) : écriture non confirmée.",
-    de:"unerwartete Antwort auf die Daten ({r}): Schreiben nicht bestätigt."
+    it:"risposta inattesa ai dati ({r}): scrittura non confermata. Il dongle aspetta ancora dati: esci (STOPBOOT) e rientra in boot.",
+    en:"unexpected reply to the data ({r}): write not confirmed. The dongle is still waiting for data: leave (STOPBOOT) and re-enter boot mode.",
+    es:"respuesta inesperada a los datos ({r}): escritura no confirmada. El dongle sigue esperando datos: sal (STOPBOOT) y vuelve a entrar en boot.",
+    fr:"réponse inattendue aux données ({r}) : écriture non confirmée. Le dongle attend encore des données : quitte (STOPBOOT) et rentre en mode boot.",
+    de:"unerwartete Antwort auf die Daten ({r}): Schreiben nicht bestätigt. Der Dongle wartet noch auf Daten: Beende (STOPBOOT) und starte den Boot-Modus neu."
   },
 
   /* ---- console registri ---- */
@@ -780,11 +788,11 @@ window.I18N_STRINGS = {
   },
   rgChk:{it:"byte di controllo, sempre <code>ff ff</code>",en:"check byte, always <code>ff ff</code>",es:"byte de control, siempre <code>ff ff</code>",fr:"octet de contrôle, toujours <code>ff ff</code>",de:"Prüfbyte, immer <code>ff ff</code>"},
   rgCopy:{
-    it:"controller: MAC O2 <b>di fabbrica</b>, 2 byte non ripetuti (basso, poi alto), ricavato dal chip a ogni accensione: è il valore da rimettere in <code>0x20</code> per il De Clone (scriverlo qui non serve, all'avvio torna quello del chip). Chip auto: in lettura torna l'eco del comando",
-    en:"controller: <b>factory</b> O2 MAC, 2 bytes not repeated (low, then high), derived from the chip at every power-on: it is the value to put back into <code>0x20</code> for De Clone (writing it here is pointless, at start it goes back to the chip's). Car chip: a read returns the echo of the command",
-    es:"mando: MAC O2 <b>de fábrica</b>, 2 bytes sin repetir (bajo, luego alto), obtenido del chip en cada encendido: es el valor que hay que volver a poner en <code>0x20</code> para el De Clone (escribirlo aquí no sirve, al arrancar vuelve el del chip). Chip del coche: al leerlo vuelve el eco del comando",
-    fr:"manette : MAC O2 <b>d'usine</b>, 2 octets non répétés (bas, puis haut), tiré de la puce à chaque mise sous tension : c'est la valeur à remettre dans <code>0x20</code> pour le De Clone (l'écrire ici ne sert à rien, au démarrage revient celui de la puce). Puce de la voiture : en lecture, renvoie l'écho de la commande",
-    de:"Handregler: O2-MAC <b>ab Werk</b>, 2 Byte, nicht wiederholt (niedrig, dann hoch), bei jedem Einschalten aus dem Chip abgeleitet: Das ist der Wert, der für De Clone zurück in <code>0x20</code> kommt (ihn hier zu schreiben bringt nichts, beim Start kommt wieder der des Chips). Auto-Chip: Beim Lesen kommt das Echo des Befehls zurück"
+    it:"controller: MAC O2 <b>di fabbrica</b>, 2 byte non ripetuti (basso, poi alto), ricavato dal chip a ogni accensione: è il valore da rimettere in <code>0x20</code> per il De Clone. Qui è in <b>sola lettura</b>: una scrittura cambierebbe il valore riletto fino al riavvio, e il De Clone rimetterebbe in <code>0x20</code> quel valore invece di quello del chip. Si legge con 3 byte (il terzo non conta): con 2, un MAC che vale <code>41 42</code> sembrerebbe un «AB». Chip auto: in lettura torna l'eco del comando",
+    en:"controller: <b>factory</b> O2 MAC, 2 bytes not repeated (low, then high), derived from the chip at every power-on: it is the value to put back into <code>0x20</code> for De Clone. Here it is <b>read-only</b>: a write would change the value read back until the restart, and De Clone would then put that value into <code>0x20</code> instead of the chip's. It is read with 3 bytes (the third does not count): with 2, a MAC reading <code>41 42</code> would look like an “AB”. Car chip: a read returns the echo of the command",
+    es:"mando: MAC O2 <b>de fábrica</b>, 2 bytes sin repetir (bajo, luego alto), obtenido del chip en cada encendido: es el valor que hay que volver a poner en <code>0x20</code> para el De Clone. Aquí es de <b>solo lectura</b>: una escritura cambiaría el valor releído hasta el reinicio, y el De Clone pondría ese valor en <code>0x20</code> en lugar del del chip. Se lee con 3 bytes (el tercero no cuenta): con 2, un MAC que vale <code>41 42</code> parecería un «AB». Chip del coche: al leerlo vuelve el eco del comando",
+    fr:"manette : MAC O2 <b>d'usine</b>, 2 octets non répétés (bas, puis haut), tiré de la puce à chaque mise sous tension : c'est la valeur à remettre dans <code>0x20</code> pour le De Clone. Ici il est en <b>lecture seule</b> : une écriture changerait la valeur relue jusqu'au redémarrage, et le De Clone remettrait alors cette valeur dans <code>0x20</code> au lieu de celle de la puce. Il se lit sur 3 octets (le troisième ne compte pas) : sur 2, un MAC valant <code>41 42</code> ressemblerait à un « AB ». Puce de la voiture : en lecture, renvoie l'écho de la commande",
+    de:"Handregler: O2-MAC <b>ab Werk</b>, 2 Byte, nicht wiederholt (niedrig, dann hoch), bei jedem Einschalten aus dem Chip abgeleitet: Das ist der Wert, der für De Clone zurück in <code>0x20</code> kommt. Hier ist es <b>nur lesbar</b>: Ein Schreiben würde den zurückgelesenen Wert bis zum Neustart ändern, und De Clone würde dann diesen Wert statt dem des Chips in <code>0x20</code> schreiben. Gelesen wird mit 3 Byte (das dritte zählt nicht): Mit 2 sähe eine MAC <code>41 42</code> wie ein „AB“ aus. Auto-Chip: Beim Lesen kommt das Echo des Befehls zurück"
   },
   rgDfu:{it:"ingresso nell'aggiornamento firmware (DFU)",en:"entry into the firmware update (DFU)",es:"entrada en la actualización de firmware (DFU)",fr:"entrée dans la mise à jour du firmware (DFU)",de:"Einstieg in das Firmware-Update (DFU)"},
   regTableFoot:{
@@ -1009,6 +1017,13 @@ window.I18N_STRINGS = {
     fr:"⚠️ L'appareil n'a pas répondu. Le dongle n'a pas de délai d'expiration et attend encore sa réponse : une autre commande maintenant se mélangerait avec elle. Appuie sur « Quitter », rallume l'appareil en mode programmation et appuie de nouveau sur « Entrer en mode boot » : d'ici là, les commandes de registres restent désactivées.",
     de:"⚠️ Das Gerät hat nicht geantwortet. Der Dongle hat kein Zeitlimit und wartet noch auf seine Antwort: Ein weiterer Befehl würde sich jetzt damit vermischen. Drücke „Beenden“, schalte das Gerät im Programmiermodus wieder ein und drücke erneut „Boot-Modus starten“: Bis dahin bleiben die Registerbefehle gesperrt."
   },
+  hStaleData:{
+    it:"⚠️ Il dispositivo ha risposto ai dati di una scrittura con qualcosa che non è né DO né AB. Il dongle torna ad aspettare un comando solo dopo uno di quei due: adesso prenderebbe il prossimo messaggio per altri dati della stessa scrittura. Premi «Esci», riaccendi il dispositivo in modalità programmazione e premi di nuovo «Entra in boot»: fino ad allora i comandi a registri restano spenti.",
+    en:"⚠️ The device answered the data of a write with something that is neither DO nor AB. The dongle only goes back to waiting for a command after one of those two: right now it would take the next message as more data for the same write. Press “Exit”, power the device on again in programming mode and press “Enter boot” again: until then the register commands stay off.",
+    es:"⚠️ El dispositivo ha respondido a los datos de una escritura con algo que no es ni DO ni AB. El dongle solo vuelve a esperar un comando tras uno de esos dos: ahora tomaría el siguiente mensaje por más datos de la misma escritura. Pulsa «Salir», vuelve a encender el dispositivo en modo programación y pulsa otra vez «Entrar en boot»: hasta entonces los comandos de registros quedan desactivados.",
+    fr:"⚠️ L'appareil a répondu aux données d'une écriture par quelque chose qui n'est ni DO ni AB. Le dongle ne se remet à attendre une commande qu'après l'un de ces deux : maintenant, il prendrait le message suivant pour d'autres données de la même écriture. Appuie sur « Quitter », rallume l'appareil en mode programmation et appuie de nouveau sur « Entrer en mode boot » : d'ici là, les commandes de registres restent désactivées.",
+    de:"⚠️ Das Gerät hat auf die Daten eines Schreibvorgangs mit etwas geantwortet, das weder DO noch AB ist. Der Dongle wartet erst nach einem dieser beiden wieder auf einen Befehl: Jetzt würde er die nächste Nachricht für weitere Daten desselben Schreibvorgangs halten. Drücke „Beenden“, schalte das Gerät im Programmiermodus wieder ein und drücke erneut „Boot-Modus starten“: Bis dahin bleiben die Registerbefehle gesperrt."
+  },
   logStaleAb:{
     it:"[AB all'eco del comando: il dongle ora risponde AB a tutto. Comandi spenti fino a un nuovo boot]",
     en:"[AB to the command echo: the dongle now answers AB to everything. Commands off until a new boot]",
@@ -1022,6 +1037,13 @@ window.I18N_STRINGS = {
     es:"[sin respuesta: el dongle sigue esperando al dispositivo. Comandos desactivados hasta un nuevo boot]",
     fr:"[pas de réponse : le dongle attend encore l'appareil. Commandes désactivées jusqu'à un nouveau boot]",
     de:"[keine Antwort: Der Dongle wartet noch auf das Gerät. Befehle gesperrt bis zu einem neuen Boot]"
+  },
+  logStaleData:{
+    it:"[risposta ai dati né DO né AB: il dongle aspetta ancora dati. Comandi spenti fino a un nuovo boot]",
+    en:"[reply to the data neither DO nor AB: the dongle is still waiting for data. Commands off until a new boot]",
+    es:"[respuesta a los datos ni DO ni AB: el dongle sigue esperando datos. Comandos desactivados hasta un nuevo boot]",
+    fr:"[réponse aux données ni DO ni AB : le dongle attend encore des données. Commandes désactivées jusqu'à un nouveau boot]",
+    de:"[Antwort auf die Daten weder DO noch AB: Der Dongle wartet noch auf Daten. Befehle gesperrt bis zu einem neuen Boot]"
   },
   macNone:{
     it:"nessuna risposta a READMACVL: i dongle fino alla 4.10a non lo gestiscono",
@@ -1062,6 +1084,13 @@ window.I18N_STRINGS = {
     es:"No enviado: de 1 a 5 bytes por lectura. Tras una lectura más larga el comando siguiente recibe AB y la sesión queda bloqueada hasta que sales y vuelves a encender el dispositivo.",
     fr:"Non envoyé : de 1 à 5 octets par lecture. Après une lecture plus longue, la commande suivante reçoit AB et la session reste bloquée jusqu'à ce que tu quittes le mode boot et rallumes l'appareil.",
     de:"Nicht gesendet: 1 bis 5 Byte pro Lesezugriff. Nach einem längeren Lesezugriff bekommt der nächste Befehl AB, und die Sitzung bleibt hängen, bis du den Boot-Modus verlässt und das Gerät neu einschaltest."
+  },
+  ckRead12:{
+    it:"Non inviato: <code>0x12</code> non si rilegge, la risposta sarebbe <code>ff</code> qualunque sia il valore. Sul controller il modo del tondo è il 3° byte di <code>0x10</code> letto con 5 byte.",
+    en:"Not sent: <code>0x12</code> cannot be read back, the reply would be <code>ff</code> whatever the value. On the controller the round-button mode is the 3rd byte of <code>0x10</code> read with 5 bytes.",
+    es:"No enviado: <code>0x12</code> no se relee, la respuesta sería <code>ff</code> sea cual sea el valor. En el mando el modo del botón redondo es el 3.er byte de <code>0x10</code> leído con 5 bytes.",
+    fr:"Non envoyé : <code>0x12</code> ne se relit pas, la réponse serait <code>ff</code> quelle que soit la valeur. Sur la manette, le mode du bouton rond est le 3e octet de <code>0x10</code> lu sur 5 octets.",
+    de:"Nicht gesendet: <code>0x12</code> lässt sich nicht zurücklesen, die Antwort wäre unabhängig vom Wert <code>ff</code>. Am Handregler ist der Modus der runden Taste das 3. Byte von <code>0x10</code>, mit 5 Byte gelesen."
   },
   ckRead80:{
     it:"Non inviato: <code>0x80</code> non è un'impostazione. La versione firmware si legge in flash, con op <code>0x11</code>: <code>{pfx} 11 00 80 02</code>.",
@@ -1242,8 +1271,8 @@ window.I18N_STRINGS = {
   mName1:{it:"SSD ibrido",en:"SSD hybrid",es:"SSD híbrido",fr:"SSD hybride",de:"SSD hybrid"},
   mName2:{it:"oXigen",en:"oXigen",es:"oXigen",fr:"oXigen",de:"oXigen"},
   mName3:{it:"oXigen-SSD (di serie)",en:"oXigen-SSD (default)",es:"oXigen-SSD (de serie)",fr:"oXigen-SSD (par défaut)",de:"oXigen-SSD (Werkseinstellung)"},
-  mName4:{it:"D132",en:"D132",es:"D132",fr:"D132",de:"D132"},
-  mName5:{it:"D132 ibrido",en:"D132 hybrid",es:"D132 híbrido",fr:"D132 hybride",de:"D132 hybrid"},
+  mName4:{it:"D132 (Carrera)",en:"D132 (Carrera)",es:"D132 (Carrera)",fr:"D132 (Carrera)",de:"D132 (Carrera)"},
+  mName5:{it:"D132 ibrido (Carrera)",en:"D132 hybrid (Carrera)",es:"D132 híbrido (Carrera)",fr:"D132 hybride (Carrera)",de:"D132 hybrid (Carrera)"},
   modeBad:{
     it:"{v}: non valido, all'avvio l'auto torna a 3 (oXigen-SSD)",
     en:"{v}: not valid, at start the car goes back to 3 (oXigen-SSD)",
@@ -1252,11 +1281,18 @@ window.I18N_STRINGS = {
     de:"{v}: ungültig, beim Start kehrt das Auto zu 3 (oXigen-SSD) zurück"
   },
   modeHint:{
-    it:"Registro <code>0x16</code>, 1 byte: i quattro pulsanti del programma ufficiale, <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (di serie), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. In lettura possono comparire anche <code>1</code> (SSD ibrido) e <code>5</code> (D132 ibrido); un valore oltre <code>5</code> l'auto lo rimette a <code>3</code> all'avvio. Vale dal <b>riavvio</b> dell'auto. È lo stesso campo del «modo LED IR» del <a href=\"../car-config/\">configuratore Bluetooth dell'auto</a>, dove gli stessi numeri si chiamano SSD puro/ibrido, oXigen puro/ibrido e Carrera puro/ibrido.",
-    en:"Register <code>0x16</code>, 1 byte: the official program's four buttons, <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (default), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. When reading you may also see <code>1</code> (SSD hybrid) and <code>5</code> (D132 hybrid); a value above <code>5</code> is put back to <code>3</code> by the car at start. Takes effect from the car's <b>restart</b>. It is the same field as the “IR LED mode” in the <a href=\"../car-config/\">Bluetooth car configurator</a>, where the same numbers are called SSD pure/hybrid, oXigen pure/hybrid and Carrera pure/hybrid.",
-    es:"Registro <code>0x16</code>, 1 byte: los cuatro botones del programa oficial, <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (de serie), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. Al leer pueden aparecer también <code>1</code> (SSD híbrido) y <code>5</code> (D132 híbrido); un valor por encima de <code>5</code> el coche lo vuelve a poner a <code>3</code> al arrancar. Vale desde el <b>reinicio</b> del coche. Es el mismo campo que el «modo LED IR» del <a href=\"../car-config/\">configurador Bluetooth del coche</a>, donde los mismos números se llaman SSD puro/híbrido, oXigen puro/híbrido y Carrera puro/híbrido.",
-    fr:"Registre <code>0x16</code>, 1 octet : les quatre boutons du programme officiel, <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (par défaut), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. En lecture peuvent aussi apparaître <code>1</code> (SSD hybride) et <code>5</code> (D132 hybride) ; une valeur au-delà de <code>5</code>, la voiture la remet à <code>3</code> au démarrage. Prend effet au <b>redémarrage</b> de la voiture. C'est le même champ que le « mode LED IR » du <a href=\"../car-config/\">configurateur Bluetooth de la voiture</a>, où les mêmes numéros s'appellent SSD pur/hybride, oXigen pur/hybride et Carrera pur/hybride.",
-    de:"Register <code>0x16</code>, 1 Byte: die vier Knöpfe des offiziellen Programms, <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (Werkseinstellung), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. Beim Lesen können auch <code>1</code> (SSD hybrid) und <code>5</code> (D132 hybrid) erscheinen; einen Wert über <code>5</code> setzt das Auto beim Start auf <code>3</code> zurück. Gilt ab dem <b>Neustart</b> des Autos. Es ist dasselbe Feld wie der „IR-LED-Modus“ im <a href=\"../car-config/\">Bluetooth-Auto-Konfigurator</a>, wo dieselben Nummern SSD rein/hybrid, oXigen rein/hybrid und Carrera rein/hybrid heißen."
+    it:"Registro <code>0x16</code>, 1 byte: cambia solo il <b>LED a infrarossi</b> dell'auto (quale codice manda e quando), quello che leggono gli scambi e i sensori della pista; non cambia il sistema con cui l'auto guida. I quattro pulsanti sono quelli del programma ufficiale: <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (di serie), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. ⚠️ SSD e D132 sono i modi «puri» di altri sistemi: con quelli <b>gli scambi oXigen non vedono più l'auto</b>, e la pagina chiede conferma. Sulla pista oXigen servono <code>2</code> o <code>3</code>. In lettura possono comparire anche <code>1</code> (SSD ibrido) e <code>5</code> (D132 ibrido); un valore oltre <code>5</code> l'auto lo rimette a <code>3</code> all'avvio. Vale dal <b>riavvio</b> dell'auto. È lo stesso campo del «modo LED IR» del <a href=\"../car-config/\">configuratore Bluetooth dell'auto</a>, dove gli stessi numeri si chiamano SSD puro/ibrido, oXigen puro/ibrido e <b>Carrera</b> puro/ibrido: il «D132» del programma ufficiale è il modo per le piste Carrera Digital (D132), che il Bluetooth chiama «Carrera». La corsia D132 è un'altra impostazione, nel configuratore Bluetooth.",
+    en:"Register <code>0x16</code>, 1 byte: it only changes the car's <b>infrared LED</b> (which code it sends and when), the one that lane changers and track sensors read; it does not change the system the car drives with. The four buttons are the official program's: <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (default), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. ⚠️ SSD and D132 are the “pure” modes of other systems: with them <b>oXigen lane changers no longer see the car</b>, and the page asks for confirmation. On an oXigen track you need <code>2</code> or <code>3</code>. When reading you may also see <code>1</code> (SSD hybrid) and <code>5</code> (D132 hybrid); a value above <code>5</code> is put back to <code>3</code> by the car at start. Takes effect from the car's <b>restart</b>. It is the same field as the “IR LED mode” in the <a href=\"../car-config/\">Bluetooth car configurator</a>, where the same numbers are called SSD pure/hybrid, oXigen pure/hybrid and <b>Carrera</b> pure/hybrid: the official program's “D132” is the mode for Carrera Digital (D132) tracks, which the Bluetooth configurator calls “Carrera”. The D132 lane is a different setting, in the Bluetooth configurator.",
+    es:"Registro <code>0x16</code>, 1 byte: solo cambia el <b>LED infrarrojo</b> del coche (qué código envía y cuándo), el que leen los cambios de carril y los sensores de la pista; no cambia el sistema con el que conduce el coche. Los cuatro botones son los del programa oficial: <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (de serie), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. ⚠️ SSD y D132 son los modos «puros» de otros sistemas: con ellos <b>los cambios de carril oXigen ya no ven el coche</b>, y la página pide confirmación. En la pista oXigen hacen falta <code>2</code> o <code>3</code>. Al leer pueden aparecer también <code>1</code> (SSD híbrido) y <code>5</code> (D132 híbrido); un valor por encima de <code>5</code> el coche lo vuelve a poner a <code>3</code> al arrancar. Vale desde el <b>reinicio</b> del coche. Es el mismo campo que el «modo LED IR» del <a href=\"../car-config/\">configurador Bluetooth del coche</a>, donde los mismos números se llaman SSD puro/híbrido, oXigen puro/híbrido y <b>Carrera</b> puro/híbrido: el «D132» del programa oficial es el modo para las pistas Carrera Digital (D132), que el Bluetooth llama «Carrera». El carril D132 es otro ajuste, en el configurador Bluetooth.",
+    fr:"Registre <code>0x16</code>, 1 octet : il ne change que la <b>LED infrarouge</b> de la voiture (quel code elle envoie et quand), celle que lisent les aiguillages et les capteurs de la piste ; il ne change pas le système avec lequel la voiture roule. Les quatre boutons sont ceux du programme officiel : <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (par défaut), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. ⚠️ SSD et D132 sont les modes « purs » d'autres systèmes : avec eux <b>les aiguillages oXigen ne voient plus la voiture</b>, et la page demande confirmation. Sur une piste oXigen, il faut <code>2</code> ou <code>3</code>. En lecture peuvent aussi apparaître <code>1</code> (SSD hybride) et <code>5</code> (D132 hybride) ; une valeur au-delà de <code>5</code>, la voiture la remet à <code>3</code> au démarrage. Prend effet au <b>redémarrage</b> de la voiture. C'est le même champ que le « mode LED IR » du <a href=\"../car-config/\">configurateur Bluetooth de la voiture</a>, où les mêmes numéros s'appellent SSD pur/hybride, oXigen pur/hybride et <b>Carrera</b> pur/hybride : le « D132 » du programme officiel est le mode pour les pistes Carrera Digital (D132), que le Bluetooth appelle « Carrera ». La voie D132 est un autre réglage, dans le configurateur Bluetooth.",
+    de:"Register <code>0x16</code>, 1 Byte: Es ändert nur die <b>Infrarot-LED</b> des Autos (welchen Code sie sendet und wann), die Weichen und Bahnsensoren lesen; das System, mit dem das Auto fährt, ändert es nicht. Die vier Knöpfe sind die des offiziellen Programms: <b>oXigen</b> = <code>2</code>, <b>oXigen-SSD</b> = <code>3</code> (Werkseinstellung), <b>SSD</b> = <code>0</code>, <b>D132</b> = <code>4</code>. ⚠️ SSD und D132 sind die „reinen“ Modi anderer Systeme: Mit ihnen <b>sehen die oXigen-Weichen das Auto nicht mehr</b>, und die Seite fragt nach einer Bestätigung. Auf einer oXigen-Bahn brauchst du <code>2</code> oder <code>3</code>. Beim Lesen können auch <code>1</code> (SSD hybrid) und <code>5</code> (D132 hybrid) erscheinen; einen Wert über <code>5</code> setzt das Auto beim Start auf <code>3</code> zurück. Gilt ab dem <b>Neustart</b> des Autos. Es ist dasselbe Feld wie der „IR-LED-Modus“ im <a href=\"../car-config/\">Bluetooth-Auto-Konfigurator</a>, wo dieselben Nummern SSD rein/hybrid, oXigen rein/hybrid und <b>Carrera</b> rein/hybrid heißen: Das „D132“ des offiziellen Programms ist der Modus für Carrera-Digital-Bahnen (D132), den der Bluetooth-Konfigurator „Carrera“ nennt. Die D132-Spur ist eine andere Einstellung, im Bluetooth-Konfigurator."
+  },
+  confirmModeOther:{
+    it:"Modo dell'auto {v} = {nome}: è il modo «puro» di un altro sistema, e con questo valore gli scambi oXigen non vedono più l'auto (non le fanno più cambiare corsia). Sulla pista oXigen servono 2 (oXigen) o 3 (oXigen-SSD, di serie). Vale dal riavvio dell'auto. Procedo?",
+    en:"Car mode {v} = {nome}: it is the “pure” mode of another system, and with this value oXigen lane changers no longer see the car (they no longer switch its lane). On an oXigen track you need 2 (oXigen) or 3 (oXigen-SSD, default). Takes effect from the car's restart. Proceed?",
+    es:"Modo del coche {v} = {nome}: es el modo «puro» de otro sistema, y con este valor los cambios de carril oXigen ya no ven el coche (ya no le hacen cambiar de carril). En la pista oXigen hacen falta 2 (oXigen) o 3 (oXigen-SSD, de serie). Vale desde el reinicio del coche. ¿Continúo?",
+    fr:"Mode de la voiture {v} = {nome} : c'est le mode « pur » d'un autre système, et avec cette valeur les aiguillages oXigen ne voient plus la voiture (ils ne lui font plus changer de voie). Sur une piste oXigen, il faut 2 (oXigen) ou 3 (oXigen-SSD, par défaut). Prend effet au redémarrage de la voiture. Je continue ?",
+    de:"Modus des Autos {v} = {nome}: Das ist der „reine“ Modus eines anderen Systems, und mit diesem Wert sehen die oXigen-Weichen das Auto nicht mehr (sie lassen es nicht mehr die Spur wechseln). Auf einer oXigen-Bahn brauchst du 2 (oXigen) oder 3 (oXigen-SSD, Werkseinstellung). Gilt ab dem Neustart des Autos. Fortfahren?"
   },
   lblDeclone:{
     it:"De Clone: MAC O2 di fabbrica",
@@ -1270,11 +1306,11 @@ window.I18N_STRINGS = {
   lblFabNow:{it:"di fabbrica:",en:"factory:",es:"de fábrica:",fr:"d'usine :",de:"ab Werk:"},
   lblMacNow:{it:"· ora in 0x20:",en:"· now in 0x20:",es:"· ahora en 0x20:",fr:"· maintenant dans 0x20 :",de:"· jetzt in 0x20:"},
   decloneHint:{
-    it:"Il controller ricava dal suo chip, a ogni accensione, il MAC O2 di fabbrica e lo tiene nel registro <code>0x70</code> (2 byte: basso, poi alto). «De Clone» lo legge, ti chiede conferma e lo riscrive in <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), poi rilegge <code>0x20</code>. È lo stesso risultato di «Ripristina di fabbrica» del <a href=\"../remote-config/\">configuratore Bluetooth del controller</a>. ⚠️ Le auto abbinate al MAC attuale non risponderanno più a questo controller: vanno <b>riabbinate</b>. Vale dal riavvio del controller.",
-    en:"At every power-on the controller derives the factory O2 MAC from its chip and keeps it in register <code>0x70</code> (2 bytes: low, then high). “De Clone” reads it, asks you to confirm and writes it back into <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), then reads <code>0x20</code> again. It is the same result as “Restore factory value” in the <a href=\"../remote-config/\">Bluetooth controller configurator</a>. ⚠️ Cars paired with the current MAC will no longer answer this controller: they must be <b>paired again</b>. Takes effect from the controller's restart.",
-    es:"En cada encendido el mando obtiene de su chip el MAC O2 de fábrica y lo guarda en el registro <code>0x70</code> (2 bytes: bajo, luego alto). «De Clone» lo lee, te pide confirmación y lo vuelve a escribir en <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), y luego relee <code>0x20</code>. Es el mismo resultado que «Restaurar de fábrica» del <a href=\"../remote-config/\">configurador Bluetooth del mando</a>. ⚠️ Los coches vinculados al MAC actual dejarán de responder a este mando: hay que <b>volver a vincularlos</b>. Vale desde el reinicio del mando.",
-    fr:"À chaque mise sous tension, la manette tire de sa puce le MAC O2 d'usine et le garde dans le registre <code>0x70</code> (2 octets : bas, puis haut). « De Clone » le lit, te demande confirmation et le réécrit dans <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), puis relit <code>0x20</code>. C'est le même résultat que « Rétablir la valeur d'usine » dans le <a href=\"../remote-config/\">configurateur Bluetooth de la manette</a>. ⚠️ Les voitures appairées au MAC actuel ne répondront plus à cette manette : il faut les <b>appairer de nouveau</b>. Prend effet au redémarrage de la manette.",
-    de:"Bei jedem Einschalten leitet der Handregler die O2-MAC ab Werk aus seinem Chip ab und legt sie in Register <code>0x70</code> ab (2 Byte: niedrig, dann hoch). „De Clone“ liest sie, fragt nach einer Bestätigung und schreibt sie zurück in <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), dann liest es <code>0x20</code> erneut. Das Ergebnis ist dasselbe wie „Werkseinstellung wiederherstellen“ im <a href=\"../remote-config/\">Bluetooth-Handregler-Konfigurator</a>. ⚠️ Autos, die mit der aktuellen MAC gekoppelt sind, antworten diesem Handregler nicht mehr: Sie müssen <b>neu gekoppelt</b> werden. Gilt ab dem Neustart des Handreglers."
+    it:"Il controller ricava dal suo chip, a ogni accensione, il MAC O2 di fabbrica e lo tiene nel registro <code>0x70</code> (2 byte: basso, poi alto). «De Clone» lo legge, ti chiede conferma e lo riscrive in <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), poi rilegge <code>0x20</code>. La pagina non scrive mai <code>0x70</code>: se l'ha scritto un altro programma, fino al riavvio del controller vale quel valore e non quello del chip, quindi nel dubbio riavvia il controller prima del De Clone. È lo stesso risultato di «Ripristina di fabbrica» del <a href=\"../remote-config/\">configuratore Bluetooth del controller</a>. ⚠️ Le auto abbinate al MAC attuale non risponderanno più a questo controller: vanno <b>riabbinate</b>. Vale dal riavvio del controller.",
+    en:"At every power-on the controller derives the factory O2 MAC from its chip and keeps it in register <code>0x70</code> (2 bytes: low, then high). “De Clone” reads it, asks you to confirm and writes it back into <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), then reads <code>0x20</code> again. This page never writes <code>0x70</code>: if another program did, until the controller restarts it holds that value and not the chip's, so if in doubt restart the controller before De Clone. It is the same result as “Restore factory value” in the <a href=\"../remote-config/\">Bluetooth controller configurator</a>. ⚠️ Cars paired with the current MAC will no longer answer this controller: they must be <b>paired again</b>. Takes effect from the controller's restart.",
+    es:"En cada encendido el mando obtiene de su chip el MAC O2 de fábrica y lo guarda en el registro <code>0x70</code> (2 bytes: bajo, luego alto). «De Clone» lo lee, te pide confirmación y lo vuelve a escribir en <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), y luego relee <code>0x20</code>. La página nunca escribe <code>0x70</code>: si lo ha escrito otro programa, hasta el reinicio del mando vale ese valor y no el del chip, así que en caso de duda reinicia el mando antes del De Clone. Es el mismo resultado que «Restaurar de fábrica» del <a href=\"../remote-config/\">configurador Bluetooth del mando</a>. ⚠️ Los coches vinculados al MAC actual dejarán de responder a este mando: hay que <b>volver a vincularlos</b>. Vale desde el reinicio del mando.",
+    fr:"À chaque mise sous tension, la manette tire de sa puce le MAC O2 d'usine et le garde dans le registre <code>0x70</code> (2 octets : bas, puis haut). « De Clone » le lit, te demande confirmation et le réécrit dans <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), puis relit <code>0x20</code>. Cette page n'écrit jamais <code>0x70</code> : si un autre programme l'a fait, jusqu'au redémarrage de la manette il vaut cette valeur et non celle de la puce ; dans le doute, redémarre la manette avant le De Clone. C'est le même résultat que « Rétablir la valeur d'usine » dans le <a href=\"../remote-config/\">configurateur Bluetooth de la manette</a>. ⚠️ Les voitures appairées au MAC actuel ne répondront plus à cette manette : il faut les <b>appairer de nouveau</b>. Prend effet au redémarrage de la manette.",
+    de:"Bei jedem Einschalten leitet der Handregler die O2-MAC ab Werk aus seinem Chip ab und legt sie in Register <code>0x70</code> ab (2 Byte: niedrig, dann hoch). „De Clone“ liest sie, fragt nach einer Bestätigung und schreibt sie zurück in <code>0x20</code> (<code>hi hi hi ff lo lo lo ff</code>), dann liest es <code>0x20</code> erneut. Diese Seite schreibt <code>0x70</code> nie: Hat ein anderes Programm es getan, gilt bis zum Neustart des Handreglers dieser Wert und nicht der des Chips; im Zweifel starte den Handregler vor De Clone neu. Das Ergebnis ist dasselbe wie „Werkseinstellung wiederherstellen“ im <a href=\"../remote-config/\">Bluetooth-Handregler-Konfigurator</a>. ⚠️ Autos, die mit der aktuellen MAC gekoppelt sind, antworten diesem Handregler nicht mehr: Sie müssen <b>neu gekoppelt</b> werden. Gilt ab dem Neustart des Handreglers."
   },
   confirmDeclone:{
     it:"De Clone: rimetto in 0x20 il MAC O2 di fabbrica {fab} (ora vale {cur}). Dal prossimo riavvio le auto abbinate a {cur} non risponderanno più a questo controller e andranno riabbinate. Procedo?",
@@ -1289,6 +1325,13 @@ window.I18N_STRINGS = {
     es:"el MAC O2 ya es el de fábrica ({fab}): nada que escribir",
     fr:"le MAC O2 est déjà celui d'usine ({fab}) : rien à écrire",
     de:"Die O2-MAC ist schon die ab Werk ({fab}): nichts zu schreiben"
+  },
+  fabBad:{
+    it:"✗ 0x70 non ha dato una risposta valida ({r}): il MAC di fabbrica non è letto, niente da scrivere",
+    en:"✗ 0x70 did not give a valid reply ({r}): the factory MAC was not read, nothing to write",
+    es:"✗ 0x70 no ha dado una respuesta válida ({r}): el MAC de fábrica no se ha leído, nada que escribir",
+    fr:"✗ 0x70 n'a pas donné de réponse valable ({r}) : le MAC d'usine n'est pas lu, rien à écrire",
+    de:"✗ 0x70 hat keine gültige Antwort gegeben ({r}): Die MAC ab Werk ist nicht gelesen, nichts zu schreiben"
   },
   fabRead:{it:"MAC di fabbrica: {fab}",en:"factory MAC: {fab}",es:"MAC de fábrica: {fab}",fr:"MAC d'usine : {fab}",de:"MAC ab Werk: {fab}"},
   curUnk:{it:"non letto",en:"not read",es:"no leído",fr:"non lu",de:"nicht gelesen"},
@@ -1311,11 +1354,11 @@ window.I18N_STRINGS = {
     de:"{v}: ungültig, beim Start kehrt der Handregler zu TrackCall zurück"
   },
   tondoHint:{
-    it:"Cosa fa il tondo a <b>grilletto rilasciato</b>. In <b>TrackCall</b> (<code>ff</code>, di serie) una pressione breve accende e spegne le luci dell'auto; tenuto più di mezzo secondo manda al dongle la <b>track call</b> (il segnale per il programma di gara) e il display mostra il canale. In <b>RCS</b> (<code>00</code>) ogni pressione va subito al dongle, e il tondo non accende più le luci. Serve al programma di gara, e si imposta solo da qui: nel Bluetooth del controller non c'è. Si scrive nel registro <code>0x12</code>, che però non si rilegge: il valore attuale è il terzo byte di <code>0x10</code> letto con 5 byte. Vale dal riavvio del controller.",
-    en:"What the round button does with the <b>trigger released</b>. In <b>TrackCall</b> (<code>ff</code>, default) a short press turns the car's lights on and off; held for more than half a second it sends the <b>track call</b> to the dongle (the signal for the race program) and the display shows the channel. In <b>RCS</b> (<code>00</code>) every press goes straight to the dongle, and the round button no longer switches the lights. It is for the race program, and it is only set from here: the controller's Bluetooth does not have it. It is written to register <code>0x12</code>, which however cannot be read back: the current value is the third byte of <code>0x10</code> read with 5 bytes. Takes effect from the controller's restart.",
-    es:"Qué hace el botón redondo con el <b>gatillo suelto</b>. En <b>TrackCall</b> (<code>ff</code>, de serie) una pulsación breve enciende y apaga las luces del coche; mantenido más de medio segundo envía al dongle la <b>track call</b> (la señal para el programa de carrera) y la pantalla muestra el canal. En <b>RCS</b> (<code>00</code>) cada pulsación va enseguida al dongle, y el botón redondo ya no enciende las luces. Sirve al programa de carrera, y solo se ajusta desde aquí: en el Bluetooth del mando no está. Se escribe en el registro <code>0x12</code>, que sin embargo no se relee: el valor actual es el tercer byte de <code>0x10</code> leído con 5 bytes. Vale desde el reinicio del mando.",
-    fr:"Ce que fait le bouton rond <b>gâchette relâchée</b>. En <b>TrackCall</b> (<code>ff</code>, par défaut), un appui bref allume et éteint les feux de la voiture ; maintenu plus d'une demi-seconde, il envoie au dongle le <b>track call</b> (le signal pour le programme de course) et l'écran affiche le canal. En <b>RCS</b> (<code>00</code>), chaque appui part tout de suite vers le dongle, et le bouton rond n'allume plus les feux. C'est pour le programme de course, et ça ne se règle qu'ici : le Bluetooth de la manette ne l'a pas. Ça s'écrit dans le registre <code>0x12</code>, qui ne se relit pas : la valeur actuelle est le troisième octet de <code>0x10</code> lu sur 5 octets. Prend effet au redémarrage de la manette.",
-    de:"Was die runde Taste bei <b>losgelassenem Abzug</b> tut. In <b>TrackCall</b> (<code>ff</code>, Werkseinstellung) schaltet ein kurzer Druck das Licht des Autos ein und aus; länger als eine halbe Sekunde gehalten, schickt sie dem Dongle den <b>Track Call</b> (das Signal für das Rennprogramm), und das Display zeigt den Kanal. In <b>RCS</b> (<code>00</code>) geht jeder Druck sofort an den Dongle, und die runde Taste schaltet das Licht nicht mehr. Das ist für das Rennprogramm und lässt sich nur hier einstellen: Im Bluetooth des Handreglers gibt es das nicht. Geschrieben wird in Register <code>0x12</code>, das sich aber nicht zurücklesen lässt: Der aktuelle Wert ist das dritte Byte von <code>0x10</code>, mit 5 Byte gelesen. Gilt ab dem Neustart des Handreglers."
+    it:"Cosa fa il tondo a <b>grilletto rilasciato</b>. In <b>TrackCall</b> (<code>ff</code>, di serie) una pressione breve accende e spegne le luci dell'auto; tenuto un po' più a lungo (circa un terzo di secondo, da misurare) manda al dongle la <b>track call</b> (il segnale per il programma di gara) e il display mostra il canale. In <b>RCS</b> (<code>00</code>) ogni pressione va subito al dongle, e il tondo non accende più le luci. Serve al programma di gara, e si imposta solo da qui: nel Bluetooth del controller non c'è. Si scrive nel registro <code>0x12</code>, che però non si rilegge: il valore attuale è il terzo byte di <code>0x10</code> letto con 5 byte. Vale dal riavvio del controller.",
+    en:"What the round button does with the <b>trigger released</b>. In <b>TrackCall</b> (<code>ff</code>, default) a short press turns the car's lights on and off; held a little longer (about a third of a second, to be measured) it sends the <b>track call</b> to the dongle (the signal for the race program) and the display shows the channel. In <b>RCS</b> (<code>00</code>) every press goes straight to the dongle, and the round button no longer switches the lights. It is for the race program, and it is only set from here: the controller's Bluetooth does not have it. It is written to register <code>0x12</code>, which however cannot be read back: the current value is the third byte of <code>0x10</code> read with 5 bytes. Takes effect from the controller's restart.",
+    es:"Qué hace el botón redondo con el <b>gatillo suelto</b>. En <b>TrackCall</b> (<code>ff</code>, de serie) una pulsación breve enciende y apaga las luces del coche; mantenido un poco más (alrededor de un tercio de segundo, por medir) envía al dongle la <b>track call</b> (la señal para el programa de carrera) y la pantalla muestra el canal. En <b>RCS</b> (<code>00</code>) cada pulsación va enseguida al dongle, y el botón redondo ya no enciende las luces. Sirve al programa de carrera, y solo se ajusta desde aquí: en el Bluetooth del mando no está. Se escribe en el registro <code>0x12</code>, que sin embargo no se relee: el valor actual es el tercer byte de <code>0x10</code> leído con 5 bytes. Vale desde el reinicio del mando.",
+    fr:"Ce que fait le bouton rond <b>gâchette relâchée</b>. En <b>TrackCall</b> (<code>ff</code>, par défaut), un appui bref allume et éteint les feux de la voiture ; maintenu un peu plus longtemps (environ un tiers de seconde, à mesurer), il envoie au dongle le <b>track call</b> (le signal pour le programme de course) et l'écran affiche le canal. En <b>RCS</b> (<code>00</code>), chaque appui part tout de suite vers le dongle, et le bouton rond n'allume plus les feux. C'est pour le programme de course, et ça ne se règle qu'ici : le Bluetooth de la manette ne l'a pas. Ça s'écrit dans le registre <code>0x12</code>, qui ne se relit pas : la valeur actuelle est le troisième octet de <code>0x10</code> lu sur 5 octets. Prend effet au redémarrage de la manette.",
+    de:"Was die runde Taste bei <b>losgelassenem Abzug</b> tut. In <b>TrackCall</b> (<code>ff</code>, Werkseinstellung) schaltet ein kurzer Druck das Licht des Autos ein und aus; etwas länger gehalten (etwa eine Drittelsekunde, noch zu messen), schickt sie dem Dongle den <b>Track Call</b> (das Signal für das Rennprogramm), und das Display zeigt den Kanal. In <b>RCS</b> (<code>00</code>) geht jeder Druck sofort an den Dongle, und die runde Taste schaltet das Licht nicht mehr. Das ist für das Rennprogramm und lässt sich nur hier einstellen: Im Bluetooth des Handreglers gibt es das nicht. Geschrieben wird in Register <code>0x12</code>, das sich aber nicht zurücklesen lässt: Der aktuelle Wert ist das dritte Byte von <code>0x10</code>, mit 5 Byte gelesen. Gilt ab dem Neustart des Handreglers."
   },
   lblFreq:{it:"Schema delle frequenze",en:"Frequency pattern",es:"Esquema de frecuencias",fr:"Schéma des fréquences",de:"Frequenzschema"},
   optFreq2:{it:"2",en:"2",es:"2",fr:"2",de:"2"},
@@ -1355,6 +1398,7 @@ window.I18N_STRINGS = {
   thDbWhen:{it:"salvato",en:"saved",es:"guardado",fr:"enregistré",de:"gespeichert"},
   thDbDel:{it:"togli",en:"remove",es:"quitar",fr:"retirer",de:"entfernen"},
   btnDbDel:{it:"Togli",en:"Remove",es:"Quitar",fr:"Retirer",de:"Entfernen"},
+  btnDbDelAria:{it:"Togli «{nome}»",en:"Remove “{nome}”",es:"Quitar «{nome}»",fr:"Retirer « {nome} »",de:"„{nome}“ entfernen"},
   dbEmpty:{
     it:"Nessun controller salvato.",
     en:"No saved controllers.",
@@ -1383,11 +1427,11 @@ window.I18N_STRINGS = {
     de:"Mit dem Auto im Boot-Modus: schreibt die <b>ID</b> (<code>0x02</code>) und dann die <b>Kopplung</b> (<code>0x20</code>) des gewählten Handreglers, wie „Link car to Controller“ im offiziellen Programm, und liest zurück. Ab dem nächsten Neustart antwortet das Auto diesem Handregler. Klappt das zweite Schreiben nicht, sagt sie es: Das Auto bleibt halb fertig (neue ID, alte Kopplung)."
   },
   dbCloneHint:{
-    it:"⚠️ «Clona» scrive il MAC O2 del controller scelto in <code>0x20</code> di questo SCP-3. Due controller con lo stesso MAC <b>comandano le stesse auto</b>: le auto abbinate a quello salvato risponderanno anche a questo, e quelle abbinate a questo non più. Per tornare indietro c'è «De Clone», qui sopra, che rimette il MAC di fabbrica.",
-    en:"⚠️ “Clone” writes the chosen controller's O2 MAC into <code>0x20</code> of this SCP-3. Two controllers with the same MAC <b>drive the same cars</b>: cars paired with the saved one will also answer this one, and cars paired with this one no longer will. To go back there is “De Clone”, above, which puts the factory MAC back.",
-    es:"⚠️ «Clonar» escribe el MAC O2 del mando elegido en <code>0x20</code> de este SCP-3. Dos mandos con el mismo MAC <b>manejan los mismos coches</b>: los coches vinculados al guardado responderán también a este, y los vinculados a este ya no. Para volver atrás está «De Clone», aquí arriba, que vuelve a poner el MAC de fábrica.",
-    fr:"⚠️ « Cloner » écrit le MAC O2 de la manette choisie dans <code>0x20</code> de cette SCP-3. Deux manettes avec le même MAC <b>pilotent les mêmes voitures</b> : les voitures appairées à celle enregistrée répondront aussi à celle-ci, et celles appairées à celle-ci ne répondront plus. Pour revenir en arrière, il y a « De Clone », ci-dessus, qui remet le MAC d'usine.",
-    de:"⚠️ „Klonen“ schreibt die O2-MAC des gewählten Handreglers in <code>0x20</code> dieses SCP-3. Zwei Handregler mit derselben MAC <b>steuern dieselben Autos</b>: Autos, die mit dem gespeicherten gekoppelt sind, antworten auch diesem, und die mit diesem gekoppelten nicht mehr. Zurück geht es mit „De Clone“ weiter oben, das die MAC ab Werk wiederherstellt."
+    it:"⚠️ «Clona» scrive il MAC O2 del controller scelto in <code>0x20</code> di questo SCP-3. Due controller con lo stesso MAC <b>e lo stesso ID</b> comandano le stesse auto: le auto abbinate a quello salvato risponderanno anche a questo, e quelle abbinate a questo non più. Con ID diversi no, perché l'auto ascolta sul canale del suo ID: la conferma mostra i due ID, e l'ID si cambia nel campo «ID controller» qui sopra. Per tornare indietro c'è «De Clone», che rimette il MAC di fabbrica.",
+    en:"⚠️ “Clone” writes the chosen controller's O2 MAC into <code>0x20</code> of this SCP-3. Two controllers with the same MAC <b>and the same ID</b> drive the same cars: cars paired with the saved one will also answer this one, and cars paired with this one no longer will. With different IDs they do not, because a car listens on the channel of its ID: the confirmation shows both IDs, and the ID is changed in the “Controller ID” field above. To go back there is “De Clone”, which puts the factory MAC back.",
+    es:"⚠️ «Clonar» escribe el MAC O2 del mando elegido en <code>0x20</code> de este SCP-3. Dos mandos con el mismo MAC <b>y el mismo ID</b> manejan los mismos coches: los coches vinculados al guardado responderán también a este, y los vinculados a este ya no. Con ID distintos no, porque el coche escucha en el canal de su ID: la confirmación muestra los dos ID, y el ID se cambia en el campo «ID del mando» aquí arriba. Para volver atrás está «De Clone», que vuelve a poner el MAC de fábrica.",
+    fr:"⚠️ « Cloner » écrit le MAC O2 de la manette choisie dans <code>0x20</code> de cette SCP-3. Deux manettes avec le même MAC <b>et le même ID</b> pilotent les mêmes voitures : les voitures appairées à celle enregistrée répondront aussi à celle-ci, et celles appairées à celle-ci ne répondront plus. Avec des ID différents non, car la voiture écoute sur le canal de son ID : la confirmation montre les deux ID, et l'ID se change dans le champ « ID de la manette » ci-dessus. Pour revenir en arrière, il y a « De Clone », qui remet le MAC d'usine.",
+    de:"⚠️ „Klonen“ schreibt die O2-MAC des gewählten Handreglers in <code>0x20</code> dieses SCP-3. Zwei Handregler mit derselben MAC <b>und derselben ID</b> steuern dieselben Autos: Autos, die mit dem gespeicherten gekoppelt sind, antworten auch diesem, und die mit diesem gekoppelten nicht mehr. Mit verschiedenen IDs nicht, weil das Auto auf dem Kanal seiner ID hört: Die Bestätigung zeigt beide IDs, und die ID änderst du im Feld „Handregler-ID“ weiter oben. Zurück geht es mit „De Clone“, das die MAC ab Werk wiederherstellt."
   },
   btnDbExport:{it:"Esporta (JSON)",en:"Export (JSON)",es:"Exportar (JSON)",fr:"Exporter (JSON)",de:"Exportieren (JSON)"},
   btnDbImport:{it:"Importa (JSON)",en:"Import (JSON)",es:"Importar (JSON)",fr:"Importer (JSON)",de:"Importieren (JSON)"},
@@ -1420,6 +1464,34 @@ window.I18N_STRINGS = {
     es:"✗ elige antes un mando guardado",
     fr:"✗ choisis d'abord une manette enregistrée",
     de:"✗ Wähle zuerst einen gespeicherten Handregler"
+  },
+  dbWhyName:{
+    it:"Per salvare questo controller, scrivi un nome.",
+    en:"To save this controller, type a name.",
+    es:"Para guardar este mando, escribe un nombre.",
+    fr:"Pour enregistrer cette manette, écris un nom.",
+    de:"Um diesen Handregler zu speichern, gib einen Namen ein."
+  },
+  dbWhySelCtrl:{
+    it:"Per clonare, scegli prima un controller salvato.",
+    en:"To clone, first choose a saved controller.",
+    es:"Para clonar, elige antes un mando guardado.",
+    fr:"Pour cloner, choisis d'abord une manette enregistrée.",
+    de:"Zum Klonen wähle zuerst einen gespeicherten Handregler."
+  },
+  dbWhySelCar:{
+    it:"Per collegare l'auto, scegli prima un controller salvato.",
+    en:"To link the car, first choose a saved controller.",
+    es:"Para vincular el coche, elige antes un mando guardado.",
+    fr:"Pour appairer la voiture, choisis d'abord une manette enregistrée.",
+    de:"Um das Auto zu koppeln, wähle zuerst einen gespeicherten Handregler."
+  },
+  dbWhyEmptyCar:{
+    it:"Per collegare l'auto serve un controller salvato: salvalo da un SCP-3 in boot, o importalo.",
+    en:"To link the car you need a saved controller: save one from an SCP-3 in boot mode, or import it.",
+    es:"Para vincular el coche hace falta un mando guardado: guárdalo desde un SCP-3 en boot, o impórtalo.",
+    fr:"Pour appairer la voiture, il faut une manette enregistrée : enregistre-la depuis une SCP-3 en mode boot, ou importe-la.",
+    de:"Um das Auto zu koppeln, brauchst du einen gespeicherten Handregler: Speichere ihn von einem SCP-3 im Boot-Modus, oder importiere ihn."
   },
   confirmDbDel:{
     it:"Tolgo «{nome}» (ID {id}, MAC O2 {mac}) dall'elenco? Se è il MAC di un controller che hai clonato, annotalo prima.",
@@ -1489,11 +1561,18 @@ window.I18N_STRINGS = {
     de:"ID nicht geschrieben: Die Kopplung wurde nicht gesendet"
   },
   confirmClone:{
-    it:"Clono su questo SCP-3 il MAC O2 {mac} del controller «{nome}» (ora vale {cur}). Due controller con lo stesso MAC comandano le stesse auto: le auto abbinate a «{nome}» risponderanno anche a questo, e quelle abbinate a {cur} non più. Per tornare indietro: «De Clone». Procedo?",
-    en:"I will clone the O2 MAC {mac} of the controller “{nome}” onto this SCP-3 (it now reads {cur}). Two controllers with the same MAC drive the same cars: cars paired with “{nome}” will also answer this one, and those paired with {cur} no longer will. To go back: “De Clone”. Proceed?",
-    es:"Clono en este SCP-3 el MAC O2 {mac} del mando «{nome}» (ahora vale {cur}). Dos mandos con el mismo MAC manejan los mismos coches: los coches vinculados a «{nome}» responderán también a este, y los vinculados a {cur} ya no. Para volver atrás: «De Clone». ¿Continúo?",
-    fr:"Je clone sur cette SCP-3 le MAC O2 {mac} de la manette « {nome} » (il vaut maintenant {cur}). Deux manettes avec le même MAC pilotent les mêmes voitures : les voitures appairées à « {nome} » répondront aussi à celle-ci, et celles appairées à {cur} ne répondront plus. Pour revenir en arrière : « De Clone ». Je continue ?",
-    de:"Ich klone die O2-MAC {mac} des Handreglers „{nome}“ auf diesen SCP-3 (jetzt steht dort {cur}). Zwei Handregler mit derselben MAC steuern dieselben Autos: Autos, die mit „{nome}“ gekoppelt sind, antworten auch diesem, und die mit {cur} gekoppelten nicht mehr. Zurück: „De Clone“. Fortfahren?"
+    it:"Clono su questo SCP-3 (ID {curId}) il MAC O2 {mac} del controller «{nome}» (ID {id}); ora vale {cur}. Due controller con lo stesso MAC e lo stesso ID comandano le stesse auto: le auto abbinate a «{nome}» risponderanno anche a questo, e quelle abbinate a {cur} non più. Per tornare indietro: «De Clone». Procedo?",
+    en:"I will clone the O2 MAC {mac} of the controller “{nome}” (ID {id}) onto this SCP-3 (ID {curId}); it now reads {cur}. Two controllers with the same MAC and the same ID drive the same cars: cars paired with “{nome}” will also answer this one, and those paired with {cur} no longer will. To go back: “De Clone”. Proceed?",
+    es:"Clono en este SCP-3 (ID {curId}) el MAC O2 {mac} del mando «{nome}» (ID {id}); ahora vale {cur}. Dos mandos con el mismo MAC y el mismo ID manejan los mismos coches: los coches vinculados a «{nome}» responderán también a este, y los vinculados a {cur} ya no. Para volver atrás: «De Clone». ¿Continúo?",
+    fr:"Je clone sur cette SCP-3 (ID {curId}) le MAC O2 {mac} de la manette « {nome} » (ID {id}) ; il vaut maintenant {cur}. Deux manettes avec le même MAC et le même ID pilotent les mêmes voitures : les voitures appairées à « {nome} » répondront aussi à celle-ci, et celles appairées à {cur} ne répondront plus. Pour revenir en arrière : « De Clone ». Je continue ?",
+    de:"Ich klone die O2-MAC {mac} des Handreglers „{nome}“ (ID {id}) auf diesen SCP-3 (ID {curId}); jetzt steht dort {cur}. Zwei Handregler mit derselben MAC und derselben ID steuern dieselben Autos: Autos, die mit „{nome}“ gekoppelt sind, antworten auch diesem, und die mit {cur} gekoppelten nicht mehr. Zurück: „De Clone“. Fortfahren?"
+  },
+  cloneIdDiff:{
+    it:"⚠️ ID diversi: questo SCP-3 ha ID {curId}, «{nome}» ha ID {id}. L'auto ascolta sul canale del suo ID, quindi con questo clone il controller non comanderà le auto di «{nome}». Se vuoi che le comandi, scrivi anche l'ID {id} nel campo «ID controller».",
+    en:"⚠️ Different IDs: this SCP-3 has ID {curId}, “{nome}” has ID {id}. A car listens on the channel of its ID, so with this clone the controller will not drive the cars of “{nome}”. If you want it to, also write ID {id} in the “Controller ID” field.",
+    es:"⚠️ ID distintos: este SCP-3 tiene ID {curId}, «{nome}» tiene ID {id}. El coche escucha en el canal de su ID, así que con este clon el mando no manejará los coches de «{nome}». Si quieres que los maneje, escribe también el ID {id} en el campo «ID del mando».",
+    fr:"⚠️ ID différents : cette SCP-3 a l'ID {curId}, « {nome} » a l'ID {id}. La voiture écoute sur le canal de son ID, donc avec ce clone la manette ne pilotera pas les voitures de « {nome} ». Si tu veux qu'elle les pilote, écris aussi l'ID {id} dans le champ « ID de la manette ».",
+    de:"⚠️ Verschiedene IDs: Dieser SCP-3 hat ID {curId}, „{nome}“ hat ID {id}. Das Auto hört auf dem Kanal seiner ID, also steuert der Handregler mit diesem Klon die Autos von „{nome}“ nicht. Wenn er sie steuern soll, schreib auch die ID {id} in das Feld „Handregler-ID“."
   },
   cloneSame:{
     it:"questo SCP-3 ha già il MAC O2 {mac}: niente da scrivere",
@@ -1510,11 +1589,11 @@ window.I18N_STRINGS = {
     de:"Nicht gesendet: Das erste Byte ist das Gerät, und diese Seite spricht nur mit dem Dongle (<code>0c</code>), dem SCP-3-Handregler (<code>09</code>) und dem Auto-Chip (<code>0a</code>). Im Boot-Modus würde der Dongle auch einen anderen Code per Funk weiterleiten (<code>02</code> Auto A/B, <code>03</code> alter Handregler, <code>06</code> Kartuschen-Schnittstelle, <code>07</code> Auto B1, <code>08</code> ARC…), aber auf diesen Geräten ist die Seite nicht getestet: Mit einer Kartusche für SCP-1/SCP-2 ist schon etwas schiefgegangen."
   },
   ckBadBoot:{
-    it:"Non inviato: BOOT vale solo per dongle (05 poi 0c), controller SCP-3 (09) e chip auto (0a).",
-    en:"Not sent: BOOT only applies to the dongle (05 then 0c), the SCP-3 controller (09) and the car chip (0a).",
-    es:"No enviado: BOOT solo vale para el dongle (05 y luego 0c), el mando SCP-3 (09) y el chip del coche (0a).",
-    fr:"Non envoyé : BOOT ne vaut que pour le dongle (05 puis 0c), la manette SCP-3 (09) et la puce de voiture (0a).",
-    de:"Nicht gesendet: BOOT gilt nur für den Dongle (05, dann 0c), den SCP-3-Handregler (09) und den Auto-Chip (0a)."
+    it:"Non inviato: BOOT vale solo per dongle (05 poi 0c), controller SCP-3 (09) e chip auto (0a), in un messaggio di 5 byte.",
+    en:"Not sent: BOOT only applies to the dongle (05 then 0c), the SCP-3 controller (09) and the car chip (0a), in a 5-byte message.",
+    es:"No enviado: BOOT solo vale para el dongle (05 y luego 0c), el mando SCP-3 (09) y el chip del coche (0a), en un mensaje de 5 bytes.",
+    fr:"Non envoyé : BOOT ne vaut que pour le dongle (05 puis 0c), la manette SCP-3 (09) et la puce de voiture (0a), dans un message de 5 octets.",
+    de:"Nicht gesendet: BOOT gilt nur für den Dongle (05, dann 0c), den SCP-3-Handregler (09) und den Auto-Chip (0a), in einer Nachricht mit 5 Byte."
   },
   rdLost:{
     it:"lettura interrotta: la porta del dongle è caduta dopo {n} letture",
@@ -1591,7 +1670,10 @@ const REGS=[
   {reg:0x17,d:"rgArc",  car:null, ctrl:"rw", r:2, w:[1,3], cap:false},
   {reg:0x20,d:"rgMac",  car:"rw", ctrl:"rw", r:5, w:[8],   cap:true},
   {reg:0x40,d:"rgChk",  car:"r",  ctrl:"r",  r:2, w:null,  cap:true},
-  {reg:0x70,d:"rgCopy", car:"ign",ctrl:"rw", r:2, w:[2],   cap:true},
+  /* 0x70 sul controller: sola lettura. Il firmware la scrittura la prende, e fino al
+     riavvio la lettura restituisce il valore scritto: il De Clone rimetterebbe in
+     0x20 un MAC «di fabbrica» inventato. Si legge con 3 byte (vedi radioEsito). */
+  {reg:0x70,d:"rgCopy", car:"ign",ctrl:"r",  r:3, w:null,  cap:true},
   {reg:0x80,d:"rgDfu",  car:"dfu",ctrl:"dfu",r:0, w:null,  cap:false}
 ];
 const REG={};REGS.forEach(g=>{REG[g.reg]=g;});
@@ -1605,7 +1687,7 @@ let wakeUp=null;           // risveglia l'attesa quando il browser annuncia una 
 let sentSinceOpen=0;       // messaggi mandati da quando la porta è aperta
 let fresh=false;           // porta riaperta dopo un riavvio, e ancora intatta
 let inBoot=false,bootTarget=null;
-let bootStale=null;        // "ab" | "silent": il dongle non va più usato fino a un nuovo boot
+let bootStale=null;        // "ab" | "silent" | "data": il dongle non va più usato fino a un nuovo boot
 let activation="unknown";  // unknown | not | waitKey | yes
 let actMsg=null;
 let col=null,rxTail="";
@@ -1731,8 +1813,10 @@ async function write(bytes,opts={}){
   if(!port||!writer)throw new Error(I18N.t("errNoPort"));
   if(bytes.length>MAX_USB)throw new Error(stripTags(I18N.t("ckTooLong")));
   if(activation==="waitKey"&&!opts.key&&raw(bytes)!=="READACTIV")throw new Error(stripTags(I18N.t("ckWaitKey")));
-  /* BOOT solo verso i nostri tre dispositivi (05 è il primo passo del dongle). */
-  if(raw(bytes.slice(0,4))==="BOOT"&&bytes.length===5&&![0x05,...NOSTRI].includes(bytes[4]))
+  /* BOOT solo verso i nostri tre dispositivi (05 è il primo passo del dongle), e solo
+     in un messaggio di 5 byte: il dongle riconosce BOOT dai primi 4 caratteri e prende
+     il dispositivo dal quinto byte, qualunque sia la lunghezza del messaggio. */
+  if(raw(bytes.slice(0,4))==="BOOT"&&(bytes.length!==5||![0x05,...NOSTRI].includes(bytes[4])))
     throw new Error(stripTags(I18N.t("ckBadBoot")));
   /* In boot su auto o controller ogni messaggio va via radio: il primo byte è il
      dispositivo, e deve essere quello in boot. Fanno eccezione i DATI di una
@@ -1946,17 +2030,22 @@ const buildWrite=(t,reg,data)=>[[pfxOf(t),0x02,0x00,reg,data.length,cks(data)],[
      adesso si mescolerebbe con la risposta in ritardo.
    In entrambi i casi i comandi a registri si spengono finché non si rifà il boot.
    Un AB ai DATI di una scrittura è un'altra cosa: il dispositivo ha rifiutato il
-   valore e il dongle torna ad aspettare un comando, quindi non blocca niente.
-   (Una lettura a 2 byte che vale davvero 41 42 — solo 0x70 sul controller può
-   farlo — spegne i comandi per niente: costa un nuovo boot, non un dato sbagliato.) */
+   valore e il dongle torna ad aspettare un comando, quindi non blocca niente. Ma
+   il dongle torna ad aspettare un comando SOLO dopo DO o AB: con qualunque altra
+   risposta ai dati resta ad aspettare altri dati della stessa scrittura, e il
+   messaggio dopo lo prenderebbe per quelli ("data": anche qui si rifà il boot).
+   Una lettura a 2 byte che vale davvero 41 42 sembra un AB: lo può fare solo 0x70
+   sul controller (un MAC di fabbrica 42:41), e per questo 0x70 si legge con 3 byte;
+   dalla console, letto con 2, costa un nuovo boot, non un dato sbagliato. */
 function radioEsito(r,fase){
   if(!inBoot||bootTarget==="dongle"||bootStale)return;
   let s=null;
   if(!r.length)s="silent";
   else if(fase!=="data"&&raw(r)==="AB")s="ab";
+  else if(fase==="data"&&raw(r)!=="DO"&&raw(r)!=="AB")s="data";
   if(!s)return;
   bootStale=s;
-  log(I18N.t(s==="ab"?"logStaleAb":"logStaleSilent"));
+  log(I18N.t({ab:"logStaleAb",silent:"logStaleSilent",data:"logStaleData"}[s]));
   syncUi();
 }
 async function doWrite(t,reg,data){
@@ -1977,6 +2066,9 @@ function checkRead(t,op,reg,len){
   if(!(len>=1&&len<=MAX_LETTURA))return {k:"ckReadLenMax"};
   /* 0x80 in lettura flash è la versione; fra le impostazioni non c'è. */
   if(op===0x12&&reg===0x80)return {k:"ckRead80",p:{pfx:hex2(pfxOf(t))}};
+  /* 0x12 (modo del tondo) non ha una lettura: la risposta sarebbe il riempimento ff,
+     che sembra «TrackCall» qualunque sia il modo. Il valore è il 3° byte di 0x10. */
+  if(op===0x12&&reg===0x12)return {k:"ckRead12"};
   let max=MAX_LETTURA;
   if(op===0x11)max=(reg===0x80||reg===0x82)?2:MAX_LETTURA;
   else if(REG[reg]&&REG[reg].r)max=REG[reg].r;
@@ -2083,13 +2175,14 @@ function fldFrames(k){
    risposta. Il ciclo del programma ufficiale, visto nelle catture, è 0x40, flash
    0x82, flash 0x80, 0x02 (1), 0x20 (5), 0x11 (2), 0x10 (2), 0x00 (2), 0x10 (5), e
    sull'auto 0x16 (1). Qui lo stesso contenuto con meno domande: 0x10 a 5 byte dà
-   già pit lane, schema delle frequenze e modo del tondo; 0x70 dà il MAC di
-   fabbrica per il De Clone. Una lettura senza risposta (o con AB) lascia il
+   già pit lane, schema delle frequenze e modo del tondo; 0x70 (letto con 3 byte,
+   vedi radioEsito) dà il MAC di fabbrica per il De Clone. Una lettura senza
+   risposta (o con AB) lascia il
    dongle in attesa per sempre: lì ci si ferma, e lo si dice. */
 const CICLO={
   dongle:    [{k:"ver",fr:()=>DONGLE_READS[0],n:2},{k:"mac",fr:()=>enc("READMACVL"),n:6}],
   controller:[{k:"ver",op:0x11,reg:0x80,n:2},{k:0x02,reg:0x02,n:1},{k:0x20,reg:0x20,n:5},
-              {k:0x10,reg:0x10,n:5},{k:0x70,reg:0x70,n:2}],
+              {k:0x10,reg:0x10,n:5},{k:0x70,reg:0x70,n:3}],
   chip:      [{k:"ver",op:0x11,reg:0x80,n:2},{k:0x02,reg:0x02,n:1},{k:0x20,reg:0x20,n:5},
               {k:0x16,reg:0x16,n:1}]
 };
@@ -2097,9 +2190,13 @@ let letti={t:null};   // l'ultima lettura buona di ogni voce del ciclo, del disp
 let info={};          // versione e MAC per «Info dispositivo»: anche le risposte storte
 const nomeVoce=it=>it.k==="ver"?["rdVer"]:it.k==="mac"?["rdMac"]:["rdReg",{reg:"0x"+hex2(it.reg),n:it.n}];
 const tVoce=it=>{const x=nomeVoce(it);return I18N.t(x[0],x[1]);};
+/* Lo schema delle frequenze torna a quello di serie quando non c'è una lettura:
+   «Scrivi» non deve mandare per sbaglio un valore sperimentale rimasto lì. */
+const FREQ_SERIE="3";
 function azzeraLetti(){
   letti={t:null};info={};
   for(const k in FIELDS)FIELDS[k].cur=null;
+  $("vFreq").value=FREQ_SERIE;
   OxBle.riscontro($("rdStato"),null);$("rdProg").textContent="";
   renderValori();renderInfo();
 }
@@ -2116,6 +2213,7 @@ async function autoRead(){
   const ciclo=CICLO[t],el=$("rdStato"),prog=$("rdProg");
   letti={t};info={};
   for(const k in FIELDS)FIELDS[k].cur=null;
+  $("vFreq").value=FREQ_SERIE;
   renderValori();renderInfo();
   OxBle.riscontro(el,{k:"rdBusy",cls:"muted"});el.dataset.fase="lettura";
   const muti=[];let n=0,fine=null;
@@ -2213,7 +2311,7 @@ function parteFallita(res){
   if(res.stage==="hdr"){const r=res.r1;
     return raw(r)==="AB"?{k:"wrHdrAb",cls:"bad"}:r.length?{k:"wrHdrOther",p:{r:hx(r)},cls:"bad"}:{k:"wrHdrNone",cls:"bad"};}
   const r=res.r2;
-  return raw(r)==="AB"?{k:"wrDataAb",cls:"bad"}:r.length?{k:"wrDataOther",p:{r:hx(r)},cls:"warn"}:{k:"wrDataNone",cls:"bad"};
+  return raw(r)==="AB"?{k:"wrDataAb",cls:"bad"}:r.length?{k:"wrDataOther",p:{r:hx(r)},cls:"bad"}:{k:"wrDataNone",cls:"bad"};
 }
 function parteRiletta(t,reg,data,res){
   const v=riletto(t,reg),exp=ATTESO(reg,data);
@@ -2273,7 +2371,13 @@ async function fldWrite(k){
 /* ---------- modo dell'auto, modo del tondo, schema delle frequenze ----------
    Un byte di dati, come il programma ufficiale per i registri a un byte (le
    catture del pit lane e del modo dell'auto mandano un byte solo). */
-const scriviModo=v=>scriviERileggi({el:$("oMode"),t:"chip",reg:0x16,data:[v]});
+/* SSD (0) e D132 (4) sono i modi «puri» di altri sistemi: gli scambi oXigen non
+   vedono più l'auto. Un clic sbagliato non basta: si chiede conferma. */
+const MODI_ALTRI=[0,4];
+async function scriviModo(v){
+  if(MODI_ALTRI.includes(v)&&!confirm(I18N.t("confirmModeOther",{v,nome:I18N.t("mName"+v)})))return;
+  await scriviERileggi({el:$("oMode"),t:"chip",reg:0x16,data:[v]});
+}
 const scriviTondo=v=>scriviERileggi({el:$("oTondo"),t:"controller",reg:0x12,data:[v]});
 async function scriviFreq(){
   const v=parseInt($("vFreq").value,10);
@@ -2284,12 +2388,15 @@ async function scriviFreq(){
 /* ---------- De Clone ----------
    0x70 sul controller = il MAC O2 di fabbrica, basso poi alto, che il controller
    ricava dal chip a ogni avvio. Si legge, si chiede conferma, si rimette in 0x20
-   col formato di sempre e si rilegge: è il «ripristina di fabbrica» del Bluetooth. */
+   col formato di sempre e si rilegge: è il «ripristina di fabbrica» del Bluetooth.
+   La pagina non scrive mai 0x70 (sola lettura in REGS): una scrittura varrebbe fino
+   al riavvio, e il De Clone si fiderebbe di quella. */
 async function leggiFabbrica(){
   const el=$("oDeclone");
-  const r=await sendCollect(buildRead("controller",RD_OP,0x70,2),500,x=>x.length>=2);
+  const n=CICLO.controller.find(x=>x.reg===0x70).n;   // 3: lo, hi e un byte che non conta
+  const r=await sendCollect(buildRead("controller",RD_OP,0x70,n),500,x=>x.length>=n);
   radioEsito(r,"read");
-  if(r.length!==2||raw(r)==="AB"){OxBle.riscontro(el,{k:"fabBad",p:{r:r.length?hx(r):"—"},cls:"warn"});return null;}
+  if(r.length!==n){OxBle.riscontro(el,{k:"fabBad",p:{r:r.length?hx(r):"—"},cls:"warn"});return null;}
   registra("controller",RD_OP,0x70,r);renderValori();
   const fab=[r[1],r[0]];
   OxBle.riscontro(el,{k:"fabRead",p:{fab:macStr(fab)},cls:"ok"});
@@ -2328,11 +2435,14 @@ function dbScrivi(a){try{localStorage.setItem(DB_KEY,JSON.stringify(a));}catch(e
 function dbUnisci(a,v){const i=a.findIndex(y=>y.mac===v.mac);if(i>=0){a[i]=v;return "agg";}a.push(v);return "nuovo";}
 let dbScelta=null;   // MAC della voce scelta nella tendina
 const dbScelto=()=>dbScelta?dbLeggi().find(v=>v.mac===dbScelta)||null:null;
+const escA=s=>esc(s).replace(/"/g,"&quot;");   // dentro un attributo: anche le virgolette
 function renderDb(){
   const a=dbLeggi();
   $("dbEmpty").hidden=a.length>0;
+  /* ogni «Togli» dice quale controller toglie: a orecchio sarebbero tutti uguali */
   $("dbRows").innerHTML=a.map(v=>"<tr><td>"+esc(v.nome)+"</td><td>"+v.id+"</td><td><code>"+v.mac+"</code></td><td>"+
-    esc((v.salvato||"").slice(0,10))+'</td><td><button class="sec dbdel" data-mac="'+v.mac+'">'+I18N.t("btnDbDel")+"</button></td></tr>").join("");
+    esc((v.salvato||"").slice(0,10))+'</td><td><button class="sec dbdel" data-mac="'+v.mac+'" aria-label="'+
+    escA(I18N.t("btnDbDelAria",{nome:v.nome}))+'">'+I18N.t("btnDbDel")+"</button></td></tr>").join("");
   if(dbScelta&&!a.some(v=>v.mac===dbScelta))dbScelta=null;
   const sel=$("dbSel");
   sel.innerHTML='<option value="">'+esc(I18N.t("dbSelNone"))+"</option>"+
@@ -2389,15 +2499,20 @@ async function dbCollega(){
   OxBle.riscontro(el,parti);
   log("  = "+el.textContent);
 }
-/* «Clone»: il MAC O2 salvato in 0x20 di un altro SCP-3. */
+/* «Clone»: il MAC O2 salvato in 0x20 di un altro SCP-3. Comanda le stesse auto solo
+   a parità di ID: l'auto ascolta sul canale del suo ID e guarda l'ID nel pacchetto.
+   Il clone l'ID non lo tocca, ma la conferma mostra i due ID e avvisa se sono diversi. */
 async function dbClona(){
   const el=$("eDbClone"),v=dbScelto();
   if(!v){OxBle.riscontro(el,{k:"dbNoSel",cls:"bad"});return;}
   const m=macBytes(v.mac);
   const cur=letti.t==="controller"&&letti[0x20]?[letti[0x20][0],letti[0x20][4]]:null;
   if(cur&&cur[0]===m[0]&&cur[1]===m[1]){OxBle.riscontro(el,{k:"cloneSame",p:{mac:v.mac},cls:"ok"});return;}
+  const curId=letti.t==="controller"&&letti[0x02]?letti[0x02][0]:null;
+  const P={mac:v.mac,nome:v.nome,id:v.id,curId:curId!=null?curId:I18N.t("curUnk"),cur:cur?macStr(cur):I18N.t("curUnk")};
+  const idWarn=curId!=null&&curId!==v.id?"\n\n"+I18N.t("cloneIdDiff",P):"";
   const e7=e7Warn("controller",0x20,mac2(m));
-  if(!confirm(I18N.t("confirmClone",{mac:v.mac,nome:v.nome,cur:cur?macStr(cur):I18N.t("curUnk")})+(e7?"\n\n"+I18N.t(e7):"")))return;
+  if(!confirm(I18N.t("confirmClone",P)+idWarn+(e7?"\n\n"+I18N.t(e7):"")))return;
   await scriviERileggi({el,t:"controller",reg:0x20,data:mac2(m)});
 }
 function dbEsporta(){
@@ -2588,7 +2703,7 @@ function gateMsg(){
   if(activation==="not")return I18N.t("hActNot");
   if(activation==="waitKey")return I18N.t("hWaitKey");
   if(!inBoot)return I18N.t("needBootMsg");
-  if(bootStale)return I18N.t(bootStale==="ab"?"hStaleAb":"hStaleSilent");
+  if(bootStale)return I18N.t({ab:"hStaleAb",silent:"hStaleSilent",data:"hStaleData"}[bootStale]);
   if(bootTarget!==tgt())return I18N.t("hOtherTarget",{cur:devName(bootTarget),sel:devName(tgt())});
   return null;
 }
@@ -2619,19 +2734,28 @@ function syncUi(){
   $("btnRaw").disabled=!(idle&&inBoot&&!actBlock&&!bootStale);
   $("btnActRead").disabled=!idle||inBoot;
   /* database: salvare e clonare vogliono un SCP-3 in boot, collegare un'auto in boot */
-  const sc=!!dbScelto(),nDb=dbLeggi().length;
-  $("btnDbSave").disabled=!ready||t!=="controller"||!$("dbNome").value.trim();
+  const sc=!!dbScelto(),nDb=dbLeggi().length,nome=!!$("dbNome").value.trim();
+  $("btnDbSave").disabled=!ready||t!=="controller"||!nome;
   $("btnDbLink").disabled=!ready||t!=="chip"||!sc;
   $("btnDbClone").disabled=!ready||t!=="controller"||!sc;
+  /* col boot giusto, che cosa manca ancora: il nome per salvare, la scelta per
+     collegare o clonare (senza voci: salvarne o importarne una) */
+  const why=[];
+  if(ready&&t==="controller"){if(!nome)why.push(["btnDbSave","dbWhyName"]);if(nDb&&!sc)why.push(["btnDbClone","dbWhySelCtrl"]);}
+  if(ready&&t==="chip"&&!sc)why.push(["btnDbLink",nDb?"dbWhySelCar":"dbWhyEmptyCar"]);
   $("btnDbExport").disabled=!nDb;
   $("btnDbClear").disabled=!nDb||busy;
   $("btnActSend").disabled=!idle||activation!=="waitKey"||!keyBytes($("actKey").value);
   const g=gateMsg(),n=$("bootHint");n.hidden=!g;if(g)n.textContent=g;
   const a=actGate(),h=$("actHint");h.hidden=!a;if(a)h.textContent=a;
   document.querySelectorAll(".needboot,#btnDbSave,#btnDbLink,#btnDbClone").forEach(b=>{b.title=b.disabled&&g?g:"";});
+  why.forEach(([id,k])=>{$(id).title=I18N.t(k);});
+  const w=$("dbWhy");w.hidden=!why.length;w.textContent=why.map(x=>I18N.t(x[1])).join(" ");
   $("btnActSend").title=$("btnActSend").disabled&&a?a:"";
   renderStatus();renderBootPill();renderAct();
-  document.body.setAttribute("aria-busy",(busy||reconnecting)?"true":"false");
+  /* Per i test (che aspettano "false"), non per i lettori di schermo: aria-busy sul
+     body zittirebbe le zone role="status" dei riscontri proprio mentre cambiano. */
+  document.body.dataset.busy=(busy||reconnecting)?"true":"false";
 }
 
 /* ---------- collegamenti ---------- */

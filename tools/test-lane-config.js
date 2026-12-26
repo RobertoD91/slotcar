@@ -156,6 +156,16 @@ function stub(mac) {
   for (const l of Object.keys(attesi)) {
     ok(attesi[l].every((re) => re.test(how2[l])) && !vecchi.test(how2[l]), `come si entra in configurazione (${l}): ` + how2[l].replace(/<[^>]+>/g, '').slice(0, 90) + '…');
   }
+  /* La guida rapida rimanda al configuratore: deve dire la stessa cosa del pulsante. */
+  {
+    const g = await ctx.newPage();
+    await g.goto(BASE + '/guida-oxigen/', { waitUntil: 'networkidle' });
+    const r2 = await g.evaluate(() => window.I18N_STRINGS.lc_r2_action);
+    for (const l of Object.keys(attesi)) {
+      ok(attesi[l].every((re) => re.test(r2[l])) && !vecchi.test(r2[l]), `guida rapida, scambio già attivato (${l}): ` + r2[l].replace(/<[^>]+>/g, '').slice(0, 90) + '…');
+    }
+    await g.close();
+  }
 
   /* ========================= CONNETTI = LEGGI TUTTO ========================= */
   console.log('\n== CONNETTI: LA LETTURA PARTE DA SOLA ==');

@@ -1,5 +1,8 @@
 /* oxigen/ble.js — quello che i configuratori Bluetooth di auto e controller
  * (car-config/ e remote-config/) fanno allo stesso modo, scritto una volta.
+ * Ne usano un pezzo anche lane-config/ (lo scambio: la lettura di tutti i
+ * registri) e o2-bootloader/ (che non è Bluetooth: solo `riscontro`, il disegno
+ * dei riscontri accanto ai pulsanti, e i testi).
  *
  * Il protocollo vero e proprio (byte del dispositivo, registri, lunghezze, cosa
  * è vietato) resta nella pagina, perché cambia da un dispositivo all'altro: qui
