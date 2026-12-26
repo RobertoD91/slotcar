@@ -113,25 +113,26 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
    si vede: tagliata a poche lettere («G..» accanto a «Francesco Saverio») non
    diceva niente. Nell'ordine: nella guida la nota («su 30»); nel giro veloce il
    nome, coi puntini, fino a circa 8 lettere (8ch); poi l'etichetta, tutta
-   (`muta`, la mette app.js quando la trova tagliata: resta per il lettore di
-   schermo); poi il resto della nota (il tempo trascorso, il nome); il valore
-   mai. L'ordine lo fanno le colonne: l'etichetta (`auto`) prende il suo spazio
-   prima della nota (`1fr`), e finché l'etichetta c'è la nota non scende sotto
-   la sua misura minima: nello stato tutta (`--nota-w`, la sua larghezza intera,
-   scritta da app.js: un tempo coi puntini è un numero rotto), nel giro veloce 8
-   lettere, nella guida niente. Il valore non è mai più largo della cella: le
-   parole lunghe («Letzte Runde», «Última vuelta») si rimpiccioliscono (13cqi,
-   la larghezza della cella in centesimi: la più lunga delle cinque lingue è
-   larga 7,4 volte la sua misura). Prima della 0.8.1 nello stato l'etichetta si
-   prendeva tutto, e dopo un'ora il tempo si leggeva «1:01:…» accanto a «STATO»
-   intero; nella 0.8.1 l'etichetta cedeva per prima, ma coi puntini. */
+   (`muta` sull'etichetta, la mette app.js quando la trova tagliata: resta per
+   il lettore di schermo); poi il resto della nota (il tempo trascorso, il
+   nome); il valore mai. L'ordine lo fanno le colonne: l'etichetta (`auto`)
+   prende il suo spazio prima della nota (`1fr`), e finché l'etichetta c'è la
+   nota non scende sotto la sua misura minima: nello stato tutta (`--nota-w`, la
+   sua larghezza intera arrotondata in su, scritta da app.js: un tempo coi
+   puntini è un numero rotto), nel giro veloce 8 lettere, nella guida niente.
+   Il valore non è mai più largo della cella: le parole lunghe («Letzte Runde»,
+   «Última vuelta») si rimpiccioliscono (13cqi, la larghezza della cella in
+   centesimi: la più lunga delle cinque lingue è larga 7,4 volte la sua
+   misura). Prima della 0.8.1 nello stato l'etichetta si prendeva tutto, e dopo
+   un'ora il tempo si leggeva «1:01:…» accanto a «STATO» intero; nella 0.8.1
+   l'etichetta cedeva per prima, ma coi puntini. */
 .cella.guida>b{font-size:min(calc(var(--str)*1.5),13cqi);min-width:min-content}
 .cella.stato>b{font-size:min(var(--str),14cqi);min-width:min-content}
 .cella.stato>small{min-width:var(--nota-w,0px)}
 .cella.sbest>small{min-width:min(var(--nota-w,0px),8ch)}
-.cella.muta>span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+.cella>span.muta{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
                  clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.cella.muta>small{min-width:0}
+.cella>span.muta~small{min-width:0}
 /* «Ultimo giro» in ambra. */
 .cella.guida.ultimo>b{color:var(--warn)}
 /* Il vincitore: il nome ha la lunghezza che ha, e la misura la sceglie la
@@ -662,9 +663,13 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
    e «SIEGER» accanto gli lasciava una decina di lettere. */
 @media (max-width:760px) and (min-aspect-ratio:1/1){
   /* l'etichetta a sinistra (`auto`: prende il suo spazio prima di valore e
-     nota, poi cede tutta, vedi `muta`), valore e nota a destra */
+     nota, poi cede tutta, vedi `muta`), valore e nota a destra. Nello stato e
+     nel giro veloce l'etichetta è alta due righe, quindi può andare a capo fra
+     le parole («SCHNELLSTE / RUNDE») senza far crescere la cella: su una riga
+     sola, a 667 px, in tedesco e francese spariva anche prima del via, e
+     restava un riquadro con «—». Si toglie solo se non ci sta nemmeno così. */
   .cella.stato,.cella.sbest,.cella.guida{grid-template-columns:auto 1fr;row-gap:0}
-  .cella.stato>span,.cella.sbest>span{grid-row:1 / span 2;align-self:center}
+  .cella.stato>span,.cella.sbest>span{grid-row:1 / span 2;align-self:center;white-space:normal}
   .cella.stato>b,.cella.sbest>b{grid-column:2;grid-row:1}
   .cella.stato>small,.cella.sbest>small{grid-column:2;grid-row:2;line-height:1.2}
   .cella.guida>span{grid-column:1;grid-row:1;align-self:end}

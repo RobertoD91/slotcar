@@ -694,46 +694,55 @@
   /* ---- la striscia: le etichette, intere o niente ---------------------------
      ⭐ Un'etichetta della striscia («GIRO VELOCE», «STATO», «MANCANO») si vede
      intera o non si vede: tagliata a poche lettere («G..») non dice niente e
-     ruba posto. Tolta, resta per il lettore di schermo (classe `muta`, come
-     `.sr`). Chi cede quando lo spazio manca, nell'ordine: nella guida la nota
-     («su 30»); nel giro veloce il nome, coi puntini, fino a circa 8 lettere; poi
-     l'etichetta, tutta; poi il resto della nota (il nome, il tempo trascorso);
-     il valore mai. L'ordine lo fa il CSS: l'etichetta prende il suo spazio prima
-     della nota, che non scende sotto la sua misura minima (`--nota-w`, la sua
-     larghezza intera, scritta qui). Qui si guarda soltanto se l'etichetta, così,
-     è rimasta tagliata, e allora si toglie. Si misura la pagina vera, non il
-     canvas: le misure della striscia cambiano coi media query (in verticale
-     l'etichetta va a capo, e non si toglie mai). Si rifà quando cambiano testi
-     o classi delle celle (le cifre valgono tutte uguali: sono a larghezza
-     fissa) e quando cambia la finestra (`chiediMisura`). Due letture della
-     pagina in tutto, prima tutte le letture e poi tutte le scritture. */
-  var chiaveEtichette = null, muteEtichette = [false, false, false];
+     ruba posto. Tolta, resta per il lettore di schermo (classe `muta`
+     sull'etichetta, come `.sr`). Chi cede quando lo spazio manca, nell'ordine:
+     nella guida la nota («su 30»); nel giro veloce il nome, coi puntini, fino a
+     circa 8 lettere; poi l'etichetta, tutta; poi il resto della nota (il nome, il
+     tempo trascorso); il valore mai. L'ordine lo fa il CSS: l'etichetta prende il
+     suo spazio prima della nota, che non scende sotto la sua misura minima
+     (`--nota-w`, la sua larghezza intera, scritta qui). Qui si guarda soltanto
+     se l'etichetta, così, è rimasta tagliata, e allora si toglie. Si misura la
+     pagina vera, non il canvas: le misure della striscia cambiano coi media
+     query (in verticale stato e giro veloce hanno l'etichetta sopra il valore,
+     e va a capo; sul telefono in orizzontale va a capo su due righe accanto al
+     valore). Si rifà quando cambiano testi o classi delle celle (le cifre
+     valgono tutte uguali: sono a larghezza fissa) e quando cambia la finestra
+     (`chiediMisura`). Due letture della pagina in tutto, prima tutte le
+     letture e poi tutte le scritture.
+     ⚠️ Al centesimo di pixel, non al pixel: il browser mette i puntini appena
+     il testo deborda di una frazione, mentre `scrollWidth` e `clientWidth` sono
+     arrotondati. Con quelli «Status» (52,39 px in 52,20) usciva «STAT…», e un
+     tempo di 49,05 px in una nota di 49 «0:06.…». */
+  var chiaveEtichette = null;
   function etichetteIntere(forza) {
     var celle = [els.guida, els.stateBox, els.bestBox];
     var chiave = celle.map(function (c) {
-      return c.className.replace(/ muta\b/, "") + "|" + c.textContent.replace(/\d/g, "0");
+      return c.className + "|" + c.textContent.replace(/\d/g, "0");
     }).join("¦");
-    /* niente di nuovo: si rimette solo `muta` dove serve (renderState e
-       renderTesta riscrivono la classe delle celle, e la toglierebbero) */
-    if (!forza && chiave === chiaveEtichette) {
-      celle.forEach(function (c, i) { c.classList.toggle("muta", muteEtichette[i]); });
-      return;
-    }
+    if (!forza && chiave === chiaveEtichette) return;
     chiaveEtichette = chiave;
+    var etichette = celle.map(function (c) { return c.firstElementChild; });
     var note = celle.map(function (c) { return c.querySelector("small"); });
-    /* la larghezza intera della nota, senza la misura minima di prima */
-    note.forEach(function (n) { n.style.setProperty("--nota-w", "0px"); });
-    var intere = note.map(function (n) { return n.scrollWidth; });
-    celle.forEach(function (c, i) {
-      c.classList.remove("muta");
-      note[i].style.setProperty("--nota-w", intere[i] + "px");
+    /* la larghezza intera della nota: per un momento la si lascia larga
+       quanto il suo testo (`max-content`), e se ne legge la misura vera */
+    etichette.forEach(function (e) { e.classList.remove("muta"); });
+    note.forEach(function (n) { n.style.minWidth = "max-content"; });
+    var intere = note.map(function (n) { return n.getBoundingClientRect().width; });
+    note.forEach(function (n, i) {
+      n.style.minWidth = "";
+      n.style.setProperty("--nota-w", Math.ceil(intere[i]) + "px");
     });
-    var tagliate = celle.map(function (c) {
-      var e = c.firstElementChild;
-      return e.scrollWidth > e.clientWidth + 1;
-    });
-    muteEtichette = tagliate;
-    celle.forEach(function (c, i) { c.classList.toggle("muta", tagliate[i]); });
+    var tagliate = etichette.map(tagliata);
+    etichette.forEach(function (e, i) { e.classList.toggle("muta", tagliate[i]); });
+  }
+  /* Il testo di `el` è più largo del suo riquadro? `scrollWidth` resta come
+     seconda prova: se un browser misurasse il testo solo fino ai puntini,
+     prenderebbe almeno i tagli da un pixel in su, come prima. */
+  function tagliata(el) {
+    var r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.01 ||
+           el.scrollWidth > el.clientWidth;
   }
 
   /* ---- il tabellone: le misure ------------------------------------------------
@@ -1881,7 +1890,10 @@
        guida, così schermo e voce dicono la stessa cosa: «vince» nel GP, mai in
        pratica (`MODES.*.vincitore`: lì chi ha più giri è solo entrato prima, e
        la voce, fino alla 0.8.1, diceva «Vince …» anche lì). Nel GP il vincitore
-       è quello dell'evento 'end': la voce non cambia. */
+       è quello dell'evento 'end': la voce non cambia. Per il motore sono
+       pratica anche le gare a tempo e in F1 del DS200/DS300, che il motore non
+       sa arbitrare: lì la voce dice «Gara finita» come la cella, che mostra il
+       programma (da far confermare all'utente: sono gare vere). */
     if (fineDaAnnullo) fineDaAnnullo = false;
     else {
       var fine = race.traguardo();

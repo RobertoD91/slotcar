@@ -45,7 +45,10 @@
  *   - la striscia nelle cinque lingue, su iPad e telefono: dopo un'ora di gara
  *     il tempo trascorso e lo stato interi (prima «1:01:…»), il valore della
  *     guida intero, a gara finita il nome lungo del vincitore intero (prima
- *     «🏁 Giovan…»), nessun pezzo che esce dalla sua cella.
+ *     «🏁 Giovan…»), nessun pezzo che esce dalla sua cella;
+ *   - la striscia larghezza per larghezza (telefono e computer in orizzontale,
+ *     prima del via e in gara, cinque lingue): nessuna etichetta a video coi
+ *     puntini, il tempo trascorso e i valori interi, al centesimo di pixel.
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
@@ -72,6 +75,27 @@ function prepara({ n, nomi, lang }) {
   }));
 }
 
+/* La striscia a una larghezza: cosa è coi puntini e non dovrebbe (un'etichetta
+   a video, il tempo trascorso, un valore), al centesimo di pixel, e quante
+   etichette sono tolte. Va nella pagina da sola. */
+function spazzataStriscia() {
+  const largo = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+  const tagliato = (el, box = el) => largo(el) > box.getBoundingClientRect().width + 0.01;
+  const male = []; let tolte = 0;
+  document.querySelectorAll('.striscia .cella').forEach((c) => {
+    const e = c.firstElementChild;
+    const aVideo = e.getBoundingClientRect().width > 1 && getComputedStyle(e).clip !== 'rect(0px, 0px, 0px, 0px)';
+    if (!aVideo) tolte++;
+    else if (tagliato(e)) male.push('«' + e.textContent + '» ' + largo(e).toFixed(2) + ' px in ' + e.getBoundingClientRect().width.toFixed(2));
+    const v = c.querySelector('b');
+    if (tagliato(v)) male.push('valore «' + v.textContent + '» tagliato');
+  });
+  const clock = document.getElementById('clock');
+  if (tagliato(clock, clock.parentElement)) male.push('tempo «' + clock.textContent + '» tagliato');
+  if (document.documentElement.scrollWidth > document.documentElement.clientWidth) male.push('la pagina scorre di lato');
+  return { male, tolte };
+}
+
 /* Tutto quello che si misura, in una volta, nella pagina. */
 function rileva() {
   /* Le etichette della striscia: quelle a video e tagliate (devono essere
@@ -80,10 +104,14 @@ function rileva() {
      Sta qui dentro perché `rileva` va nella pagina da sola (anche come testo). */
   function etichetteStriscia() {
     const tagliate = [], tolte = [], sparite = [];
+    /* al centesimo di pixel, come il browser quando mette i puntini (scrollWidth
+       è arrotondato al pixel, e «Status» di 52,39 px in 52,20 passava) */
+    const largo = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
     document.querySelectorAll('.striscia .cella').forEach((c) => {
       const e = c.firstElementChild, st = getComputedStyle(e);
       const aVideo = e.getBoundingClientRect().width > 1 && st.clip !== 'rect(0px, 0px, 0px, 0px)';
-      if (aVideo && e.scrollWidth > e.clientWidth + 1) tagliate.push(e.textContent + ' (' + e.clientWidth + '/' + e.scrollWidth + ' px)');
+      const testo = largo(e), box = e.getBoundingClientRect().width;
+      if (aVideo && testo > box + 0.01) tagliate.push(e.textContent + ' (' + testo.toFixed(2) + ' px in ' + box.toFixed(2) + ')');
       if (!aVideo) {
         tolte.push(e.textContent);
         if (!e.textContent.trim() || st.display === 'none' || st.visibility === 'hidden' || e.closest('[aria-hidden="true"]')) sparite.push(c.className);
@@ -454,7 +482,10 @@ function targhette() {
     /* la striscia: chi è tagliato (testo più largo del suo posto) e chi esce
        dalla sua cella */
     const striscia = () => {
-      const tagliato = (el) => el.scrollWidth > el.clientWidth + 1;
+      /* il testo di `el` più largo del riquadro `box` (di solito il suo), al
+         centesimo di pixel: il browser mette i puntini anche per una frazione */
+      const largo = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+      const tagliato = (el, box = el) => largo(el) > box.getBoundingClientRect().width + 0.01;
       const fuori = [];
       document.querySelectorAll('.striscia .cella').forEach((c) => {
         const r = c.getBoundingClientRect();
@@ -470,10 +501,11 @@ function targhette() {
         const aVideo = e.getBoundingClientRect().width > 1 && getComputedStyle(e).clip !== 'rect(0px, 0px, 0px, 0px)';
         if (aVideo && tagliato(e)) etichette.push('TAGLIATA «' + e.textContent + '»');
         if (!aVideo && !e.textContent.trim()) etichette.push('SENZA TESTO ' + c.className);
-        if (!aVideo && c.id === 'bestBox' && nota.clientWidth < Math.min(nota.scrollWidth, ch(nota)) - 1) etichette.push('giro veloce tolto con il nome a ' + nota.clientWidth + ' px');
+        const wNota = nota.getBoundingClientRect().width;
+        if (!aVideo && c.id === 'bestBox' && wNota < Math.min(largo(nota), ch(nota)) - 0.5) etichette.push('giro veloce tolto con il nome a ' + wNota.toFixed(1) + ' px');
       });
-      return { etichette, tolte: [...document.querySelectorAll('.striscia .cella.muta')].map(c => c.firstElementChild.textContent),
-        clock: clock.textContent, clockTagliato: tagliato(clock.parentElement), stato: document.getElementById('stateVal').textContent,
+      return { etichette, tolte: [...document.querySelectorAll('.striscia .cella > span.muta')].map(e => e.textContent),
+        clock: clock.textContent, clockTagliato: tagliato(clock, clock.parentElement), stato: document.getElementById('stateVal').textContent,
         statoTagliato: tagliato(document.getElementById('stateVal')), guida: document.getElementById('targetVal').textContent,
         guidaTagliata: tagliato(document.getElementById('targetVal')), guidaPx: parseFloat(getComputedStyle(document.getElementById('targetVal')).fontSize),
         strPx: parseFloat(getComputedStyle(document.getElementById('stateVal')).fontSize), fuori,
@@ -515,6 +547,47 @@ function targhette() {
         }
         ok(x.fuori.length === 0 && x.sw <= x.cw, `${nome}: niente esce dalla sua cella, né dalla pagina (${x.fuori.join(', ') || 'nulla'})`);
         ok(x.etichette.length === 0, `${nome}: etichette della striscia intere o tolte (${x.etichette.join(', ') || 'tolte: ' + (x.tolte.join(', ') || 'nessuna')})`);
+        await ctx.close();
+      }
+    }
+  }
+
+  console.log('\n== LA STRISCIA, LARGHEZZA PER LARGHEZZA ==');
+  /* Dove un'etichetta si toglie dipende dal carattere della macchina: un caso
+     scelto a mano passa o no secondo i font installati. Qui le larghezze si
+     fanno scorrere, a passi che non sono multipli fra loro. Nella 0.8.2, con
+     le misure al pixel (scrollWidth), uscivano «FAST L…» a 615×375 in inglese
+     e «STAT… 0:06.…» a 867×375 in tedesco. */
+  {
+    const giri = [[375, 480, 1000, 7], [700, 700, 1500, 17]];   // altezza, da, a, passo
+    for (const lang of ['it', 'en', 'es', 'fr', 'de']) {
+      for (const fase of ['prima', 'gara']) {
+        const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+        const p = await ctx.newPage();
+        p.on('pageerror', e => errors.push(`spazzata ${lang} ${fase}: ${e}`));
+        await p.addInitScript(({ lang }) => {
+          if (sessionStorage.getItem('__pulito')) return;
+          sessionStorage.setItem('__pulito', '1');
+          localStorage.clear(); localStorage.setItem('lang', lang);
+          localStorage.setItem('cronometro.nomi', JSON.stringify({ 1: 'Giovanni Battista', 2: 'Francesco Saverio', 3: 'Ugo' }));
+          localStorage.setItem('cronometro.cfg', JSON.stringify({ sys: 'sim', mode: 'gp', laps: 40, tts: false, suoni: false,
+            slots: [1, 2, 3], opts: { sim: { speed: 12, semaforo: '0', seed: 7 } } }));
+        }, { lang });
+        await p.clock.install();
+        await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+        if (fase === 'gara') { await p.click('#start'); await p.clock.runFor(6000); }
+        const male = []; let finestre = 0, tolte = 0;
+        for (const [h, da, a, passo] of giri) {
+          for (let w = da; w <= a; w += passo) {
+            await p.setViewportSize({ width: w, height: h });
+            await p.waitForTimeout(30);                         // ResizeObserver e rAF col tempo vero
+            await p.clock.runFor(40); await p.clock.runFor(40); // la prima misura ne chiede un'altra
+            const x = await p.evaluate(spazzataStriscia);
+            finestre++; tolte += x.tolte;
+            x.male.forEach(m => male.push(`${w}×${h}: ${m}`));
+          }
+        }
+        ok(male.length === 0, `${lang}, ${fase === 'prima' ? 'prima del via' : 'in gara'}: ${finestre} larghezze, niente coi puntini nella striscia (${male.slice(0, 4).join('; ') || tolte + ' etichette tolte in tutto'})`);
         await ctx.close();
       }
     }

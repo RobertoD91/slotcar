@@ -485,10 +485,11 @@
          arrivato. In ogni caso quello che avevamo in classifica non vale piu'. */
       if (ev.laps < g.laps) {
         /* ⭐ Tranne a gara chiusa (finita o interrotta) quando la gara la
-           comanda l'app (0.8.2). Lì una gara nuova comincia solo da un comando
-           dell'app («Via!», Azzera), mai da un passaggio: un numero più basso
-           vuol dire soltanto che il sistema ha ricominciato a contare per conto
-           suo (oXigen, dopo Disconnetti e Connetti, conta da 1). Il passaggio
+           comanda l'app (0.8.2). Lì, nel GP e nella pratica fermata con Stop,
+           una gara nuova comincia solo da un comando dell'app («Via!», Azzera),
+           mai da un passaggio: un numero più basso vuol dire soltanto che il
+           sistema ha ricominciato a contare per conto suo (oXigen, dopo
+           Disconnetti e Connetti, conta da 1). Il passaggio
            vale «il posto c'è», come ogni passaggio a gara chiusa, e la
            classifica finale resta: prima si azzerava, con l'orologio che
            ripartiva sotto «Finita», magari prima di averla esportata.
@@ -502,8 +503,12 @@
                senza, i giri della gara nuova che superano quelli della vecchia
                si sommerebbero alla sua classifica;
              - quando questo passaggio riapre la gara (`parte`: la pratica
-               interrotta riparte al primo passaggio): la classifica vecchia va
-               azzerata, o la pratica nuova continuerebbe quella. */
+               interrotta riparte al primo passaggio): la classifica vecchia si
+               azzera, com'era. Solo se il numero è più basso, però: se passa
+               per primo chi aveva meno giri di quelli che conta adesso, la
+               pratica nuova continua la vecchia, e la azzera il primo che passa
+               con un numero più basso (anche questo com'era; se cambiarlo lo
+               decide l'utente, vedi CLAUDE.md). */
         if (this.authority === "app" && !parte &&
             (this.state === STATE.FINISHED || this.state === STATE.ABORTED)) {
           this.emit("change", this);

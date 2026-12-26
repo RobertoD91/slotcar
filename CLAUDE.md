@@ -68,12 +68,13 @@ su hardware)
 
 **Cronometro 0.8.1 e 0.8.2: tabellone, voce e suoni** (cronometro **0.8.2**, 26/12/2026, mai
 provato su hardware; la 0.8.0 non è uscita da sola: grafica, voce e suoni escono insieme con le
-modifiche chieste da chi fa le gare). Il GP e la pratica restano identici nelle regole (chi
-vince, quando finisce, cosa conta come giro): cambia il disegno, e «ultimo giro» a voce è
-acceso di serie. Nella 0.8.2 una sola regola cambia, apposta, perché l'hai deciso tu: a gara
-finita o interrotta un passaggio col numero di giri più basso non cancella più la classifica
-finale (punto 11); e la striscia non taglia più le etichette, in pratica la voce non dice più
-chi «vince» (punti 7 e 12).
+modifiche chieste da chi fa le gare). Nella 0.8.1 il GP e la pratica restano identici nelle
+regole (chi vince, quando finisce, cosa conta come giro): cambia il disegno, e «ultimo giro» a
+voce è acceso di serie. Nella 0.8.2 cambiano tre cose: una regola, perché l'hai deciso tu (a
+gara finita o interrotta un passaggio col numero di giri più basso non cancella più la
+classifica finale, punto 11), e due cose di schermo e di voce, che ho deciso io e che puoi
+cambiare (le etichette della striscia intere o tolte, punto 12; in pratica la voce che non
+dice più chi «vince», punto 7).
 - [ ] ⭐ **Il tabellone da box** (la proposta «C» che hai scelto il 26/12, con gli innesti e,
       dalla 0.8.1, le richieste di chi fa le gare). In alto non c'è più il grande orologio: c'è
       una **striscia** bassa su una riga, con quanto manca («MANCANO · su 30 · 6 giri», poi
@@ -135,8 +136,11 @@ chi «vince» (punti 7 e 12).
          mostrava). In **pratica**, dopo Stop, la cella dice «Pratica» come prima, senza
          vincitore (in pratica chi ha più giri è solo entrato prima), e dalla 0.8.2 anche la
          voce: dice «Gara finita», non più «Vince …» (l'ho deciso io: in pratica non c'è una
-         gara da vincere; se lo vuoi diverso, dimmelo). Lo stesso col DS200/DS300 programmato
-         a tempo o in F1, dove la cella mostra il programma. Nel GP la voce non cambia.
+         gara da vincere; se lo vuoi diverso, dimmelo). Nel GP la voce non cambia. ⚠️ **Da
+         confermare a parte**: col DS200/DS300 programmato **a tempo o in F1** (gare vere, che
+         il cronometro riporta ma non arbitra, quindi per lui sono «pratica») la voce ora dice
+         anche lì «Gara finita», come la cella, che mostra il programma; nella 0.8.1 diceva
+         «Vince» e il primo in classifica. Lì deve dire chi vince, o va bene così?
       8. **Telefono in orizzontale** (iPhone SE/8, Android sotto i 760 px): nella striscia stato
          e giro veloce hanno il valore sopra e il dato piccolo sotto (il tempo, chi ha fatto il
          giro), e «su 30» sta sotto «MANCANO». Si legge? Con una gara di più di un'ora il tempo
@@ -159,14 +163,23 @@ chi «vince» (punti 7 e 12).
          passaggio, e l'orologio ripartiva sotto «Finita»). Poi «Via!»: la classifica riparte da
          zero e i giri della gara nuova contano dal primo. Lo stesso con una gara interrotta
          (Disconnetti durante la gara). Col DS200/DS300 non cambia niente: lì le gare le fa
-         partire la centralina.
+         partire la centralina. In **pratica** invece la classifica resta solo dopo «Stop»:
+         una pratica interrotta (o partita dal primo passaggio, senza «Via!») dopo Disconnetti
+         e Connetti si cancella ancora a un passaggio, com'era (voce «Da decidere: la
+         pratica con oXigen dopo Disconnetti», qui sotto).
       12. **Le etichette della striscia** (0.8.2): «GIRO VELOCE», «STATO», «MANCANO» si vedono
          intere o non si vedono, mai tagliate a poche lettere («G..»). Con un nome lungo nel
          giro veloce («Francesco Saverio») prima si accorcia il nome, coi puntini, fino a circa
-         8 lettere, poi sparisce l'etichetta; il tempo non cede mai. Guarda sull'iPad in
-         orizzontale, sul telefono in orizzontale e dopo un'ora di gara: senza l'etichetta si
-         capisce lo stesso cos'è (il giro veloce dal viola, lo stato dal colore)? Ti dà fastidio
-         lo spazio vuoto dove stava?
+         8 lettere, poi sparisce l'etichetta; il tempo non cede mai. Sul telefono in
+         orizzontale «STATO» e «GIRO VELOCE» vanno a capo su due righe accanto al valore
+         («SCHNELLSTE / RUNDE») prima di sparire. Guarda sull'iPad in orizzontale, sul telefono
+         in orizzontale e dopo un'ora di gara: senza l'etichetta si capisce lo stesso cos'è (il
+         giro veloce dal viola, lo stato dal colore)? Ti dà fastidio lo spazio vuoto dove stava?
+         ⚠️ Sull'iPad in orizzontale «GIRO VELOCE» sparisce quasi sempre: con un nome di più di
+         8-9 lettere, e col DS200 (quattro decimali), in tedesco e francese, anche con «Ugo».
+         Preferisci che lì vada a capo su due righe come sul telefono, o che resti su una riga
+         più piccola? (Due righe accanto a un valore su una riga sola cambiano l'allineamento
+         della striscia: va visto dal vivo.)
 - [ ] ⭐ **Cosa dice la voce e cosa suona**: in «⚙ Impostazioni» («Prima della gara»), in fondo,
       c'è il riquadro «Voce e suoni: cosa annunciare» (chiuso di serie). **Voce** (vale con 🔊
       accesa): giri da annunciare (tutti / solo i giri veloci), nome del guidatore, numero del
@@ -198,6 +211,25 @@ chi «vince» (punti 7 e 12).
       5. **oXigen in pista**: un record in pista suona, la campana e «Ultimo giro» all'ultimo
          giro, bandiera e vincitore alla fine; un passaggio che il dongle ripete non deve
          risuonare.
+- [ ] **Da decidere: la pratica con oXigen dopo Disconnetti** (trovato nella revisione della
+      0.8.2; com'era già nella 0.8.1 e prima, **non corretto**, perché cambierebbe la pratica).
+      La classifica finale ora resta nel GP e nella pratica fermata con «Stop», ma non in due
+      casi:
+      a. **pratica interrotta**: «Via!» in pratica, poi Disconnetti (o il dongle si stacca):
+         «Interrotta». Dopo Connetti il primo passaggio la fa ripartire, ed è voluto (una pratica
+         interrotta riparte al primo passaggio, come una nuova). Ma se passa per primo chi
+         aveva meno giri di quelli che il dongle conta da capo (0 o 1), la pratica nuova
+         continua la vecchia coi suoi giri; poi passa chi ne aveva di più, col giro 1, e la
+         classifica si azzera tutta, compreso il giro appena fatto dall'altro;
+      b. **pratica partita dal primo passaggio** (senza «Via!»): Disconnetti non la interrompe,
+         il cronometro resta «In gara» col tempo che corre a dongle scollegato, e dopo Connetti
+         il primo passaggio col numero più basso (chi aveva più giri di quelli che il dongle
+         conta da capo) la azzera e la fa ripartire.
+      Le strade possibili: che Disconnetti interrompa anche la pratica partita dal passaggio
+      (b), e che una pratica interrotta riparta sempre da zero, chiunque passi per primo (a);
+      oppure lasciarla così, visto che in pratica la classifica conta poco. Dimmi tu: è un
+      cambio delle regole della pratica, e il registratore (`tools/test-motore-gp.js`) la
+      tiene ferma com'è.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
 - [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
@@ -687,10 +719,6 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       calcolato nel motore (un tempo finché si è nello stesso giro), il semaforo come banda,
       «ultimo giro» a voce di serie; e il registratore che tiene fermi GP e pratica. Vedi «Il
       tabellone».
-- ✅ **la classifica finale che resta** (cronometro 0.8.2) — a gara chiusa, quando comanda
-      l'app, un passaggio col numero più basso non la cancella più (vedi «Rete di sicurezza»
-      in «Scelte già prese»); e le etichette della striscia intere o tolte, la voce che in
-      pratica non dice chi «vince».
 - [ ] **Semaforo, il seguito** (rimandato dalla 0.7.0, da decidere dopo le prove):
       - semaforo anche su «Riprendi» con oXigen (oggi riprende subito: si dovrebbe restare
         in PAUSA durante le luci e poi andare in GARA, e Pausa/Riprendi sono appena state
@@ -743,9 +771,10 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   corretta nella 0.8.2): a gara finita o interrotta, quando la gara la comanda l'app
   (simulazione, oXigen), un passaggio col numero di giri più basso vale solo «il posto c'è», e
   la classifica finale resta. Col DS200/DS300 (comanda la centralina) la rete di sicurezza
-  resta com'era; resta com'era anche la pratica interrotta, che il passaggio fa ripartire. Il
-  perché sta in «Scelte già prese» («Rete di sicurezza»). La prova sull'hardware è il punto
-  11 della voce «Il tabellone da box».
+  resta com'era; resta com'era anche la pratica interrotta, che il passaggio fa ripartire (i
+  due casi della pratica con oXigen che restano aperti sono nella voce «Da decidere: la
+  pratica con oXigen dopo Disconnetti»). Il perché sta in «Scelte già prese» («Rete di
+  sicurezza»). La prova sull'hardware è il punto 11 della voce «Il tabellone da box».
 - ✅ **Le tre scelte di serie di voce e suoni del cronometro** (26/12/2026, decisione
   dell'utente; erano nella voce «Cosa dice la voce e cosa suona»): scritte in «Scelte già
   prese» («Voce e suoni di serie»), in «Cronometro web — com'è fatto».
@@ -1070,7 +1099,7 @@ node tools/test-cronometro.js                 # una gara simulata dentro il cron
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, la classifica finale che resta dopo Disconnetti e Connetti, ?sistemi=, voce come su iPhone
 node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
 node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono, niente «Vince» in pratica, il registro della voce
-node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue; etichette intere o tolte), distacco, numeri che non si toccano, colore del posto
+node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue; etichette intere o tolte, larghezza per larghezza), distacco, numeri che non si toccano, colore del posto
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -1304,19 +1333,25 @@ l'ha notato subito. Le regole:
   **Chi cede quando lo spazio manca** (0.8.2): ⭐ **un'etichetta della striscia («GIRO
   VELOCE», «STATO», «MANCANO») si vede intera o non si vede**, mai tagliata a poche lettere
   («G..» accanto a «Francesco Saverio», nella 0.8.1). Tolta, resta per il lettore di schermo
-  (classe `muta`, come `.sr`). L'ordine: nella guida la nota («su 30»); nel giro veloce il
+  (classe `muta` sull'etichetta, come `.sr`). L'ordine: nella guida la nota («su 30»); nel giro veloce il
   nome, coi puntini, fino a circa 8 lettere (`8ch`); poi l'etichetta, tutta; poi il resto
   della nota (il nome, il tempo trascorso); il valore mai (si rimpicciolisce con `cqi` se la
   parola è più larga della cella). Il tempo trascorso cede solo dopo l'etichetta: un tempo coi
   puntini è un numero rotto. Come: le colonne della cella sono `auto 1fr auto` (etichetta,
-  nota, valore; `auto 1fr` nel telefono in orizzontale), così l'etichetta prende il suo
-  spazio prima della nota; la nota non scende sotto `--nota-w` (la sua larghezza intera, o 8
-  lettere nel giro veloce, o niente nella guida), che scrive app.js; e `etichetteIntere()`
-  guarda soltanto se, così, l'etichetta è rimasta tagliata (`scrollWidth > clientWidth`), e
-  allora la toglie. Misura la pagina vera, due letture in tutto, quando cambiano testi o
-  classi delle celle (le cifre contano uguali: sono a larghezza fissa) e quando cambia la
-  finestra (dentro il rAF di `chiediMisura`). In verticale l'etichetta va a capo e non si
-  toglie mai. Il CSS da solo non basta: «visibile se ci sta» e «quanto spazio prende»
+  nota, valore; `auto 1fr` nel telefono in orizzontale, dove l'etichetta di stato e giro
+  veloce è alta due righe e va a capo fra le parole prima di sparire), così l'etichetta
+  prende il suo spazio prima della nota; la nota non scende sotto `--nota-w` (la sua
+  larghezza intera arrotondata in su, o 8 lettere nel giro veloce, o niente nella guida), che
+  scrive app.js; e `etichetteIntere()` guarda soltanto se, così, l'etichetta è rimasta
+  tagliata, e allora la toglie. ⚠️ Al centesimo di pixel (un `Range` sul testo contro il
+  riquadro, e la nota misurata un momento a `min-width:max-content`), non al pixel: con
+  `scrollWidth`/`clientWidth`, arrotondati, nella prima 0.8.2 uscivano «FAST L…», «STAT…» e
+  il tempo «0:06.…» (vedi le trappole). Misura la pagina vera, due letture in tutto, quando
+  cambiano testi o classi delle celle (le cifre contano uguali: sono a larghezza fissa) e
+  quando cambia la finestra (dentro il rAF di `chiediMisura`). In verticale stato e giro
+  veloce hanno l'etichetta sopra il valore, che va a capo e non si toglie (sotto i 560 px
+  quella della guida sta accanto al valore, su una riga, e si toglie come in orizzontale).
+  Il CSS da solo non basta: «visibile se ci sta» e «quanto spazio prende»
   dipendono l'uno dall'altro, e il CSS non ha cicli (un'etichetta nascosta col CSS lasciava
   il suo posto vuoto, senza ridarlo al nome). Il **nome del
   vincitore** si adatta alla cella: app.js scrive quanto è largo per pixel di misura
@@ -1449,7 +1484,8 @@ tema scuro, oXigen col dongle finto, in italiano e in tedesco scuro (niente benz
 intero, il distacco intero coi nomi lunghi e che resta un tempo quando il primo passa sul
 traguardo, barra dei comandi in due righe), le targhette che non spostano la riga, e la
 striscia nelle cinque lingue su iPad e telefono (dopo un'ora tempo e stato interi, il nome
-lungo del vincitore intero, niente fuori dalla sua cella).
+lungo del vincitore intero, niente fuori dalla sua cella) e larghezza per larghezza (telefono e
+computer in orizzontale, prima del via e in gara: niente coi puntini, al centesimo di pixel).
 
 ⭐ **Voce e suoni di gara** (cronometro 0.8.0). Il riquadro «Voce e suoni» in «Prima della
 gara»: le caselle nel markup (`data-voce`, `data-suono` = la chiave della preferenza),
@@ -1538,9 +1574,9 @@ rumore.
   Connetti (la sessione nuova conta da 1) e un passaggio, magari prima del CSV. La regola è
   «chi comanda la gara decide quando ne comincia una nuova» (`race.authority`, la stessa che
   spegne i pulsanti e decide chi chiude la gara al traguardo):
-  - quando comanda l'app una gara nuova comincia solo da un suo comando («Via!», Azzera):
-    un numero più basso a gara chiusa è il sistema che ha ricominciato a contare per conto
-    suo, mai una gara nuova;
+  - quando comanda l'app, nel GP e nella pratica fermata con Stop, una gara nuova comincia
+    solo da un suo comando («Via!», Azzera): un numero più basso a gara chiusa è il sistema
+    che ha ricominciato a contare per conto suo, mai una gara nuova;
   - quando comanda il sistema (DS200/DS300) le gare le fa partire la centralina, e un numero
     più basso a gara finita è la gara nuova di cui A1, A2 e A3 si sono persi (ci si è
     ricollegati dopo il via). Lì la rete resta: non fa contare niente subito (lo stato resta
@@ -1549,22 +1585,31 @@ rumore.
     la classifica vecchia restava, e un giro 7 della gara nuova si sommava ai 5 della vecchia,
     col suo giro veloce (provato: `race.test.js`). Se si perde solo A1, A2 e A3 arrivano prima
     dei giri e la gara è già «In gara»: la rete scatta come sempre;
-  - la pratica interrotta riparte al primo passaggio (era già così): lì la rete resta,
-    altrimenti la pratica nuova continuerebbe quella vecchia coi suoi giri;
+  - la pratica interrotta riparte al primo passaggio (era già così): lì la rete resta, e
+    azzera la classifica vecchia a un numero più basso, com'era. Solo a quello, però: se
+    passa per primo chi aveva meno giri di quelli che conta adesso, la pratica nuova continua
+    la vecchia, e la azzera il primo che passa con un numero più basso. È da decidere con
+    l'utente insieme alla pratica partita dal passaggio, che con oXigen Disconnetti non
+    interrompe (voce «Da decidere: la pratica con oXigen dopo Disconnetti»);
   - a gara aperta (in gara, in pausa, al semaforo) la rete scatta come sempre.
   Nel codice è una condizione sola in `_lap`, che usa anche `parte` (il primo passaggio che
   fa partire la pratica, deciso una volta all'inizio della funzione).
 - **Il GP e la pratica non cambiano per caso**: `tools/test-motore-gp.js` registra 414 gare a
   seme fisso (eventi col contenuto intero, classifiche, tempo, giro veloce dopo ogni passo,
   anche con la simulazione vera) e le confronta con le impronte prese dal motore della
-  0.8.0. Un campo che vale `undefined` si scrive con un segno (JSON.stringify lo
+  0.8.0 (riscritte nella 0.8.2, vedi sotto). Un campo che vale `undefined` si scrive con un segno (JSON.stringify lo
   butterebbe). Le impronte si riscrivono (`--aggiorna`) solo per un cambio delle regole
   approvato dall'utente, e il commit dice quale. È successo una volta, nella 0.8.2 (la
   classifica finale che resta): 32 scenari cambiati su 414, e la prova che fossero solo
   quelli l'ha data un **motore oracolo**, cioè il motore vecchio con la sola correzione
-  scritta in un altro modo (un involucro attorno a `_lap`), identico al nuovo in tutti i 414
-  scenari, evento per evento (`node tools/test-motore-gp.js <oracolo> web/cronometro/race.js`).
-  Un cambio voluto si verifica così, non guardando le impronte una a una. Con `manche.js` accanto a `race.js` (la gara
+  scritta in un altro modo, identico al nuovo in tutti i 414 scenari, evento per evento
+  (`node tools/test-motore-gp.js <oracolo> web/cronometro/race.js`). È una prova una tantum,
+  e il file non sta nella repo: si rifà dalla race.js della 0.8.1 (`git show
+  8739193:web/cronometro/race.js`) con un involucro attorno a `_lap` che, a gara finita o
+  interrotta, con `authority` diversa da «sistema» e fuori dalla pratica interrotta, a un
+  numero più basso risponde solo «il posto c'è» (`change`). Due revisioni l'hanno rifatto da
+  zero, con lo stesso risultato. Un cambio voluto si verifica così, non guardando le
+  impronte una a una. Con `manche.js` accanto a `race.js` (la gara
   a manche, quando arriverà) gira anche con quello caricato, e deve dare le stesse impronte.
   Il registro della voce (frasi e suoni di un GP simulato, tutto acceso) sta in
   `test-cronometro-annunci.js`, con l'atteso in `test-cronometro-annunci.registro.json`.
@@ -1577,12 +1622,14 @@ rumore.
   si mostra (mai «+0.0» inventato). La regola sta nel motore (vedi «Il tabellone»).
 - **In pratica nessuno vince, né sul tabellone né a voce**: a gara chiusa la cella guida dice
   «Pratica» (`MODES.pratica.vincitore = false`), e dalla 0.8.2 la voce dice «Gara finita»,
-  non «Vince …» (deciso da Claude: in pratica non c'è una gara da vincere). La frase la
+  non «Vince …» (deciso da Claude, da confermare con l'utente: in pratica non c'è una gara
+  da vincere). La frase la
   sceglie il tipo di `race.traguardo()`, come la cella guida, così schermo e voce dicono la
   stessa cosa; nel GP il tipo è «vince» esattamente quando l'evento `end` ha un vincitore, e
   la voce del GP non cambia (il registro della voce è identico). Col DS200/DS300 programmato
   a tempo o in F1 (per il motore è la pratica) anche la voce tace il vincitore, come la cella,
-  che lì mostra il programma. L'evento `end` il vincitore lo porta lo stesso (il registratore
+  che lì mostra il programma: questo va confermato a parte, perché lì sono gare vere (punto 7
+  della voce «Il tabellone da box»). L'evento `end` il vincitore lo porta lo stesso (il registratore
   del GP lo tiene fermo).
 
 ## Trappole già pagate
@@ -1799,10 +1846,21 @@ rumore.
   sulla nota, e `justify-self:start` dove la nota sta sotto il valore. L'ha preso il test del
   tabellone con oXigen (la pagina che scorre), non le schermate.
 - **Una classe messa da una funzione, tolta da un'altra.** `muta` (l'etichetta tolta) la
-  mette `etichetteIntere()`, ma `renderState` e `renderTesta` riscrivono tutta la classe
-  delle celle (`className = "cella stato on"`), e a ogni ridisegno `muta` spariva, mentre la
-  chiave dei testi diceva «niente di nuovo». Rimedio: anche quando non rimisura, la funzione
-  rimette `muta` dove l'aveva decisa.
+  metteva `etichetteIntere()` sulla cella, ma `renderState` e `renderTesta` riscrivono tutta
+  la classe delle celle (`className = "cella stato on"`), e a ogni ridisegno `muta` spariva,
+  mentre la chiave dei testi diceva «niente di nuovo». La prima 0.8.2 la rimetteva a ogni
+  chiamata; la revisione l'ha spostata sull'etichetta, che nessuno riscrive, e il rimedio è
+  sparito. Una classe di stato va sull'elemento che possiede chi la mette.
+- ⭐ **`scrollWidth` e `clientWidth` sono arrotondati al pixel, i puntini no.** Il browser
+  mette i puntini appena un testo deborda di una frazione di pixel, e per far posto al «…»
+  toglie due o tre lettere: «Status» di 52,39 px in un riquadro di 52,20 aveva
+  `scrollWidth` e `clientWidth` uguali (52) e usciva «STAT…»; un tempo di 49,05 px in una nota
+  larga 49 (`scrollWidth`) usciva «0:06.…». Il test usava la stessa misura, quindi non poteva
+  vederlo, e i casi scelti a mano passavano: è saltato fuori da una spazzata di larghezze, un
+  caso su venti al telefono in orizzontale. Rimedio: la larghezza del testo con un `Range`
+  contro il riquadro, al centesimo, e la larghezza intera di un elemento letta a
+  `min-width:max-content` e arrotondata in su; nel test, la stessa misura e una spazzata di
+  larghezze (dove cade la soglia dipende dai caratteri della macchina).
 - ⭐ **In una griglia, `min-width:0` sulle celle sovrappone i numeri invece di allargare
   la riga.** Il prototipo della 0.8.1 aveva le righe doppie in una griglia di colonne `auto`
   con celle libere di stringersi: con poco posto i numeri finivano uno sopra l'altro, e
