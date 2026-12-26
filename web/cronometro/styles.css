@@ -180,6 +180,27 @@ details.syshelp > summary{font-size:13px;font-weight:600;color:var(--fg)}
 .how{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.55}
 .how li{margin:4px 0}
 
+/* ---- voce e suoni ----------------------------------------------------------
+   Due riquadri affiancati quando c'è posto, uno sotto l'altro sul telefono.
+   ⚠️ `min(100%,260px)` e `min-width:0` sul fieldset: un fieldset è largo
+   almeno quanto il suo contenuto (min-width:min-content di serie), e una voce
+   lunga in tedesco a 320 px faceva scorrere di lato la pagina, come i select. */
+details.annunci{margin-top:16px}
+details.annunci > summary{font-size:13px;font-weight:600;color:var(--fg)}
+.annGrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.annGrid fieldset{border:1px solid var(--bd);border-radius:10px;padding:6px 12px 12px;margin:0;
+                  min-width:0;background:var(--bg)}
+.annGrid legend{font-size:13px;font-weight:600;color:var(--fg);padding:0 4px}
+details.annunci .fld{display:flex;margin:0 0 6px}
+/* Caselle grandi da toccare: su iPad si usano col dito. */
+.chk{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--fg);padding:7px 0;
+     cursor:pointer;min-width:0}
+.chk input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--acc)}
+.chkrow{display:flex;align-items:center;gap:8px}
+.chkrow .chk{flex:1}
+button.prova{padding:5px 11px;font-weight:500;flex:none}
+#voceProva{margin-top:6px}
+
 /* ---- guidatori ---------------------------------------------------------- */
 .roster{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .slotrow{display:flex;align-items:center;gap:8px;background:var(--bg);

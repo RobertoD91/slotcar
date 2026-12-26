@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:8099';
+const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
 
@@ -175,7 +175,7 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   ok(page.url().endsWith('/ds200-ds300/'), 'indice -> DS200: ' + page.url());
   await page.locator('a[href="../"]').first().click();
   await page.waitForLoadState('networkidle');
-  ok(page.url().replace(/\?.*/, '').endsWith('8099/'), 'DS200 -> indice: ' + page.url());
+  ok(page.url().replace(/\?.*/, '') === BASE + '/', 'DS200 -> indice: ' + page.url());
 
   // ---------- il parser DS200 è caricato e funziona nel browser ----------
   console.log('\n== PARSER DS200 (nel browser) ==');

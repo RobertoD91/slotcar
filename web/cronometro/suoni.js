@@ -1,12 +1,21 @@
-/* suoni.js — i bip del semaforo, fatti con Web Audio.
+/* suoni.js — i bip del semaforo e i suoni di gara, fatti con Web Audio.
  *
- * Niente file audio: tre toni generati qui, così funziona offline e non pesa
- * niente in cache. Niente DOM: l'interfaccia (app.js) decide QUANDO suonare,
- * qui c'è solo COME.
+ * Niente file audio: toni generati qui, così funziona offline e non pesa
+ * niente in cache. Niente DOM: l'interfaccia (app.js) decide QUANDO suonare e
+ * QUALE suono vale di più se ne arrivano due insieme, qui c'è solo COME.
  *
+ * Il semaforo (onda quadra: deve passare sopra i motori):
  *   luce       un bip per ogni luce rossa che si accende
  *   via        il via: un'ottava sopra, e più lungo
  *   annullato  due toni che scendono: la partenza è annullata
+ * La gara (onda triangolare e sinusoidale, più morbide: suonano spesso, e la
+ * voce arriva subito dopo; nessuno usa le note del semaforo):
+ *   passaggio  un «tic» corto a ogni passaggio sul traguardo
+ *   personale  due note che salgono: il giro migliore di un guidatore
+ *   record     tre note che salgono: il giro più veloce della gara
+ *   ultimo     due rintocchi uguali, la campana dell'ultimo giro
+ *   bandiera   quattro note che salgono, l'ultima lunga: fine gara
+ * `durata(nome)` dice quanto dura un suono: chi parla dopo aspetta quel tanto.
  *
  * ⭐ Il browser accende l'audio solo dentro un tocco (Safari su iPhone e iPad
  * sempre, Chrome finché la pagina non ha avuto un'interazione): un suono chiesto
@@ -38,7 +47,15 @@
   var TONI = {
     luce:      { tipo: "square",   f: [660],      durMs: 150, pausaMs: 0,  picco: 0.18 },
     via:       { tipo: "square",   f: [1320],     durMs: 600, pausaMs: 0,  picco: 0.22 },
-    annullato: { tipo: "triangle", f: [440, 330], durMs: 160, pausaMs: 40, picco: 0.25 }
+    annullato: { tipo: "triangle", f: [440, 330], durMs: 160, pausaMs: 40, picco: 0.25 },
+    /* I suoni di gara. `durMs` può essere un numero (uguale per tutte le note)
+       o un elenco, una durata per nota. La triangolare ha meno armoniche della
+       quadra: a pari picco si sente meno, per questo i picchi sono più alti. */
+    passaggio: { tipo: "sine",     f: [1175],                   durMs: 70,                   pausaMs: 0,  picco: 0.2 },
+    personale: { tipo: "triangle", f: [880, 1175],              durMs: 90,                   pausaMs: 25, picco: 0.3 },
+    record:    { tipo: "triangle", f: [1047, 1319, 1568],       durMs: [90, 90, 180],        pausaMs: 20, picco: 0.3 },
+    ultimo:    { tipo: "triangle", f: [988, 988],               durMs: 230,                  pausaMs: 90, picco: 0.32 },
+    bandiera:  { tipo: "triangle", f: [784, 1047, 1319, 1568],  durMs: [110, 110, 110, 420], pausaMs: 25, picco: 0.3 }
   };
   var ATTACCO_S = 0.005, ZERO = 0.0001;
 
@@ -107,13 +124,28 @@
     o.stop(t + durS + 0.02);
   }
 
+  function durNota(d, i) { return (typeof d.durMs === "number" ? d.durMs : d.durMs[i]) / 1000; }
+
+  /* Quanto dura, in ms, dall'inizio della prima nota alla fine dell'ultima. */
+  function durata(nome) {
+    var d = TONI[nome];
+    if (!d) return 0;
+    var s = 0;
+    for (var i = 0; i < d.f.length; i++) s += durNota(d, i) * 1000 + (i ? d.pausaMs : 0);
+    return Math.round(s);
+  }
+
   function suona(nome) {
     var d = TONI[nome];
     if (!d || !ctx) return false;
     if (ctx.state !== "running" && !sbloccando) { riprendi(); return false; }
     try {
-      var t = ctx.currentTime + 0.01, dur = d.durMs / 1000, pausa = d.pausaMs / 1000;
-      for (var i = 0; i < d.f.length; i++) tono(d.f[i], d.tipo, t + i * (dur + pausa), dur, d.picco);
+      var t = ctx.currentTime + 0.01, pausa = d.pausaMs / 1000;
+      for (var i = 0; i < d.f.length; i++) {
+        var dur = durNota(d, i);
+        tono(d.f[i], d.tipo, t, dur, d.picco);
+        t += dur + pausa;
+      }
       return true;
     } catch (e) { return false; }
   }
@@ -123,6 +155,9 @@
     TONI: TONI,
     sblocca: sblocca,
     pronto: pronto,
+    durata: durata,
+    /* Un suono qualunque per nome (quelli di gara): torna true se è partito. */
+    suona: suona,
     luce: function () { return suona("luce"); },
     via: function () { return suona("via"); },
     annullato: function () { return suona("annullato"); }

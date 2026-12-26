@@ -9,7 +9,7 @@
  * cronometro che gira davvero, colonne che compaiono solo se il sistema le ha.
  */
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:8099';
+const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
 

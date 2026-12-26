@@ -921,6 +921,60 @@ for (const fine of ['aborted', 'finished']) {
   eq(fine2 && fine2.winner && fine2.winner.slot, 2, 'con un giro fatto, vince chi è in testa');
 }
 
+/* ---------- record della gara e ultimo giro (voce e suoni di gara) ---------- */
+{
+  const r = newRace({ mode: 'gp', targetLaps: 4, guidatori: [{ slot: 1 }, { slot: 2 }] });
+  const giri = [], ultimi = [];
+  r.on('lap', (e) => giri.push([e.slot, e.laps, e.best, e.record]));
+  r.on('lastLap', (e) => ultimi.push([e.slot, e.laps]));
+  r.command('start');
+  const giro = (slot, laps, lapMs) => { r._clock.adv(lapMs); r.feed({ type: 'lap', slot, laps, lapMs }); };
+  giro(1, 1, 7200);     // il primo dato della gara: né migliore né record
+  giro(2, 1, 7000);     // più veloce dell'auto 1, ma è il SUO primo giro: non è un record
+  giro(1, 2, 7100);     // migliore personale (7100 < 7200), non record (c'è il 7000)
+  giro(1, 3, 6900);     // migliore e record; e l'auto 1 comincia l'ultimo giro (3 = 4 - 1)
+  giro(2, 2, 6950);     // migliore personale, non record (c'è il 6900)
+  giro(2, 3, 6800);     // migliore e record; l'ultimo giro è già stato detto
+  r.feed({ type: 'lap', slot: 2, laps: 3, lapMs: 6800 });   // doppione: niente
+  eq(giri, [[1, 1, false, false], [2, 1, false, false], [1, 2, true, false],
+            [1, 3, true, true], [2, 2, true, false], [2, 3, true, true]],
+     'record solo se è anche il migliore personale, e se batte il migliore della gara');
+  eq(giri.every(([, , best, record]) => !record || best), true, 'record implica migliore personale');
+  eq(ultimi, [[1, 3]], 'ultimo giro: una volta sola, al primo che lo comincia');
+
+  // una gara nuova lo riannuncia
+  r.command('stop'); r.command('newrace'); r.command('start');
+  giro(2, 1, 7000); giro(2, 2, 7000); giro(2, 3, 7000);
+  eq(ultimi, [[1, 3], [2, 3]], 'gara nuova: l\'ultimo giro si riannuncia');
+  eq(giri.slice(-3).map((x) => x[3]), [false, false, false], 'e i record ripartono da zero (il primo giro non lo è)');
+}
+{
+  // in pratica non c'è un ultimo giro; con un traguardo di 1 giro nemmeno (il primo È l'ultimo)
+  const ultimi = [];
+  const p = newRace({ mode: 'pratica', targetLaps: 4 });
+  p.on('lastLap', (e) => ultimi.push(e.slot));
+  for (let n = 1; n <= 5; n++) p.feed({ type: 'lap', slot: 1, laps: n, lapMs: 7000 });
+  const uno = newRace({ mode: 'gp', targetLaps: 1 });
+  uno.on('lastLap', (e) => ultimi.push(e.slot));
+  uno.command('start');
+  uno.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+  eq(ultimi, [], 'niente ultimo giro in pratica né con un traguardo di un giro');
+
+  // quando il traguardo è della centralina (DS200), l'ultimo giro è comunque un fatto
+  const ds = newRace({ mode: 'gp', targetLaps: 3, authority: 'sistema' });
+  ds.on('lastLap', (e) => ultimi.push(e.slot));
+  ds.feed({ type: 'state', state: 'running' });
+  ds.feed({ type: 'lap', slot: 2, laps: 1, lapMs: 7000 });
+  ds.feed({ type: 'lap', slot: 2, laps: 2, lapMs: 7000 });
+  eq(ultimi, [2], 'col traguardo della centralina: ultimo giro detto lo stesso');
+
+  // e prima del via, quando i giri non contano, nemmeno
+  const pre = newRace({ mode: 'gp', targetLaps: 2 });
+  pre.on('lastLap', (e) => ultimi.push('pre'));
+  pre.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+  eq(ultimi, [2], 'prima del via niente ultimo giro');
+}
+
 /* ---------- simulatore: riproduzione a tempo reale (accelerata) ---------- */
 (async () => {
   /* «Subito»: senza semaforo, il percorso di sempre (il semaforo ha i suoi

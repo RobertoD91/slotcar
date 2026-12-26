@@ -65,6 +65,38 @@ su hardware)
          daltonica. Su Windows, con un tema a contrasto elevato (Impostazioni → Accessibilità
          → Temi a contrasto), le luci devono restare rosse su barra scura.
 
+**Cronometro web — voce e suoni di gara** (nuovo, 26/12/2026, cronometro **0.8.0**, mai
+provato su hardware)
+- [ ] ⭐ **Cosa dice la voce e cosa suona**: in «Prima della gara», in fondo, c'è il riquadro
+      «Voce e suoni: cosa annunciare» (chiuso di serie). **Voce** (vale con 🔊 accesa): giri da
+      annunciare (tutti / solo i giri veloci), nome del guidatore, numero del giro, tempo sul
+      giro, «giro veloce», chi passa in testa, **ultimo giro** (nuovo: «Ultimo giro» quando il
+      primo lo comincia, solo nel GP a giri; spento di serie), via/pausa/ripresa/partenza
+      annullata/vincitore. I predefiniti dicono le stesse frasi di prima. **Suoni di gara**
+      (valgono con 🔔 acceso, come il semaforo): passaggio sul traguardo (un tic a ogni giro,
+      spento di serie), giro migliore del guidatore (due note), giro più veloce della gara
+      (tre note), ultimo giro (due rintocchi), bandiera a scacchi (quattro note). Accanto a
+      ognuno un ▶ per sentirlo, e «Prova» per sentire la frase di un giro. Se due suoni
+      arrivano insieme (il record sul giro che chiude la gara) si sente solo il più
+      importante, e la voce parla quando il suono è finito (fino a ~0,8 s con la bandiera).
+      1. **Sul computer, con la simulazione** (GP a giri, 5 giri, 4 guidatori): apri il
+         riquadro, ascolta i ▶ uno per uno e «Prova». Dimmi se i suoni piacciono (altezza,
+         volume, durata) e se si distinguono bene da quelli del semaforo. Poi una gara coi
+         predefiniti: tre note sui record, due sui migliori personali, la campana quando il
+         primo comincia l'ultimo giro, la bandiera alla fine e «Vince …» dopo la bandiera.
+      2. **Le caselle**: togli il tempo («Auto 1, giro 3, giro veloce»), prova «solo i giri
+         veloci», togli nome, numero, tempo e «giro veloce» (ai giri la voce tace), accendi
+         «ultimo giro» («Ultimo giro» dopo la frase del giro), spegni «via … vincitore» (niente
+         «Via!» né «Vince …»). Ricarica la pagina: le scelte devono restare.
+      3. **Il passaggio** acceso, con 4 auto: è troppo? Va bene spento di serie? E «ultimo
+         giro» a voce lo vuoi acceso di serie?
+      4. **iPad (Safari, pagina servita dal dongle)**: i ▶ e «Prova» si sentono? A 2 m col
+         rumore dei motori i suoni di gara si sentono, e si capisce quale è quale? La voce
+         parte dopo il suono, non sopra, e l'attesa non è troppa? Il riquadro si usa bene col
+         dito, in verticale e in orizzontale? Col silenzioso acceso, cosa si sente?
+      5. **oXigen in pista**: un record in pista suona, la campana all'ultimo giro, bandiera e
+         vincitore alla fine; un passaggio che il dongle ripete non deve risuonare.
+
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
 - [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
       **beta** dalla 0.6.3). *24/12/2026*: su **iPad**, con la pagina servita in http
@@ -521,6 +553,9 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       menu in `fillSystems` (`app.js`). Vedi «Cronometro web — com'è fatto».
 - ✅ **il semaforo** (cronometro 0.7.0) — luci nel pannello del tempo, suoni Web Audio, F1
       di serie; vedi «Il semaforo» in «Cronometro web — com'è fatto».
+- ✅ **voce configurabile e suoni di gara** (cronometro 0.8.0) — le parti degli annunci una per
+      una, l'ultimo giro, cinque suoni di gara; vedi «Voce e suoni» in «Cronometro web — com'è
+      fatto».
 - [ ] **Semaforo, il seguito** (rimandato dalla 0.7.0, da decidere dopo le prove):
       - semaforo anche su «Riprendi» con oXigen (oggi riprende subito: si dovrebbe restare
         in PAUSA durante le luci e poi andare in GARA, e Pausa/Riprendi sono appena state
@@ -537,7 +572,8 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
         andrebbe fuori tempo coi bip;
       - `navigator.audioSession.type = 'playback'`, per suonare anche col silenzioso:
         interrompe la musica di chi ascolta, quindi è una scelta dell'utente dopo la prova;
-      - volume regolabile, e altri suoni (giro veloce, ultimo giro, bandiera);
+      - volume regolabile (gli altri suoni, passaggio, giro migliore, record, ultimo giro e
+        bandiera, ci sono dalla 0.8.0, ognuno con la sua casella: vedi «Voce e suoni»);
       - vibrazione: su iOS non esiste, e un tablet a 2 m non la sente;
       - modalità tabellone a schermo intero e Wake Lock: il Wake Lock chiede https, quindi
         non funziona sull'iPad servito in http;
@@ -878,6 +914,7 @@ node tools/smoke-test.js                      # tutte le app: link, i18n, errori
 node tools/test-cronometro.js                 # una gara simulata dentro il cronometro
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, ?sistemi=, voce come su iPhone
 node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
+node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -1081,6 +1118,35 @@ fondo del tema e, con le cifre trasparenti, il pannello restava vuoto per tutta 
 La voce al via è quella di prima («Via!, gara a N giri» in GP, «Via!» in pratica), ma solo
 quando lo stato porta **`partenza: true`** (lo mette il motore): col DS200 la ripresa dalla
 pausa passa da «Pronti…», e prima la voce ridiceva «Via!» a metà gara.
+
+⭐ **Voce e suoni di gara** (cronometro 0.8.0). Il riquadro «Voce e suoni» in «Prima della
+gara»: le caselle nel markup (`data-voce`, `data-suono` = la chiave della preferenza),
+salvate in `cfg.voce` e `cfg.suoniGara`; una chiave che manca prende il predefinito
+(`VOCE_DFLT`, `SUONI_DFLT` in `app.js`). Le regole:
+- **I fatti li dice il motore**: nell'evento `lap`, `best` (migliore personale, mai il primo
+  giro) e `record` (giro più veloce della gara: è un `best` che batte il migliore di tutti
+  fino a lì, quindi `record` implica `best`; senza questa regola, al primo giro chi passava
+  più veloce di chi l'aveva preceduto «batteva il record» a ogni gara); l'evento `lastLap`,
+  una volta per gara, quando qualcuno arriva a un giro dal traguardo (solo GP a giri,
+  traguardo di almeno 2 giri, anche col traguardo della centralina). Provati in
+  `race.test.js`.
+- **La frase di un giro si compone dalle parti accese** (`fraseGiro`), separate da virgole:
+  con tutte accese è la frase di prima. Nessuna parte accesa, o un giro non veloce con «solo
+  i giri veloci», o un giro senza tempo (come prima): niente frase.
+- **Un suono alla volta** (`annuncia` → `sfoga` in `app.js`): giro, cambio in testa, ultimo
+  giro e fine gara arrivano nello stesso giro di eventi quando il passaggio chiude la gara;
+  si raccolgono e in un microtask suona il più importante (bandiera > ultimo giro > record >
+  migliore > passaggio). Il suono di un giro ripiega: record spento → migliore, spento anche
+  quello → passaggio.
+- **La voce dopo il suono**: se un suono è partito davvero (`SUONI.suona` torna vero), le
+  frasi aspettano `SUONI.durata` (fino a 825 ms, la bandiera) in una coda che tiene l'ordine
+  (`codaVoce`); senza suono parlano subito. Via, pausa e ripresa invece parlano subito come
+  prima: il via ha già il suo suono, nel semaforo. Spegnere 🔊 svuota la coda.
+- I suoni di gara sono **triangolari** (la sinusoide per il passaggio), quelli del semaforo
+  **quadri**, e nessuno usa le note dell'altro: passaggio 1175 Hz 70 ms; migliore 880→1175,
+  90 ms + 25 + 90; record 1047→1319→1568, 90/90/180 ms con 20 ms fra le note; ultimo giro
+  988 Hz due volte, 230 ms con 90 ms in mezzo; bandiera 784→1047→1319→1568, 110/110/110/420
+  ms con 25 ms fra le note.
 
 **Il DS200, quello che dice davvero** (cattura dell'utente, fatta a fixture del test E2E):
 - sequenza di **partenza**: `A1` → `A2` → `A3` → passaggi;

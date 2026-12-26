@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.7.1";
+  var APP_VERSION = "0.8.0";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -15,6 +15,8 @@
 
   var els = {
     lang: $("lang"), tts: $("tts"), snd: $("snd"),
+    annunci: $("annunci"), voceBox: $("voceBox"), suoniBox: $("suoniBox"),
+    voceQuali: $("voceQuali"), voceProva: $("voceProva"),
     sys: $("sys"), sysDesc: $("sysDesc"), mode: $("mode"), laps: $("laps"),
     lapsFld: $("lapsFld"), connect: $("connect"), sysOpts: $("sysOpts"),
     sysState: $("sysState"), sysNote: $("sysNote"), sysHelp: $("sysHelp"), sysBadge: $("sysBadge"),
@@ -44,6 +46,20 @@
     opts: {}                              // opzioni per sistema: { sim:{seed,speed}, ... }
   }, cfg);
   if (!cfg.opts) cfg.opts = {};
+
+  /* ⭐ Cosa dice la voce e cosa suona, parte per parte (il riquadro «Voce e
+     suoni» in «Prima della gara»). I predefiniti della voce sono gli annunci di
+     prima, nome, giro, tempo, «giro veloce», chi passa in testa, via e fine;
+     l'ultimo giro, che prima non c'era, parte spento (lo dice già la campana).
+     Dei suoni di gara il passaggio parte spento: con tante auto, un tic a ogni
+     giro è rumore. Si salvano con le altre preferenze; una chiave che manca (una
+     preferenza salvata da una versione di prima) prende il predefinito. */
+  var VOCE_DFLT = { chi: true, giro: true, tempo: true, veloce: true, testa: true,
+                    ultimo: false, gara: true, quali: "tutti" };
+  var SUONI_DFLT = { passaggio: false, personale: true, record: true, ultimo: true, bandiera: true };
+  cfg.voce = Object.assign({}, VOCE_DFLT, cfg.voce);
+  cfg.suoniGara = Object.assign({}, SUONI_DFLT, cfg.suoniGara);
+  if (cfg.voce.quali !== "veloci") cfg.voce.quali = "tutti";
 
   /* ---- gara e sistema ------------------------------------------------------ */
   var race = new RACE.Race({ mode: cfg.mode, targetLaps: cfg.laps });
@@ -117,10 +133,12 @@
      fermato dal sistema) si dice nel registro una volta per pagina: si
      ripeterebbe a ogni luce. */
   var suoniAvvisati = false;
+  /* Torna true se il suono è partito davvero (chi parla dopo aspetta che finisca). */
   function suono(nome) {
-    if (!suoniOk || !els.snd.checked) return;
-    if (SUONI[nome]()) return;
+    if (!suoniOk || !els.snd.checked) return false;
+    if (SUONI.suona(nome)) return true;
     if (!suoniAvvisati) { suoniAvvisati = true; logga(t("snd.blocked")); }
+    return false;
   }
 
   /* Il sintetizzatore che non dà più segni di vita: una frase la cui fine non
@@ -870,7 +888,7 @@
     els.clockFace.classList.add("sem", "ann");
     scriviSem();
     suono("annullato");
-    speak(t("tts.startAborted"), true);
+    if (cfg.voce.gara) speak(t("tts.startAborted"), true);
     nota(t("sem.cancelled"), "ann");
     semTimer = setTimeout(semPulisci, movimentoRidotto() ? 1500 : 1200);
   }
@@ -1071,11 +1089,56 @@
   els.tts.addEventListener("change", function () {
     cfg.tts = els.tts.checked; save(LS.cfg, cfg);
     if (els.tts.checked) { pickVoice(); speak(t("tts.on"), true); }
-    else if (ttsOk) speechSynthesis.cancel();
+    else { svuotaVoce(); if (ttsOk) speechSynthesis.cancel(); }
+    renderAnnunci();
   });
   els.snd.addEventListener("change", function (e) {
     cfg.suoni = els.snd.checked; save(LS.cfg, cfg);
     if (els.snd.checked) sbloccaSuoni(e);
+    renderAnnunci();
+  });
+
+  /* ---- il riquadro «Voce e suoni» ------------------------------------------- */
+  /* Le caselle sono nel markup (index.html), con `data-voce` o `data-suono` = la
+     chiave della preferenza: qui si leggono e si salvano. «Prova» e i ▶ sono
+     tocchi: accendono voce e audio anche su iPhone e iPad, e fanno sentire la
+     scelta prima della gara. */
+  function caselle(attr) { return Array.prototype.slice.call(els.annunci.querySelectorAll("input[" + attr + "]")); }
+  function renderAnnunci() {
+    caselle("data-voce").forEach(function (c) { c.checked = !!cfg.voce[c.getAttribute("data-voce")]; });
+    caselle("data-suono").forEach(function (c) { c.checked = !!cfg.suoniGara[c.getAttribute("data-suono")]; });
+    els.voceQuali.value = cfg.voce.quali;
+    els.voceBox.hidden = !ttsOk;
+    els.suoniBox.hidden = !suoniOk;
+    els.voceProva.disabled = !els.tts.checked;
+    Array.prototype.forEach.call(els.annunci.querySelectorAll("button[data-prova]"), function (b) {
+      b.disabled = !els.snd.checked;
+      /* Il nome per il lettore di schermo: «Ascolta: giro più veloce della gara». */
+      var lab = b.parentElement.querySelector("[data-i18n]");
+      b.setAttribute("aria-label", t("ann.listen") + ": " + (lab ? lab.textContent : b.getAttribute("data-prova")));
+    });
+  }
+  caselle("data-voce").forEach(function (c) {
+    c.addEventListener("change", function () { cfg.voce[c.getAttribute("data-voce")] = c.checked; save(LS.cfg, cfg); });
+  });
+  caselle("data-suono").forEach(function (c) {
+    c.addEventListener("change", function () { cfg.suoniGara[c.getAttribute("data-suono")] = c.checked; save(LS.cfg, cfg); });
+  });
+  els.voceQuali.addEventListener("change", function () {
+    cfg.voce.quali = els.voceQuali.value === "veloci" ? "veloci" : "tutti";
+    save(LS.cfg, cfg);
+  });
+  /* «Prova»: la frase di un giro veloce inventato (il primo guidatore, giro 3,
+     7,25 s), con le parti accese adesso, più l'ultimo giro se è acceso. Se ai
+     giri non si dice niente, lo si dice. */
+  els.voceProva.addEventListener("click", function () {
+    var g = race.guidatori[0] || { slot: 1, name: null };
+    var frase = fraseGiro({ guidatore: g, laps: 3, lapMs: 7254, best: true, record: true });
+    if (cfg.voce.ultimo) frase = frase ? frase + ". " + t("tts.lastLap") : t("tts.lastLap");
+    speak(frase || t("tts.sampleNone"), true);
+  });
+  Array.prototype.forEach.call(els.annunci.querySelectorAll("button[data-prova]"), function (b) {
+    b.addEventListener("click", function () { suono(b.getAttribute("data-prova")); });
   });
 
   /* ⭐ La pagina in secondo piano durante le luci (un'altra app, lo schermo che
@@ -1093,6 +1156,7 @@
   els.lang.addEventListener("change", function () {
     I18N.setLang(els.lang.value);
     I18N.applyDom();
+    renderAnnunci();
     pickVoice();
     fillSystems(); fillModes();
     renderOpzioni(); renderTraguardo(); renderStatoSistema();
@@ -1103,6 +1167,70 @@
   /* ---- annunci ------------------------------------------------------------- */
   var detti = Object.create(null);   // "posto:giro" gia' annunciati
   var leaderPrec = null;
+
+  /* ⭐ Un suono alla volta, e la voce dopo il suono.
+     Giro, cambio in testa, ultimo giro e fine gara arrivano dal motore TUTTI
+     NELLO STESSO ISTANTE quando il passaggio è quello che chiude la gara (lap →
+     lead → lastLap → end), e un record può cadere sul giro che comincia l'ultimo.
+     Quattro suoni uno sopra l'altro non si capiscono: si raccoglie quello che
+     arriva nello stesso giro di eventi (`annuncia`) e alla fine (un microtask:
+     subito dopo, ancora prima che il browser ridisegni) suona il PIÙ IMPORTANTE,
+     poi parlano le frasi, nell'ordine in cui sono arrivate. Se un suono è
+     partito, la voce aspetta che finisca (al massimo ~0,8 s, la bandiera):
+     altrimenti la frase ci cadeva sopra. La coda della voce (`codaVoce`) tiene
+     l'ordine anche fra un giro di eventi e il successivo. */
+  var PRIO = { passaggio: 1, personale: 2, record: 3, ultimo: 4, bandiera: 5 };
+  var inArrivo = null;                 // { suono, frasi: [{testo, urgente}] }
+  function annuncia(nomeSuono, frase, urgente) {
+    if (!inArrivo) {
+      inArrivo = { suono: null, frasi: [] };
+      Promise.resolve().then(sfoga);
+    }
+    if (nomeSuono && cfg.suoniGara[nomeSuono] &&
+        (!inArrivo.suono || PRIO[nomeSuono] > PRIO[inArrivo.suono])) inArrivo.suono = nomeSuono;
+    if (frase) inArrivo.frasi.push({ testo: frase, urgente: !!urgente });
+  }
+  function sfoga() {
+    var x = inArrivo;
+    inArrivo = null;
+    if (!x) return;
+    var ms = x.suono && suono(x.suono) ? SUONI.durata(x.suono) : 0;
+    if (!x.frasi.length) return;
+    voceLibera = Math.max(voceLibera, Date.now() + ms);
+    Array.prototype.push.apply(codaVoce, x.frasi);
+    parlaDopo();
+  }
+  var codaVoce = [], voceTimer = null, voceLibera = 0;
+  function parlaDopo() {
+    if (voceTimer) return;
+    var attesa = voceLibera - Date.now();
+    if (attesa > 0) {
+      voceTimer = setTimeout(function () { voceTimer = null; parlaDopo(); }, attesa);
+      return;
+    }
+    while (codaVoce.length) { var f = codaVoce.shift(); speak(f.testo, f.urgente); }
+  }
+  function svuotaVoce() {
+    codaVoce = [];
+    if (voceTimer) { clearTimeout(voceTimer); voceTimer = null; }
+  }
+
+  /* La frase di un giro, con le sole parti accese. Nessuna parte accesa, o un
+     giro che non è veloce con «solo i giri veloci»: niente. Senza tempo (il
+     primo passaggio del DS200) non si dice niente, come prima: un giro senza
+     tempo non è una notizia. Con tutte le parti accese è la frase di prima,
+     «Auto 1, giro 3, 7 secondi e 25, giro veloce». */
+  function fraseGiro(e) {
+    var v = cfg.voce;
+    if (e.lapMs == null) return "";
+    if (v.quali === "veloci" && !e.best) return "";
+    var p = [];
+    if (v.chi) p.push(nomeDi(e.guidatore));
+    if (v.giro) p.push(t("tts.lapN", { n: e.laps }));
+    if (v.tempo) p.push(spokenTime(e.lapMs));
+    if (v.veloce && e.best) p.push(t("tts.best"));
+    return p.join(", ");
+  }
   /* La gara chiusa durante le luci (il DS200 che manda A4 mentre il semaforo è
      acceso): l'annullo ha già parlato, e 'end' — che arriva subito dopo — non
      aggiunge «Vince …» a una gara che nessuno ha corso. Una frase sola. */
@@ -1134,34 +1262,53 @@
       if (race.mode === "gp" && giriNoti()) {
         via += ", " + t("tts.startLaps", { n: race.targetLaps });
       }
-      speak(via, true);
+      /* Il via parla SUBITO, non dalla coda: è un tocco (con «Subito») o il
+         verde del semaforo, che ha già il suo suono. */
+      if (cfg.voce.gara) speak(via, true);
     }
-    else if (e.state === "running" && e.prev === "paused") speak(t("tts.resumed"));
+    else if (e.state === "running" && e.prev === "paused") { if (cfg.voce.gara) speak(t("tts.resumed")); }
     /* «Pronti…» → «In gara» senza partenza: la ripresa del DS200, già detta. */
-    else if (e.state === "paused") speak(t("tts.paused"));
+    else if (e.state === "paused") { if (cfg.voce.gara) speak(t("tts.paused")); }
     renderState();
   });
 
+  /* Il suono di un giro: il più importante fra quelli accesi. Un record è anche
+     il migliore del guidatore: se il suono del record è spento, suona quello del
+     migliore; se è spento anche quello, il passaggio. */
+  function suonoDelGiro(e) {
+    var s = cfg.suoniGara;
+    return e.record && s.record ? "record"
+         : e.best && s.personale ? "personale"
+         : s.passaggio ? "passaggio" : null;
+  }
+
   race.on("lap", function (e) {
+    /* Un passaggio ripetuto (lo stesso giro due volte: il motore li scarta già,
+       questa è la seconda cintura) non riparla e non risuona. */
     var key = e.slot + ":" + e.laps;
     if (detti[key]) return;
     detti[key] = 1;
-    if (e.lapMs == null) return;
-    var txt = t("tts.lap", { who: nomeDi(e.guidatore), n: e.laps, time: spokenTime(e.lapMs) });
-    if (e.best) txt += ", " + t("tts.best");
-    speak(txt);
+    annuncia(suonoDelGiro(e), fraseGiro(e));
   });
 
   race.on("lead", function (e) {
     // al primo giro "in testa" non e' una notizia: lo si dice solo ai sorpassi
-    if (leaderPrec != null && leaderPrec !== e.slot) speak(t("tts.lead", { who: nomeDi(e.guidatore) }));
+    if (leaderPrec != null && leaderPrec !== e.slot && cfg.voce.testa) {
+      annuncia(null, t("tts.lead", { who: nomeDi(e.guidatore) }));
+    }
     leaderPrec = e.slot;
+  });
+
+  /* Il primo guidatore comincia l'ultimo giro (GP a giri; lo dice il motore). */
+  race.on("lastLap", function () {
+    annuncia("ultimo", cfg.voce.ultimo ? t("tts.lastLap") : "", true);
   });
 
   race.on("end", function (e) {
     if (sistema && caps.control && !sistema.command("stop") && sistema.pronto && !sistema.pronto()) nota(t("ctrl.notSent"));
+    /* Una partenza annullata ha già il suo suono e la sua frase: niente bandiera. */
     if (fineDaAnnullo) fineDaAnnullo = false;
-    else speak(e.winner ? t("tts.winner", { who: nomeDi(e.winner) }) : t("tts.finished"), true);
+    else annuncia("bandiera", cfg.voce.gara ? (e.winner ? t("tts.winner", { who: nomeDi(e.winner) }) : t("tts.finished")) : "", true);
     renderState(); renderBoard();
   });
 
@@ -1256,6 +1403,8 @@
     if (!ttsOk) els.tts.parentElement.hidden = true;
     els.snd.checked = cfg.suoni !== false && suoniOk;
     if (!suoniOk) els.snd.parentElement.hidden = true;
+    renderAnnunci();
+    if (!ttsOk && !suoniOk) els.annunci.hidden = true;   // niente voce e niente audio: niente riquadro
     els.appver.textContent = APP_VERSION;
     controllaVersione();
     renderTraguardo();

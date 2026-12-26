@@ -115,6 +115,7 @@
     this._pausedMs = 0;
     this._finishCount = 0;
     this._leader = null;
+    this._ultimoDetto = false;   // «ultimo giro» già annunciato in questa gara
 
     this.guidatori = [];
     this.bySlot = Object.create(null);
@@ -259,6 +260,7 @@
   Race.prototype._resetScores = function () {
     this._finishCount = 0;
     this._leader = null;
+    this._ultimoDetto = false;
     this.guidatori.forEach(function (g) {
       g.laps = 0;
       g.lastLapMs = null;
@@ -459,7 +461,10 @@
     if (ev.totalMs != null) g.totalMs = ev.totalMs;
     g.lastCrossAt = t;
 
-    var isBest = false;
+    /* Il giro più veloce della gara PRIMA di questo, di chiunque (anche dello
+       stesso guidatore): serve a dire se questo è un record della gara. */
+    var primaDiQuesto = this.bestLap();
+    var isBest = false, isRecord = false;
     if (lapMs != null && lapMs > 0) {
       g.lastLapMs = lapMs;
       g.raceMs += lapMs;
@@ -468,11 +473,18 @@
         isBest = g.bestLapMs != null;
         g.bestLapMs = lapMs;
       }
+      /* ⭐ Record della gara = il giro migliore del guidatore che batte anche
+         tutti gli altri. Solo se è anche un giro migliore personale: il primo
+         giro di ognuno contiene la partenza e non si confronta con niente, e
+         senza questa regola, al primo giro, chi passa più veloce di chi l'ha
+         preceduto «batteva il record» a ogni gara. Così `record` implica
+         `best`, e chi dice «giro veloce» sui `best` dice il vero anche qui. */
+      isRecord = isBest && primaDiQuesto != null && lapMs < primaDiQuesto.bestLapMs;
     }
 
     var out = {
       slot: g.slot, guidatore: g, laps: g.laps, prevLaps: prevLaps,
-      lapMs: lapMs, best: isBest, t: t
+      lapMs: lapMs, best: isBest, record: isRecord, t: t
     };
     this.emit("lap", out);
 
@@ -482,6 +494,16 @@
     if (lead !== this._leader) {
       this._leader = lead;
       if (lead != null) this.emit("lead", { slot: lead, guidatore: st[0], t: t });
+    }
+
+    /* L'ultimo giro (solo GP a giri): quando il PRIMO guidatore lo comincia,
+       cioè quando qualcuno arriva a un giro dal traguardo. Una volta per gara.
+       Vale anche quando la regola di fine gara è della centralina: che manchi un
+       giro al numero che lei ha annunciato è un fatto, la bandiera resta sua. */
+    if (MODES[this.mode].target === "laps" && this.targetLaps > 1 && !this._ultimoDetto &&
+        this.state === STATE.RUNNING && g.laps === this.targetLaps - 1) {
+      this._ultimoDetto = true;
+      this.emit("lastLap", { slot: g.slot, guidatore: g, laps: g.laps, t: t });
     }
 
     /* Traguardo (solo GP a giri, e solo se la regola e' nostra: quando comanda

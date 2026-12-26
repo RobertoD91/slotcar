@@ -280,6 +280,9 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(nuovi.some(b => st(b) === STOP && b[1] === 0), 'al traguardo lo STOP: tutte le auto ferme');
   ok(/Finita/.test(await stato()), 'stato: ' + await stato());
   ok((await board())[0][0] === '🏁' && /Auto 1/.test((await board())[0][1]), 'vince l\'auto 1');
+  /* La voce aspetta la fine della bandiera a scacchi (un suono di gara, ~0,8 s:
+     dalla 0.8.0 la frase non ci cade sopra). */
+  await page.waitForFunction(() => window.__detto.some(x => /Vince/.test(x)), null, { timeout: 2000 }).catch(() => {});
   ok(/Vince/.test((await page.evaluate(() => window.__detto)).join(' ')), 'e la voce lo dice');
   await wait(700);
   await push(rec({ id: 2, laps: 2, cnt: 4000 }));
@@ -736,7 +739,8 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(!vv.detto.some(x => /giro 3/.test(x)) && vv.annullate === 0, 'subito dopo il giro 3 aspetta in coda: si potrebbe ancora sbloccare da sé');
   await v1.evaluate(() => { window.__salto = 13000; });          // passano 13 s senza un evento
   await v1.evaluate(a => window.__push(a), rec({ id: 1, laps: 4, cnt: 4300 }));
-  await v1.waitForTimeout(400);
+  /* Il giro 4 di 5 comincia l'ultimo giro: prima la campana (0,55 s), poi la voce. */
+  await v1.waitForTimeout(1000);
   vv = await leggiVoce(v1);
   ok(vv.annullate === 1, 'dopo 12 s senza segni di vita la coda si svuota: ' + vv.annullate);
   ok(/non rispondeva/.test(vv.log), 'e il registro lo dice');
@@ -798,7 +802,8 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
     await v4.evaluate(a => window.__push(a), rec({ id: 1, laps: g, cnt: 4000 + g * 10 }));
     await v4.waitForTimeout(120);
   }
-  await v4.waitForTimeout(200);
+  /* Campana dell'ultimo giro e bandiera a scacchi: la voce parla quando finiscono. */
+  await v4.waitForTimeout(1200);
   vv = await leggiVoce(v4);
   let fallite = await v4.evaluate(() => window.__fallite);
   const righe = re => (vv.log.match(re) || []).length;
