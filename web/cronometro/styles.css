@@ -1,6 +1,21 @@
 /* Cronometro web — foglio di stile.
-   Stessa palette del resto del sito, ma pensato per essere letto a distanza:
-   in pista lo schermo sta su un tavolo, non a trenta centimetri dagli occhi. */
+   ⭐ La pagina è un TABELLONE DA BOX: si legge a due o tre metri, con lo schermo
+   appoggiato su un tavolo accanto alla pista, anche in pieno sole. Quindi poche
+   cose, enormi, ad alto contrasto: il tempo di gara e la classifica (posizione,
+   nome, giri, ultimo giro, migliore). Tutto il resto — intestazione,
+   impostazioni, registro — è sottile, oppure sta sotto la piega; i comandi
+   stanno in una barra in fondo che non esce mai dallo schermo.
+
+   Le misure non sono scritte qui: le misura app.js sullo spazio che c'è davvero
+   (finestra, intestazione, pannello del tempo, barra dei comandi, avvisi) e le
+   scrive in due variabili, `--clk` (le cifre del tempo di gara) e `--fs` (i
+   numeri della classifica). Sceglie anche come vanno le righe, `data-righe` su
+   #race: «riga» (una riga per guidatore, come una tabella) o «doppia» (nome e
+   giri sopra, ultimo giro grande e migliore sotto), quella che dà i numeri più
+   grandi. Con due guidatori in orizzontale vince la doppia, con dieci la riga.
+   Sotto i minimi (ultimo giro 24 px, nome 16 px, orologio ~72 px) non si
+   rimpicciolisce più: la classifica scorre. Qui sotto i valori servono solo
+   prima che app.js abbia misurato. */
 
 *{box-sizing:border-box}
 /* ⚠️ `hidden` è un ATTRIBUTO, e la regola del browser che lo fa sparire
@@ -10,76 +25,81 @@
    convinto di averlo tolto. È la stessa trappola delle fasce in ui.css, vista
    dall'altro lato. Qui la si chiude una volta per tutte. */
 [hidden]{display:none !important}
+html{scroll-behavior:smooth}
 body{
-  margin:0 auto;max-width:940px;padding:16px 14px 40px;
+  margin:0 auto;max-width:1680px;padding:8px 16px 24px;
   font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;
   background:var(--bg);color:var(--fg);
 }
 a{color:var(--acc)}
+
+/* ---- intestazione: una riga sottile ------------------------------------- */
 /* Il selettore della lingua ha l'aspetto comune (`.langsel` in ui.css), come
-   su tutte le altre pagine: qui resta solo la riga che lo porta. */
-.topline{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+   su tutte le altre pagine. Qui l'intestazione è UNA riga: in gara non serve, e
+   ogni pixel in altezza lo perdono i numeri. */
+.testata{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:44px;margin-bottom:8px}
+.topline{display:flex;align-items:center;gap:10px;min-width:0}
 .back{display:inline-block;text-decoration:none;font-size:13px;color:var(--mut)}
 .back:hover{color:var(--acc)}
+.testata h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.01em}
+.tools{display:flex;align-items:center;gap:8px 14px;margin-left:auto;flex-wrap:wrap}
+.tog{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);cursor:pointer;min-height:36px}
+.togtxt{margin-left:-2px}
+/* Il passaggio fra tabellone e impostazioni: un link che sembra un pulsante,
+   perché è un salto nella pagina, non un comando. */
+.navbtn{display:inline-flex;align-items:center;min-height:36px;padding:5px 12px;border:1px solid var(--bd);
+        border-radius:9px;background:var(--card);color:var(--fg);text-decoration:none;font-weight:600;
+        font-size:14px;white-space:nowrap}
+.navbtn:hover{border-color:var(--acc)}
+.navbtn .navtxt{margin-left:.4em}
 
-h1{font-size:26px;margin:0 0 2px;letter-spacing:-.02em}
-h2{font-size:17px;margin:0 0 12px}
+h2{font-size:18px;margin:0}
 h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
-.sub{margin:0;color:var(--mut);font-size:14px}
+.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
 .hint{color:var(--mut);font-size:12.5px;margin:8px 0 0}
 .hint.warn{color:var(--warn)}
 
-.titlebar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.tools{display:flex;align-items:center;gap:10px}
-.tog{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);cursor:pointer}
-
 .note{background:rgba(224,168,0,.12);border:1px solid var(--warn);border-radius:10px;
       padding:10px 13px;margin:14px 0 0;font-size:13px;line-height:1.5}
-#raceNote{margin:0 0 12px;background:rgba(93,176,255,.12);border-color:var(--acc)}
 
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;
-      padding:16px;margin-top:14px}
-details.card > summary{cursor:pointer;font-weight:600;font-size:14px}
-
-/* ---- controlli ---------------------------------------------------------- */
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
-.sub-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--bd)}
-/* ⚠️ `min-width:0` non è decorazione: un elemento flex non si restringe sotto il
-   proprio contenuto finché non glielo dici, e un <select> è largo quanto la sua
-   OPZIONE PIU' LUNGA. Aggiungere un sistema con un nome lungo bastava a far
-   scorrere di lato TUTTA la pagina a 320px — è successo davvero col ponte BLE.
-   Stessa trappola di .tbwrap con le tabelle, vista dall'altro lato. */
-.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut);min-width:0}
-select,input[type=number],input[type=text]{
-  background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;
-  padding:8px 10px;font:inherit;font-size:14px;min-width:120px;max-width:100%
+/* ---- il tabellone ----------------------------------------------------------
+   Una colonna alta quanto lo schermo sotto l'intestazione (`--sopra`, la misura
+   app.js): il tempo, la classifica, che prende lo spazio che avanza, e i
+   comandi in fondo. svh è l'altezza con le barre del browser aperte, quella che
+   si vede davvero su iPhone e iPad: con vh, quando le barre ci sono, i comandi
+   finirebbero sotto. */
+.tabellone{
+  --clk:clamp(72px,12vw,140px); --fs:32px;
+  display:flex;flex-direction:column;gap:12px;
+  min-height:calc(100vh - var(--sopra,60px));
+  scroll-margin-top:8px;
 }
-input[type=number]{width:110px;min-width:0}
-select:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px}
-button{
-  background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:9px;
-  padding:9px 15px;font:inherit;font-weight:600;cursor:pointer
-}
-button:hover:not(:disabled){border-color:var(--acc)}
-button:disabled{opacity:.4;cursor:not-allowed}
-button.primary{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
-button.ghost{font-weight:500;color:var(--mut)}
-.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
-.spacer{flex:1}
+@supports (height:1svh){ .tabellone{min-height:calc(100svh - var(--sopra,60px))} }
+/* La sonda dell'altezza «piccola» della finestra (100svh): app.js la legge per
+   non fare i conti su un'altezza che le barre di Safari si riprendono. */
+.sonda-svh{position:fixed;top:0;left:-10px;width:1px;height:100vh;visibility:hidden;pointer-events:none}
+@supports (height:1svh){ .sonda-svh{height:100svh} }
 
-/* ---- il tempo di gara ----------------------------------------------------
-   Si legge stando in piedi vicino alla pista, non a trenta centimetri dallo
-   schermo: la dimensione cresce con la finestra (clamp) invece di essere fissa,
-   e le cifre sono tabulari perché il numero non "balli" mentre scorre. */
-.clockpanel{background:var(--bg);border:1px solid var(--bd);border-radius:14px;
-            padding:14px 18px 18px;text-align:center;margin-bottom:10px;
-            /* La misura delle cifre: il semaforo si dimensiona su questa. */
-            --clk:clamp(46px,12vw,104px)}
-.clockpanel .lbl{display:block;font-size:11px;color:var(--mut);
-                 text-transform:uppercase;letter-spacing:.1em}
+/* ---- testa: tempo di gara e tre numeri ---------------------------------- */
+.testa{display:grid;gap:12px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:stretch}
+
+/* Il tempo di gara: le cifre sono tabulari perché il numero non "balli" mentre
+   scorre. */
+.clockpanel{background:var(--card);border:1px solid var(--bd);border-radius:16px;
+            padding:8px 16px 12px;text-align:center;min-width:0;overflow:hidden;
+            display:flex;flex-direction:column;justify-content:center}
+.clockpanel .lbl{display:block;font-size:12px;color:var(--mut);font-weight:600;
+                 text-transform:uppercase;letter-spacing:.12em;
+                 /* sopra le cifre: coi colori forzati il fondo che il browser
+                    mette dietro alle cifre coprirebbe mezza etichetta */
+                 position:relative;z-index:1}
 #clock{display:block;font-size:var(--clk);line-height:1.02;
        font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
-       margin-top:4px;transition:color .15s}
+       margin-top:2px;transition:color .15s;white-space:nowrap}
+/* Gli zeri davanti («0:0» di 0:07.23) restano, ma smorzati, come sui
+   cronometri a cifre: l'occhio va subito ai secondi. Qui stessa misura delle
+   altre cifre, così il numero non si sposta quando gli zeri finiscono. */
+#clock .zz{opacity:.38}
 /* Il colore dice lo stato senza doverlo leggere. */
 .clockpanel.on   #clock{color:var(--ok)}
 .clockpanel.warn #clock{color:var(--warn)}
@@ -92,16 +112,17 @@ button.ghost{font-weight:500;color:var(--mut)}
    `opacity`, non nascoste con `visibility`: con visibility il loro innerText
    diventa vuoto, e chi le legge (un test, un lettore di schermo che non sa del
    semaforo) trova il nulla invece di «0:00.00».
-   La barra alta 0,98 volte le cifre, la riga delle cifre 1,02: ci sta dentro. A
-   320 px le cinque luci occupano ~223 px su ~232. La barra è SCURA in entrambi i
-   temi (i token --sem-* sono uguali nei due): in pieno sole le luci si leggono
-   solo su fondo scuro, come su un semaforo vero. */
-.face{display:grid}
+   La barra alta 0,98 volte le cifre, la riga delle cifre 1,02: ci sta dentro.
+   Le lampade si restringono se la cella è stretta (a 320 px le cinque luci non
+   ci starebbero alla misura piena). La barra è SCURA in entrambi i temi (i token
+   --sem-* sono uguali nei due): in pieno sole le luci si leggono solo su fondo
+   scuro, come su un semaforo vero. */
+.face{display:grid;min-width:0}
 .face>*{grid-area:1/1}
 .face.sem #clock{opacity:0}
 .luci{display:flex;align-items:center;justify-content:center;gap:calc(var(--clk)*.15);
       padding:calc(var(--clk)*.1) 8px;background:var(--sem-box);border-radius:12px;
-      align-self:center;max-width:100%;min-width:0;position:relative;margin-top:4px}
+      align-self:center;max-width:100%;min-width:0;position:relative;margin-top:2px}
 .lamp{flex:0 1 calc(var(--clk)*.78);aspect-ratio:1;min-width:0;border-radius:50%;
       background:var(--sem-off)}
 /* La luce accesa: rossa, con un alone, e si ingrandisce un attimo da 0,85 a 1. */
@@ -128,32 +149,220 @@ button.ghost{font-weight:500;color:var(--mut)}
 /* Per il lettore di schermo: c'è, ma non si vede. */
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
     clip:rect(0,0,0,0);white-space:nowrap;border:0}
-/* Movimento ridotto: niente ingrandimenti, dissolvenze né lampeggi; tutto
-   cambia di colpo, e il verde del via resta fisso finché c'è. I suoni restano:
-   li governa l'interruttore «Suoni». */
-@media (prefers-reduced-motion:reduce){
-  #clock,.lamp,.lamp.on,.face.ann .lamp,.face.go .luci,.face.go #clock{animation:none;transition:none}
-}
-/* Colori forzati (i temi a contrasto elevato di Windows): il browser darebbe a
-   barra e lampade il colore di fondo del tema e toglierebbe gli aloni, e con le
-   cifre trasparenti il pannello resterebbe vuoto per tutta la partenza: accesa e
-   spenta uguali. Il semaforo è un'immagine, non testo: tiene i suoi colori
-   (`forced-color-adjust` si eredita, vale anche per lampade e «VIA!»), che sono
-   già scuro contro luce. */
-@media (forced-colors:active){
-  .luci{forced-color-adjust:none}
-}
 
-/* ---- barra dei numeri ----------------------------------------------------
-   Restano su UNA riga anche sul telefono: sono tre riquadri corti, impilarli
-   mangiava mezzo schermo e spingeva la classifica fuori dalla vista. Sotto i
-   560px si rimpicciolisce il testo, non si cambia disposizione. */
-.bar{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
-.stat{background:var(--bg);border:1px solid var(--bd);border-radius:11px;padding:10px 12px}
-.stat span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
-.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;margin-top:2px}
-.stat.on b{color:var(--ok)}
-.stat.warn b{color:var(--warn)}
+/* ---- i tre numeri accanto al tempo ---------------------------------------
+   Stato (con chi ha vinto, a gara finita), giro veloce (con chi l'ha fatto) e
+   traguardo (con quanti giri mancano al primo). In orizzontale stanno in
+   colonna accanto al tempo, ognuno su UNA riga: etichetta a sinistra, numero a
+   destra e la nota piccola fra i due. Su una riga sola l'altezza non cambia
+   quando la nota compare: la classifica sotto non salta al via. */
+.bar{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);align-content:stretch}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:6px 14px;min-width:0;
+      display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;align-content:center;column-gap:12px}
+.stat>span{grid-column:1;grid-row:1;font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;
+           letter-spacing:.07em;white-space:nowrap}
+.stat>b{grid-column:3;grid-row:1;font-size:clamp(18px,calc(var(--clk)*.27),40px);font-weight:800;line-height:1.15;
+        font-variant-numeric:tabular-nums;text-align:right;min-width:0;max-width:100%;
+        overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat>small{grid-column:2;grid-row:1;text-align:right;font-size:clamp(12px,calc(var(--clk)*.14),20px);font-weight:600;
+            color:var(--mut);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat.on>b{color:var(--ok)}
+.stat.warn>b{color:var(--warn)}
+/* Il giro veloce ha il suo colore, lo stesso della classifica. */
+.sbest>b{color:var(--best)}
+.stat b .zz{opacity:.45}
+.stat>b.vuoto{color:var(--mut)}
+
+/* ---- la classifica: le parti comuni ---------------------------------------
+   Numeri a larghezza fissa e allineati a destra, così le cifre stanno in
+   colonna e si confrontano a colpo d'occhio. Ogni riga ha a sinistra il COLORE
+   DEL POSTO (`--posto1..8` di ui.css, dal nono si ricomincia): la propria auto
+   si trova senza leggere il nome. */
+.tbwrap{flex:1 0 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.board{width:100%;font-size:var(--fs);font-variant-numeric:tabular-nums}
+#board>tr{--c:var(--bd)}
+#board>tr[data-c="1"]{--c:var(--posto1)}
+#board>tr[data-c="2"]{--c:var(--posto2)}
+#board>tr[data-c="3"]{--c:var(--posto3)}
+#board>tr[data-c="4"]{--c:var(--posto4)}
+#board>tr[data-c="5"]{--c:var(--posto5)}
+#board>tr[data-c="6"]{--c:var(--posto6)}
+#board>tr[data-c="7"]{--c:var(--posto7)}
+#board>tr[data-c="8"]{--c:var(--posto8)}
+.board td{white-space:nowrap;vertical-align:middle;text-align:right;line-height:1.1}
+/* La posizione: un numero in un riquadro. Il primo ha il riquadro rovesciato
+   (testo del colore del fondo su fondo del colore del testo): è la cosa che si
+   vede per prima, in tutti e due i temi. */
+.board td.pos{text-align:center;font-weight:900;background:var(--chip);color:var(--fg)}
+.board tr.lead td.pos{background:var(--fg);color:var(--bg)}
+/* Il nome: mai sotto i 16 px, qualunque sia la misura della classifica. */
+.board td.who{text-align:left;font-weight:800;overflow:hidden;text-overflow:ellipsis}
+.board td.who small{font-weight:600;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+.board td.laps,.board td.last{font-weight:800}
+.board td.bst{font-weight:700}
+.board td.fuelCol{font-weight:700}
+/* Gli zeri davanti di un tempo («0:0» di 0:07.23): più piccoli e smorzati,
+   così i secondi si leggono subito. Il testo della cella resta «0:07.23». */
+.board td .zz{font-size:.62em;opacity:.5;letter-spacing:-.02em}
+/* I colori dei tempi, come ai box: viola il giro più veloce di tutta la gara,
+   verde il miglior giro personale. Il colore non è l'unico segno: sotto il nome
+   lo dice anche una targhetta a parole, e il migliore della gara ha un
+   riquadro. */
+.board td.last.pb{color:var(--ok)}
+.board td.last.ob,.board td.bst.ob{color:var(--best)}
+.board td.bst.ob{box-shadow:inset 0 0 0 3px var(--best)}
+.etq{display:inline-block;flex:none;font-weight:800;border:2px solid currentColor;border-radius:20px;
+     padding:0 .45em;margin-right:.45em;line-height:1.2;letter-spacing:.01em}
+.etq.ob{color:var(--best)}
+.etq.pb{color:var(--ok)}
+/* Il giro appena arrivato: la cella dell'ultimo giro si accende per un attimo
+   (testo e fondo si scambiano), così da lontano si vede di chi è il passaggio.
+   È un cambio di colore, non un movimento: resta anche col movimento ridotto. */
+.board tr.nuovo td.last{background:var(--fg);color:var(--bg)}
+.board tr.nuovo td.last.pb{background:var(--ok);color:var(--bg)}
+.board tr.nuovo td.last.ob{background:var(--best);color:var(--bg)}
+/* «—»: un tempo che non c'è ancora. Si vede, ma non grida. */
+.board td.vuoto{color:var(--mut);font-weight:500}
+.board .flag{color:var(--ok);font-weight:700}
+.tag{display:inline-block;font-size:.5em;padding:.1em .6em;border-radius:20px;
+     border:2px solid var(--bd);color:var(--mut);margin-left:.4em;vertical-align:.25em;font-weight:800;
+     letter-spacing:.02em}
+.tag.res{color:var(--warn);border-color:var(--warn)}
+.tag.pit{color:var(--acc);border-color:var(--acc)}
+/* Le colonne che non hanno senso per il sistema collegato spariscono del tutto:
+   una colonna sempre vuota e' peggio di una colonna che non c'e'. */
+body:not(.has-fuel) .fuelCol{display:none}
+
+/* ---- «riga»: una riga per guidatore ---------------------------------------
+   Ogni riga è una striscia a sé (`border-spacing`): a distanza si segue meglio
+   di una griglia di linee sottili. Il nome prende lo spazio che avanza (e, se
+   non ci sta, finisce coi puntini: `max-width:0` con `width:100%` è il modo di
+   dirlo a una cella di tabella); i tempi hanno la misura piena, i giri un po'
+   meno. Le proporzioni qui sotto sono quelle su cui app.js fa i conti
+   (`RIGA` in «il tabellone: le misure»): se ne cambi una, cambia anche là. */
+table.board{border-collapse:separate;border-spacing:0 calc(var(--fs)*.08);margin-top:calc(var(--fs)*-.08)}
+/* Le intestazioni vanno a capo e rimpiccioliscono con la classifica: con tante
+   righe in uno schermo stretto «GIRO VELOCE» su una riga sola era più largo del
+   tempo che sta sotto, e allargava la colonna. */
+.board th{font-size:clamp(10px,calc(var(--fs)*.3),12px);color:var(--mut);font-weight:700;text-transform:uppercase;
+          letter-spacing:.06em;padding:2px calc(var(--fs)*.2);text-align:right;white-space:normal;line-height:1.2;
+          vertical-align:bottom}
+.board th.who{text-align:left}
+.board th.pos{text-align:center}
+.board td{background:var(--card);padding:calc(var(--fs)*.14) calc(var(--fs)*.2);
+          border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.board td:first-child{border-left:max(6px,calc(var(--fs)*.14)) solid var(--c);border-radius:12px 0 0 12px}
+.board td.fuelCol,body:not(.has-fuel) .board td.bst{border-right:1px solid var(--bd);border-radius:0 12px 12px 0}
+.board td.pos{width:1%;min-width:1.5em;font-size:.62em}
+.board td.who{width:100%;max-width:0;font-size:max(16px,.5em)}
+/* Sotto il nome: la targhetta, intera, e poi posto e distacco, che se non ci
+   stanno finiscono coi puntini. */
+.board td.who small{display:flex;align-items:center;min-width:0;font-size:max(11px,.52em);margin-top:.1em}
+.board td.who small .resto{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.board td.laps{width:1%;font-size:.78em}
+.board td.last{width:1%}
+.board td.bst{width:1%;font-size:.7em}
+.board td.fuelCol{width:1%;font-size:.42em}
+
+/* ---- «doppia»: ogni riga su due linee ----------------------------------------
+       [pos]  Nome · Auto 3 · +1,23        GIRI 12
+       [   ]  ULTIMO GIRO                  MIGLIORE
+              0:07.23                       0:06.98
+   L'ordine delle celle non cambia (pos, nome, giri, ultimo, migliore, benzina):
+   cambia solo dove il CSS le mette. Le etichette delle colonne le porta ogni
+   cella (`data-l`, scritto da app.js nella lingua scelta), perché qui
+   l'intestazione non si vede. Le proporzioni sono `DOPPIA` in app.js. */
+.tabellone[data-righe="doppia"] table.board,
+.tabellone[data-righe="doppia"] .board tbody{display:block;border-spacing:0;margin-top:0}
+/* Le intestazioni restano per il lettore di schermo, ma non si vedono. */
+.tabellone[data-righe="doppia"] .board thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.tabellone[data-righe="doppia"] .board tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+          grid-template-areas:"pos who laps" "pos last bst";
+          align-items:end;column-gap:calc(var(--fs)*.24);row-gap:0;
+          background:var(--card);border:1px solid var(--bd);border-left:max(6px,calc(var(--fs)*.14)) solid var(--c);
+          border-radius:14px;
+          padding:calc(var(--fs)*.1) calc(var(--fs)*.22) calc(var(--fs)*.12) calc(var(--fs)*.12);
+          margin-bottom:calc(var(--fs)*.1)}
+/* Con la benzina (Ninco, la simulazione) la benzina sta sulla riga del nome,
+   prima dei giri: una linea in più toglierebbe altezza ai tempi. */
+body.has-fuel .tabellone[data-righe="doppia"] .board tr{grid-template-columns:auto minmax(0,1fr) auto auto;
+          grid-template-areas:"pos who fuel laps" "pos last last bst"}
+.tabellone[data-righe="doppia"] .board td{display:block;background:none;border:0;border-radius:0;padding:0;line-height:1.08;min-width:0}
+.tabellone[data-righe="doppia"] .board td:first-child,
+.tabellone[data-righe="doppia"] .board td.fuelCol,
+body:not(.has-fuel) .tabellone[data-righe="doppia"] .board td.bst{border:0;border-radius:0}
+.tabellone[data-righe="doppia"] .board td.pos{grid-area:pos;align-self:stretch;display:flex;align-items:center;justify-content:center;
+              width:auto;min-width:1.5em;font-size:.6em;border-radius:10px;padding:0 .15em}
+.tabellone[data-righe="doppia"] .board td.who{grid-area:who;width:auto;max-width:none;font-size:max(16px,.44em);align-self:center}
+.tabellone[data-righe="doppia"] .board td.who small{display:inline;font-size:max(11px,.8em);margin:0 0 0 .5em}
+/* Qui la targhetta è nell'etichetta sopra il tempo (vedi sotto): sulla riga del
+   nome resta solo per il lettore di schermo. */
+.tabellone[data-righe="doppia"] .board td.who .etq{position:absolute;width:1px;height:1px;overflow:hidden;
+          clip:rect(0,0,0,0);white-space:nowrap;border:0;padding:0;margin:0}
+.tabellone[data-righe="doppia"] .board td.laps{grid-area:laps;width:auto;font-size:.58em;align-self:center}
+.tabellone[data-righe="doppia"] .board td.last{grid-area:last;width:auto;text-align:left;font-size:1em;justify-self:start;
+               border-radius:8px;padding:0 .08em;margin-left:-.08em}
+.tabellone[data-righe="doppia"] .board td.bst{grid-area:bst;width:auto;font-size:calc(var(--bstk,.46)*1em);padding:.22em .3em .12em;border-radius:6px;margin-right:calc(var(--fs)*-.12)}
+.tabellone[data-righe="doppia"] .board td.fuelCol{grid-area:fuel;width:auto;font-size:.46em;align-self:center}
+/* Le etichette: piccole, sopra il numero (accanto, per i giri e la benzina). */
+.tabellone[data-righe="doppia"] .board td[data-l]::before{content:attr(data-l);display:block;
+          font-size:clamp(10px,calc(var(--fs)*.2),17px);font-weight:700;color:var(--mut);text-transform:uppercase;
+          letter-spacing:.06em;line-height:1.25;white-space:nowrap}
+.tabellone[data-righe="doppia"] .board td.laps[data-l]::before,
+.tabellone[data-righe="doppia"] .board td.fuelCol[data-l]::before{display:inline;margin-right:.5em;vertical-align:.2em}
+.tabellone[data-righe="doppia"] .board td.last[data-l]::before{overflow:hidden;text-overflow:ellipsis}
+.tabellone[data-righe="doppia"] .board td.last.ob[data-l]::before{color:var(--best)}
+.tabellone[data-righe="doppia"] .board td.last.pb[data-l]::before{color:var(--ok)}
+/* Nella cella accesa l'etichetta prende il colore del testo rovesciato. */
+.tabellone[data-righe="doppia"] .board tr.nuovo td.last[data-l]::before{color:inherit;opacity:.75}
+.tabellone[data-righe="doppia"] .board tr.lead{border-top-color:var(--fg);border-right-color:var(--fg);border-bottom-color:var(--fg)}
+
+/* ---- i comandi: una barra che non esce mai dallo schermo ------------------
+   `position:sticky` in fondo: se la classifica è più lunga dello schermo (venti
+   auto, un telefono), la barra resta attaccata in basso e la classifica le
+   scorre sotto. L'ombra del colore del fondo copre lo spiraglio fra la barra e
+   il bordo dello schermo, dove altrimenti si vedrebbero le righe passare. */
+.ctrl{position:sticky;bottom:6px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;
+      background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 6px 0 6px var(--bg)}
+.ctrl button{min-height:48px;padding:10px 18px;font-size:17px}
+.ctrl #start{min-width:6.5em}
+.ctrl .sep{width:1px;align-self:stretch;background:var(--bd);margin:0 4px}
+.csvbreve{display:none}
+.spacer{flex:1}
+
+/* ---- controlli ---------------------------------------------------------- */
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.sub-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--bd)}
+/* ⚠️ `min-width:0` non è decorazione: un elemento flex non si restringe sotto il
+   proprio contenuto finché non glielo dici, e un <select> è largo quanto la sua
+   OPZIONE PIU' LUNGA. Aggiungere un sistema con un nome lungo bastava a far
+   scorrere di lato TUTTA la pagina a 320px — è successo davvero col ponte BLE.
+   Stessa trappola di .tbwrap con le tabelle, vista dall'altro lato. */
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut);min-width:0}
+select,input[type=number],input[type=text]{
+  background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;
+  padding:8px 10px;font:inherit;font-size:14px;min-width:120px;max-width:100%
+}
+input[type=number]{width:110px;min-width:0}
+select:focus,input:focus{outline:2px solid var(--acc);outline-offset:1px}
+button{
+  background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:10px;
+  padding:9px 15px;font:inherit;font-weight:700;cursor:pointer
+}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+button.ghost{font-weight:500;color:var(--mut)}
+
+/* ---- sotto la piega: impostazioni, registro, piè ------------------------- */
+/* Testo da leggere da vicino: torna una colonna di larghezza comoda. */
+.piega,body > footer{max-width:980px;margin-left:auto;margin-right:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;
+      padding:16px;margin-top:16px;scroll-margin-top:8px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#setup #wip{margin-top:12px}
+#setup > .row{margin-top:14px}
+details.card > summary{cursor:pointer;font-weight:600;font-size:14px}
 
 /* Un valore che arriva dalla pista, non un campo da riempire: si legge come un
    dato, non come un controllo. */
@@ -168,8 +377,8 @@ details.adv .fld{display:inline-flex;margin-right:12px}
    Lo stato del collegamento parla del MOMENTO (collegato, agganciato, nessuna
    risposta); la targhetta di ui.css parla di quanto ci si può fidare del
    sistema. Due cose diverse, due aspetti diversi. */
-.syspill{font-size:12px;padding:3px 10px;border-radius:20px;border:1px solid var(--bd);
-         color:var(--mut);align-self:center}
+.syspill{font-size:13px;font-weight:600;padding:4px 11px;border-radius:20px;border:1px solid var(--bd);
+         color:var(--mut);align-self:center;min-width:0;overflow-wrap:anywhere}
 .syspill.on{color:var(--ok);border-color:var(--ok)}
 .syspill.connecting,.syspill.warn{color:var(--warn);border-color:var(--warn)}
 .syspill.error{color:var(--err);border-color:var(--err)}
@@ -179,6 +388,16 @@ details.syshelp{margin-top:10px}
 details.syshelp > summary{font-size:13px;font-weight:600;color:var(--fg)}
 .how{margin:6px 0 0;padding-left:20px;font-size:13px;line-height:1.55}
 .how li{margin:4px 0}
+.tabellone > .note,.tabellone > .hint{margin:0}
+
+/* Le righe di avviso della gara («Partenza annullata.», il programma letto
+   dalla centralina): in alto, sopra tutto, e spariscono da sole. Sopra e non
+   dentro la pagina, perché una riga in più farebbe saltare la classifica nel
+   momento in cui la si guarda. */
+.note.toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;
+            width:max-content;max-width:min(94vw,760px);margin:0;padding:10px 16px;
+            background:var(--acc);color:var(--accfg);border:0;border-radius:12px;
+            font-size:15px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 
 /* ---- voce e suoni ----------------------------------------------------------
    Due riquadri affiancati quando c'è posto, uno sotto l'altro sul telefono.
@@ -202,35 +421,26 @@ button.prova{padding:5px 11px;font-weight:500;flex:none}
 #voceProva{margin-top:6px}
 
 /* ---- guidatori ---------------------------------------------------------- */
-.roster{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.roster{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
 .slotrow{display:flex;align-items:center;gap:8px;background:var(--bg);
          border:1px solid var(--bd);border-radius:10px;padding:7px 9px}
-.slotrow .num{font-size:12px;color:var(--mut);white-space:nowrap;min-width:64px}
+.slotrow .num{font-size:12px;color:var(--mut);white-space:nowrap;min-width:64px;display:inline-flex;align-items:center;gap:6px}
+/* Il pallino col colore del posto: lo stesso della striscia nel tabellone, così
+   si sa prima della gara di che colore sarà la propria riga. */
+.pallino{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+.pallino[data-c="1"]{--c:var(--posto1)}
+.pallino[data-c="2"]{--c:var(--posto2)}
+.pallino[data-c="3"]{--c:var(--posto3)}
+.pallino[data-c="4"]{--c:var(--posto4)}
+.pallino[data-c="5"]{--c:var(--posto5)}
+.pallino[data-c="6"]{--c:var(--posto6)}
+.pallino[data-c="7"]{--c:var(--posto7)}
+.pallino[data-c="8"]{--c:var(--posto8)}
 .slotrow input{flex:1;min-width:0;border:0;background:transparent;padding:4px 2px;font-size:14px}
 .slotrow input:focus{outline:0;border-bottom:1px solid var(--acc)}
 .slotrow .del{border:0;background:transparent;color:var(--mut);font-weight:400;
               font-size:12px;padding:4px 6px;cursor:pointer}
 .slotrow .del:hover{color:var(--err)}
-
-/* ---- classifica --------------------------------------------------------- */
-table.board{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.board th{text-align:left;font-size:11px;color:var(--mut);text-transform:uppercase;
-          letter-spacing:.06em;padding:6px 8px;border-bottom:1px solid var(--bd);font-weight:600}
-.board td{padding:9px 8px;border-bottom:1px solid var(--bd);font-size:15px}
-.board tr:last-child td{border-bottom:0}
-.board .pos{font-weight:800;width:36px;color:var(--mut)}
-.board tr.lead .pos{color:var(--acc)}
-.board .who{font-weight:600}
-.board .who small{display:block;font-weight:400;font-size:11px;color:var(--mut)}
-.board .best{color:var(--acc)}
-.board .flag{color:var(--ok);font-weight:700}
-.tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:20px;
-     border:1px solid var(--bd);color:var(--mut);margin-left:6px;vertical-align:1px}
-.tag.res{color:var(--warn);border-color:var(--warn)}
-.tag.pit{color:var(--acc);border-color:var(--acc)}
-/* Le colonne che non hanno senso per il sistema collegato spariscono del tutto:
-   una colonna sempre vuota e' peggio di una colonna che non c'e'. */
-body:not(.has-fuel) .fuelCol{display:none}
 
 pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;
         max-height:240px;overflow:auto;font-size:12px;line-height:1.45;margin:10px 0 0;
@@ -238,12 +448,83 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
 
 /* Il piè è quello di tutte le pagine (ui.css): testo, disclaimer, versione. */
 
+/* ---- finestra più alta che larga: telefono, iPad in verticale -------------
+   Il tempo prende tutta la larghezza e i tre numeri gli vanno sotto su una riga
+   (sono tre riquadri corti: impilarli mangiava mezzo schermo). Come vanno le
+   righe della classifica lo decide app.js, come in orizzontale. */
+@media (max-aspect-ratio:1/1){
+  .testa{grid-template-columns:minmax(0,1fr)}
+  .bar{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stat{display:block;padding:8px 10px}
+  .stat>span{display:block;font-size:11px;letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis}
+  .stat>b{display:block;text-align:left;font-size:clamp(16px,4.6vw,40px);white-space:normal;overflow-wrap:anywhere}
+  /* Un tempo non va a capo a metà (gli zeri da una parte, i secondi dall'altra). */
+  .stat>b#bestVal{white-space:nowrap}
+  /* La nota ha il suo posto anche vuota: comparendo al via non sposta niente. */
+  .stat>small{display:block;text-align:left;font-size:clamp(11px,2.6vw,20px);min-height:1.3em}
+  .ctrl button{flex:1 1 auto}
+  .ctrl .sep,.ctrl .spacer{display:none}
+}
+
 @media (max-width:560px){
-  .clockpanel{padding:10px 12px 14px}
+  body{padding:6px 10px 20px}
+  .clockpanel{padding:8px 10px 12px}
   .bar{gap:6px}
-  .stat{padding:8px 9px}
-  .stat span{font-size:10px;letter-spacing:.04em}
-  .stat b{font-size:16px}
-  .board td,.board th{padding:8px 5px;font-size:14px}
-  .board .gapCol{display:none}
+  .stat{padding:7px 8px}
+  .stat>span{font-size:10px;letter-spacing:.04em}
+  .ctrl{padding:6px;gap:6px}
+  .ctrl button{min-height:44px;padding:8px 10px;font-size:15px}
+  /* Due righe: sopra il collegamento (e l'esportazione), sotto i quattro
+     comandi di gara, larghi quanto la riga. */
+  .ctrl > *{order:4}
+  .ctrl #connect,.ctrl #sysState{order:1}
+  .ctrl #csv{order:2;flex:0 1 auto;margin-left:auto}
+  .ctrl .sep{order:3;display:block;flex-basis:100%;width:auto;height:0;margin:0}
+  .testata h1{font-size:15px}
+  /* L'intestazione su due righe: link e lingua, poi titolo e interruttori. Il
+     pulsante delle impostazioni resta l'ingranaggio, col nome per il lettore
+     di schermo e nel suggerimento. */
+  .topline{width:100%}
+  .tools{gap:6px 12px}
+  .navbtn .navtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .cardhead .navbtn .navtxt{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+}
+
+@media (max-width:420px){
+  /* Gli interruttori e l'esportazione col solo simbolo: il nome resta per il
+     lettore di schermo (e, per gli interruttori, nel suggerimento). Così
+     l'intestazione sta in due righe e la barra dei comandi pure. */
+  .togtxt,.ctrl #csv .csvtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .ctrl #csv .csvbreve{display:inline}
+  .ctrl #csv{flex:0 0 auto;padding:8px 12px}
+  .back{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topline{gap:8px}
+}
+@media (max-width:360px){
+  /* A 320 px i quattro comandi di gara stanno ancora su una riga. */
+  .ctrl button{padding:8px 6px;font-size:14px}
+}
+
+/* Movimento ridotto: niente ingrandimenti, dissolvenze né lampeggi; tutto
+   cambia di colpo, e il verde del via resta fisso finché c'è. I suoni restano:
+   li governa l'interruttore «Suoni». */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  #clock,.lamp,.lamp.on,.face.ann .lamp,.face.go .luci,.face.go #clock{animation:none;transition:none}
+}
+/* Colori forzati (i temi a contrasto elevato di Windows): il browser darebbe a
+   barra e lampade il colore di fondo del tema e toglierebbe gli aloni, e con le
+   cifre trasparenti il pannello resterebbe vuoto per tutta la partenza: accesa e
+   spenta uguali. Il semaforo è un'immagine, non testo: tiene i suoi colori
+   (`forced-color-adjust` si eredita, vale anche per lampade e «VIA!»), che sono
+   già scuro contro luce.
+   La classifica invece segue i colori del tema: perde i fondi (il primo
+   rovesciato, il giro appena arrivato, il viola) e le strisce del posto, e al
+   loro posto ci sono dei bordi, che i colori forzati lasciano. Le targhette a
+   parole («giro veloce», «record personale») restano. */
+@media (forced-colors:active){
+  .luci{forced-color-adjust:none}
+  .board tr.lead td.pos{outline:3px solid CanvasText;outline-offset:-4px}
+  .board tr.nuovo td.last{outline:3px solid Highlight;outline-offset:-3px}
+  .board td.bst.ob{box-shadow:none;outline:3px solid CanvasText;outline-offset:-3px}
 }

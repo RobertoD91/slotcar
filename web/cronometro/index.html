@@ -21,42 +21,131 @@
 <link rel="stylesheet" href="../ui.css?v=0.8.0">
 <link rel="stylesheet" href="styles.css?v=0.8.0">
 </head>
-<body>
+<body class="crono">
 <!-- La fascia «Aggiorna» di tutte le pagine (ui.css). Qui il pulsante chiede al
      service worker la versione nuova (vedi app.js): con la cache-first
      ricaricare non basta. -->
 <div id="upd" class="banner upd" hidden><span data-i18n="upd.text"></span> <button id="updBtn" type="button" data-i18n="upd.btn"></button></div>
-<!-- Link di ritorno e selettore lingua stanno insieme in alto a SINISTRA, come
-     su tutte le altre pagine (vedi ../i18n.js). L'interruttore della voce no:
-     quello è una funzione dell'app, non della cornice. -->
-<div class="topline">
-  <a class="back" href="../" data-i18n="back">← Slot Car Web Tools</a>
-  <select id="lang" class="langsel" data-i18n-title="lang_title"></select>
-</div>
 
-<header>
-  <div class="titlebar">
-    <div>
-      <h1 data-i18n="app.title">Cronometro web</h1>
-      <p class="sub" data-i18n="app.sub"></p>
-    </div>
-    <div class="tools">
-      <label class="tog" data-i18n-title="voice_title">
-        <input type="checkbox" id="tts"> <span data-i18n="voice">🔊</span>
-      </label>
-      <!-- I bip del semaforo e i suoni di gara (suoni.js). Accesi di serie: si
-           spengono qui; quali suoni di gara, nel riquadro «Voce e suoni». -->
-      <label class="tog" data-i18n-title="sound_title">
-        <input type="checkbox" id="snd"> <span data-i18n="sound">🔔</span>
-      </label>
-    </div>
+<!-- ⭐ La pagina è un TABELLONE DA BOX: in gara a video ci sono solo il tempo e
+     la classifica, a numeri enormi, da leggere a due o tre metri. Intestazione,
+     impostazioni, registro e piè stanno sopra in una riga sottile o sotto la
+     piega, e ci si arriva con «⚙ Impostazioni». Niente si nasconde da solo: è
+     l'ordine della pagina a mettere in primo piano quello che conta in gara. -->
+<header class="testata" id="cima">
+  <!-- Link di ritorno e selettore lingua stanno insieme in alto a SINISTRA, come
+       su tutte le altre pagine (vedi ../i18n.js). Voce, suoni e il passaggio
+       alle impostazioni sono funzioni dell'app: a destra. -->
+  <div class="topline">
+    <a class="back" href="../" data-i18n="back">← Slot Car Web Tools</a>
+    <select id="lang" class="langsel" data-i18n-title="lang_title"></select>
   </div>
-  <p class="note" id="wip" data-i18n-html="wip"></p>
+  <h1 data-i18n="app.title">Cronometro web</h1>
+  <div class="tools">
+    <label class="tog" data-i18n-title="voice_title">
+      <input type="checkbox" id="tts"> <span aria-hidden="true">🔊</span><span class="togtxt" data-i18n="voice">Voce</span>
+    </label>
+    <!-- I bip del semaforo e i suoni di gara (suoni.js). Accesi di serie: si
+         spengono qui; quali suoni di gara, nel riquadro «Voce e suoni». -->
+    <label class="tog" data-i18n-title="sound_title">
+      <input type="checkbox" id="snd"> <span aria-hidden="true">🔔</span><span class="togtxt" data-i18n="sound">Suoni</span>
+    </label>
+    <a class="navbtn" href="#setup" data-i18n-title="nav.setupTitle"><span aria-hidden="true">⚙</span><span class="navtxt" data-i18n="nav.setup">Impostazioni</span></a>
+  </div>
 </header>
 
+<!-- ------------------------------ tabellone -------------------------------- -->
+<!-- Le misure di orologio e classifica (`--clk`, `--fs`) e come vanno le righe
+     (`data-righe`: una riga per guidatore, oppure due) le scrive app.js, che
+     misura lo spazio che c'è davvero: vedi «il tabellone: le misure». -->
+<main id="race" class="tabellone">
+  <!-- Le righe di avviso («Partenza annullata.», il programma letto dalla
+       centralina) compaiono SOPRA tutto, in alto, senza spostare il tabellone. -->
+  <p class="note toast" id="raceNote" role="status" hidden></p>
+
+  <div class="testa">
+    <!-- Il tempo di gara: il colore segue lo stato, così si capisce a colpo
+         d'occhio se sta correndo o è in pausa. -->
+    <div class="clockpanel" id="clockPanel">
+      <span class="lbl" id="clockLbl" data-i18n="info.clock"></span>
+      <span class="lbl" id="semLbl" data-i18n="sem.label" hidden></span>
+      <!-- ⭐ Il semaforo sta NELLA STESSA CELLA delle cifre (`.face` è una griglia
+           con un'area sola): durante le luci le cifre restano al loro posto,
+           trasparenti, e la pagina non salta né all'inizio né alla fine. Le classi
+           del semaforo stanno su `.face` e non su #clockPanel, perché il colore
+           dello stato riscrive la classe del pannello a ogni ridisegno. -->
+      <div class="face" id="clockFace">
+        <b id="clock">0:00.00</b>
+        <div id="luci" class="luci" role="img" hidden><b class="semvia" data-i18n="sem.go"></b></div>
+      </div>
+      <!-- Per il lettore di schermo: quante luci, e il via. -->
+      <span id="semSr" class="sr" aria-live="polite"></span>
+    </div>
+    <!-- Stato (con chi ha vinto, a gara finita), giro veloce (con chi l'ha
+         fatto) e traguardo (con quanti giri mancano al primo). -->
+    <div class="bar">
+      <div class="stat" id="stateBox"><span data-i18n="info.state"></span><b id="stateVal">—</b><small id="stateSub"></small></div>
+      <div class="stat sbest"><span data-i18n="info.best"></span><b id="bestVal">—</b><small id="bestWho"></small></div>
+      <div class="stat"><span data-i18n="info.target"></span><b id="targetVal">—</b><small id="toGo"></small></div>
+    </div>
+  </div>
+
+  <!-- La classifica: poche colonne, numeri grandi. Con pochi guidatori, o sugli
+       schermi stretti, ogni riga va su due linee (nome e giri sopra, ultimo giro
+       e migliore sotto): lo decide app.js, lo disegna il CSS, l'ordine delle
+       celle non cambia. I `role` tengono la tabella una tabella anche quando il
+       CSS ne cambia il `display`. Scorre da sola se non ci sta: senza .tbwrap era
+       la PAGINA a scorrere di lato, e si spostava tutto il resto con lei. -->
+  <div class="tbwrap" id="tbwrap"><table class="board" role="table">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th role="columnheader" class="pos" data-i18n="hdr.pos"></th>
+        <th role="columnheader" class="who" data-i18n="hdr.driver"></th>
+        <th role="columnheader" class="laps" data-i18n="hdr.laps"></th>
+        <th role="columnheader" class="last" data-i18n="hdr.last"></th>
+        <th role="columnheader" class="bst" data-i18n="hdr.best"></th>
+        <th role="columnheader" class="fuelCol" data-i18n="hdr.fuel"></th>
+      </tr>
+    </thead>
+    <tbody id="board" role="rowgroup"></tbody>
+  </table></div>
+  <p class="hint" id="boardEmpty" data-i18n="tbl.empty"></p>
+  <!-- Avviso lungo del sistema (dongle non attivato, nessuna versione…): sopra
+       i comandi, dove lo si vede subito dopo aver premuto «Connetti». -->
+  <p class="note" id="sysNote" hidden></p>
+
+  <!-- ⭐ I comandi: una barra in fondo allo schermo, che resta lì anche quando
+       la classifica scorre (`position:sticky`), così «Stop» si raggiunge sempre,
+       anche con venti auto o su un telefono. Anche «Connetti» sta qui: in gara
+       serve sapere se il sistema è collegato senza andarlo a cercare sotto. -->
+  <div class="ctrl" id="dock">
+    <button id="connect" data-i18n="btn.connect"></button>
+    <!-- Lo stato del collegamento: lo scrive il sistema («dongle v4.15 ·
+         agganciato», «nessuna risposta»…). -->
+    <span id="sysState" class="syspill" hidden></span>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="start" class="primary" data-i18n="btn.start"></button>
+    <button id="pause" data-i18n="btn.pause"></button>
+    <button id="stop" data-i18n="btn.stop"></button>
+    <button id="reset" data-i18n="btn.reset"></button>
+    <span class="spacer"></span>
+    <!-- Sugli schermi stretti resta «↓ CSV»: il nome intero c'è sempre, per il
+         lettore di schermo. -->
+    <button id="csv" class="ghost"><span class="csvtxt" data-i18n="btn.csv"></span><span class="csvbreve" aria-hidden="true">↓ CSV</span></button>
+  </div>
+  <!-- Perché i comandi sono spenti, o cosa fanno in pista: lo dice l'app, non lo
+       deve indovinare l'utente. -->
+  <p class="hint" id="ctrlNote" hidden></p>
+</main>
+
 <!-- ------------------------------- prima ---------------------------------- -->
-<section class="card" id="setup">
-  <h2 data-i18n="setup.title"></h2>
+<section class="card piega" id="setup">
+  <div class="cardhead">
+    <h2 data-i18n="setup.title"></h2>
+    <a class="navbtn" href="#cima"><span aria-hidden="true">↑</span><span class="navtxt" data-i18n="nav.board">Tabellone</span></a>
+  </div>
+  <p class="sub" data-i18n="app.sub"></p>
+  <p class="note" id="wip" data-i18n-html="wip"></p>
 
   <div class="row">
     <label class="fld">
@@ -77,16 +166,10 @@
       <span data-i18n="setup.laps"></span>
       <input id="laps" type="number" min="1" max="999" step="1" value="20" autocomplete="off">
     </label>
-    <button id="connect" class="primary" data-i18n="btn.connect"></button>
-    <!-- Lo stato del collegamento: lo scrive il sistema («dongle v4.15 ·
-         agganciato», «nessuna risposta»…). -->
-    <span id="sysState" class="syspill" hidden></span>
   </div>
   <p class="hint" id="sysDesc"></p>
   <!-- Quanto ci si può fidare del sistema scelto (targhette di ui.css). -->
   <p class="sysbadge"><span id="sysBadge" class="badge" hidden></span></p>
-  <!-- Avviso lungo del sistema (dongle non attivato, nessuna versione…). -->
-  <p class="note" id="sysNote" hidden></p>
 
   <!-- Le opzioni del sistema scelto le disegna app.js da `def.options`: ogni
        sistema dichiara le sue e qui non c'è niente di cablato. -->
@@ -141,64 +224,7 @@
   </details>
 </section>
 
-<!-- ------------------------------- gara ----------------------------------- -->
-<section class="card" id="race">
-  <p class="note" id="raceNote" hidden></p>
-  <!-- Il tempo di gara si guarda da lontano, mentre si corre attorno alla pista:
-       è l'unico numero che merita tutta questa dimensione. Il colore segue lo
-       stato, così si capisce a colpo d'occhio se sta correndo o è in pausa. -->
-  <div class="clockpanel" id="clockPanel">
-    <span class="lbl" id="clockLbl" data-i18n="info.clock"></span>
-    <span class="lbl" id="semLbl" data-i18n="sem.label" hidden></span>
-    <!-- ⭐ Il semaforo sta NELLA STESSA CELLA delle cifre (`.face` è una griglia
-         con un'area sola): durante le luci le cifre restano al loro posto,
-         trasparenti, e la pagina non salta né all'inizio né alla fine. Le classi
-         del semaforo stanno su `.face` e non su #clockPanel, perché il colore
-         dello stato riscrive la classe del pannello a ogni ridisegno. -->
-    <div class="face" id="clockFace">
-      <b id="clock">0:00.00</b>
-      <div id="luci" class="luci" role="img" hidden><b class="semvia" data-i18n="sem.go"></b></div>
-    </div>
-    <!-- Per il lettore di schermo: quante luci, e il via. -->
-    <span id="semSr" class="sr" aria-live="polite"></span>
-  </div>
-  <div class="bar">
-    <div class="stat"><span data-i18n="info.state"></span><b id="stateVal">—</b></div>
-    <div class="stat"><span data-i18n="info.best"></span><b id="bestVal">—</b></div>
-    <div class="stat"><span data-i18n="info.target"></span><b id="targetVal">—</b></div>
-  </div>
-
-  <div class="ctrl">
-    <button id="start" class="primary" data-i18n="btn.start"></button>
-    <button id="pause" data-i18n="btn.pause"></button>
-    <button id="stop" data-i18n="btn.stop"></button>
-    <button id="reset" data-i18n="btn.reset"></button>
-    <span class="spacer"></span>
-    <button id="csv" class="ghost" data-i18n="btn.csv"></button>
-  </div>
-  <!-- Perché i comandi sono spenti: lo dice l'app, non lo deve indovinare l'utente. -->
-  <p class="hint" id="ctrlNote" hidden></p>
-
-  <!-- La classifica scorre da sola quando non ci sta: senza .tbwrap era la
-       PAGINA a scorrere di lato, e si spostava tutto il resto con lei. -->
-  <div class="tbwrap"><table class="board">
-    <thead>
-      <tr>
-        <th data-i18n="hdr.pos"></th>
-        <th data-i18n="hdr.driver"></th>
-        <th data-i18n="hdr.laps"></th>
-        <th data-i18n="hdr.last"></th>
-        <th data-i18n="hdr.best"></th>
-        <th class="gapCol" data-i18n="hdr.gap"></th>
-        <th class="fuelCol" data-i18n="hdr.fuel"></th>
-      </tr>
-    </thead>
-    <tbody id="board"></tbody>
-  </table></div>
-  <p class="hint" id="boardEmpty" data-i18n="tbl.empty"></p>
-</section>
-
-<details class="card">
+<details class="card piega">
   <summary data-i18n="log.title"></summary>
   <p class="hint" data-i18n="log.hint"></p>
   <div class="row"><button id="clearLog" class="ghost" data-i18n="btn.clear"></button></div>

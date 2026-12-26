@@ -65,20 +65,54 @@ su hardware)
          daltonica. Su Windows, con un tema a contrasto elevato (Impostazioni → Accessibilità
          → Temi a contrasto), le luci devono restare rosse su barra scura.
 
-**Cronometro web — voce e suoni di gara** (nuovo, 26/12/2026, cronometro **0.8.0**, mai
-provato su hardware)
-- [ ] ⭐ **Cosa dice la voce e cosa suona**: in «Prima della gara», in fondo, c'è il riquadro
-      «Voce e suoni: cosa annunciare» (chiuso di serie). **Voce** (vale con 🔊 accesa): giri da
-      annunciare (tutti / solo i giri veloci), nome del guidatore, numero del giro, tempo sul
-      giro, «giro veloce», chi passa in testa, **ultimo giro** (nuovo: «Ultimo giro» quando il
-      primo lo comincia, solo nel GP a giri; spento di serie), via/pausa/ripresa/partenza
-      annullata/vincitore. I predefiniti dicono le stesse frasi di prima. **Suoni di gara**
-      (valgono con 🔔 acceso, come il semaforo): passaggio sul traguardo (un tic a ogni giro,
-      spento di serie), giro migliore del guidatore (due note), giro più veloce della gara
-      (tre note), ultimo giro (due rintocchi), bandiera a scacchi (quattro note). Accanto a
-      ognuno un ▶ per sentirlo, e «Prova» per sentire la frase di un giro. Se due suoni
-      arrivano insieme (il record sul giro che chiude la gara) si sente solo il più
-      importante, e la voce parla quando il suono è finito (fino a ~0,8 s con la bandiera).
+**Cronometro 0.8.0: tabellone, voce e suoni** (nuovo, 26/12/2026, cronometro **0.8.0**, mai
+provato su hardware; grafica, voce e suoni escono insieme)
+- [ ] ⭐ **Il tabellone da box** (la grafica nuova: la proposta «C» che hai scelto il 26/12, con
+      gli innesti). In gara a video ci sono solo orologio, tre numeri (stato, giro veloce,
+      traguardo) e classifica, a numeri grandi; in fondo la barra dei comandi, «Connetti»
+      compreso; sistema, guidatori, voce e suoni stanno in «⚙ Impostazioni» (in alto a
+      destra; si torna con «↑ Tabellone»), il registro più sotto. Le misure le prende la pagina
+      dallo spazio che c'è: con 2-3 auto le righe vanno su due linee (nome sopra, tempo enorme
+      sotto), con tante una riga per auto; sotto i 24 px per l'ultimo giro (16 per il nome) la
+      classifica scorre invece di rimpicciolire. Prove, con la simulazione e poi in pista:
+      1. **iPad a 2 m**, in orizzontale e in verticale, col tema chiaro e scuro (🌗), con **2, 4
+         e 10 auto** (i guidatori si aggiungono in «⚙ Impostazioni»): si leggono ultimo giro,
+         giri e posizione? Il nome? Il migliore? Gli zeri davanti («0:0» di 0:07.23) sono più
+         tenui apposta: si leggono subito i secondi, o disturbano?
+      2. **«Stop» sempre raggiungibile**: con 10 auto (o 20) sul telefono e sull'iPad scorri la
+         classifica: la barra dei comandi deve restare in fondo allo schermo, anche con le
+         barre di Safari aperte, e «Stop» deve fermare la gara da lì.
+      3. **Il colore del posto**: la striscia a sinistra di ogni riga, e lo stesso colore nel
+         pallino accanto ad «Auto N» fra i guidatori. Ognuno trova la sua auto senza leggere il
+         nome? I colori si distinguono in pieno sole e col tema chiaro? (Dal nono posto i
+         colori ricominciano: lì restano numero e nome.)
+      4. **Giro veloce e record personale anche a parole**: il viola (giro più veloce della
+         gara) e il verde (record personale) hanno anche la targhetta «giro veloce» /
+         «record personale» sotto il nome, o nell'etichetta sopra il tempo con le righe
+         doppie; il migliore della gara ha un riquadro. Si capisce anche senza distinguere i
+         colori (se puoi, fallo guardare a una persona daltonica)? E il lampo al passaggio
+         (la cella dell'ultimo giro che si accende per un attimo) si nota da lontano?
+      5. **Il semaforo sul nuovo orologio**: luci, verde con «VIA!», annullo con Stop durante
+         le luci, a 2 m; le cifre non devono saltare né all'inizio né alla fine.
+      6. **Fine gara**: sotto «Finita» compare «🏁 Nome» del vincitore; durante il GP sotto il
+         traguardo «mancano N giri», poi «ultimo giro».
+      7. **Dove stanno le cose**: «Connetti» e lo stato del collegamento sono nella barra in
+         fondo; la targhetta «beta» e «Perché il dongle veda il controller» di oXigen sono in
+         «⚙ Impostazioni», sotto il sistema. Ti manca qualcosa a portata di mano? Sul
+         telefono l'esportazione è «↓ CSV» e voce e suoni sono solo 🔊 e 🔔.
+- [ ] ⭐ **Cosa dice la voce e cosa suona**: in «⚙ Impostazioni» («Prima della gara»), in fondo,
+      c'è il riquadro «Voce e suoni: cosa annunciare» (chiuso di serie). **Voce** (vale con 🔊
+      accesa): giri da annunciare (tutti / solo i giri veloci), nome del guidatore, numero del
+      giro, tempo sul giro, «giro veloce», chi passa in testa, **ultimo giro** (nuovo: «Ultimo
+      giro» quando il primo lo comincia, solo nel GP a giri; spento di serie),
+      via/pausa/ripresa/partenza annullata/vincitore. I predefiniti dicono le stesse frasi di
+      prima. **Suoni di gara** (valgono con 🔔 acceso, come il semaforo): passaggio sul
+      traguardo (un tic a ogni giro, spento di serie), giro migliore del guidatore (due note),
+      giro più veloce della gara (tre note), ultimo giro (due rintocchi), bandiera a scacchi
+      (quattro note). Accanto a ognuno un ▶ per sentirlo, e «Prova» per sentire la frase di un
+      giro. Se due suoni arrivano insieme (il record sul giro che chiude la gara) si sente solo
+      il più importante, e la voce parla quando il suono è finito (fino a ~0,8 s con la
+      bandiera).
       1. **Sul computer, con la simulazione** (GP a giri, 5 giri, 4 guidatori): apri il
          riquadro, ascolta i ▶ uno per uno e «Prova». Dimmi se i suoni piacciono (altezza,
          volume, durata) e se si distinguono bene da quelli del semaforo. Poi una gara coi
@@ -88,14 +122,19 @@ provato su hardware)
          veloci», togli nome, numero, tempo e «giro veloce» (ai giri la voce tace), accendi
          «ultimo giro» («Ultimo giro» dopo la frase del giro), spegni «via … vincitore» (niente
          «Via!» né «Vince …»). Ricarica la pagina: le scelte devono restare.
-      3. **Il passaggio** acceso, con 4 auto: è troppo? Va bene spento di serie? E «ultimo
-         giro» a voce lo vuoi acceso di serie?
+      3. **Il passaggio** acceso, con 4 auto: è troppo? Va bene spento di serie?
       4. **iPad (Safari, pagina servita dal dongle)**: i ▶ e «Prova» si sentono? A 2 m col
          rumore dei motori i suoni di gara si sentono, e si capisce quale è quale? La voce
          parte dopo il suono, non sopra, e l'attesa non è troppa? Il riquadro si usa bene col
          dito, in verticale e in orizzontale? Col silenzioso acceso, cosa si sente?
       5. **oXigen in pista**: un record in pista suona, la campana all'ultimo giro, bandiera e
          vincitore alla fine; un passaggio che il dongle ripete non deve risuonare.
+      **Tre scelte di serie da decidere dopo la prova** (dimmi tu):
+      - «**ultimo giro**» a voce è **spento** di serie (lo dice già la campana): lo accendiamo?
+      - il suono del **migliore personale** è **acceso** di serie: con 5-6 auto suona spesso,
+        lo spegniamo di serie?
+      - dopo la **bandiera** la voce aspetta **0,8 s** che il suono finisca prima di dire
+        «Vince …»: va bene, troppo, troppo poco?
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
 - [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
@@ -109,10 +148,11 @@ provato su hardware)
       comune); conta soprattutto con la Web Serial del computer, quindi l'iPad non lo prova.
       Prova col dongle ufficiale e **annota** se è quello di fabbrica (4.14) o la pennetta
       (4.15), il sistema operativo, e se eri in «GP a giri» o in «Pratica». Chiudi `chron02`
-      se è aperto: la porta del dongle la usa una pagina alla volta. Nel cronometro scegli
-      «oXigen (dongle USB)»: accanto a «Connetti» devono comparire la targhetta gialla
-      «beta» e il riquadro «Perché il dongle veda il controller», con le stesse condizioni di
-      `chron02`. Poi, passo per passo:
+      se è aperto: la porta del dongle la usa una pagina alla volta. Nel cronometro, in «⚙
+      Impostazioni», scegli «oXigen (dongle USB)»: sotto il sistema devono comparire la
+      targhetta gialla «beta» e il riquadro «Perché il dongle veda il controller», con le
+      stesse condizioni di `chron02` («Connetti», dalla 0.8.0, è nella barra in fondo al
+      tabellone). Poi, passo per passo:
       1. **Connetti**: lo stato accanto al pulsante passa da «attendo la versione…» a
          «dongle v4.15 · agganciato» (o la versione del tuo dongle).
       2. **Guidatori**: accendi due o più controller con ID diversi; ognuno deve comparire
@@ -820,6 +860,11 @@ tavolozza propria (`--panel`, `--line`, `--accent` rosso) e nessun tema chiaro. 
 numero grande è **salito nel cronometro**, dove un orologio ha senso perché il modello di
 gara ne possiede uno; poi il DS200 è diventato un debugger come gli altri.
 
+**Fatto (26/12/2026): il cronometro ha il suo disegno**, il **tabellone da box** — la
+proposta «C» fra tre, scelta dall'utente il 26/12/2026, con gli innesti presi dalla «B»
+(zeri smorzati, colore del posto) e le correzioni della revisione. Come funziona: «Il
+tabellone» in «Cronometro web — com'è fatto».
+
 ⭐ **E il suo cronometro è stato tolto, non ridotto.** Scorreva da solo, agganciandosi ogni
 tanto ai dati: a centralina spenta continuava a contare una gara che non stava correndo.
 **Un debugger non inventa dati.** Ora il numero è *l'ultimo tempo che la centralina ha
@@ -915,6 +960,7 @@ node tools/test-cronometro.js                 # una gara simulata dentro il cron
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, ?sistemi=, voce come su iPhone
 node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
 node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono
+node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, colore del posto, giro veloce a parole
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -1118,6 +1164,49 @@ fondo del tema e, con le cifre trasparenti, il pannello restava vuoto per tutta 
 La voce al via è quella di prima («Via!, gara a N giri» in GP, «Via!» in pratica), ma solo
 quando lo stato porta **`partenza: true`** (lo mette il motore): col DS200 la ripresa dalla
 pausa passa da «Pronti…», e prima la voce ridiceva «Via!» a metà gara.
+
+⭐ **Il tabellone** (cronometro 0.8.0, la proposta «C» scelta dall'utente il 26/12/2026). La
+pagina si legge a due o tre metri: in alto una riga sottile (ritorno, lingua, tema, titolo,
+🔊, 🔔, «⚙ Impostazioni»), poi orologio e tre numeri (stato con «🏁 Nome» a gara finita, giro
+veloce con chi l'ha fatto, traguardo con «mancano N giri»), la classifica e la barra dei
+comandi, «Connetti» compreso; impostazioni («Prima della gara»), registro e piè sotto la
+piega. Le regole:
+- **Le misure le prende la pagina, non una costante** (`misura` in `app.js`, «il tabellone:
+  le misure»): l'altezza della finestra (la minore fra `innerHeight` e una sonda alta
+  `100svh`, così le barre di Safari non spingono i comandi fuori) meno intestazione, testa,
+  avvisi e barra dei comandi, misurati; si rifà con un `ResizeObserver` su quei pezzi, al
+  `resize` e quando cambiano righe, decimali o benzina. Scrive `--clk`, `--fs`, `--bstk` e
+  `data-righe` su `#race`. `RIGA` e `DOPPIA` sono proporzioni del foglio di stile in `--fs`:
+  dopo averle usate si controlla la pagina vera (la classifica sta in larghezza? in
+  altezza?) e si corregge. La proposta aveva 262/360 px fissi, e un'intestazione che va a
+  capo li rendeva falsi.
+- **Due disposizioni, vince quella coi numeri più grandi**: «riga» (una riga per guidatore)
+  o «doppia» (nome e giri sopra, ultimo giro grande e migliore sotto, il migliore che cresce
+  se avanza larghezza). Con 2-3 auto in orizzontale vince la doppia, con 10 la riga anche
+  sull'iPad in verticale; il nome prende solo quello che avanza.
+- **Minimi**: ultimo giro 24 px, nome 16 px (`max(16px,…)` nel CSS), orologio 72 px (sotto
+  solo se le cifre non ci stanno in larghezza). Sotto i minimi la classifica **scorre**, non
+  rimpicciolisce. L'orologio è una parte dell'altezza che cala con le righe (in orizzontale
+  17% − 1% a riga, in verticale 12% − 0,8%).
+- **«Stop» sempre raggiungibile**: la barra dei comandi è `position:sticky; bottom:6px`
+  dentro `#race`, e la classifica le scorre sotto. Sotto i 420 px l'esportazione diventa
+  «↓ CSV» e voce e suoni solo 🔊 e 🔔, così intestazione e barra stanno in due righe.
+- **Colore del posto più parole**: `--posto1..8` (ui.css, nei quattro blocchi del tema) è
+  la striscia a sinistra della riga e il pallino fra i guidatori; `--best` è il viola del
+  giro più veloce. Il colore non è mai il solo segno: «giro veloce» / «record personale» è
+  una targhetta sotto il nome con le righe singole (la larghezza minima del nome la tiene
+  intera), e con le doppie sta nell'etichetta sopra il tempo («ULTIMO GIRO · GIRO VELOCE»,
+  sulla riga del nome non ci starebbe); il migliore della gara ha anche un riquadro. Il
+  record personale è quello del motore (`best` nell'evento `lap`, ricordato con giri e
+  tempo), non «ultimo uguale al migliore».
+- **Gli zeri smorzati** (`.zz`): «0:0» di 0:07.23 più piccolo e tenue nella classifica, della
+  stessa misura e tenue nell'orologio, che non deve spostarsi. Il testo resta «0:07.23» per
+  test, CSV e lettore di schermo.
+- Il semaforo non è cambiato: classi su `#clockFace`, cifre trasparenti con `opacity`,
+  `--clk` (ora scritta da `misura`) per le lampade.
+Lo tiene fermo `tools/test-cronometro-tabellone.js`: cinque schermi per 2, 4, 10 e 20
+guidatori, «Stop» nella finestra, i minimi, niente scorrimento orizzontale, i colori e le
+parole, la finestra che gira senza ricaricare.
 
 ⭐ **Voce e suoni di gara** (cronometro 0.8.0). Il riquadro «Voce e suoni» in «Prima della
 gara»: le caselle nel markup (`data-voce`, `data-suono` = la chiave della preferenza),
@@ -1380,9 +1469,20 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
 - **Una riga di suggerimento sotto un campo sfalsa tutta la fila**: i campi si allineano in
   fondo (`align-items:flex-end`), quindi quello più alto alza la propria etichetta e le
   altre restano indietro. Se la nota è corta, sta **nell'etichetta**, non sotto il campo.
+- **Uno scorrimento animato non è finito quando lo misuri.** Il cronometro ha
+  `html{scroll-behavior:smooth}` (per «⚙ Impostazioni» e «↑ Tabellone»), e allora anche
+  `scrollIntoView()` e `scrollTo()` dei test diventano animati: misurare 150 ms dopo voleva
+  dire misurare a metà strada. Nei test si scrive `behavior:'instant'`.
+- **Un'intestazione di colonna può essere più larga della colonna.** Nel tabellone, con
+  tante righe su un telefono, «GIRO VELOCE» su una riga sola era più largo del tempo sotto e
+  allargava la colonna fino a far scorrere la classifica. Le intestazioni ora vanno a capo e
+  rimpiccioliscono con `--fs`.
 - **Nomi di classe che si scontrano fra `ui.css` e l'app**: `.note` è un riquadro giallo nel
   foglio condiviso e una riga smorzata nella guida oXigen. Riusare un nome per un'altra cosa
-  richiede di azzerarlo per intero (sfondo, bordo, padding), o te lo porti dietro.
+  richiede di azzerarlo per intero (sfondo, bordo, padding), o te lo porti dietro. Vale anche
+  dentro lo stesso foglio: nel tabellone lo `<span class="sub">` sotto il nome prendeva il
+  `font-size:14px` di `.sub`, il sottotitolo dell'app, e «Auto 3» diventava minuscolo
+  (ora è `.resto`).
 - ⭐ **`caps` dichiarate ≠ `caps` vive.** Il limite di posti si applica **appena scegli il
   sistema**, non solo quando ti colleghi: il DS200 ne gestisce 2 e l'app lo sa dal menu.
   Ma allora quello che il sistema dichiara diventa un **divieto vero a video**, e il

@@ -20,6 +20,9 @@
   --ok:#4ec36b; --warn:#e0a800; --warnfg:#180a00; --err:#ff5c5c; --errfg:#180404;
   --card:#141924; --bd:#242c3a; --chip:#1b2130;
   --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+  --best:#c58cff;
+  --posto1:#ff5a52; --posto2:#4f9dff; --posto3:#3ecf6a; --posto4:#f2c230;
+  --posto5:#ff9a3c; --posto6:#2fd4d4; --posto7:#ff6fb5; --posto8:#c7ced9;
 }
 /* ⭐ I colori del semaforo del cronometro (--sem-*) sono gli STESSI in tutti e
    quattro i blocchi, ed è voluto: la barra è scura in entrambi i temi, come un
@@ -27,6 +30,17 @@
    accesa contro una spenta sta a ~4,6:1, «VIA!» scuro sul verde a ~9:1. Stanno
    lo stesso in ogni blocco perché un token lasciato fuori da uno prenderebbe il
    valore dell'altro tema (vedi sotto): così il controllo è uno solo, a vista. */
+/* ⭐ Il tabellone del cronometro: `--posto1..8` è il colore del posto (la
+   striscia a sinistra della riga, e il pallino accanto a «Auto N» fra i
+   guidatori; dal nono posto i colori ricominciano, e a distinguere restano il
+   numero e il nome), `--best` il viola del giro più veloce della gara, come sui
+   tabelloni dei circuiti (il verde del record personale è `--ok`). A differenza
+   del semaforo cambiano col tema: nel chiaro sono più scuri, perché stanno su
+   fondo bianco. Contrasto sul fondo della riga (`--card`): le strisce almeno
+   4,4:1 in chiaro e 5,7:1 in scuro (per un segno che non è testo ne basterebbero
+   3), `--best`, che colora anche le cifre, 6,7:1 in chiaro e 7,2:1 in scuro. Il
+   colore non è mai l'unico segno: «giro veloce» e «record personale» sono
+   scritti anche a parole. */
 /* Il tema chiaro cambia TUTTO, non solo i neutri. Prima cambiavano fondo, testo e
    bordi, mentre accento e colori di stato restavano quelli pensati per il fondo
    scuro: blu, verde e giallo chiari su bianco, fra 1,8 e 2,3:1 — i link, le
@@ -42,6 +56,9 @@
     --ok:#187a36; --warn:#8a5a00; --warnfg:#fff; --err:#c62828; --errfg:#fff;
     --card:#fff; --bd:#dfe3ea; --chip:#eef1f5;
     --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+    --best:#7a2fd0;
+    --posto1:#d42a20; --posto2:#1f63d6; --posto3:#1b8a3c; --posto4:#9a7000;
+    --posto5:#c25500; --posto6:#00838f; --posto7:#c2337f; --posto8:#5b6472;
   }
 }
 /* Il selettore di tema esplicito deve vincere sulla preferenza di sistema in
@@ -55,6 +72,9 @@
   --ok:#4ec36b; --warn:#e0a800; --warnfg:#180a00; --err:#ff5c5c; --errfg:#180404;
   --card:#141924; --bd:#242c3a; --chip:#1b2130;
   --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+  --best:#c58cff;
+  --posto1:#ff5a52; --posto2:#4f9dff; --posto3:#3ecf6a; --posto4:#f2c230;
+  --posto5:#ff9a3c; --posto6:#2fd4d4; --posto7:#ff6fb5; --posto8:#c7ced9;
 }
 :root[data-theme="light"]{
   color-scheme:light;
@@ -63,6 +83,9 @@
   --ok:#187a36; --warn:#8a5a00; --warnfg:#fff; --err:#c62828; --errfg:#fff;
   --card:#fff; --bd:#dfe3ea; --chip:#eef1f5;
   --sem-box:#0d1016; --sem-off:#1c2028; --sem-red:#ff3b30; --sem-amber:#ffb000; --sem-green:#30d158;
+  --best:#7a2fd0;
+  --posto1:#d42a20; --posto2:#1f63d6; --posto3:#1b8a3c; --posto4:#9a7000;
+  --posto5:#c25500; --posto6:#00838f; --posto7:#c2337f; --posto8:#5b6472;
 }
 
 *{box-sizing:border-box}
