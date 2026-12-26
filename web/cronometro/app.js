@@ -512,25 +512,31 @@
       if (gap !== "—") sotto.push(gap);
       var etq = ob ? '<b class="etq ob">' + esc(t("tbl.fast")) + "</b>"
               : pb ? '<b class="etq pb">' + esc(t("tbl.pb")) + "</b>" : "";
-      /* Il box di solito sta nella colonna della benzina. Con un sistema che la
-         benzina non ce l'ha (oXigen) quella colonna non c'è, ma il box sì: la
-         stessa targhetta va accanto al nome. */
-      var box = g.pit && !caps.fuel ? '<span class="tag pit">' + esc(t("tbl.pit")) + "</span>" : "";
+      /* Il box sta accanto al nome, con tutti i sistemi (con oXigen la colonna
+         della benzina non c'è; con la benzina, nella sua colonna stretta,
+         allargava la colonna proprio mentre l'auto era ai box). I puntini li
+         prende il nome, non la riga: la targhetta resta intera anche con un nome
+         lungo. */
+      var box = g.pit ? '<span class="tag pit">' + esc(t("tbl.pit")) + "</span>" : "";
       tr.appendChild(td(
-        esc(nomeDi(g)) + box +
-        (etq || sotto.length ? "<small>" + etq + '<span class="resto">' + esc(sotto.join(" · ")) + "</span></small>" : ""), "who"));
+        '<div class="nm"><span class="nome">' + esc(nomeDi(g)) + "</span>" + box + "</div>" +
+        /* la riga piccola c'è sempre, anche vuota (il primo senza nome non ha
+           né posto né distacco): così tutte le righe sono alte uguali, e non
+           cambiano quando cambia chi è in testa */
+        "<small>" + etq + '<span class="resto">' + esc(sotto.join(" · ")) + "</span></small>", "who"));
 
       tr.appendChild(td(String(g.laps), "laps", L.laps));
-      /* Con le righe doppie la stessa parola sta anche nell'etichetta sopra il
-         tempo («ULTIMO GIRO · GIRO VELOCE»): sulla riga del nome non ci starebbe. */
+      /* Con le righe doppie la parola sta nell'etichetta sopra il tempo, al
+         posto di «ULTIMO GIRO»: «GIRO VELOCE» o «RECORD PERSONALE» sopra il
+         numero grande dice già che cos'è, e una scritta più lunga non ci stava
+         (la targhetta sotto il nome, con le righe doppie, non si vede). */
       tr.appendChild(td(cifre(tempo(g.lastLapMs)), "last" + (ob ? " ob" : pb ? " pb" : ""),
-        L.last + (ob ? " · " + t("tbl.fast") : pb ? " · " + t("tbl.pb") : "")));
+        ob ? t("tbl.fast") : pb ? t("tbl.pb") : L.last));
       tr.appendChild(td(cifre(tempo(g.bestLapMs)), "bst" + (suoMigliore ? " ob" : ""), L.best));
 
       var fuel = "—";
       if (g.reserve) fuel = '<span class="tag res">' + esc(t("tbl.reserve")) + "</span>";
       else if (g.fuel != null) fuel = String(g.fuel);
-      if (g.pit) fuel += '<span class="tag pit">' + esc(t("tbl.pit")) + "</span>";
       tr.appendChild(td(fuel, "fuelCol", L.fuel));
 
       els.board.appendChild(tr);
@@ -592,22 +598,25 @@
      stima, il controllo no. */
   var MIN_FS = 24, MAX_RIGA = 120, MAX_DOPPIA = 160;
   var MIN_CLK = 72, MAX_CLK = 168;
-  var MIN_NOME = 16, MIN_PICCOLO = 11;
+  var MIN_NOME = 16, MIN_PICCOLO = 11, MIN_TAG = 12;
   var RIGA = {
-    /* larghezze, in --fs: posizione (con la striscia), giri, ultimo giro,
-       migliore, benzina, e quanto costa ogni decimale in più */
-    pos: 1.45, giri: 1.4, ultimo: 3.85, migliore: 2.75, benzina: 1.25, dec: 1.05,
+    /* larghezze, in --fs: posizione (senza la striscia), giri, ultimo giro,
+       migliore, benzina, e quanto costa ogni decimale in più nei due tempi */
+    pos: 1.31, giri: 1.4, ultimo: 3.85, migliore: 2.75, benzina: 1.25, decU: 0.62, decM: 0.43,
     nomeCar: 4.2,                 // il nome: almeno ~7 lettere (in misura del nome)
     pad: 0.4                      // il padding di una cella, a destra e a sinistra
   };
-  var DOPPIA = { larga: 7.3, dec: 0.9 };
+  /* Le righe doppie, in --fs: posizione, margini e spazi fra le colonne (senza la
+     striscia), l'ultimo giro, e il migliore in misura sua (`--bstk` volte --fs:
+     da 0,46 a 0,72), con quanto costa ogni decimale in più. */
+  var DOPPIA = { fisso: 1.8, ultimo: 3.81, decU: 0.62, migliore: 3.37, decM: 0.6, bstMin: 0.46, bstMax: 0.72 };
 
   var chiaveMisure = null, misuraChiesta = false, altezzaTesta = 22;
   var sondaSvh = document.createElement("div");
   sondaSvh.className = "sonda-svh";
   sondaSvh.setAttribute("aria-hidden", "true");
   document.body.appendChild(sondaSvh);
-  var misure = { clk: null, fs: null, righe: null, sopra: null };
+  var misure = { clk: null, fs: null, righe: null, sopra: null, acapo: null };
 
   function chiediMisura() {
     if (misuraChiesta) return;
@@ -618,41 +627,88 @@
   function scrivi(nome, val) {
     if (misure[nome] === val) return false;
     misure[nome] = val;
-    if (nome === "righe") els.race.setAttribute("data-righe", val);
+    if (nome === "righe" || nome === "acapo") els.race.setAttribute("data-" + nome, val);
     else els.race.style.setProperty("--" + nome, val + "px");
     return true;
   }
 
+  /* Le scritte (etichette, targhette, intestazioni) si MISURANO col carattere
+     vero della pagina, non si stimano a lettere: «persönliche Bestzeit» e
+     «giro veloce» non sono lunghe uguali, e sull'iPad il carattere non è quello
+     di Chromium. */
+  var tela = document.createElement("canvas").getContext("2d");
+  var famiglia = getComputedStyle(document.body).fontFamily || "sans-serif";
+  function largoTesto(testo, px, peso, maiuscolo, spaziatura) {
+    var s = maiuscolo ? String(testo).toUpperCase() : String(testo);
+    tela.font = (peso || 700) + " " + px + "px " + famiglia;
+    return tela.measureText(s).width + (spaziatura || 0) * px * s.length;
+  }
+  /* la parola più lunga di un'intestazione di colonna, che va a capo fra le parole */
+  function parolaLunga(testo, px) {
+    return String(testo).split(/\s+/).reduce(function (m, p) {
+      return Math.max(m, largoTesto(p, px, 700, true, 0.06));
+    }, 0);
+  }
+  /* una targhetta («riserva», «box»): testo, padding e margine a sinistra */
+  function largoTag(testo, px) { return largoTesto(testo, px, 800, false, 0.02) + px * 1.6 + 2; }
+  /* la striscia del colore del posto (CSS: clamp(10px, --fs × 0,24, 24px)) */
+  function striscia(fs) { return Math.min(24, Math.max(10, fs * 0.24)); }
+
   /* Altezza di una riga e larghezza minima, in px, per una misura `fs`. Le
      scritte piccole hanno i loro minimi (nome 16 px, sottotitolo 11 px,
-     etichette 10 px): sotto una certa misura non scalano più. */
+     etichette 10 px, targhette 12 px): sotto una certa misura non scalano più. */
   function rigaAlta(fs) {
     var nf = Math.max(MIN_NOME, fs * 0.5), sf = Math.max(MIN_PICCOLO, nf * 0.52);
     var nome = nf * 1.1 + sf * 1.3 + 4;
     return Math.max(fs * 1.1, nome) + fs * 0.28 + 2 + fs * 0.08;
   }
   function rigaLarga(fs, d) {
-    var nf = Math.max(MIN_NOME, fs * 0.5);
+    var nf = Math.max(MIN_NOME, fs * 0.5), sf = Math.max(MIN_PICCOLO, nf * 0.52);
+    var dd = Math.max(0, d - 2), pad = fs * RIGA.pad;
+    var thPx = Math.min(12, Math.max(10, fs * 0.3));
+    /* ogni colonna: il suo numero, o la parola più lunga dell'intestazione */
+    var col = function (k, chiave) { return Math.max(fs * k, parolaLunga(t(chiave), thPx) + pad); };
     /* il nome sta stretto, ma la targhetta sotto («record personale») deve
        starci intera: è il significato del verde, scritto a parole */
-    var sf = Math.max(MIN_PICCOLO, nf * 0.52);
-    var targa = Math.max(t("tbl.pb").length, t("tbl.fast").length) * sf * 0.62 + sf * 1.2 + 6;
-    var altri = RIGA.pos + RIGA.giri + RIGA.ultimo + RIGA.migliore + Math.max(0, d - 2) * RIGA.dec;
-    /* la benzina è un numero piccolo, ma la sua intestazione («BENZINA») no */
-    var benzina = caps.fuel ? Math.max(fs * RIGA.benzina, t("hdr.fuel").length * 7.5 + fs * RIGA.pad) : 0;
-    return altri * fs + benzina + Math.max(nf * RIGA.nomeCar, targa) + fs * RIGA.pad + 2;
+    var targa = Math.max(largoTesto(t("tbl.pb"), sf, 800), largoTesto(t("tbl.fast"), sf, 800)) + sf * 1.35 + 4;
+    var benzina = caps.fuel
+      ? Math.max(col(RIGA.benzina, "hdr.fuel"), largoTag(t("tbl.reserve"), Math.max(MIN_TAG, fs * 0.21)) + pad) : 0;
+    return striscia(fs) + fs * RIGA.pos + col(RIGA.giri, "hdr.laps") +
+      col(RIGA.ultimo + dd * RIGA.decU, "hdr.last") + col(RIGA.migliore + dd * RIGA.decM, "hdr.best") +
+      benzina + Math.max(nf * RIGA.nomeCar, targa) + pad + 2;
   }
-  function doppiaAlta(fs) {
-    var nf = Math.max(MIN_NOME, fs * 0.44), lf = Math.min(17, Math.max(10, fs * 0.2));
-    var sopra = Math.max(nf * 1.08, fs * 0.58 * 1.08);
-    var sotto = Math.max(lf * 1.25 + fs * 1.08, lf * 1.25 + fs * 0.46 * 1.08 + fs * 0.16);
-    return sopra + sotto + fs * 0.22 + 2 + fs * 0.1;
+  function doppiaAlta(fs, aCapo) {
+    var nf = Math.max(MIN_NOME, fs * 0.44), sf = Math.max(MIN_PICCOLO, nf * 0.8);
+    var lf = Math.min(17, Math.max(10, fs * 0.2)) * (aCapo ? 2 : 1);
+    /* sopra: il nome e, sotto, posto e distacco; accanto i giri (e la benzina) */
+    var nome = nf * 1.08 + sf * 1.2 + sf * 0.04;
+    var giri = fs * 0.58 * 1.08 + (caps.fuel ? Math.max(fs * 0.4 * 1.08, Math.max(MIN_TAG, fs * 0.2) * 1.4) : 0);
+    /* sotto: l'ultimo giro con la sua etichetta (il migliore è più basso) */
+    return Math.max(nome, giri) + lf * 1.25 + fs * 1.08 + fs * 0.22 + 2 + fs * 0.1;
   }
-  function doppiaLarga(fs, d) {
-    /* l'etichetta del migliore («GIRO VELOCE») può essere più larga del numero */
-    var lf = Math.min(17, Math.max(10, fs * 0.2));
-    var migliore = Math.max(fs * 1.55, lf * 0.72 * Math.max(8, t("hdr.best").length));
-    return fs * (DOPPIA.larga - 1.55 + Math.max(0, d - 2) * DOPPIA.dec) + migliore + 8;
+  /* Le righe doppie in larghezza, per pezzi: quello che non cambia, l'ultimo giro
+     (il numero, o la sua etichetta se è più larga: «RECORD PERSONALE» deve
+     starci intera), e la colonna di destra (giri, benzina, migliore).
+     `aCapo`: l'etichetta su due righe, per gli schermi stretti in cui su una
+     sola non ci starebbe al minimo (il tedesco a 320 px); allora conta solo la
+     parola più lunga, e l'altezza ne mette due a tutte le righe (CSS
+     `data-acapo`), perché la riga non cresca quando arriva un record. */
+  function doppiaParti(fs, d, aCapo) {
+    var lf = Math.min(17, Math.max(10, fs * 0.2)), dd = Math.max(0, d - 2);
+    var misuraEt = aCapo ? function (x) { return parolaLunga(x, lf); }
+                         : function (x) { return largoTesto(x, lf, 700, true, 0.06); };
+    var etichetta = Math.max(misuraEt(t("hdr.last")), misuraEt(t("tbl.fast")), misuraEt(t("tbl.pb")));
+    var ultimo = Math.max(fs * (DOPPIA.ultimo + dd * DOPPIA.decU), etichetta + fs * 0.16 + 2);
+    var giri = largoTesto(t("hdr.laps"), lf, 700, true, 0.06) + lf * 0.5 + fs * 0.58 * 1.8;
+    var benzina = caps.fuel ? largoTesto(t("hdr.fuel"), lf, 700, true, 0.06) + lf * 0.5 +
+      Math.max(fs * 0.4 * 1.2, largoTag(t("tbl.reserve"), Math.max(MIN_TAG, fs * 0.2))) : 0;
+    var destra = Math.max(giri, benzina, largoTesto(t("hdr.best"), lf, 700, true, 0.06) + fs * 0.1);
+    return { fisso: striscia(fs) + fs * DOPPIA.fisso + 8, ultimo: ultimo, destra: destra,
+             perBst: fs * (DOPPIA.migliore + dd * DOPPIA.decM) };   // il migliore, a --bstk = 1
+  }
+  function doppiaLarga(fs, d, aCapo) {
+    var p = doppiaParti(fs, d, aCapo);
+    return p.fisso + p.ultimo + Math.max(p.destra, p.perBst * DOPPIA.bstMin);
   }
   /* La misura più grande fra `lo` e `hi` per cui `entra(fs)` è vero. */
   function cerca(entra, lo, hi) {
@@ -702,6 +758,15 @@
     }
     var r = stima(rigaAlta, rigaLarga, altoRiga, MAX_RIGA);
     var dd = stima(doppiaAlta, doppiaLarga, altoDoppia, MAX_DOPPIA);
+    /* l'etichetta dell'ultimo giro non ci sta su una riga nemmeno al minimo:
+       la si manda a capo, se così si guadagna */
+    var aCapo = false;
+    if (dd.w < MIN_FS) {
+      var dd2 = stima(function (fs) { return doppiaAlta(fs, true); },
+                      function (fs, d) { return doppiaLarga(fs, d, true); }, altoDoppia, MAX_DOPPIA);
+      if (dd2.w > dd.w) { dd = dd2; aCapo = true; }
+    }
+    scrivi("acapo", aCapo ? "1" : "0");
     var scelta;
     if (r.w < MIN_FS && dd.w < MIN_FS) scelta = { righe: "doppia", fs: Math.max(8, dd.w) };
     else if (r.w < MIN_FS) scelta = { righe: "doppia", fs: Math.max(MIN_FS, dd.fs) };
@@ -716,36 +781,51 @@
     scrivi("righe", scelta.righe);
     var fs = Math.floor(scelta.fs);
     scrivi("fs", fs);
+    scriviBst(fs, d, largo);
 
-    /* 3) il controllo sulla pagina vera, al massimo tre volte: la riga sta in
-       larghezza? la classifica sta nello spazio? */
-    for (var giro = 0; giro < 3; giro++) {
+    /* 3) il controllo sulla pagina vera, al massimo quattro volte: la riga sta in
+       larghezza? la classifica sta nello spazio? E, una volta sola, il
+       contrario: se sta in larghezza e avanza altezza, la stima era prudente
+       (l'altezza della riga cresce meno della misura, perché nome e sottotitolo
+       hanno i loro minimi), e si cresce fino a riempirla, senza passare la stima
+       della larghezza. Dopo la crescita si può solo scendere: niente altalena. */
+    var cresciuto = false;
+    for (var giro = 0; giro < 4; giro++) {
       var nuovo = fs;
       var sw = els.tbwrap.scrollWidth, cw = els.tbwrap.clientWidth;
-      if (sw > cw + 1) nuovo = Math.floor(fs * cw / sw * 0.98);
+      var stretta = sw > cw + 1;
+      if (stretta) nuovo = Math.floor(fs * cw / sw * 0.98);
       if (misure.righe === "riga" && nuovo < MIN_FS && dd.w >= MIN_FS) {
         scrivi("righe", "doppia");
         nuovo = Math.floor(Math.max(MIN_FS, dd.fs));
       }
-      var spazio = misure.righe === "riga" ? altoRiga + testa : altoDoppia;
+      var doppia = misure.righe === "doppia";
+      var spazio = doppia ? altoDoppia : altoRiga + testa;
+      var tetto = Math.floor(doppia ? Math.min(dd.w, MAX_DOPPIA) : Math.min(r.w, MAX_RIGA));
       var alta = els.boardTable.getBoundingClientRect().height;
       if (nuovo === fs && alta > spazio + 1 && fs > MIN_FS) {
         nuovo = Math.max(MIN_FS, Math.floor(fs * spazio / alta));
+      } else if (nuovo === fs && !stretta && !cresciuto && alta < spazio - 4 && fs < tetto) {
+        nuovo = Math.min(tetto, Math.floor(fs * spazio / alta));
+        cresciuto = true;
       }
       if (nuovo === fs) break;
       fs = nuovo;
       scrivi("fs", fs);
+      scriviBst(fs, d, largo);
     }
+  }
 
-    /* 4) con le righe doppie e larghezza che avanza (due guidatori in
-       orizzontale, l'iPad in verticale) il migliore cresce, fino a 0,72 della
-       misura: è il secondo numero per importanza, e lo spazio c'è. */
-    var bst = 0.46;
+  /* 4) con le righe doppie e larghezza che avanza (due guidatori in
+     orizzontale, l'iPad in verticale) il migliore cresce, fino a 0,72 della
+     misura: è il secondo numero per importanza, e lo spazio c'è. */
+  function scriviBst(fs, d, largo) {
+    var bst = DOPPIA.bstMin;
     if (misure.righe === "doppia") {
-      var avanza = largo / fs - DOPPIA.larga - Math.max(0, d - 2) * DOPPIA.dec;
-      bst = Math.max(0.46, Math.min(0.72, 0.46 + avanza / 3.4));
+      var p = doppiaParti(fs, d, misure.acapo === "1");
+      bst = Math.max(DOPPIA.bstMin, Math.min(DOPPIA.bstMax, (largo - p.fisso - p.ultimo) / p.perBst));
     }
-    bst = Math.round(bst * 100) / 100;
+    bst = Math.floor(bst * 100) / 100;
     if (misure.bst !== bst) { misure.bst = bst; els.race.style.setProperty("--bstk", String(bst)); }
   }
 
@@ -1089,6 +1169,8 @@
         : (s.state === SISTEMI.STATUS.ERROR && s.detail) ? s.detail
         : t("sys.st." + s.state);
       els.sysState.className = "syspill " + s.state;
+      /* sul telefono la barra lo accorcia coi puntini: intero nel suggerimento */
+      els.sysState.title = els.sysState.textContent;
     }
     els.sysNote.hidden = !ultimaNota;
     els.sysNote.innerHTML = ultimaNota ? t(ultimaNota.k, ultimaNota.p) : "";

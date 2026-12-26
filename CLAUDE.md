@@ -72,24 +72,31 @@ provato su hardware; grafica, voce e suoni escono insieme)
       traguardo) e classifica, a numeri grandi; in fondo la barra dei comandi, «Connetti»
       compreso; sistema, guidatori, voce e suoni stanno in «⚙ Impostazioni» (in alto a
       destra; si torna con «↑ Tabellone»), il registro più sotto. Le misure le prende la pagina
-      dallo spazio che c'è: con 2-3 auto le righe vanno su due linee (nome sopra, tempo enorme
-      sotto), con tante una riga per auto; sotto i 24 px per l'ultimo giro (16 per il nome) la
-      classifica scorre invece di rimpicciolire. Prove, con la simulazione e poi in pista:
+      dallo spazio che c'è: con 2-3 auto sul telefono o sull'iPad in verticale le righe vanno su
+      due linee (nome, e sotto posto e distacco; poi il tempo enorme), con tante una riga per
+      auto; sotto i 24 px per l'ultimo giro (16 per il nome) la classifica scorre invece di
+      rimpicciolire. La colonna dei migliori personali si chiama «Migliore»: «giro veloce» è
+      solo il giro più veloce della gara. Prove, con la simulazione e poi in pista:
       1. **iPad a 2 m**, in orizzontale e in verticale, col tema chiaro e scuro (🌗), con **2, 4
          e 10 auto** (i guidatori si aggiungono in «⚙ Impostazioni»): si leggono ultimo giro,
-         giri e posizione? Il nome? Il migliore? Gli zeri davanti («0:0» di 0:07.23) sono più
-         tenui apposta: si leggono subito i secondi, o disturbano?
+         giri e posizione? Il nome? Il migliore? Il distacco («+0:00.08» sotto il nome)? Gli
+         zeri davanti («0:0» di 0:07.23) sono più tenui apposta: si leggono subito i secondi, o
+         disturbano? Con 8-10 auto in orizzontale l'ultimo giro scende verso i 24-33 px:
+         guarda anche **in verticale**, dove con 10 auto resta intorno ai 50 px.
       2. **«Stop» sempre raggiungibile**: con 10 auto (o 20) sul telefono e sull'iPad scorri la
          classifica: la barra dei comandi deve restare in fondo allo schermo, anche con le
          barre di Safari aperte, e «Stop» deve fermare la gara da lì.
       3. **Il colore del posto**: la striscia a sinistra di ogni riga, e lo stesso colore nel
          pallino accanto ad «Auto N» fra i guidatori. Ognuno trova la sua auto senza leggere il
-         nome? I colori si distinguono in pieno sole e col tema chiaro? (Dal nono posto i
+         nome? I colori si distinguono in pieno sole e col tema chiaro? La striscia è larga
+         abbastanza? L'ordine (rosso, blu, azzurro, rosa, verde, poi arancio, grigio, ocra) è
+         scelto perché le prime cinque auto restino distinguibili anche per chi non vede il
+         rosso o il verde: se puoi, fallo guardare a una persona daltonica. (Dal nono posto i
          colori ricominciano: lì restano numero e nome.)
       4. **Giro veloce e record personale anche a parole**: il viola (giro più veloce della
          gara) e il verde (record personale) hanno anche la targhetta «giro veloce» /
-         «record personale» sotto il nome, o nell'etichetta sopra il tempo con le righe
-         doppie; il migliore della gara ha un riquadro. Si capisce anche senza distinguere i
+         «record personale» sotto il nome, o, con le righe doppie, al posto di «ULTIMO GIRO»
+         sopra il tempo; il migliore della gara ha un riquadro. Si capisce anche senza distinguere i
          colori (se puoi, fallo guardare a una persona daltonica)? E il lampo al passaggio
          (la cella dell'ultimo giro che si accende per un attimo) si nota da lontano?
       5. **Il semaforo sul nuovo orologio**: luci, verde con «VIA!», annullo con Stop durante
@@ -98,8 +105,11 @@ provato su hardware; grafica, voce e suoni escono insieme)
          traguardo «mancano N giri», poi «ultimo giro».
       7. **Dove stanno le cose**: «Connetti» e lo stato del collegamento sono nella barra in
          fondo; la targhetta «beta» e «Perché il dongle veda il controller» di oXigen sono in
-         «⚙ Impostazioni», sotto il sistema. Ti manca qualcosa a portata di mano? Sul
-         telefono l'esportazione è «↓ CSV» e voce e suoni sono solo 🔊 e 🔔.
+         «⚙ Impostazioni», sotto il sistema. Ti manca qualcosa a portata di mano? In
+         verticale (telefono, iPad) l'esportazione è «↓ CSV»; sul telefono voce e suoni sono
+         solo 🔊 e 🔔, e la barra dei comandi sta in due righe in tutte le lingue: lo stato del
+         collegamento si accorcia coi puntini (intero nel suggerimento), e un nome lungo
+         («Zurücksetzen») va a capo dentro il suo pulsante. Con oXigen, «box» sta accanto al nome anche coi nomi lunghi.
 - [ ] ⭐ **Cosa dice la voce e cosa suona**: in «⚙ Impostazioni» («Prima della gara»), in fondo,
       c'è il riquadro «Voce e suoni: cosa annunciare» (chiuso di serie). **Voce** (vale con 🔊
       accesa): giri da annunciare (tutti / solo i giri veloci), nome del guidatore, numero del
@@ -123,10 +133,10 @@ provato su hardware; grafica, voce e suoni escono insieme)
          «ultimo giro» («Ultimo giro» dopo la frase del giro), spegni «via … vincitore» (niente
          «Via!» né «Vince …»). Ricarica la pagina: le scelte devono restare.
       3. **Il passaggio** acceso, con 4 auto: è troppo? Va bene spento di serie?
-      4. **iPad (Safari, pagina servita dal dongle)**: i ▶ e «Prova» si sentono? A 2 m col
-         rumore dei motori i suoni di gara si sentono, e si capisce quale è quale? La voce
-         parte dopo il suono, non sopra, e l'attesa non è troppa? Il riquadro si usa bene col
-         dito, in verticale e in orizzontale? Col silenzioso acceso, cosa si sente?
+      4. **iPad (Safari, pagina servita in http dal dispositivo collegato)**: i ▶ e «Prova» si
+         sentono? A 2 m col rumore dei motori i suoni di gara si sentono, e si capisce quale è
+         quale? La voce parte dopo il suono, non sopra, e l'attesa non è troppa? Il riquadro si
+         usa bene col dito, in verticale e in orizzontale? Col silenzioso acceso, cosa si sente?
       5. **oXigen in pista**: un record in pista suona, la campana all'ultimo giro, bandiera e
          vincitore alla fine; un passaggio che il dongle ripete non deve risuonare.
       **Tre scelte di serie da decidere dopo la prova** (dimmi tu):
@@ -615,7 +625,7 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       - volume regolabile (gli altri suoni, passaggio, giro migliore, record, ultimo giro e
         bandiera, ci sono dalla 0.8.0, ognuno con la sua casella: vedi «Voce e suoni»);
       - vibrazione: su iOS non esiste, e un tablet a 2 m non la sente;
-      - modalità tabellone a schermo intero e Wake Lock: il Wake Lock chiede https, quindi
+      - schermo intero e Wake Lock: il Wake Lock chiede https, quindi
         non funziona sull'iPad servito in http;
       - tarare le luci del DS sui tempi veri della centralina: serve un video o una cattura
         con gli orari;
@@ -1176,29 +1186,45 @@ piega. Le regole:
   `100svh`, così le barre di Safari non spingono i comandi fuori) meno intestazione, testa,
   avvisi e barra dei comandi, misurati; si rifà con un `ResizeObserver` su quei pezzi, al
   `resize` e quando cambiano righe, decimali o benzina. Scrive `--clk`, `--fs`, `--bstk` e
-  `data-righe` su `#race`. `RIGA` e `DOPPIA` sono proporzioni del foglio di stile in `--fs`:
-  dopo averle usate si controlla la pagina vera (la classifica sta in larghezza? in
-  altezza?) e si corregge. La proposta aveva 262/360 px fissi, e un'intestazione che va a
-  capo li rendeva falsi.
+  `data-righe` su `#race`. `RIGA` e `DOPPIA` sono proporzioni del foglio di stile in `--fs`
+  per i numeri; le scritte (etichette, targhette, intestazioni) si **misurano** col
+  carattere vero della pagina (`largoTesto`, un canvas), perché «persönliche Bestzeit» non è
+  lunga come «giro veloce» e sull'iPad il carattere non è quello di Chromium. Dopo la stima
+  si controlla la pagina vera (la classifica sta in larghezza? in altezza?) e si corregge, e
+  una volta sola si cresce se avanza altezza: la stima è prudente, perché nome e
+  sottotitolo hanno i loro minimi. La proposta aveva 262/360 px fissi, e un'intestazione che
+  va a capo li rendeva falsi.
 - **Due disposizioni, vince quella coi numeri più grandi**: «riga» (una riga per guidatore)
-  o «doppia» (nome e giri sopra, ultimo giro grande e migliore sotto, il migliore che cresce
-  se avanza larghezza). Con 2-3 auto in orizzontale vince la doppia, con 10 la riga anche
-  sull'iPad in verticale; il nome prende solo quello che avanza.
+  o «doppia» (nome e, sotto, posto e distacco, con i giri accanto; poi ultimo giro grande e
+  migliore, il migliore che cresce se avanza larghezza). La doppia vince sul telefono e
+  sull'iPad in verticale con poche auto, la riga in orizzontale e con 10 auto anche in
+  verticale; il nome prende solo quello che avanza. Con la benzina (simulazione, Ninco) la
+  benzina sta sotto i giri, e l'ultimo giro non occupa mai due colonne.
 - **Minimi**: ultimo giro 24 px, nome 16 px (`max(16px,…)` nel CSS), orologio 72 px (sotto
   solo se le cifre non ci stanno in larghezza). Sotto i minimi la classifica **scorre**, non
   rimpicciolisce. L'orologio è una parte dell'altezza che cala con le righe (in orizzontale
   17% − 1% a riga, in verticale 12% − 0,8%).
 - **«Stop» sempre raggiungibile**: la barra dei comandi è `position:sticky; bottom:6px`
-  dentro `#race`, e la classifica le scorre sotto. Sotto i 420 px l'esportazione diventa
-  «↓ CSV» e voce e suoni solo 🔊 e 🔔, così intestazione e barra stanno in due righe.
+  dentro `#race`, e la classifica le scorre sotto. In verticale l'esportazione diventa
+  «↓ CSV», sotto i 420 px voce e suoni solo 🔊 e 🔔, e lo stato del collegamento si
+  accorcia coi puntini: sul telefono intestazione e barra stanno in due righe, in tutte le
+  lingue.
 - **Colore del posto più parole**: `--posto1..8` (ui.css, nei quattro blocchi del tema) è
-  la striscia a sinistra della riga e il pallino fra i guidatori; `--best` è il viola del
-  giro più veloce. Il colore non è mai il solo segno: «giro veloce» / «record personale» è
-  una targhetta sotto il nome con le righe singole (la larghezza minima del nome la tiene
-  intera), e con le doppie sta nell'etichetta sopra il tempo («ULTIMO GIRO · GIRO VELOCE»,
-  sulla riga del nome non ci starebbe); il migliore della gara ha anche un riquadro. Il
-  record personale è quello del motore (`best` nell'evento `lap`, ricordato con giri e
-  tempo), non «ultimo uguale al migliore».
+  la striscia a sinistra della riga (fra 10 e 24 px) e il pallino fra i guidatori; `--best`
+  è il viola del giro più veloce. L'ordine dei colori è scelto per i daltonici: le prime
+  cinque auto restano distinguibili anche senza rosso o verde (vedi il commento in
+  `ui.css`). Il colore non è mai il solo segno: «giro veloce» / «record personale» è una
+  targhetta sotto il nome con le righe singole (la larghezza minima del nome la tiene
+  intera), e con le doppie è l'etichetta sopra il tempo al posto di «ULTIMO GIRO» (la
+  targhetta lì è `display:none`, così il lettore di schermo la legge una volta sola); il
+  migliore della gara ha anche un riquadro. La colonna dei migliori personali si chiama
+  «Migliore» (`hdr.best`): chiamarla «Giro veloce», come la targhetta, scriveva «giro
+  veloce» su tutte le righe. Il record personale è quello del motore (`best` nell'evento
+  `lap`, ricordato con giri e tempo), non «ultimo uguale al migliore».
+- **La riga non cambia altezza durante la gara**: targhette («giro veloce», «box»,
+  «riserva») col contorno in `outline`, che non occupa posto, e alla stessa interlinea del
+  testo accanto; «box» accanto al nome con tutti i sistemi, fuori dai puntini del nome.
+  Coi bordi, vicino ai minimi, la riga cresceva di 5 px quando compariva una targhetta.
 - **Gli zeri smorzati** (`.zz`): «0:0» di 0:07.23 più piccolo e tenue nella classifica, della
   stessa misura e tenue nell'orologio, che non deve spostarsi. Il testo resta «0:07.23» per
   test, CSV e lettore di schermo.
@@ -1206,7 +1232,10 @@ piega. Le regole:
   `--clk` (ora scritta da `misura`) per le lampade.
 Lo tiene fermo `tools/test-cronometro-tabellone.js`: cinque schermi per 2, 4, 10 e 20
 guidatori, «Stop» nella finestra, i minimi, niente scorrimento orizzontale, i colori e le
-parole, la finestra che gira senza ricaricare.
+parole, la finestra che gira senza ricaricare; poi le righe doppie in tedesco e spagnolo
+col tema scuro (l'ultimo giro non tocca il migliore), oXigen col dongle finto (niente
+benzina, «box» intero, barra dei comandi in due righe) e le targhette che non spostano la
+riga.
 
 ⭐ **Voce e suoni di gara** (cronometro 0.8.0). Il riquadro «Voce e suoni» in «Prima della
 gara»: le caselle nel markup (`data-voce`, `data-suono` = la chiave della preferenza),
@@ -1473,6 +1502,24 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   `html{scroll-behavior:smooth}` (per «⚙ Impostazioni» e «↑ Tabellone»), e allora anche
   `scrollIntoView()` e `scrollTo()` dei test diventano animati: misurare 150 ms dopo voleva
   dire misurare a metà strada. Nei test si scrive `behavior:'instant'`.
+- ⭐ **Una regola di disposizione riaccende quello che un'altra aveva spento.** Nel tabellone
+  `body:not(.has-fuel) .fuelCol{display:none}` toglieva la benzina ai sistemi che non ce
+  l'hanno, ma le righe doppie danno `display:block` a tutte le celle con un selettore più
+  specifico: con oXigen e DS200 ricompariva «BENZINA —», in una riga di griglia in più che
+  spingeva l'ultimo giro sopra il migliore. Il test girava solo con la simulazione, che la
+  benzina ce l'ha. Due lezioni: un «non c'è» si scrive forte (`!important`, come
+  `[hidden]`), e il tabellone si prova anche con un sistema **senza** benzina (oXigen col
+  dongle finto), in più lingue (le etichette tedesche sono le più lunghe).
+- **Un elemento flex va a capo per la sua larghezza di BASE.** Nella barra dei comandi lo
+  stato del collegamento aveva `min-width:0` e i puntini, ma `flex-basis:auto`: chi va a
+  capo si decide prima di restringere, sulla base, cioè sul testo intero, e l'esportazione
+  finiva da sola su una riga. Con base 0 (`flex:1 1 0`, e `max-width:max-content` per non
+  farlo allargare) si restringe davvero.
+- **`page.clock` ferma anche `requestAnimationFrame`.** Le misure del tabellone le rifà un
+  rAF chiesto da `resize` e `ResizeObserver`, che arrivano col tempo vero: con l'orologio
+  finto, dopo `setViewportSize` bisogna aspettare tempo vero perché arrivino e poi far
+  avanzare l'orologio (due volte: la prima misura ne chiede un'altra). Con un solo
+  `runFor(50)` subito, il test del semaforo falliva una volta su quattro.
 - **Un'intestazione di colonna può essere più larga della colonna.** Nel tabellone, con
   tante righe su un telefono, «GIRO VELOCE» su una riga sola era più largo del tempo sotto e
   allargava la colonna fino a far scorrere la classifica. Le intestazioni ora vanno a capo e

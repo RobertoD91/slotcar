@@ -266,7 +266,14 @@ function finti(cfg) {
   console.log('\n== SCHERMI E TEMI ==');
   for (const [w, h] of [[320, 700], [360, 640], [768, 1024], [1024, 768]]) {
     await page.setViewportSize({ width: w, height: h });
-    await page.clock.runFor(50);
+    /* ⚠️ Le misure del tabellone le rifà un requestAnimationFrame chiesto dal
+       `resize` e dal ResizeObserver, che arrivano col tempo VERO; ma
+       page.clock ferma anche requestAnimationFrame, che parte solo quando
+       l'orologio finto avanza. Quindi: aspettare il tempo vero perché arrivino,
+       poi far avanzare l'orologio, due volte (la prima misura cambia l'orologio,
+       e il ResizeObserver ne chiede un'altra). Con un solo runFor(50) subito,
+       «prima» a volte era misurato con le cifre dello schermo precedente. */
+    for (let k = 0; k < 2; k++) { await page.waitForTimeout(150); await page.clock.runFor(50); }
     const prima = await page.evaluate(() => document.getElementById('clockPanel').getBoundingClientRect().height);
     await page.click('#start');
     await page.clock.runFor(4000);

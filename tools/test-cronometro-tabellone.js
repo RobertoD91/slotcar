@@ -18,7 +18,15 @@
  *   - «giro veloce» e «record personale» scritti anche a parole, non solo col
  *     colore: la targhetta intera sotto il nome (righe singole) o nell'etichetta
  *     sopra il tempo (righe doppie), e il riquadro sul migliore della gara;
- *   - le misure si rifanno quando la finestra gira, senza ricaricare.
+ *   - le misure si rifanno quando la finestra gira, senza ricaricare;
+ *   - con le righe doppie l'ultimo giro non tocca mai il migliore, anche nelle
+ *     lingue lunghe (tedesco, spagnolo) e col tema scuro;
+ *   - con un sistema SENZA benzina (oXigen col dongle finto) la benzina non c'è
+ *     davvero, «box» resta intero accanto a un nome lungo, la barra dei comandi
+ *     sta in due righe sul telefono anche in tedesco;
+ *   - le targhette non cambiano l'altezza della riga;
+ *   - la colonna dei migliori personali non si chiama come la targhetta del giro
+ *     più veloce, in nessuna lingua.
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
@@ -31,11 +39,11 @@ const QUANTI = [2, 4, 10, 20];
 const NOMI = ['Anna', 'Luca', 'Marta', 'Paolo', 'Elena', 'Davide', 'Chiara', 'Franco', 'Irene', 'Nicola',
               'Sara', 'Marco', 'Giulia', 'Pietro', 'Laura', 'Andrea', 'Silvia', 'Matteo', 'Elisa', 'Tommaso'];
 
-function prepara({ n, nomi }) {
+function prepara({ n, nomi, lang }) {
   if (sessionStorage.getItem('__pulito')) return;
   sessionStorage.setItem('__pulito', '1');
   localStorage.clear();
-  localStorage.setItem('lang', 'it');
+  localStorage.setItem('lang', lang || 'it');
   const nn = {}; for (let i = 1; i <= n; i++) nn[i] = nomi[i - 1];
   localStorage.setItem('cronometro.nomi', JSON.stringify(nn));
   localStorage.setItem('cronometro.cfg', JSON.stringify({
@@ -73,7 +81,53 @@ function rileva() {
     coerenti: Object.keys(perPosto).every(k => new Set(perPosto[k]).size === 1),
     posti: Object.keys(perPosto).length,
     fondoRiga: getComputedStyle(document.querySelector('#board td.who')).backgroundColor,
+    /* righe doppie: l'ultimo giro (con la sua etichetta) e il migliore non si toccano */
+    sovrapposti: doppia ? righe.filter(tr => {
+      const a = r(tr.querySelector('td.last')), b = r(tr.querySelector('td.bst'));
+      return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    }).length : 0,
   };
+}
+
+/* La barra dei comandi: quante righe occupano i suoi pulsanti visibili. */
+function righeComandi() {
+  const dock = document.getElementById('dock');
+  const vis = [...dock.children].filter(e => e.offsetWidth > 0 && e.offsetHeight > 0 &&
+    !e.classList.contains('sep') && !e.classList.contains('spacer'));
+  /* per il centro: lo stato del collegamento è più basso dei pulsanti, e centrato */
+  const righe = [];
+  vis.forEach(e => { const c = e.offsetTop + e.offsetHeight / 2; if (!righe.some(x => Math.abs(x - c) < 12)) righe.push(c); });
+  return righe.length;
+}
+
+/* Il dongle oXigen finto (come test-cronometro-oxigen.js): una porta che si apre
+   e consegna quello che il test le mette dentro. */
+function dongleFinto({ n, nomi, lang }) {
+  if (!sessionStorage.getItem('__pulito')) {
+    sessionStorage.setItem('__pulito', '1');
+    localStorage.clear();
+    localStorage.setItem('lang', lang);
+    const nn = {}; for (let i = 1; i <= n; i++) nn[i] = nomi[i - 1];
+    localStorage.setItem('cronometro.nomi', JSON.stringify(nn));
+    localStorage.setItem('cronometro.cfg', JSON.stringify({ sys: 'oxigen', mode: 'gp', laps: 20, tts: false, suoni: false,
+      slots: Array.from({ length: n }, (_, i) => i + 1), opts: { oxigen: { semaforo: '2' } } }));
+  }
+  let ctrl = null;
+  const porta = {
+    _rs: null,
+    async open() { this._rs = new ReadableStream({ start(c) { ctrl = c; } }); },
+    async close() {}, async setSignals() {},
+    getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
+    get writable() { return { getWriter: () => ({ async write() {}, releaseLock() {} }) }; },
+    get readable() { return this._rs; },
+  };
+  window.__push = arr => ctrl && ctrl.enqueue(new Uint8Array(arr));
+  Object.defineProperty(navigator, 'serial', { configurable: true,
+    value: { async requestPort() { return porta; }, addEventListener() {} } });
+}
+/* un messaggio del dongle per un'auto: giri, conteggi del giro, b0 = stato (0x10 = box) */
+function rec({ id, laps = 0, cnt = 0, b0 = 0x80 }) {
+  return [b0 | 0x80, id, (cnt >> 8) & 255, cnt & 255, 0, laps & 255, (laps >> 8) & 255, 0x80 | 40, 0x12, 0, 0, 0, 0];
 }
 
 /* Le targhette a parole delle righe che hanno un tempo colorato. */
@@ -135,6 +189,7 @@ function targhette() {
       ok(Math.min(...m.nome) >= 16, `nome ≥ 16 px (${Math.min(...m.nome)})`);
       ok(m.clk >= 70, `orologio ≥ 70 px (${m.clk})`);
       ok(m.sw <= m.cw && m.tsw <= m.tcw + 1, `niente scorrimento orizzontale (pagina ${m.sw}/${m.cw}, classifica ${m.tsw}/${m.tcw})`);
+      if (m.doppia) ok(m.sovrapposti === 0, `righe doppie: l'ultimo giro non tocca il migliore (${m.sovrapposti} righe sovrapposte)`);
       if (n <= 4 && w >= 820) {
         ok(m.fondoUltima <= m.dockTop + 1, `tutte le righe in uno schermo, sopra i comandi (ultima ${Math.round(m.fondoUltima)}, comandi ${Math.round(m.dockTop)})`);
       }
@@ -171,6 +226,144 @@ function targhette() {
     }
   }
   ok(visti.ob > 0 && visti.pb > 0, `targhette viste: ${visti.ob} giri veloci, ${visti.pb} record personali`);
+
+  console.log('\n== RIGHE DOPPIE IN TEDESCO E SPAGNOLO, TEMA SCURO ==');
+  /* Le etichette più lunghe («PERSÖNLICHE BESTZEIT», «RÉCORD PERSONAL»): con le
+     righe doppie l'etichetta dell'ultimo giro allargava la cella fino a coprire
+     il migliore, per un giro intero. Si guarda per qualche secondo di gara, a
+     ogni passaggio. */
+  for (const lang of ['de', 'es']) {
+    for (const [w, h] of [[320, 568], [390, 844]]) {
+      for (const n of [2, 4]) {
+        const nome = `${lang} ${w}×${h}, ${n} guidatori`;
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: 'dark' });
+        const p = await ctx.newPage();
+        p.on('pageerror', e => errors.push(nome + ': ' + e));
+        await p.addInitScript(prepara, { n, nomi: NOMI, lang });
+        await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+        await p.click('#start');
+        let peggio = 0, parole = 0, giusto = true, doppie = 0, comandi = 0, largo = 0;
+        for (let k = 0; k < 30; k++) {
+          await p.waitForTimeout(150);
+          const x = await p.evaluate((rileva) => {
+            const m = (new Function('return ' + rileva))()();
+            const parola = { ob: I18N.t('tbl.fast'), pb: I18N.t('tbl.pb') };
+            const et = [...document.querySelectorAll('#board td.last.ob, #board td.last.pb')].map(td =>
+              td.getAttribute('data-l') === parola[td.classList.contains('ob') ? 'ob' : 'pb']);
+            return { m, et };
+          }, rileva.toString());
+          if (x.m.doppia) doppie++;
+          peggio = Math.max(peggio, x.m.sovrapposti);
+          parole += x.et.length;
+          if (x.et.includes(false)) giusto = false;
+          largo = Math.max(largo, x.m.sw - x.m.cw, x.m.tsw - x.m.tcw - 1);
+        }
+        comandi = await p.evaluate(righeComandi);
+        console.log(`  · ${nome}: ${doppie} campioni su 30 a righe doppie, ${parole} etichette colorate viste`);
+        ok(peggio === 0, `${nome}: l'ultimo giro non tocca mai il migliore (${peggio})`);
+        ok(giusto, `${nome}: sopra un tempo colorato l'etichetta è la parola («${await p.evaluate(() => I18N.t('tbl.pb'))}»)`);
+        ok(largo <= 0, `${nome}: niente scorrimento orizzontale`);
+        ok(comandi <= 2, `${nome}: la barra dei comandi sta in due righe (${comandi})`);
+        await ctx.close();
+      }
+    }
+  }
+
+  console.log('\n== OXIGEN COL DONGLE FINTO: SENZA BENZINA ==');
+  /* Il caso vero dell'utente: oXigen, 3 auto, nomi lunghi, un'auto ai box.
+     Prima la benzina ricompariva con le righe doppie («BENZINA —»), e «box»
+     spariva dietro i puntini del nome. */
+  const LUNGHI = ['Massimiliano Bartolomei', 'Anna', 'Giovanni Battista'];
+  for (const lang of ['it', 'de']) {
+    for (const [w, h] of [[320, 568], [390, 844], [820, 1180], [1180, 820]]) {
+      const nome = `oXigen ${lang} ${w}×${h}`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+      const p = await ctx.newPage();
+      p.on('pageerror', e => errors.push(nome + ': ' + e));
+      p.on('console', m => { if (m.type() === 'error') errors.push(nome + ': ' + m.text()); });
+      await p.addInitScript(dongleFinto, { n: 3, nomi: LUNGHI, lang });
+      await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+      const push = a => p.evaluate(x => window.__push(x), a);
+      await p.click('#connect');
+      await p.waitForTimeout(250);
+      await push([0x04, 0x0f, 0x00, 0x00, 0x00]);
+      await p.waitForTimeout(200);
+      for (let i = 1; i <= 3; i++) await push(rec({ id: i }));
+      await p.waitForTimeout(250);
+      await p.click('#start');
+      await p.waitForTimeout(2400);
+      const cnt = [[745, 760, 790], [732, 771, 781], [760, 750, 800]];
+      for (let lap = 1; lap <= 3; lap++) {
+        for (let i = 1; i <= 3; i++) await push(rec({ id: i, laps: lap, cnt: cnt[lap - 1][i - 1], b0: 0x80 | (lap === 3 && i !== 2 ? 0x10 : 0) }));
+        await p.waitForTimeout(300);
+      }
+      await p.waitForTimeout(1400);
+      const x = await p.evaluate((rileva) => {
+        const m = (new Function('return ' + rileva))()();
+        const righe = [...document.querySelectorAll('#board > tr')];
+        const box = righe.map(tr => tr.querySelector('.tag.pit')).filter(Boolean).map(t => {
+          const a = t.getBoundingClientRect(), c = t.closest('td').getBoundingClientRect();
+          return a.width > 0 && a.left >= c.left - 0.5 && a.right <= c.right + 0.5;
+        });
+        const st = document.getElementById('sysState');
+        return {
+          m, box, benzina: document.body.classList.contains('has-fuel'),
+          fuelVisibili: righe.filter(tr => getComputedStyle(tr.querySelector('td.fuelCol')).display !== 'none').length,
+          righeGriglia: m.doppia ? getComputedStyle(righe[0]).gridTemplateRows.split(' ').length : 0,
+          stato: { testo: st.textContent, title: st.title, vis: !st.hidden },
+        };
+      }, rileva.toString());
+      const comandi = await p.evaluate(righeComandi);
+      console.log(`  · ${nome}: ${x.m.doppia ? 'righe doppie' : 'una riga per guidatore'}, ultimo giro ${Math.min(...x.m.ultimo)} px`);
+      ok(!x.benzina && x.fuelVisibili === 0, `${nome}: niente benzina, nemmeno con le righe doppie (${x.fuelVisibili} celle visibili)`);
+      if (x.m.doppia) ok(x.righeGriglia === 2 && x.m.sovrapposti === 0, `${nome}: righe doppie su due linee di griglia (${x.righeGriglia}), ultimo giro e migliore separati`);
+      ok(x.box.length === 2 && x.box.every(Boolean), `${nome}: «box» intero accanto ai due nomi lunghi (${JSON.stringify(x.box)})`);
+      ok(x.stato.vis && x.stato.title === x.stato.testo, `${nome}: lo stato del collegamento ha il testo intero nel suggerimento («${x.stato.title}»)`);
+      if (w <= 560) ok(comandi <= 2, `${nome}: la barra dei comandi sta in due righe (${comandi})`);
+      ok(x.m.sw <= x.m.cw && x.m.tsw <= x.m.tcw + 1 && x.m.stop.bottom <= x.m.vh, `${nome}: niente scorrimento orizzontale, «Stop» nella finestra`);
+      ok(Math.min(...x.m.ultimo) >= 24 && Math.min(...x.m.nome) >= 16, `${nome}: minimi rispettati`);
+      await ctx.close();
+    }
+  }
+
+  console.log('\n== LE TARGHETTE NON SPOSTANO LA RIGA ==');
+  /* Vicino ai minimi l'altezza della riga la decide il nome con la riga sotto:
+     una targhetta col bordo era più alta del testo e la faceva crescere. */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+    const p = await ctx.newPage();
+    await p.addInitScript(prepara, { n: 10, nomi: NOMI });
+    await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+    await p.click('#start');
+    let con = 0, peggio = 0;
+    for (let k = 0; k < 30; k++) {
+      await p.waitForTimeout(150);
+      const x = await p.evaluate(() => {
+        const righe = [...document.querySelectorAll('#board > tr')];
+        const alte = righe.map(tr => Math.round(tr.getBoundingClientRect().height * 10) / 10);
+        return { delta: Math.max(...alte) - Math.min(...alte), etq: document.querySelectorAll('#board .etq').length,
+                 riga: document.getElementById('race').dataset.righe };
+      });
+      if (x.etq) con++;
+      peggio = Math.max(peggio, x.delta);
+    }
+    ok(con > 0 && peggio <= 1, `10 guidatori, 1024×768: righe tutte alte uguali con e senza targhetta (scarto ${peggio} px, ${con} campioni con targhette)`);
+    await ctx.close();
+  }
+
+  console.log('\n== «MIGLIORE» NON È «GIRO VELOCE» ==');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+    const p = await ctx.newPage();
+    await p.addInitScript(prepara, { n: 2, nomi: NOMI });
+    await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+    for (const lingua of ['it', 'en', 'es', 'fr', 'de']) {
+      await p.selectOption('#lang', lingua);
+      const x = await p.evaluate(() => ({ col: document.querySelector('th.bst').textContent.trim(), veloce: I18N.t('tbl.fast') }));
+      ok(x.col && x.col.toLowerCase() !== x.veloce.toLowerCase(), `${lingua}: la colonna «${x.col}» non si chiama come il giro veloce («${x.veloce}»)`);
+    }
+    await ctx.close();
+  }
 
   console.log('\n== LA FINESTRA GIRA (iPad), SENZA RICARICARE ==');
   {

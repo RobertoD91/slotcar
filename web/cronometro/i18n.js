@@ -128,8 +128,7 @@
       "hdr.driver": "Guidatore",
       "hdr.laps": "Giri",
       "hdr.last": "Ultimo giro",
-      "hdr.best": "Giro veloce",
-      "hdr.gap": "Distacco",
+      "hdr.best": "Migliore",
       "hdr.fuel": "Benzina",
 
       "slot.lane": "Corsia",
@@ -320,8 +319,7 @@
       "hdr.driver": "Driver",
       "hdr.laps": "Laps",
       "hdr.last": "Last lap",
-      "hdr.best": "Fast lap",
-      "hdr.gap": "Gap",
+      "hdr.best": "Best",
       "hdr.fuel": "Fuel",
 
       "slot.lane": "Lane",
@@ -512,8 +510,7 @@
       "hdr.driver": "Piloto",
       "hdr.laps": "Vueltas",
       "hdr.last": "Última vuelta",
-      "hdr.best": "Vuelta rápida",
-      "hdr.gap": "Diferencia",
+      "hdr.best": "Mejor",
       "hdr.fuel": "Combustible",
 
       "slot.lane": "Carril",
@@ -704,8 +701,7 @@
       "hdr.driver": "Pilote",
       "hdr.laps": "Tours",
       "hdr.last": "Dernier tour",
-      "hdr.best": "Meilleur tour",
-      "hdr.gap": "Écart",
+      "hdr.best": "Meilleur",
       "hdr.fuel": "Carburant",
 
       "slot.lane": "Couloir",
@@ -896,8 +892,7 @@
       "hdr.driver": "Fahrer",
       "hdr.laps": "Runden",
       "hdr.last": "Letzte Runde",
-      "hdr.best": "Schnellste Runde",
-      "hdr.gap": "Rückstand",
+      "hdr.best": "Bestzeit",
       "hdr.fuel": "Sprit",
 
       "slot.lane": "Spur",

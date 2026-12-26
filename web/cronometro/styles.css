@@ -160,7 +160,7 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
 .stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:6px 14px;min-width:0;
       display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;align-content:center;column-gap:12px}
 .stat>span{grid-column:1;grid-row:1;font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;
-           letter-spacing:.07em;white-space:nowrap}
+           letter-spacing:.07em;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .stat>b{grid-column:3;grid-row:1;font-size:clamp(18px,calc(var(--clk)*.27),40px);font-weight:800;line-height:1.15;
         font-variant-numeric:tabular-nums;text-align:right;min-width:0;max-width:100%;
         overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -168,8 +168,10 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
             color:var(--mut);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stat.on>b{color:var(--ok)}
 .stat.warn>b{color:var(--warn)}
-/* Il giro veloce ha il suo colore, lo stesso della classifica. */
-.sbest>b{color:var(--best)}
+/* Il giro veloce ha il suo colore, lo stesso della classifica. Ed è un tempo:
+   quando lo spazio manca (un telefono in orizzontale) cede l'etichetta, coi
+   puntini, non il numero, che altrimenti si riduceva a «0:…». */
+.sbest>b{color:var(--best);min-width:min-content}
 .stat b .zz{opacity:.45}
 .stat>b.vuoto{color:var(--mut)}
 
@@ -195,8 +197,13 @@ table.board{width:100%;font-size:var(--fs);font-variant-numeric:tabular-nums}
    vede per prima, in tutti e due i temi. */
 .board td.pos{text-align:center;font-weight:900;background:var(--chip);color:var(--fg)}
 .board tr.lead td.pos{background:var(--fg);color:var(--bg)}
-/* Il nome: mai sotto i 16 px, qualunque sia la misura della classifica. */
-.board td.who{text-align:left;font-weight:800;overflow:hidden;text-overflow:ellipsis}
+/* Il nome: mai sotto i 16 px, qualunque sia la misura della classifica. I
+   puntini li ha il nome (`.nome`), non la cella: la targhetta «box» accanto
+   (oXigen, auto in corsia box) non si taglia mai, anche coi nomi lunghi. */
+.board td.who{text-align:left;font-weight:800;overflow:hidden}
+.board td.who .nm{display:flex;align-items:baseline;min-width:0}
+.board td.who .nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board td.who .nm .tag{flex:none}
 .board td.who small{font-weight:600;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
 .board td.laps,.board td.last{font-weight:800}
 .board td.bst{font-weight:700}
@@ -211,8 +218,12 @@ table.board{width:100%;font-size:var(--fs);font-variant-numeric:tabular-nums}
 .board td.last.pb{color:var(--ok)}
 .board td.last.ob,.board td.bst.ob{color:var(--best)}
 .board td.bst.ob{box-shadow:inset 0 0 0 3px var(--best)}
-.etq{display:inline-block;flex:none;font-weight:800;border:2px solid currentColor;border-radius:20px;
-     padding:0 .45em;margin-right:.45em;line-height:1.2;letter-spacing:.01em}
+/* La targhetta ha il contorno disegnato con `outline`, che non occupa posto: con
+   un bordo era 4 px più alta del testo accanto, e vicino ai minimi la riga
+   cresceva quando compariva, facendo saltare la classifica. L'outline resta
+   anche coi colori forzati (un'ombra no). */
+.etq{display:inline-block;flex:none;font-weight:800;border-radius:20px;outline:2px solid currentColor;
+     outline-offset:-1px;padding:0 .45em;margin:0 .45em 0 1px;line-height:inherit;letter-spacing:.01em}
 .etq.ob{color:var(--best)}
 .etq.pb{color:var(--ok)}
 /* Il giro appena arrivato: la cella dell'ultimo giro si accende per un attimo
@@ -224,14 +235,22 @@ table.board{width:100%;font-size:var(--fs);font-variant-numeric:tabular-nums}
 /* «—»: un tempo che non c'è ancora. Si vede, ma non grida. */
 .board td.vuoto{color:var(--mut);font-weight:500}
 .board .flag{color:var(--ok);font-weight:700}
-.tag{display:inline-block;font-size:.5em;padding:.1em .6em;border-radius:20px;
-     border:2px solid var(--bd);color:var(--mut);margin-left:.4em;vertical-align:.25em;font-weight:800;
-     letter-spacing:.02em}
-.tag.res{color:var(--warn);border-color:var(--warn)}
-.tag.pit{color:var(--acc);border-color:var(--acc)}
+/* «riserva» e «box»: mezza misura della cella, ma mai sotto i 12 px (nella
+   colonna della benzina, già piccola, scendevano a 5 px). Contorno con
+   `outline`, come `.etq`: non cambia l'altezza della riga. */
+.tag{display:inline-block;font-size:max(12px,.5em);padding:.2em .6em;border-radius:20px;line-height:1;
+     outline:2px solid var(--bd);outline-offset:-2px;color:var(--mut);margin-left:.4em;vertical-align:.25em;
+     font-weight:800;letter-spacing:.02em}
+.tag.res{color:var(--warn);outline-color:var(--warn)}
+.tag.pit{color:var(--acc);outline-color:var(--acc)}
 /* Le colonne che non hanno senso per il sistema collegato spariscono del tutto:
-   una colonna sempre vuota e' peggio di una colonna che non c'e'. */
-body:not(.has-fuel) .fuelCol{display:none}
+   una colonna sempre vuota e' peggio di una colonna che non c'e'.
+   ⚠️ `!important`, come `[hidden]`: le righe doppie danno `display:block` a
+   tutte le celle con una regola più specifica, e senza questo la benzina
+   ricompariva («BENZINA —») proprio coi sistemi che non ce l'hanno (oXigen,
+   DS200), in una riga di griglia in più che spingeva l'ultimo giro sopra il
+   migliore. */
+body:not(.has-fuel) .fuelCol{display:none !important}
 
 /* ---- «riga»: una riga per guidatore ---------------------------------------
    Ogni riga è una striscia a sé (`border-spacing`): a distanza si segue meglio
@@ -251,27 +270,34 @@ table.board{border-collapse:separate;border-spacing:0 calc(var(--fs)*.08);margin
 .board th.pos{text-align:center}
 .board td{background:var(--card);padding:calc(var(--fs)*.14) calc(var(--fs)*.2);
           border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
-.board td:first-child{border-left:max(6px,calc(var(--fs)*.14)) solid var(--c);border-radius:12px 0 0 12px}
+/* La striscia del colore del posto: larga un quarto della misura, fra 10 e 24
+   px (a 6 px, con otto auto su un iPad, a due metri non se ne capiva il colore). */
+.board td:first-child{border-left:clamp(10px,calc(var(--fs)*.24),24px) solid var(--c);border-radius:12px 0 0 12px}
 .board td.fuelCol,body:not(.has-fuel) .board td.bst{border-right:1px solid var(--bd);border-radius:0 12px 12px 0}
 .board td.pos{width:1%;min-width:1.5em;font-size:.62em}
 .board td.who{width:100%;max-width:0;font-size:max(16px,.5em)}
 /* Sotto il nome: la targhetta, intera, e poi posto e distacco, che se non ci
-   stanno finiscono coi puntini. */
-.board td.who small{display:flex;align-items:center;min-width:0;font-size:max(11px,.52em);margin-top:.1em}
-.board td.who small .resto{min-width:0;overflow:hidden;text-overflow:ellipsis}
+   stanno finiscono coi puntini. L'interlinea è la stessa per targhetta e testo:
+   la riga non cambia altezza quando la targhetta compare. */
+.board td.who small{display:flex;align-items:center;min-width:0;font-size:max(11px,.52em);margin-top:.1em;line-height:1.3;
+                    min-height:1.3em}
+.board td.who small .resto{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .board td.laps{width:1%;font-size:.78em}
 .board td.last{width:1%}
 .board td.bst{width:1%;font-size:.7em}
 .board td.fuelCol{width:1%;font-size:.42em}
 
 /* ---- «doppia»: ogni riga su due linee ----------------------------------------
-       [pos]  Nome · Auto 3 · +1,23        GIRI 12
+       [pos]  Nome [box]                    GIRI 12
+       [   ]  Auto 3 · +0:01.23
        [   ]  ULTIMO GIRO                  MIGLIORE
               0:07.23                       0:06.98
    L'ordine delle celle non cambia (pos, nome, giri, ultimo, migliore, benzina):
    cambia solo dove il CSS le mette. Le etichette delle colonne le porta ogni
    cella (`data-l`, scritto da app.js nella lingua scelta), perché qui
-   l'intestazione non si vede. Le proporzioni sono `DOPPIA` in app.js. */
+   l'intestazione non si vede. Posto e distacco hanno una riga loro sotto il
+   nome: sulla stessa riga, coi puntini, il distacco spariva quasi sempre, e il
+   nome si riduceva a poche lettere. Le proporzioni sono `DOPPIA` in app.js. */
 .tabellone[data-righe="doppia"] table.board,
 .tabellone[data-righe="doppia"] .board tbody{display:block;border-spacing:0;margin-top:0}
 /* Le intestazioni restano per il lettore di schermo, ma non si vedono. */
@@ -279,14 +305,15 @@ table.board{border-collapse:separate;border-spacing:0 calc(var(--fs)*.08);margin
 .tabellone[data-righe="doppia"] .board tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
           grid-template-areas:"pos who laps" "pos last bst";
           align-items:end;column-gap:calc(var(--fs)*.24);row-gap:0;
-          background:var(--card);border:1px solid var(--bd);border-left:max(6px,calc(var(--fs)*.14)) solid var(--c);
+          background:var(--card);border:1px solid var(--bd);border-left:clamp(10px,calc(var(--fs)*.24),24px) solid var(--c);
           border-radius:14px;
           padding:calc(var(--fs)*.1) calc(var(--fs)*.22) calc(var(--fs)*.12) calc(var(--fs)*.12);
           margin-bottom:calc(var(--fs)*.1)}
-/* Con la benzina (Ninco, la simulazione) la benzina sta sulla riga del nome,
-   prima dei giri: una linea in più toglierebbe altezza ai tempi. */
-body.has-fuel .tabellone[data-righe="doppia"] .board tr{grid-template-columns:auto minmax(0,1fr) auto auto;
-          grid-template-areas:"pos who fuel laps" "pos last last bst"}
+/* Con la benzina (Ninco, la simulazione) la benzina sta sotto i giri, accanto
+   alla seconda riga del nome: sulla stessa riga del nome gli toglieva
+   larghezza, e l'ultimo giro steso su due colonne la allargava ancora. */
+body.has-fuel .tabellone[data-righe="doppia"] .board tr{
+          grid-template-areas:"pos who laps" "pos who fuel" "pos last bst"}
 .tabellone[data-righe="doppia"] .board td{display:block;background:none;border:0;border-radius:0;padding:0;line-height:1.08;min-width:0}
 .tabellone[data-righe="doppia"] .board td:first-child,
 .tabellone[data-righe="doppia"] .board td.fuelCol,
@@ -294,23 +321,32 @@ body:not(.has-fuel) .tabellone[data-righe="doppia"] .board td.bst{border:0;borde
 .tabellone[data-righe="doppia"] .board td.pos{grid-area:pos;align-self:stretch;display:flex;align-items:center;justify-content:center;
               width:auto;min-width:1.5em;font-size:.6em;border-radius:10px;padding:0 .15em}
 .tabellone[data-righe="doppia"] .board td.who{grid-area:who;width:auto;max-width:none;font-size:max(16px,.44em);align-self:center}
-.tabellone[data-righe="doppia"] .board td.who small{display:inline;font-size:max(11px,.8em);margin:0 0 0 .5em}
-/* Qui la targhetta è nell'etichetta sopra il tempo (vedi sotto): sulla riga del
-   nome resta solo per il lettore di schermo. */
-.tabellone[data-righe="doppia"] .board td.who .etq{position:absolute;width:1px;height:1px;overflow:hidden;
-          clip:rect(0,0,0,0);white-space:nowrap;border:0;padding:0;margin:0}
+.tabellone[data-righe="doppia"] .board td.who small{font-size:max(11px,.8em);margin:.04em 0 0;line-height:1.2;min-height:1.2em}
+/* Qui la targhetta è l'etichetta sopra il tempo («GIRO VELOCE», vedi sotto):
+   sulla riga del nome non c'è, nemmeno per il lettore di schermo, che
+   altrimenti la leggerebbe due volte. */
+.tabellone[data-righe="doppia"] .board td.who .etq{display:none}
 .tabellone[data-righe="doppia"] .board td.laps{grid-area:laps;width:auto;font-size:.58em;align-self:center}
+/* L'ultimo giro: largo quanto il suo numero, mai più della sua colonna (con
+   un'etichetta più larga della colonna la cella usciva e copriva il migliore). */
 .tabellone[data-righe="doppia"] .board td.last{grid-area:last;width:auto;text-align:left;font-size:1em;justify-self:start;
-               border-radius:8px;padding:0 .08em;margin-left:-.08em}
+               max-width:100%;border-radius:8px;padding:0 .08em;margin-left:-.08em}
 .tabellone[data-righe="doppia"] .board td.bst{grid-area:bst;width:auto;font-size:calc(var(--bstk,.46)*1em);padding:.22em .3em .12em;border-radius:6px;margin-right:calc(var(--fs)*-.12)}
-.tabellone[data-righe="doppia"] .board td.fuelCol{grid-area:fuel;width:auto;font-size:.46em;align-self:center}
+.tabellone[data-righe="doppia"] .board td.fuelCol{grid-area:fuel;width:auto;font-size:.4em;align-self:center;justify-self:end}
 /* Le etichette: piccole, sopra il numero (accanto, per i giri e la benzina). */
 .tabellone[data-righe="doppia"] .board td[data-l]::before{content:attr(data-l);display:block;
           font-size:clamp(10px,calc(var(--fs)*.2),17px);font-weight:700;color:var(--mut);text-transform:uppercase;
           letter-spacing:.06em;line-height:1.25;white-space:nowrap}
 .tabellone[data-righe="doppia"] .board td.laps[data-l]::before,
 .tabellone[data-righe="doppia"] .board td.fuelCol[data-l]::before{display:inline;margin-right:.5em;vertical-align:.2em}
-.tabellone[data-righe="doppia"] .board td.last[data-l]::before{overflow:hidden;text-overflow:ellipsis}
+/* L'etichetta dell'ultimo giro porta il significato del colore («GIRO VELOCE»,
+   «RECORD PERSONALE»): se proprio non ci sta va a capo, non coi puntini, che
+   taglierebbero proprio la parola che conta. app.js la conta nelle misure. */
+.tabellone[data-righe="doppia"] .board td.last[data-l]::before{white-space:normal;overflow-wrap:break-word}
+/* Dove non ci sta su una riga nemmeno al minimo (app.js scrive `data-acapo`),
+   tutte le etichette dell'ultimo giro hanno posto per due: la riga non cresce
+   quando arriva un record. */
+.tabellone[data-righe="doppia"][data-acapo="1"] .board td.last[data-l]::before{min-height:2.5em}
 .tabellone[data-righe="doppia"] .board td.last.ob[data-l]::before{color:var(--best)}
 .tabellone[data-righe="doppia"] .board td.last.pb[data-l]::before{color:var(--ok)}
 /* Nella cella accesa l'etichetta prende il colore del testo rovesciato. */
@@ -327,6 +363,14 @@ body:not(.has-fuel) .tabellone[data-righe="doppia"] .board td.bst{border:0;borde
 .ctrl button{min-height:48px;padding:10px 18px;font-size:17px}
 .ctrl #start{min-width:6.5em}
 .ctrl .sep{width:1px;align-self:stretch;background:var(--bd);margin:0 4px}
+/* Lo stato del collegamento si accorcia coi puntini quando non c'è posto (il
+   testo intero è nel suggerimento, `title`): con «dongle v4.15 · agganciato»
+   l'esportazione andava a capo da sola, sul telefono e sull'iPad in verticale.
+   ⚠️ Base 0: chi va a capo lo decide la larghezza di BASE, prima che gli
+   elementi si restringano; con `auto` la base era il testo intero, e il
+   restringimento non arrivava mai. Crescita 100: lo spazio che avanza va prima
+   a lui, fino a `max-width` (il testo intero), poi ai pulsanti. */
+.ctrl #sysState{flex:100 1 0;min-width:0;max-width:max-content;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .csvbreve{display:none}
 .spacer{flex:1}
 
@@ -397,7 +441,10 @@ details.syshelp > summary{font-size:13px;font-weight:600;color:var(--fg)}
 .note.toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;
             width:max-content;max-width:min(94vw,760px);margin:0;padding:10px 16px;
             background:var(--acc);color:var(--accfg);border:0;border-radius:12px;
-            font-size:15px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+            font-size:15px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.35);
+            /* sta sopra lingua, tema e interruttori per qualche secondo: si
+               legge, ma i tocchi passano a quello che c'è sotto */
+            pointer-events:none}
 
 /* ---- voce e suoni ----------------------------------------------------------
    Due riquadri affiancati quando c'è posto, uno sotto l'altro sul telefono.
@@ -456,14 +503,26 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .testa{grid-template-columns:minmax(0,1fr)}
   .bar{grid-template-columns:repeat(3,minmax(0,1fr))}
   .stat{display:block;padding:8px 10px}
-  .stat>span{display:block;font-size:11px;letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis}
-  .stat>b{display:block;text-align:left;font-size:clamp(16px,4.6vw,40px);white-space:normal;overflow-wrap:anywhere}
+  /* L'etichetta va a capo invece di finire coi puntini («SCHNELLSTE RU…»): le
+     tre caselle stanno in una riga di griglia, quindi crescono insieme, una
+     volta per lingua, e non durante la gara. */
+  .stat>span{display:block;font-size:11px;letter-spacing:.05em;white-space:normal;overflow-wrap:break-word;
+             hyphens:auto;-webkit-hyphens:auto}
+  /* `break-word` e non `anywhere`: una parola si spezza solo se da sola non ci
+     sta («Abgebro|chen», «individuali|)» con `anywhere`), e dove il browser sa
+     sillabare va a capo con il trattino. */
+  .stat>b{display:block;text-align:left;font-size:clamp(16px,4.6vw,40px);white-space:normal;overflow-wrap:break-word;
+          hyphens:auto;-webkit-hyphens:auto}
   /* Un tempo non va a capo a metà (gli zeri da una parte, i secondi dall'altra). */
-  .stat>b#bestVal{white-space:nowrap}
+  .stat>b#bestVal{white-space:nowrap;min-width:0}
   /* La nota ha il suo posto anche vuota: comparendo al via non sposta niente. */
   .stat>small{display:block;text-align:left;font-size:clamp(11px,2.6vw,20px);min-height:1.3em}
   .ctrl button{flex:1 1 auto}
   .ctrl .sep,.ctrl .spacer{display:none}
+  /* l'esportazione col solo simbolo: intera andava su una riga sua */
+  .ctrl #csv{flex:0 0 auto}
+  .ctrl #csv .csvtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .ctrl #csv .csvbreve{display:inline}
 }
 
 @media (max-width:560px){
@@ -478,8 +537,14 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
      comandi di gara, larghi quanto la riga. */
   .ctrl > *{order:4}
   .ctrl #connect,.ctrl #sysState{order:1}
-  .ctrl #csv{order:2;flex:0 1 auto;margin-left:auto}
+  .ctrl #connect{flex:none}
+  .ctrl #csv{order:2;flex:none;margin-left:auto}
   .ctrl .sep{order:3;display:block;flex-basis:100%;width:auto;height:0;margin:0}
+  /* I quattro comandi di gara stanno su una riga: se il nome non ci sta
+     («Réinitialiser», «Zurücksetzen») va a capo dentro il pulsante, sillabato
+     dove il browser sa farlo, invece di spingere il pulsante su una terza riga. */
+  .ctrl #start,.ctrl #pause,.ctrl #stop,.ctrl #reset{flex:1 1 auto;min-width:0;white-space:normal;line-height:1.15;
+          overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
   .testata h1{font-size:15px}
   /* L'intestazione su due righe: link e lingua, poi titolo e interruttori. Il
      pulsante delle impostazioni resta l'ingranaggio, col nome per il lettore
@@ -502,7 +567,16 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
 }
 @media (max-width:360px){
   /* A 320 px i quattro comandi di gara stanno ancora su una riga. */
-  .ctrl button{padding:8px 6px;font-size:14px}
+  .ctrl button{padding:8px 5px;font-size:14px}
+}
+
+/* Telefono in orizzontale (poca altezza): la barra dei comandi più bassa,
+   l'esportazione col solo simbolo. */
+@media (max-height:480px) and (min-aspect-ratio:1/1){
+  .ctrl{padding:5px;gap:6px}
+  .ctrl button{min-height:40px;padding:6px 12px;font-size:15px}
+  .ctrl #csv .csvtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .ctrl #csv .csvbreve{display:inline}
 }
 
 /* Movimento ridotto: niente ingrandimenti, dissolvenze né lampeggi; tutto

@@ -45,7 +45,8 @@
  *             beta = classe partial col testo «beta», come nell'indice: provato
  *             poco, va, ma non sappiamo ancora tutto
  *   help      {titleKey, items:[chiavi], noteKey}: cosa serve perché funzioni,
- *             mostrato accanto a «Connetti» appena lo scegli
+ *             mostrato in «Impostazioni», sotto il sistema, appena lo scegli
+ *             («Connetti» sta nella barra dei comandi del tabellone)
  *   ctrlKey   due righe su cosa fanno i pulsanti di gara con quel sistema
  */
 (function (global) {
