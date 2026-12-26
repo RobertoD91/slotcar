@@ -9,6 +9,10 @@
  *    non risponde;
  *  - il riscontro di ogni scrittura: DO o AB ai dati, poi la rilettura e il
  *    confronto (uguale, diverso);
+ *  - che nessuna intestazione di scrittura parta subito dopo una lettura di 1 byte:
+ *    l'eco sarebbe di un byte e il dongle la prenderebbe per una lettura (AB). Il
+ *    dongle simulato lo fa come quello vero, quindi una pagina che sbaglia qui vede
+ *    AB, come sull'hardware;
  *  - che dopo un AB all'intestazione (il dongle poi risponde AB a tutto) o un
  *    comando senza risposta (il dongle aspetta ancora, senza tempo limite) i
  *    comandi si spengano fino a un nuovo boot, e che niente parta nel frattempo;
@@ -32,7 +36,12 @@
  * fosse appena stata chiusa dal contagiri: lì il primo messaggio verrebbe letto
  * anche come frame di gara, e il simulatore lo annota in `dangerous`. I due
  * dispositivi hanno un modello di registri: una scrittura confermata cambia il
- * valore che la lettura dopo restituisce, come sul dispositivo vero.
+ * valore che la lettura dopo restituisce, come sul dispositivo vero. E la sessione
+ * radio fa come il firmware: l'eco ha la lunghezza dell'ultima risposta del
+ * dispositivo, il dongle confronta solo quei byte e prende il tipo di operazione
+ * dal secondo byte di quello che ha ricevuto, anche quando l'eco non ce l'ha (lì
+ * è un byte rimasto da prima). Uno stub più educato del dongle vero aveva
+ * nascosto che sull'auto, dopo la lettura automatica, ogni scrittura riceveva AB.
  *
  * L'app dichiara `data-busy` sul body mentre lavora: il test aspetta che torni a
  * "false" invece di indovinare quanto dura un'operazione (un riavvio del dongle
@@ -80,6 +89,11 @@ function dongleStub(opts) {
     overlap: [],            // messaggi mandati prima che arrivasse la risposta al precedente
     tooSoon: [],            // messaggi mandati meno di 10 ms dopo una risposta
     writes: [],             // scritture confermate: {t, reg, data}
+    /* La sessione radio come la fanno dongle e dispositivo (vedi `radio` più sotto):
+       ecoCorte = comandi la cui eco era di un byte solo; opScambiata = comandi che
+       il dongle ha preso per una scrittura essendo una lettura, o il contrario,
+       perché ha letto il tipo di operazione da un byte rimasto da prima. */
+    radio: null, ecoCorte: [], opScambiata: [],
   });
   const listeners = {};
   const ascii = s => [...s].map(c => c.charCodeAt(0));
@@ -142,21 +156,25 @@ function dongleStub(opts) {
       }, sim.reappearMs);
     }, 40);
   }
-  /* Lettura delle impostazioni (op 0x12) dal modello del dispositivo. */
-  function leggi(t, reg, len) {
+  /* Una lettura come la fa il dispositivo: riempie i byte che il registro prevede
+     (op 0x12 impostazioni, 0x11 flash), e lascia gli altri come li ha lasciati l'eco
+     del comando (per 0x02 letto con 3 byte: id id 00). Un registro delle impostazioni
+     sconosciuto torna tutto ff. */
+  function leggi(t, op, reg, len, tx) {
     const d = sim.dev[t], c = t === 9;
     let r;
-    if (reg === 0x00) r = d.ver;
+    if (op === 0x11) r = reg === 0x80 ? d.ver : reg === 0x82 ? [0x00, 0x80] : [];
+    else if (reg === 0x00) r = d.ver;
     else if (reg === 0x02) r = [d.id, d.id];
     else if (reg === 0x20) r = [d.hi, d.hi, d.hi, 0xff, d.lo];
     else if (reg === 0x10) r = c && len === 5 ? [d.pit, d.freq, d.tc, d.tc, d.tc] : [d.pit, d.pit];
     else if (reg === 0x11) r = [d.freq, d.freq];
     else if (reg === 0x16) r = c ? [d.idmode, d.idmode] : [d.mode, d.mode];
-    else if (reg === 0x70 && c) r = d.chip;
+    else if (reg === 0x70) r = c ? d.chip : [];
     else if (reg === 0x40) r = [0xff, 0xff];
-    else r = [];
-    const out = r.slice(0, len);
-    while (out.length < len) out.push(0xff);
+    else r = new Array(len).fill(0xff);
+    const out = [];
+    for (let k = 0; k < len; k++) out.push(k < r.length ? r[k] : tx[k]);
     return out;
   }
   function salva(t, reg, data) {
@@ -199,7 +217,13 @@ function dongleStub(opts) {
         const t = b[4];
         if (t === 5) return;
         if (![9, 10, 12].includes(t)) sim.foreign.push(label(b));
-        if (sim.bootOk[t]) { sim.state = 'boot'; sim.target = t; reply(ascii('BOOTOK'), 20); }
+        if (sim.bootOk[t]) {
+          sim.state = 'boot'; sim.target = t;
+          /* l'eco del primo comando: 4 byte dal controller, 5 dall'auto */
+          const tx = new Array(32).fill(0); tx[0] = t; tx[1] = 0x8b;
+          sim.radio = { len: t === 9 ? 4 : 5, tx, rx: tx.slice(), copia: new Array(32).fill(0), cmd: null, attesa: 0 };
+          reply(ascii('BOOTOK'), 20);
+        }
         else setTimeout(reset, 200);               // il dongle chiama ~1 s, poi si riavvia
       }
       return;                                      // il resto viene ignorato
@@ -217,35 +241,74 @@ function dongleStub(opts) {
     }
     if (sim.waiting) sim.whileWaiting.push(hex(b)); // mandato prima della risposta al comando precedente
     if (sim.abAll) { reply(ascii('AB'), 5); return; }
+    const R = sim.radio;
     if (sim.pendingData) {                         // il secondo messaggio di una scrittura
-      const w = sim.pendingData; sim.pendingData = null;
-      const cks = b.reduce((a, x) => (a + x) & 0xff, 0);
+      sim.pendingData = null;
       if (!sim.dataReply) { sim.waiting = true; return; }
-      let r = sim.dataReply;
-      if (b.length !== w.len || cks !== w.cks || w.reg === sim.abDatiReg) r = 'AB';
-      if (r === 'DO' && !sim.ignoraDati) salva(sim.target, w.reg, b);
+      let r;
+      if (sim.dataReply === 'DO') r = esegui(b);
+      else { r = ascii(sim.dataReply); r.forEach((x, k) => { R.tx[k] = x; }); R.len = r.length; }   // risposta voluta dal test
+      if (r === null) { sim.waiting = true; return; }
+      ricevuto(r);
       /* né DO né AB: il dongle vero torna ad aspettare un comando solo con quei due,
          e prende il messaggio dopo per altri dati della stessa scrittura */
-      if (r !== 'DO' && r !== 'AB') sim.waiting = true;
-      reply(ascii(r), 30);
+      const a = String.fromCharCode(...r);
+      if (a !== 'DO' && a !== 'AB') sim.waiting = true;
+      reply(r, 30);
       return;
     }
     if (b.length > 6) sim.radioTooLong.push(hex(b)); // un comando così lungo blocca il dispositivo
+    if (b.length === 5 && b[4] > 5) sim.readTooLong.push(hex(b));
+    if (b.length === 6 && b[1] === 0x02 && b[3] === 0x80) sim.dfu.push(hex(b));
+    const intest = b.length === 6 && b[1] === 0x02;
+    b.forEach((x, k) => { R.copia[k] = x; });      // la copia per il controllo dell'eco
     if (b[0] !== sim.target) { sim.foreign.push(hex(b)); return; }
-    if (b.length === 6 && b[1] === 0x02) {
-      if (b[3] === 0x80) sim.dfu.push(hex(b));
-      if (sim.headerReply) reply(ascii(sim.headerReply), 5); else sim.waiting = true;
-      if (sim.headerReply === 'AB') sim.abAll = true;   // eco sbagliata: da qui AB a tutto
-      sim.pendingData = sim.headerReply === 'DO' ? { reg: b[3], len: b[4], cks: b[5] } : null;
-      return;
-    }
-    if (b.length === 5) {
-      if (b[4] > 5) sim.readTooLong.push(hex(b));
-      let r = sim.reads[hex(b)];
-      if (!r) r = b[1] === 0x11 ? (b[3] === 0x80 ? sim.dev[sim.target].ver : b.slice(0, b[4])) : leggi(sim.target, b[3], b[4]);
-      if (!r.length) { sim.waiting = true; return; }   // il dispositivo tace: il dongle aspetta
-      reply(r, 20);
-    }
+    if (intest && sim.headerReply === null) { sim.waiting = true; return; }
+    /* Il dispositivo: copia il comando sopra la sua ultima trasmissione e la rimanda
+       con la lunghezza di quella (non del comando), poi aspetta il secondo messaggio:
+       i dati di una scrittura (tanti byte quanti dice il comando) o, per una lettura,
+       il byte ff che la fa partire. */
+    b.forEach((x, k) => { R.tx[k] = x; });
+    R.cmd = b.slice(0, 6);
+    R.attesa = (b[1] & 0xf0) === 0 ? ({ 1: 32, 2: b[4], 3: 1, 5: 1 }[b[1]] || 33) : 1;
+    const eco = R.tx.slice(0, R.len);
+    if (eco.length === 1) sim.ecoCorte.push(hex(b));
+    ricevuto(eco);
+    /* Il dongle: confronta tanti byte quanti ne ha l'eco, e una volta sbagliato
+       risponde AB a tutto fino a STOPBOOT. Poi decide dal SECONDO byte di quello che
+       ha ricevuto: con un'eco di un byte solo è un byte rimasto da un pacchetto prima. */
+    let uguale = eco.every((x, k) => x === R.copia[k]);
+    if (intest && sim.headerReply === 'AB') uguale = false;   // eco sbagliata, voluta dal test
+    if (!uguale) { sim.abAll = true; reply(ascii('AB'), 5); return; }
+    const op = R.rx[1], scrive = o => (o & 0xf0) === 0 && (o === 1 || o === 2);
+    if (scrive(op) !== scrive(b[1])) sim.opScambiata.push(hex(b) + ' preso come ' + h2(op));
+    if (scrive(op)) { sim.pendingData = { reg: b[3] }; reply(ascii('DO'), 5); return; }
+    const r = esegui([0xff]);                      // il dongle manda ff e inoltra la risposta
+    if (r === null) { sim.waiting = true; return; }   // il dispositivo tace: il dongle aspetta
+    ricevuto(r);
+    reply(r, 20);
+  }
+  /* Il pacchetto che il dongle riceve: copia solo i byte che ci sono, gli altri
+     restano quelli di prima. */
+  function ricevuto(r) { r.forEach((x, k) => { sim.radio.rx[k] = x; }); }
+  /* Il dispositivo riceve il secondo messaggio (dati, o ff per una lettura) e
+     risponde. -> i byte della risposta, o null se tace. */
+  function esegui(d) {
+    const R = sim.radio, c = R.cmd, t = sim.target;
+    let out;
+    if (d.length !== R.attesa) out = ascii('AB');
+    else if (c[1] === 0x02) {
+      const cks = d.slice(0, c[4]).reduce((a, x) => (a + x) & 0xff, 0);
+      if (!c[4] || cks !== c[5] || c[3] === sim.abDatiReg) out = ascii('AB');
+      else { if (!sim.ignoraDati) salva(t, c[3], d); out = ascii('DO'); }
+    } else if (c[1] === 0x11 || c[1] === 0x12) {
+      const k = hex(c.slice(0, 5));
+      if (sim.reads[k]) { if (!sim.reads[k].length) return null; out = sim.reads[k]; }
+      else out = leggi(t, c[1], c[3], c[4], R.tx);
+    } else out = ascii('AB');
+    out.forEach((x, k) => { R.tx[k] = x; });
+    R.len = out.length;
+    return out;
   }
 
   const first = makePort();
@@ -283,6 +346,10 @@ const setDev = (page, t, o) => page.evaluate(([t, o]) => Object.assign(__sim.dev
 const setRead = (page, k, v) => page.evaluate(([k, v]) => { if (v === null) delete __sim.reads[k]; else __sim.reads[k] = v; }, [k, v]);
 async function act(page, sel) {
   await pulisci(page);
+  /* Un pulsante spento è un controllo fallito, non un'attesa di 30 s: così, se la
+     pagina sbaglia e spegne i comandi, il test arriva in fondo e dice quanti casi
+     non vanno invece di fermarsi al primo. */
+  if (await page.locator(sel).isDisabled()) { ok(false, `${sel} è spento, non si può premere`); return sim(page); }
   await page.click(sel);
   await page.waitForTimeout(40);
   await idle(page);
@@ -297,8 +364,10 @@ const dopoUltimaApertura = ev => ev.slice(ev.lastIndexOf('open') + 1).filter(e =
 /* solo BOOT e STOPBOOT fra i messaggi */
 const soloBoot = ev => ev.filter(e => /^w:(STOP)?BOOT/.test(e));
 /* 0x70 con 3 byte: con 2, un MAC di fabbrica 42:41 risponderebbe «41 42», cioè «AB». */
-const CICLO_CTRL = ['09 11 00 80 02', '09 12 00 02 01', '09 12 00 20 05', '09 12 00 10 05', '09 12 00 70 03'];
-const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12 00 16 01'];
+/* 0x02 e 0x16 con 2 byte: dopo una lettura di 1 byte la scrittura seguente
+   riceverebbe AB (l'eco è di un byte e il dongle la prende per una lettura). */
+const CICLO_CTRL = ['09 11 00 80 02', '09 12 00 02 02', '09 12 00 20 05', '09 12 00 10 05', '09 12 00 70 03'];
+const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 02', '0a 12 00 20 05', '0a 12 00 16 02'];
 
 (async () => {
   const browser = await chromium.launch();
@@ -316,6 +385,69 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
     ok(/difettoso/.test(await b.innerText()), 'col testo «difettoso»: ' + await b.innerText());
     await p.close();
   }
+
+  // ===================================================================
+  /* Gli stessi casi del difetto dell'eco di un byte, ognuno su una pagina nuova:
+     nel percorso lungo che segue il primo AB spegne i comandi e trascina con sé i
+     controlli dopo, qui ogni caso conta per sé. Stanno in testa così girano
+     tutti anche quando il percorso lungo si ferma prima. */
+  console.log('\n== ECO DI UN BYTE: CASI INDIPENDENTI (una pagina nuova per caso) ==');
+  const casoEco = async (nome, tgt, passi) => {
+    const p = await apri(ctx, {}, errors);
+    await act(p, '#btnConn');
+    await p.selectOption('#tgt', tgt);
+    await act(p, '#btnBoot');
+    const esito = await passi(p);
+    ok(esito.ok, nome + ': ' + esito.msg);
+    const s = await sim(p);
+    ok(s.opScambiata.length === 0, nome + ': nessuna intestazione presa per una lettura' + (s.opScambiata.length ? ' — ' + s.opScambiata.join(', ') : ''));
+    await p.close();
+  };
+  const riscontro = async (p, sel, re) => { const o = await txt(p, sel); return { ok: re.test(o), msg: o }; };
+  await casoEco('auto, modo subito dopo la lettura automatica', 'chip', async p => {
+    await act(p, '.carmode[data-v="2"]');
+    return riscontro(p, '#oMode', /✓ scritto e riletto uguale/);
+  });
+  await casoEco('auto, ID subito dopo la lettura automatica', 'chip', async p => {
+    await p.fill('#vCarId', '7');
+    await act(p, '#bCarIdW');
+    return riscontro(p, '#oCarId', /✓ scritto e riletto uguale/);
+  });
+  await casoEco('auto, «Collega» subito dopo la lettura automatica', 'chip', async p => {
+    await p.evaluate(() => {
+      localStorage.setItem('o2-bootloader.controller', JSON.stringify([{ nome: 'Prova', id: 6, mac: 'a1:b2', salvato: '' }]));
+      renderDb(); syncUi();
+    });
+    await p.selectOption('#dbSel', 'a1:b2');
+    await act(p, '#btnDbLink');
+    const o = await txt(p, '#eDbLink');
+    await p.evaluate(() => localStorage.removeItem('o2-bootloader.controller'));
+    return { ok: /ID: ✓ scritto e riletto uguale/.test(o) && /abbinamento: ✓ scritto e riletto uguale/.test(o), msg: o };
+  });
+  await casoEco('controller, «Leggi» l\'ID e poi «Scrivi»', 'controller', async p => {
+    await act(p, '#bCtrlIdR');
+    await p.fill('#vCtrlId', '8');
+    await act(p, '#bCtrlIdW');
+    return riscontro(p, '#oCtrlId', /✓ scritto e riletto uguale/);
+  });
+  /* Questo passa anche senza la correzione: il ciclo del controller finisce con 0x70
+     a 3 byte. Resta per dire che la scrittura dopo la lettura automatica va. */
+  await casoEco('controller, scrittura dopo la lettura automatica', 'controller', async p => {
+    await p.fill('#vPit', '40');
+    await act(p, '#bPitW');
+    return riscontro(p, '#oPit', /✓ scritto e riletto uguale/);
+  });
+  await casoEco('console, lettura di 1 byte e poi scrittura', 'controller', async p => {
+    await p.selectOption('#regOp', '12');
+    await p.fill('#regA', '02'); await p.fill('#regL', '1');
+    await p.waitForTimeout(60);
+    await act(p, '#btnRead');
+    await p.fill('#regA', '10'); await p.fill('#regV', 'cd');
+    await p.waitForTimeout(60);
+    const s = await act(p, '#btnWrite');
+    const o = await txt(p, '#regOut');
+    return { ok: s.sent[0] === '09 12 00 00 02' && /✓ scritto e riletto uguale/.test(o), msg: s.sent.slice(0, 3).join(' | ') + ' → ' + o };
+  });
 
   // ===================================================================
   console.log('\n== CONNESSIONE ==');
@@ -426,7 +558,7 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
   const PIT = { nome: 'velocità pit lane', tgt: 'controller', input: '#vPit', read: '#bPitR', write: '#bPitW', out: '#oPit' };
   const MAC_CTRL = { nome: 'MAC O2 controller', tgt: 'controller', input: '#vMacCtrl', read: '#bMacCtrlR', write: '#bMacCtrlW', out: '#oMacCtrl' };
   await setDev(page, 9, { id: 4 });
-  await campo(page, ID_CTRL, '5', '09 12 00 02 01', ['09 02 00 02 03 0f', '05 05 05'], '5', CICLO_CTRL);
+  await campo(page, ID_CTRL, '5', '09 12 00 02 02', ['09 02 00 02 03 0f', '05 05 05'], '5', CICLO_CTRL);
   await campo(page, PIT, '26', '09 12 00 10 05', ['09 02 00 10 01 1a', '1a'], '26', CICLO_CTRL);
   page.__dialogs.length = 0;
   await campo(page, MAC_CTRL, '12 34', '09 12 00 20 05', ['09 02 00 20 08 d0', '12 12 12 ff 34 34 34 ff'], '1234', CICLO_CTRL);
@@ -704,6 +836,83 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
   await setSim(page, { dataReply: 'DO' });
 
   // ===================================================================
+  console.log('\n== ECO DI UN BYTE: MAI UNA SCRITTURA SUBITO DOPO UNA LETTURA DI 1 BYTE ==');
+  /* Prima il dongle simulato: una lettura di 1 byte e poi un'intestazione mandate a
+     mano, senza passare da doWrite. L'eco dell'intestazione è di un byte, il dongle
+     la prende per una lettura e manda ff, e il dispositivo, che aspettava i dati,
+     risponde AB. Non è l'AB a tutto: il comando dopo ha la sua risposta. */
+  await act(page, '#btnReadAll');
+  await setSim(page, { opScambiata: [], ecoCorte: [] });
+  let d9 = (await sim(page)).dev[9];
+  const difetto = await page.evaluate(async () => {
+    const r = [];
+    r.push(hx(await sendCollect([0x09, 0x12, 0x00, 0x02, 0x01], 500, x => x.length >= 1)));
+    await sleep(15);
+    r.push(hx(await sendCollect([0x09, 0x02, 0x00, 0x10, 0x01, 0x1a], 500, x => x.length >= 2)));
+    await sleep(15);
+    r.push(hx(await sendCollect([0x09, 0x12, 0x00, 0x00, 0x02], 500, x => x.length >= 2)));
+    return r;
+  });
+  s = await sim(page);
+  ok(difetto[0] === d9.id.toString(16).padStart(2, '0') && difetto[1] === '41 42' && s.opScambiata.length === 1 && /^09 02 00 10 01 1a preso come 12/.test(s.opScambiata[0]),
+     'il dongle simulato fa come quello vero: lettura di 1 byte, poi l\'intestazione presa per una lettura → AB: ' + difetto.join(' | ') + ' — ' + s.opScambiata.join(', '));
+  ok(difetto[2] === '04 14' && !s.abAll && s.dev[9].pit === d9.pit,
+     'e non è l\'AB a tutto (il comando dopo risponde ' + difetto[2] + '), e la velocità pit lane non è cambiata');
+  await setSim(page, { opScambiata: [], ecoCorte: [] });
+
+  /* Il controller dopo la lettura automatica: il ciclo finisce con 0x70 a 3 byte,
+     quindi la scrittura parte diretta. */
+  await act(page, '#btnReadAll');
+  await page.fill('#vPit', '28');
+  s = await act(page, '#bPitW');
+  ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['09 02 00 10 01 1c', '1c']) && /✓ scritto e riletto uguale/.test(await txt(page, '#oPit')),
+     'controller, scrittura dopo la lettura automatica: diretta, e riletta uguale → ' + s.sent.slice(0, 2).join(' | '));
+
+  /* Dalla console una lettura di 1 byte si può ancora fare; ma prima della scrittura
+     che viene dopo la pagina rilegge la versione con 2 byte, e lo dice. */
+  await page.selectOption('#regOp', '12');
+  await page.fill('#regA', '02'); await page.fill('#regL', '1');
+  await page.waitForTimeout(60);
+  s = await act(page, '#btnRead');
+  ok(s.sent[0] === '09 12 00 02 01' && /✓/.test(await txt(page, '#regOut')), 'la console legge ancora 1 byte: ' + await txt(page, '#regOut'));
+  await page.fill('#regA', '10'); await page.fill('#regV', 'cd');
+  await page.waitForTimeout(60);
+  s = await act(page, '#btnWrite');
+  ok(JSON.stringify(s.sent.slice(0, 3)) === JSON.stringify(['09 12 00 00 02', '09 02 00 10 01 cd', 'cd']) && JSON.stringify(s.sent.slice(3)) === JSON.stringify(CICLO_CTRL),
+     'console, lettura di 1 byte poi scrittura: prima la versione a 2 byte, poi la scrittura e la rilettura → ' + s.sent.slice(0, 3).join(' | '));
+  ok(/✓ scritto e riletto uguale/.test(await txt(page, '#regOut')), 'e la scrittura va: ' + await txt(page, '#regOut'));
+  ok(/rileggo la versione \(2 byte\)/.test(await logTxt(page)), 'il registro dice perché ha letto la versione');
+  s = await sim(page);
+  ok(s.opScambiata.length === 0 && s.ecoCorte.includes('09 12 00 00 02') && !s.ecoCorte.includes('09 02 00 10 01 cd'),
+     'l\'eco di un byte la prende la lettura della versione, e l\'intestazione ha la sua eco giusta: ' + s.ecoCorte.join(', '));
+  /* Una lettura dopo una lettura di 1 byte invece va (il programma ufficiale lo fa
+     con 0x02 e 0x16): niente lettura in più. */
+  await page.fill('#regA', '16'); await page.fill('#regL', '1');
+  await page.waitForTimeout(60);
+  await act(page, '#btnRead');
+  await page.fill('#regA', '20'); await page.fill('#regL', '5');
+  await page.waitForTimeout(60);
+  s = await act(page, '#btnRead');
+  ok(JSON.stringify(s.sent) === JSON.stringify(['09 12 00 20 05']) && /a1 a1 a1 ff b2|12 12 12 ff 34|45 45 45 ff 67/.test(await txt(page, '#regOut')),
+     'lettura di 1 byte poi un\'altra lettura: diretta, e la risposta è giusta → ' + await txt(page, '#regOut'));
+  /* La lettura della versione che non risponde: niente intestazione, e i comandi si
+     spengono come per ogni silenzio. */
+  await page.fill('#regA', '02'); await page.fill('#regL', '1');
+  await page.waitForTimeout(60);
+  await act(page, '#btnRead');
+  await setRead(page, '09 12 00 00 02', []);
+  await page.fill('#regA', '10'); await page.fill('#regV', 'ce');
+  await page.waitForTimeout(60);
+  s = await act(page, '#btnWrite');
+  out = await txt(page, '#regOut');
+  ok(JSON.stringify(s.sent) === JSON.stringify(['09 12 00 00 02']) && /lettura della versione che precede la scrittura/.test(out) && /niente scritto/.test(out),
+     'versione muta prima della scrittura: l\'intestazione non parte, e lo dice → ' + out);
+  await spenti('versione muta prima della scrittura');
+  await setRead(page, '09 12 00 00 02', null);
+  await rientra('versione muta prima della scrittura');
+  ok((await sim(page)).opScambiata.length === 0, 'in tutto il blocco nessuna intestazione presa per una lettura');
+
+  // ===================================================================
   console.log('\n== SOLO I TRE DISPOSITIVI (console grezza e scritture) ==');
   await page.locator('details summary').click();
   const grezzo = async (val, deveUscire, descr, re = null) => {
@@ -720,6 +929,13 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
   await grezzo('0a 02 00 80 01 b1', false, '… anche con l\'altro prefisso');
   await grezzo('09 12 00 80 02', false, 'lettura impostazioni di 0x80');
   await grezzo('09 11 00 80 02', true, 'lettura flash di 0x80');
+  /* Anche una lettura di 1 byte dalla console grezza: la scrittura dopo, da un campo,
+     rilegge prima la versione con 2 byte. */
+  await grezzo('09 12 00 16 01', true, 'lettura di 1 byte dalla console grezza');
+  await page.fill('#vPit', '29');
+  s = await act(page, '#bPitW');
+  ok(JSON.stringify(s.sent.slice(0, 3)) === JSON.stringify(['09 12 00 00 02', '09 02 00 10 01 1d', '1d']) && /✓ scritto e riletto uguale/.test(await txt(page, '#oPit')),
+     'console grezza, lettura di 1 byte, poi la velocità pit lane: prima la versione a 2 byte → ' + s.sent.slice(0, 3).join(' | '));
   await grezzo('09 12 00 33 06', false, 'lettura di 6 byte dalla console grezza', /da 1 a 5/);
   await grezzo('09 12 00 12 01', false, 'lettura di 0x12 dalla console grezza', /0x10/);
   await grezzo('09 02 00 10 01 1a', false, 'intestazione di scrittura (va fatta dalla console)');
@@ -760,13 +976,13 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
   await setDev(page, 9, { id: 6, hi: 0xa1, lo: 0xb2 });
   await page.fill('#dbNome', 'SCP-3 rosso');
   s = await act(page, '#btnDbSave');
-  ok(JSON.stringify(s.sent) === JSON.stringify(['09 12 00 02 01', '09 12 00 20 05']), 'rilegge ID e MAC O2 dal controller in boot: ' + s.sent.join(' | '));
-  let db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')));
+  ok(JSON.stringify(s.sent) === JSON.stringify(['09 12 00 02 02', '09 12 00 20 05']), 'rilegge ID (2 byte) e MAC O2 dal controller in boot: ' + s.sent.join(' | '));
+  let db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller') || '[]'));
   ok(db.length === 1 && db[0].nome === 'SCP-3 rosso' && db[0].id === 6 && db[0].mac === 'a1:b2', 'salvato nel localStorage: ' + JSON.stringify(db));
   ok(/salvato/.test(await txt(page, '#eDbSave')) && (await page.locator('#dbRows tr').count()) === 1, 'e compare in tabella: ' + await txt(page, '#eDbSave'));
   await page.fill('#dbNome', 'SCP-3 rosso bis');
   await act(page, '#btnDbSave');
-  db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')));
+  db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller') || '[]'));
   ok(db.length === 1 && db[0].nome === 'SCP-3 rosso bis' && /aggiornato/.test(await txt(page, '#eDbSave')), 'stesso MAC: aggiorna, non duplica');
   ok(await page.inputValue('#dbSel') === 'a1:b2', 'e resta scelto nella tendina');
   ok(!(await page.locator('#btnDbClone').isDisabled()), '«Clona» acceso sul controller con una voce scelta');
@@ -823,7 +1039,8 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
   page.__dialogs.length = 0;
   s = await act(page, '.carmode[data-v="2"]');
   ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['0a 02 00 16 01 02', '02']) && JSON.stringify(s.sent.slice(2)) === JSON.stringify(CICLO_AUTO),
-     'oXigen: 0a 02 00 16 01 02 + 02, poi la rilettura');
+     'oXigen, subito dopo la lettura automatica (che sull\'auto finisce con 0x16): 0a 02 00 16 01 02 + 02, poi la rilettura');
+  ok((await sim(page)).opScambiata.length === 0, 'e il dongle simulato ha preso l\'intestazione per una scrittura (eco di 2 byte)');
   ok(page.__dialogs.length === 0, 'oXigen (2) va bene sulla pista oXigen: nessuna conferma');
   ok((await txt(page, '#curMode')) === '2 = oXigen' && /✓ scritto e riletto uguale/.test(await txt(page, '#oMode')), 'ora oXigen: ' + await txt(page, '#oMode'));
   ok(await page.locator('.carmode[data-v="2"]').getAttribute('aria-pressed') === 'true', 'e il pulsante risulta premuto');
@@ -854,7 +1071,7 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
   /* Sull'auto i frame sono gli stessi delle catture SCP-3, col prefisso 0a. */
   const ID_CAR = { nome: 'ID auto', tgt: 'chip', input: '#vCarId', read: '#bCarIdR', write: '#bCarIdW', out: '#oCarId' };
   const PAIR = { nome: 'abbinamento auto', tgt: 'chip', input: '#vPair', read: '#bPairR', write: '#bPairW', out: '#oPair' };
-  await campo(page, ID_CAR, '5', '0a 12 00 02 01', ['0a 02 00 02 03 0f', '05 05 05'], '5', CICLO_AUTO);
+  await campo(page, ID_CAR, '5', '0a 12 00 02 02', ['0a 02 00 02 03 0f', '05 05 05'], '5', CICLO_AUTO);
   page.__dialogs.length = 0;
   await campo(page, PAIR, '12 34', '0a 12 00 20 05', ['0a 02 00 20 08 d0', '12 12 12 ff 34 34 34 ff'], '1234', CICLO_AUTO);
   ok(/abbinamento/i.test(page.__dialogs.join(' ')) && !/clon/i.test(page.__dialogs.join(' ')),
@@ -889,6 +1106,7 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
      'la conferma ricorda i valori attuali: ' + page.__dialogs.join(' ').slice(0, 110) + '…');
   out = await txt(page, '#eDbLink');
   ok(/ID: ✓ scritto e riletto uguale/.test(out) && /abbinamento: ✓ scritto e riletto uguale/.test(out), 'riscontro dei due: ' + out);
+  ok((await sim(page)).opScambiata.length === 0, '«Collega» subito dopo la lettura automatica: nessuna delle due intestazioni presa per una lettura');
   /* Metà fatto: l'ID passa, l'abbinamento no. */
   await setDev(page, 10, { id: 3, hi: 0xe7, lo: 0xe7 });
   await setSim(page, { abDatiReg: 0x20 });
@@ -908,13 +1126,13 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
     { nome: 'Verde', id: 7, mac: '0a:0b' }, { nome: '', id: 3, mac: '01:02' }, { nome: 'Rotto', id: 40, mac: '0c:0d' }, { nome: 'Rosso', id: 6, mac: 'A1:B2' }] };
   await page.setInputFiles('#dbFile', { name: 'db.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(importa)) });
   await page.waitForTimeout(300);
-  db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')));
+  db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller') || '[]'));
   ok(db.length === 2 && db.some(v => v.nome === 'Verde' && v.mac === '0a:0b') && db.some(v => v.nome === 'Rosso' && v.mac === 'a1:b2'),
      'importato: uno nuovo, uno aggiornato (stesso MAC): ' + db.map(v => v.nome + ' ' + v.mac).join(', '));
   ok(/importati 2/.test(await txt(page, '#eDb')) && /1 nuovi/.test(await txt(page, '#eDb')) && /scartati 2/.test(await txt(page, '#eDb')), 'e lo dice: ' + await txt(page, '#eDb'));
   await page.setInputFiles('#dbFile', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('non json') });
   await page.waitForTimeout(300);
-  ok(/file non valido/.test(await txt(page, '#eDb')) && (await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller')).length)) === 2,
+  ok(/file non valido/.test(await txt(page, '#eDb')) && (await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller') || '[]').length)) === 2,
      'file non valido: rifiutato, elenco intatto');
   await page.selectOption('#dbSel', '');
   ok(await page.locator('#btnDbLink').isDisabled() && /scegli prima un controller salvato/.test(await txt(page, '#dbWhy')) &&
@@ -991,6 +1209,8 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 01', '0a 12 00 20 05', '0a 12
   ok(s.dangerous.length === 0, 'in tutta la sessione nessun messaggio letto come comando di gara: ' + s.dangerous.join(', '));
   ok(s.late.length === 0, 'nessun BOOT/STOPBOOT mandato quando non era il primo messaggio: ' + s.late.join(', '));
   ok(s.foreign.length === 0 && s.readTooLong.length === 0, 'in tutta la sessione solo 0c/09/0a e mai letture oltre 5 byte');
+  ok(s.opScambiata.length === 0, 'in tutta la sessione nessuna intestazione presa per una lettura (dopo la prova voluta del difetto)' +
+     (s.opScambiata.length ? ': ' + s.opScambiata.join(', ') : ''));
   ok(s.overlap.length === 0 && s.tooSoon.length === 0, 'in tutta la sessione mai un messaggio sopra una risposta in arrivo, né prima di 10 ms' +
      (s.overlap.length + s.tooSoon.length ? ': ' + s.overlap.concat(s.tooSoon).join(', ') : ''));
 

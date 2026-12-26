@@ -1,5 +1,5 @@
 {
-  "site": "2.40.0",
+  "site": "2.41.0",
   "updated": "2026-12-26",
   "apps": {
     "cronometro": "0.7.1",
@@ -8,7 +8,7 @@
     "lane-config": "1.1.0",
     "ninco": "1.2.0",
     "chron02": "1.9.0",
-    "o2-bootloader": "2.0.0",
+    "o2-bootloader": "2.0.1",
     "ds200-ds300": "1.7.4",
     "esp32-installer": "1.1.2",
     "guida-oxigen": "1.9.1"
