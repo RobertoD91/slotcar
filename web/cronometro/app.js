@@ -31,8 +31,8 @@
     race: $("race"), testata: $("cima"), dock: $("dock"), tbwrap: $("tbwrap"),
     testa: document.querySelector("#race .testa"), boardTable: document.querySelector("#race table.board"),
     boardHead: document.querySelector("#race table.board thead"), boardHeadRow: $("boardHead"),
-    clockPanel: $("clockPanel"), clockFace: $("clockFace"), luci: $("luci"),
-    clockLbl: $("clockLbl"), semLbl: $("semLbl"), semSr: $("semSr"),
+    clockFace: $("clockFace"), luci: $("luci"),
+    clockLbl: $("clockLbl"), semLbl: $("semLbl"), semProg: $("semProg"), semSr: $("semSr"),
     log: $("log"), clearLog: $("clearLog"), install: $("install"), appver: $("appver"),
     upd: $("upd"), updBtn: $("updBtn")
   };
@@ -397,9 +397,10 @@
   /* ---- classifica ---------------------------------------------------------- */
   /* Quanti decimali scrivere: lo dichiara il SISTEMA collegato, non l'interfaccia.
      Il DS200 manda diecimillesimi e li mostriamo; Ninco e oXigen mandano
-     centesimi e mostrarne quattro sarebbe inventarne due. Il grande orologio
-     resta a due: e' un tempo di gara, non un tempo sul giro, e a distanza le
-     cifre in piu' sono rumore. Anche la voce dice sempre i centesimi. */
+     centesimi e mostrarne quattro sarebbe inventarne due. Il tempo trascorso,
+     nella striscia, resta a due: e' un tempo di gara, non un tempo sul giro, e
+     a distanza le cifre in piu' sono rumore. Anche la voce dice sempre i
+     centesimi. */
   function dec() { return caps.timeDecimals == null ? 2 : caps.timeDecimals; }
   function tempo(ms) { return RACE.formatMs(ms, dec()); }
 
@@ -455,10 +456,14 @@
      misure (in px, per una misura `fs`) e cosa ci va dentro. QUALI colonne ci
      sono lo dice la modalità (race.vista().colonne, dalla sua definizione in
      race.js); la benzina la aggiunge l'interfaccia, se il sistema ce l'ha.
-     L'intestazione della tabella e le misure girano sullo stesso elenco: una
-     colonna nuova si scrive qui e basta. `x` porta i colori della riga: `ob` il
-     giro più veloce della gara, `pb` il record personale, `suoMigliore` se il
-     migliore della gara è suo. */
+     L'intestazione della tabella e le misure delle righe singole (rigaLarga)
+     girano sullo stesso elenco. ⚠️ Le righe doppie no: hanno una griglia loro,
+     con aree fisse (styles.css, «doppia») e misure loro (doppiaLarga e
+     doppiaAlta), perché lì le colonne non stanno in fila (il migliore e la
+     benzina stanno una sopra l'altra). Una colonna nuova si scrive qui, e per
+     le righe doppie anche in quei tre posti. `colori` porta i colori della
+     riga: `ob` il giro più veloce della gara, `pb` il record personale,
+     `suoMigliore` se il migliore della gara è suo. */
   var COLONNE = {
     giri: { h: "hdr.laps", cls: "laps",
       larga: function (fs, m) { return fs * (m.cifre * CIFRA + RIGA.pad); },
@@ -469,14 +474,14 @@
          posto di «ULTIMO GIRO»: «GIRO VELOCE» o «RECORD PERSONALE» sopra il
          numero grande dice già che cos'è (la targhetta sotto il nome, con le
          righe doppie, non si vede). */
-      cella: function (g, x) {
-        return { html: cifre(tempo(g.lastLapMs)), cls: x.ob ? "ob" : x.pb ? "pb" : "",
-                 etichetta: x.ob ? t("tbl.fast") : x.pb ? t("tbl.pb") : null };
+      cella: function (g, colori) {
+        return { html: cifre(tempo(g.lastLapMs)), cls: colori.ob ? "ob" : colori.pb ? "pb" : "",
+                 etichetta: colori.ob ? t("tbl.fast") : colori.pb ? t("tbl.pb") : null };
       } },
     /* Il migliore è «in sott'ordine»: metà misura, mai sotto i 14 px. */
     migliore: { h: "hdr.best", cls: "bst",
       larga: function (fs, m) { return misuraMigliore(fs) * (RIGA.tempo + m.dd * RIGA.dec) + fs * RIGA.pad; },
-      cella: function (g, x) { return { html: cifre(tempo(g.bestLapMs)), cls: x.suoMigliore ? "ob" : "" }; } },
+      cella: function (g, colori) { return { html: cifre(tempo(g.bestLapMs)), cls: colori.suoMigliore ? "ob" : "" }; } },
     benzina: { h: "hdr.fuel", cls: "fuelCol",
       larga: function (fs) {
         return Math.max(fs * RIGA.benzina, largoTag(t("tbl.reserve"), Math.max(MIN_TAG, fs * 0.21)) + fs * RIGA.pad);
@@ -525,7 +530,9 @@
     var ora = Date.now();
     var prossimoLampo = null;
     renderIntestazione(colonne);
-    /* Quale vista: il CSS ne sceglie la griglia delle righe doppie. */
+    /* Quale vista. Oggi ce n'è una sola («giri», in GP e in pratica) e il CSS
+       non la legge ancora: servirà alla 0.9.0, quando la gara a manche avrà la
+       sua griglia delle righe doppie. */
     els.race.setAttribute("data-vista", v.nome);
     els.board.innerHTML = "";
     els.boardEmpty.hidden = v.righe.length > 0;
@@ -572,29 +579,34 @@
       var r = recordDi[g.slot];
       var pb = !ob && g.lastLapMs != null && !!r && r.laps === g.laps && r.ms === g.lastLapMs;
 
-      /* Sotto il nome, in piccolo e in quest'ordine: la targhetta (intera), il
-         distacco dal primo (in grassetto) e il posto (se il guidatore ha un
-         nome), che se non ci sta finisce coi puntini: il colore del posto lo
-         dice già. Il distacco non ha una colonna sua: è il quinto dato per
-         importanza, e una colonna in più toglie larghezza ai numeri. */
+      /* Sulla riga del nome, dopo il nome e il box, il DISTACCO dal primo: a
+         0,8 del nome e mai sotto i 16 px, intero (i puntini li prende il
+         nome), e con le righe singole allineato a destra, accanto ai giri.
+         Sotto, in piccolo, la
+         targhetta (intera) e il posto (se il guidatore ha un nome), che se non
+         ci sta finisce coi puntini: il colore del posto lo dice già. Il
+         distacco non ha una colonna sua (una colonna in più toglie larghezza ai
+         numeri), ma nemmeno la misura della riga piccola: lì, con le righe
+         singole, era il numero più piccolo del tabellone. */
       var etq = ob ? '<b class="etq ob">' + esc(t("tbl.fast")) + "</b>"
               : pb ? '<b class="etq pb">' + esc(t("tbl.pb")) + "</b>" : "";
       var gap = testoDistacco(riga.distacco);
       var posto = g.name ? t("slot." + (caps.slotLabel || "car")) + " " + g.slot : "";
       /* Il box sta accanto al nome, con tutti i sistemi. I puntini li prende il
-         nome, non la riga: la targhetta resta intera anche con un nome lungo. */
+         nome, non la riga: targhetta e distacco restano interi anche con un
+         nome lungo. */
       var box = g.pit ? '<span class="tag pit">' + esc(t("tbl.pit")) + "</span>" : "";
       tr.appendChild(td(
-        '<div class="nm"><span class="nome">' + esc(nomeDi(g)) + "</span>" + box + "</div>" +
+        '<div class="nm"><span class="nome">' + esc(nomeDi(g)) + "</span>" + box +
+        (gap ? '<span class="gap">' + esc(gap) + "</span>" : "") + "</div>" +
         /* la riga piccola c'è sempre, anche vuota (il primo senza nome non ha
-           né posto né distacco): così tutte le righe sono alte uguali, e non
+           né targhetta né posto): così tutte le righe sono alte uguali, e non
            cambiano quando cambia chi è in testa */
-        "<small>" + etq + (gap ? '<span class="gap">' + esc(gap) + "</span>" : "") +
-        '<span class="resto">' + esc(posto) + "</span></small>", "who"));
+        "<small>" + etq + '<span class="resto">' + esc(posto) + "</span></small>", "who"));
 
-      var x = { ob: ob, pb: pb, suoMigliore: suoMigliore };
+      var colori = { ob: ob, pb: pb, suoMigliore: suoMigliore };
       colonne.forEach(function (k) {
-        var col = COLONNE[k], c = col.cella(g, x);
+        var col = COLONNE[k], c = col.cella(g, colori);
         tr.appendChild(td(c.html, col.cls + " num" + (c.cls ? " " + c.cls : ""), c.etichetta || t(col.h)));
       });
 
@@ -610,8 +622,8 @@
     /* Le misure del tabellone dipendono da quante righe ci sono, dai decimali,
        dalle colonne e da quante cifre hanno i giri: si rifanno solo se cambia
        una di queste. */
-    misuraDi = { colonne: colonne, cifre: cifreGiri(v) };
-    var chiave = v.righe.length + "|" + dec() + "|" + colonne.join() + "|" + misuraDi.cifre;
+    daMisurare = { colonne: colonne, cifre: cifreGiri(v) };
+    var chiave = v.righe.length + "|" + dec() + "|" + colonne.join() + "|" + daMisurare.cifre;
     if (chiave !== chiaveMisure) { chiaveMisure = chiave; chiediMisura(); }
   }
 
@@ -622,31 +634,55 @@
      funzione per tipo, che torna etichetta, valore, nota e classe:
        giri     prima del via «TRAGUARDO · 30 giri»; in gara «MANCANO · su 30 ·
                 6 giri»; a un giro dalla fine «TRAGUARDO · Ultimo giro», in ambra;
-       pratica  «TRAGUARDO · Pratica»;
+       pratica  «TRAGUARDO · Pratica» (anche a gara chiusa: in pratica nessuno
+                «vince», lo dice il motore);
        vince    «VINCE · 🏁 Marta»: chi ha vinto, come l'ha detto l'evento 'end'
                 (la voce dice lo stesso nome, anche dopo uno Stop a metà gara);
        finita   a gara chiusa senza nessun giro, «TRAGUARDO · 🏁».
-     `prog` è il programma della centralina (DS200/DS300), che prende il posto
-     del nostro numero: vedi renderTesta. */
+     Un tipo che qui non c'è (una modalità nuova che lo porta prima che
+     l'interfaccia lo sappia disegnare) si scrive «—», non «🏁»: una gara finita
+     inventata sarebbe peggio di niente.
+     `ds` è il programma della centralina (DS200/DS300), che prende il posto
+     del nostro traguardo: vedi renderTesta. */
   var GUIDA = {
-    giri: function (tr, prog) {
-      if (tr.mancano >= 2) return { lbl: "info.left", val: t("info.targetLaps", { n: tr.mancano }), sub: prog || t("info.ofLaps", { n: tr.n }) };
+    giri: function (trg, ds) {
+      if (trg.mancano >= 2) return { lbl: "info.left", val: t("info.targetLaps", { n: trg.mancano }), sub: t("info.ofLaps", { n: trg.n }) };
       /* «Ultimo giro» basta da solo: «su 30» accanto finiva coi puntini. */
-      if (tr.mancano === 1) return { lbl: "info.target", val: t("info.finalLap"), cls: "ultimo" };
-      return { lbl: "info.target", val: prog || (tr.n != null ? t("info.targetLaps", { n: tr.n }) : "—") };
+      if (trg.mancano === 1) return { lbl: "info.target", val: t("info.finalLap"), cls: "ultimo" };
+      /* Prima del via: il numero di giri, e col DS accanto, piccolo, come conta
+         la centralina («individuali», «totali»). Il programma intero («25 giri
+         (individuali)») alla misura della guida non ci stava mai. */
+      if (trg.n != null) return { lbl: "info.target", val: t("info.targetLaps", { n: trg.n }), sub: ds ? ds.qual : "" };
+      return { lbl: "info.target", val: ds ? ds.testo : "—" };
     },
-    pratica: function (tr, prog) { return { lbl: "info.target", val: prog || t("mode.pratica") }; },
-    vince: function (tr) { return { lbl: "info.winner", val: "🏁 " + nomeDi(tr.guidatore), cls: "vince" }; },
+    pratica: function (trg, ds) { return { lbl: "info.target", val: ds ? ds.testo : t("mode.pratica") }; },
+    vince: function (trg) { return { lbl: "info.winner", val: "🏁 " + nomeDi(trg.guidatore), cls: "vince" }; },
     finita: function () { return { lbl: "info.target", val: "🏁" }; }
   };
+  function guidaIgnota() { return { lbl: "info.target", val: "—" }; }
   function renderTesta(opts) {
-    var tr = race.traguardo(opts || preferenza());
+    var trg = race.traguardo(opts || preferenza());
     /* Col DS la cella riporta il programma DELLA CENTRALINA, non il nostro
        numero: prima che lei parli non sappiamo se sta correndo a giri, a tempo
        o in F1, e scriverci «Pratica» sarebbe un dato inventato. È l'unico ramo,
-       e guarda chi comanda (race.authority), non la modalità. */
-    var prog = traguardoDelSistema() ? testoProgramma() : null;
-    var c = (GUIDA[tr.tipo] || GUIDA.finita)(tr, prog);
+       e guarda chi comanda (race.authority), non la modalità. Il programma va
+       anche sulla banda del semaforo: arriva nello stesso frame della fase 1,
+       quando la banda (luci spente) copre già la striscia. */
+    var ds = traguardoDelSistema() ? { testo: testoProgramma(), qual: qualificaProgramma() } : null;
+    var c = (GUIDA[trg.tipo] || guidaIgnota)(trg, ds);
+    els.semProg.textContent = ds && programma ? ds.testo : "";
+    /* Il nome del vincitore ha la lunghezza che ha («Giovanni Battista»): la
+       misura la fa il CSS sulla larghezza della cella (`cqi`), e qui gli si dice
+       solo quanto è largo il testo per ogni pixel di misura e quanto prende
+       l'etichetta accanto. Niente letture della pagina: si rifà da solo quando
+       la finestra cambia. */
+    if (c.cls === "vince") {
+      els.targetVal.style.setProperty("--vince-k", (largoTesto(c.val, 100, 800) / 100 * 1.04).toFixed(3));
+      els.targetVal.style.setProperty("--vince-l", Math.ceil(largoTesto(t(c.lbl), 12, 700, true, 0.07) + 20) + "px");
+    } else {
+      els.targetVal.style.removeProperty("--vince-k");
+      els.targetVal.style.removeProperty("--vince-l");
+    }
     els.targetLbl.textContent = t(c.lbl);
     els.targetVal.textContent = c.val;
     els.targetVal.classList.toggle("vuoto", c.val === "—");
@@ -682,7 +718,8 @@
        posizione (senza la striscia), la benzina, il padding di una cella a
        destra e a sinistra */
     tempo: 3.45, dec: 0.65, pos: 1.31, benzina: 1.25, pad: 0.4,
-    nomeCar: 4.2                    // il nome: almeno ~7 lettere (in misura del nome)
+    nomeCar: 4.2,                   // il nome: almeno ~7 lettere (in misura del nome)
+    nomeMin: 3                      // …o cinque, accanto al distacco più largo
   };
   /* Le righe doppie, in --fs: posizione (riquadro e spazio accanto), padding e
      spazi fra le colonne, senza la striscia. */
@@ -690,7 +727,7 @@
   function misuraMigliore(fs) { return Math.max(MIN_BST, fs * 0.5); }
 
   var chiaveMisure = null, misuraChiesta = false, altezzaTesta = 22;
-  var misuraDi = { colonne: ["giri", "ultimo", "migliore"], cifre: 2 };
+  var daMisurare = { colonne: ["giri", "ultimo", "migliore"], cifre: 2 };
   var sondaSvh = document.createElement("div");
   sondaSvh.className = "sonda-svh";
   sondaSvh.setAttribute("aria-hidden", "true");
@@ -730,13 +767,16 @@
   }
   /* una targhetta («riserva», «box»): testo, padding e margine a sinistra */
   function largoTag(testo, px) { return largoTesto(testo, px, 800, false, 0.02) + px * 1.6 + 2; }
-  /* la striscia del colore del posto (CSS: clamp(10px, --fs × 0,24, 24px)) */
-  function striscia(fs) { return Math.min(24, Math.max(10, fs * 0.24)); }
+  /* il bordo del colore del posto, a sinistra di ogni riga (CSS: clamp(10px,
+     --fs × 0,24, 24px)) */
+  function bordoPosto(fs) { return Math.min(24, Math.max(10, fs * 0.24)); }
   /* il distacco più largo che si può scrivere («+1:02.3», «+12 giri»), in
-     grassetto, alla misura `px`, col suo spazio dopo */
+     grassetto, alla misura `px`, col suo spazio prima */
   function largoDistacco(px) {
     return Math.max(largoTesto("+0:00.0", px, 800), largoTesto(t("gap.laps", { n: 12 }), px, 800)) + px * 0.5;
   }
+  /* la misura del distacco per una misura del nome `nf` (CSS: max(16px, .8em)) */
+  function misuraDistacco(nf) { return Math.max(MIN_NOME, nf * 0.8); }
 
   /* Altezza di una riga e larghezza minima, in px, per una misura `fs`. Le
      scritte piccole hanno i loro minimi (nome 16 px, sottotitolo 11 px,
@@ -748,17 +788,21 @@
   }
   function rigaLarga(fs, d) {
     var nf = Math.max(MIN_NOME, fs * 0.5), sf = Math.max(MIN_PICCOLO, nf * 0.52);
-    var m = { dd: Math.max(0, d - 2), cifre: misuraDi.cifre }, pad = fs * RIGA.pad;
+    var m = { dd: Math.max(0, d - 2), cifre: daMisurare.cifre }, pad = fs * RIGA.pad;
     var thPx = Math.min(12, Math.max(10, fs * 0.3));
     /* ogni colonna: il suo numero, o la parola più lunga dell'intestazione */
-    var cols = misuraDi.colonne.reduce(function (s, k) {
+    var cols = daMisurare.colonne.reduce(function (s, k) {
       return s + Math.max(COLONNE[k].larga(fs, m), parolaLunga(t(COLONNE[k].h), thPx) + pad);
     }, 0);
-    /* il nome sta stretto, ma sotto la targhetta («record personale») e il
-       distacco devono starci interi: la targhetta è il significato del verde,
-       scritto a parole, e il distacco un numero */
+    /* il nome sta stretto, ma accanto il distacco (a 0,8 del nome) e
+       sotto la targhetta («record personale») devono starci interi: il distacco
+       è un numero, la targhetta il significato del verde scritto a parole. Col
+       distacco più largo il nome tiene almeno cinque lettere (o la targhetta
+       «box» e un paio), senza almeno le sue sette: con meno, coi nomi lunghi i
+       numeri crescevano e i nomi perdevano metà delle lettere. */
     var targa = Math.max(largoTesto(t("tbl.pb"), sf, 800), largoTesto(t("tbl.fast"), sf, 800)) + sf * 1.35 + 4;
-    return striscia(fs) + fs * RIGA.pos + cols + Math.max(nf * RIGA.nomeCar, targa + largoDistacco(sf)) + pad + 2;
+    var chi = Math.max(nf * RIGA.nomeCar, nf * RIGA.nomeMin + largoDistacco(misuraDistacco(nf)), targa);
+    return bordoPosto(fs) + fs * RIGA.pos + cols + chi + pad + 2;
   }
   function doppiaAlta(fs, aCapo) {
     var nf = Math.max(MIN_NOME, fs * 0.44);
@@ -776,7 +820,7 @@
      etichetta), l'ultimo giro (il numero, o l'etichetta se è più larga:
      «RECORD PERSONALE» deve starci intera) e l'ultima colonna, col migliore
      piccolo (e la benzina sopra). Sopra, su tutta la riga, il nome con qualche
-     lettera e il distacco intero. `aCapo`: l'etichetta su
+     lettera e il distacco intero, a 0,8 del nome. `aCapo`: l'etichetta su
      due righe, per gli schermi stretti in cui su una sola non ci starebbe al
      minimo (il tedesco a 320 px); allora conta solo la parola più lunga, e
      l'altezza ne mette due a tutte le righe (CSS `data-acapo`), perché la riga
@@ -787,15 +831,15 @@
                          : function (x) { return largoTesto(x, lf, 700, true, 0.06); };
     var etichetta = Math.max(misuraEt(t("hdr.last")), misuraEt(t("tbl.fast")), misuraEt(t("tbl.pb")));
     var ultimo = Math.max(fs * (RIGA.tempo + dd * RIGA.dec), etichetta) + fs * 0.16;
-    var giri = Math.max(fs * misuraDi.cifre * CIFRA, misuraEt(t("hdr.laps")));
+    var giri = Math.max(fs * daMisurare.cifre * CIFRA, misuraEt(t("hdr.laps")));
     var bf = misuraMigliore(fs);
     var migliore = Math.max(bf * (RIGA.tempo + dd * RIGA.dec + 0.6), largoTesto(t("hdr.best"), lf, 700, true, 0.06)) - fs * 0.12;
-    var nf = Math.max(MIN_NOME, fs * 0.44), sf = Math.max(12, nf * 0.8);
-    var nome = nf * 2.5 + nf * 0.6 + largoDistacco(sf);
+    var nf = Math.max(MIN_NOME, fs * 0.44);
+    var nome = nf * 2.5 + largoDistacco(misuraDistacco(nf));
     /* la benzina: «BENZINA 63», oppure la sola targhetta «riserva» */
     var benzina = caps.fuel ? Math.max(largoTesto(t("hdr.fuel"), lf, 700, true, 0.06) + lf * 0.5 + fs * 0.4 * CIFRA * 2,
       largoTag(t("tbl.reserve"), Math.max(MIN_TAG, fs * 0.2))) : 0;
-    return striscia(fs) + fs * (DOPPIA.pos + DOPPIA.spazi) + 2 + Math.max(giri + ultimo + Math.max(migliore, benzina), nome);
+    return bordoPosto(fs) + fs * (DOPPIA.pos + DOPPIA.spazi) + 2 + Math.max(giri + ultimo + Math.max(migliore, benzina), nome);
   }
   /* La misura più grande fra `lo` e `hi` per cui `entra(fs)` è vero. */
   function cerca(entra, lo, hi) {
@@ -999,6 +1043,12 @@
     if (!programma) return "—";
     var k = "prog.kind." + programma.kind;
     return programma.value > 0 ? t(k, { n: programma.value }) : t(k, { n: "?" });
+  }
+  /* Come conta i giri la centralina, da solo («individuali», «totali»): il
+     numero sta già nel valore della cella guida. */
+  function qualificaProgramma() {
+    return programma && (programma.kind === "laps" || programma.kind === "lapsTotal")
+      ? t("prog.qual." + programma.kind) : "";
   }
 
   /* Il traguardo lo sappiamo? Con la centralina, solo dopo che l'ha detto. */
@@ -1284,14 +1334,16 @@
     scriviSem();
   }
 
-  /* Il pannello fuori vista quando si accende la prima luce (telefono in
-     orizzontale, il DS che annuncia a pagina scorsa): ci si porta lì. Mai se
+  /* Il semaforo fuori vista quando si accende la prima luce (telefono in
+     orizzontale, il DS che annuncia a pagina scorsa): ci si porta lì. Sulla
+     BANDA, non sulla striscia: la banda è più alta (fino a 200 px contro 70), e
+     portando in vista la sola striscia la banda poteva restare tagliata. Mai se
      stai scrivendo in un campo: la pagina non ti scappa da sotto le dita. */
-  function scorriAlPannello() {
+  function scorriAlSemaforo() {
     var a = document.activeElement;
     if (a && (a.isContentEditable || a.tagName === "TEXTAREA" ||
         (a.tagName === "INPUT" && /^(text|number|search|email|tel|url|password)$/i.test(a.type || "text")))) return;
-    try { els.clockPanel.scrollIntoView({ block: "nearest", behavior: movimentoRidotto() ? "auto" : "smooth" }); } catch (e) {}
+    try { els.clockFace.scrollIntoView({ block: "nearest", behavior: movimentoRidotto() ? "auto" : "smooth" }); } catch (e) {}
   }
 
   /* {type:'semaforo', luci, accese} dal sistema. Vale solo in «Pronti…»: fuori
@@ -1322,7 +1374,7 @@
     sem.fase = "rosso"; sem.di = n; sem.accese = k;
     scriviSem();
     if (k > prima) suono("luce");
-    if (nuovo) { togliNotaAnnullo(); scorriAlPannello(); }
+    if (nuovo) { togliNotaAnnullo(); scorriAlSemaforo(); }
   }
 
   /* Il via: luci spente tutte insieme, barra verde con «VIA!», suono acuto. */

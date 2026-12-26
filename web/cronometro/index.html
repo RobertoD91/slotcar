@@ -76,10 +76,16 @@
          Le classi del semaforo (sem, go, ann) stanno su #clockFace. -->
     <div class="banda" id="clockFace">
       <div id="luci" class="luci" role="img" hidden><b class="semvia" data-i18n="sem.go"></b></div>
-      <span class="semlbl" id="semLbl" data-i18n="sem.label" hidden></span>
+      <!-- L'etichetta, e col DS200/DS300 il programma della centralina
+           («25 giri (individuali)»): arriva con la fase 1, quando la banda
+           copre già la cella guida. -->
+      <span class="semlbl" id="semLbl" hidden><span data-i18n="sem.label"></span><span id="semProg"></span></span>
     </div>
     <!-- Per il lettore di schermo: quante luci, e il via. -->
     <span id="semSr" class="sr" aria-live="polite"></span>
+    <!-- La striscia e la banda si chiamano ancora #clockPanel e #clockFace,
+         come il pannello dell'orologio che hanno preso il posto: test e
+         classi del semaforo li cercano con quei nomi. -->
     <div class="striscia" id="clockPanel">
       <!-- La cella guida: quanto manca. La disegna app.js dal tipo del
            traguardo che dice il motore (race.traguardo()), mai dalla modalità. -->

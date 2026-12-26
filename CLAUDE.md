@@ -76,9 +76,9 @@ acceso di serie.
       una **striscia** bassa su una riga, con quanto manca («MANCANO · su 30 · 6 giri», poi
       «Ultimo giro» in ambra, a gara finita «VINCE · 🏁 Marta»), lo stato col tempo trascorso
       piccolo accanto, e il giro veloce. Sotto, la classifica: **giri e ultimo giro alla stessa
-      misura piena**, il **migliore** piccolo, «in sott'ordine» (mai sotto i 14 px), e sotto il
-      nome il **distacco** dal primo, «+2.3» quando siete nello stesso giro, «+1 giro» quando
-      sei doppiato. In fondo la barra dei comandi, «Connetti» compreso; sistema, guidatori,
+      misura piena**, il **migliore** piccolo, «in sott'ordine» (mai sotto i 14 px), e sulla
+      riga del nome il **distacco** dal primo, «+2.3» quando siete nello stesso giro, «+1 giro»
+      quando sei doppiato: con una riga per auto sta a destra, accanto ai giri, in colonna. In fondo la barra dei comandi, «Connetti» compreso; sistema, guidatori,
       voce e suoni stanno in «⚙ Impostazioni» (si torna con «↑ Tabellone»). Le misure le prende
       la pagina dallo spazio che c'è: con 2-3 auto sul telefono o sull'iPad in verticale le
       righe vanno su due linee (nome e distacco; sotto giri e ultimo giro affiancati, il
@@ -88,16 +88,21 @@ acceso di serie.
       1. **iPad a 2 m**, in orizzontale e in verticale, col tema chiaro e scuro (🌗), con **2, 4
          e 10 auto** (i guidatori si aggiungono in «⚙ Impostazioni»): si leggono **posizione,
          giri e ultimo giro**? «Mancano N giri» nella striscia? Il nome? Il migliore, piccolo, si
-         legge lo stesso da vicino, e da lontano non disturba? Il tempo trascorso, piccolo
-         accanto allo stato, ti manca grande? Gli zeri davanti («0:0» di 0:07.23) sono più tenui
-         apposta: si leggono subito i secondi, o disturbano?
+         legge lo stesso da vicino, e da lontano non disturba? Il distacco, accanto al nome, si
+         legge a 2 m anche con 8-10 auto? Il tempo trascorso, piccolo accanto allo stato, ti
+         manca grande? Gli zeri davanti («0:0» di 0:07.23) sono più tenui apposta: si leggono
+         subito i secondi, o disturbano?
       2. ⭐ **Il distacco con due auto vicine** (la regola nuova): quando il primo passa sul
          traguardo e il secondo è un paio di secondi dietro, il secondo deve avere **un tempo**
          («+2.1»), **non «+1 giro»** (la 0.8.0 diceva «+1 giro» finché anche l'altro non
-         passava). «+1 giro» deve comparire solo quando sei doppiato davvero. Con oXigen il
-         decimale è approssimato (l'istante è quello in cui arriva il dato, fino a 0,3 s dopo il
-         passaggio vero). In **pratica** il distacco non c'è più, apposta (lì «+3 giri» voleva
-         dire solo «è entrato dopo»): dimmi se ti manca.
+         passava). «+1 giro» deve comparire solo quando sei doppiato davvero. Subito dopo un
+         **sorpasso** (il primo ha tagliato il giro prima di chi gli era davanti al giro
+         precedente) il distacco di quell'auto resta vuoto finché non ripassa: prima diceva
+         «+0.0». Con oXigen il decimale è approssimato (l'istante è quello in cui arriva il dato,
+         fino a 0,3 s dopo il passaggio vero). ⚠️ Con la **simulazione** prova a velocità **1×**
+         (tendina «Velocità» della simulazione): più veloce, i distacchi escono divisi per la
+         velocità (i tempi sul giro no), e sembrano tutti «+0.2». In **pratica** il distacco non
+         c'è più, apposta (lì «+3 giri» voleva dire solo «è entrato dopo»): dimmi se ti manca.
       3. **«Stop» sempre raggiungibile**: con 10 auto (o 20) sul telefono e sull'iPad scorri la
          classifica: la barra dei comandi deve restare in fondo allo schermo, anche con le
          barre di Safari aperte, e «Stop» deve fermare la gara da lì.
@@ -117,11 +122,22 @@ acceso di serie.
       6. **Il semaforo come banda**: le luci ora stanno in una banda scura che copre la striscia
          e le prime righe, senza spostare niente. A 2 m si contano le luci? Il verde con «VIA!»
          e l'annullo con Stop durante le luci si vedono? La banda non deve mai coprire la barra
-         dei comandi.
-      7. **Fine gara**: nella striscia «VINCE · 🏁 Nome». Prova anche **Stop a metà gara**: deve
-         comparire il nome di chi è in testa, lo stesso che dice la voce («Vince …»; prima lo
-         schermo non lo mostrava).
-      8. **Dove stanno le cose**: «Connetti» e lo stato del collegamento sono nella barra in
+         dei comandi. Col **DS200/DS300** la banda si accende già alla fase 1 (luci spente) e
+         copre la cella col programma: il programma («25 giri (individuali)») ora è scritto
+         anche sulla banda, accanto a «Semaforo»; prima del via la cella dice «25 giri» con
+         «individuali» accanto, in gara «Mancano 23 giri su 25».
+      7. **Fine gara**: nella striscia «VINCE · 🏁 Nome», col nome intero anche se è lungo (la
+         misura si adatta alla cella). Prova anche **Stop a metà gara**: deve comparire il nome
+         di chi è in testa, lo stesso che dice la voce («Vince …»; prima lo schermo non lo
+         mostrava). In **pratica**, dopo Stop, la cella dice «Pratica» come prima, senza
+         vincitore (in pratica chi ha più giri è solo entrato prima); la voce invece dice
+         «Vince …» anche lì, come nella 0.8.0: se vuoi che taccia, dimmelo (è un cambio della
+         voce, e la voce del GP e della pratica è tenuta ferma apposta).
+      8. **Telefono in orizzontale** (iPhone SE/8, Android sotto i 760 px): nella striscia stato
+         e giro veloce hanno il valore sopra e il dato piccolo sotto (il tempo, chi ha fatto il
+         giro), e «su 30» sta sotto «MANCANO». Si legge? Con una gara di più di un'ora il tempo
+         deve restare intero («1:01:05.80»), anche in tedesco e spagnolo.
+      9. **Dove stanno le cose**: «Connetti» e lo stato del collegamento sono nella barra in
          fondo; la targhetta «beta» e «Perché il dongle veda il controller» di oXigen sono in
          «⚙ Impostazioni», sotto il sistema. Ti manca qualcosa a portata di mano? In
          verticale (telefono, iPad) l'esportazione è «↓ CSV»; sul telefono voce e suoni sono
@@ -129,7 +145,7 @@ acceso di serie.
          collegamento si accorcia coi puntini (intero nel suggerimento), e un nome lungo
          («Zurücksetzen») va a capo dentro il suo pulsante. Con oXigen, «box» sta accanto al nome
          anche coi nomi lunghi.
-      9. **GP con oXigen, il primo giro dalla griglia**: che tempo mostra (se è di un secondo,
+      10. **GP con oXigen, il primo giro dalla griglia**: che tempo mostra (se è di un secondo,
          «migliore» e giro veloce sono quel giro: è il GP di sempre e non lo cambiamo, ma va
          saputo), e se quel passaggio conta come giro 1. Servirà anche alla gara a manche.
 - [ ] ⭐ **Cosa dice la voce e cosa suona**: in «⚙ Impostazioni» («Prima della gara»), in fondo,
@@ -711,11 +727,8 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       dipendenze sue. Finché resta, quella pagina **non funziona offline** — ed è l'unica.
 ### Fatto (per non riaprirlo)
 - ✅ **Le tre scelte di serie di voce e suoni del cronometro** (26/12/2026, decisione
-  dell'utente; erano nella voce «Cosa dice la voce e cosa suona»): «ultimo giro» a voce
-  **acceso** di serie dalla 0.8.1 (l'utente ha lasciato la scelta a Claude: succede una volta
-  per gara, e i due rintocchi da soli non dicono di chi è); il suono del **migliore
-  personale** resta acceso di serie; l'attesa della voce dopo la **bandiera** (~0,8 s) va
-  bene. Chi aveva già salvato «ultimo giro» spento lo tiene.
+  dell'utente; erano nella voce «Cosa dice la voce e cosa suona»): scritte in «Scelte già
+  prese» («Voce e suoni di serie»), in «Cronometro web — com'è fatto».
 - ✅ **Configuratore dongle degradato a «difettoso»** (`o2-bootloader/` 2.0.0, 26/12/2026,
   decisione dell'utente: «aggiungi tutto, ma degradiamolo a buggato»). Il 25/12 l'utente
   l'ha usato con una cartuccia oXigen per SCP-1/SCP-2, e la cartuccia è rimasta in uno stato
@@ -930,7 +943,9 @@ in `ui.css` o nel cronometro, e *poi* si appiattisce il resto.
 **Fatto.** Il DS200/DS300 era il caso tipico — nasceva come progetto a sé, con una
 tavolozza propria (`--panel`, `--line`, `--accent` rosso) e nessun tema chiaro. Il suo
 numero grande è **salito nel cronometro**, dove un orologio ha senso perché il modello di
-gara ne possiede uno; poi il DS200 è diventato un debugger come gli altri.
+gara ne possiede uno; poi il DS200 è diventato un debugger come gli altri. (Dalla 0.8.1 anche
+nel cronometro il tempo trascorso è piccolo, accanto allo stato: a due metri chi fa le gare
+guarda classifica, giri e ultimo giro, e il tempo trascorso per ultimo.)
 
 **Fatto (26/12/2026): il cronometro ha il suo disegno**, il **tabellone da box** — la
 proposta «C» fra tre, scelta dall'utente il 26/12/2026, con gli innesti presi dalla «B»
@@ -1035,7 +1050,7 @@ node tools/test-cronometro.js                 # una gara simulata dentro il cron
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, ?sistemi=, voce come su iPhone
 node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
 node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono, il registro della voce
-node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia, distacco, numeri che non si toccano, colore del posto
+node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue), distacco, numeri che non si toccano, colore del posto
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -1254,17 +1269,35 @@ l'ha notato subito. Le regole:
   - **la cella guida** la disegna il **tipo** del descrittore `race.traguardo()`, mai la
     modalità (`GUIDA` in `app.js`, una funzione per tipo): `giri` («TRAGUARDO · 30 giri»
     prima del via, «MANCANO · su 30 · 6 giri» in gara, «TRAGUARDO · Ultimo giro» in ambra),
-    `pratica`, `vince` («VINCE · 🏁 Marta»), `finita` (chiusa senza giri). Col DS200/DS300 il
-    programma della centralina prende il posto del nostro numero: è l'unico ramo, e guarda
-    `race.authority`, non la modalità;
+    `pratica` (anche a gara chiusa: in pratica non vince nessuno, `MODES.*.vincitore`),
+    `vince` («VINCE · 🏁 Marta»), `finita` (chiusa senza giri); un tipo che `GUIDA` non
+    conosce si scrive «—», non «🏁». Col DS200/DS300 il programma della centralina prende il
+    posto del nostro traguardo (l'unico ramo, e guarda `race.authority`, non la modalità):
+    prima del via il numero nel valore («25 giri») e accanto come conta la centralina
+    («individuali», `prog.qual.*`), in gara «su 25» come gli altri; a tempo o F1 il
+    programma intero. Il programma intero va anche sulla banda del semaforo (`#semProg`,
+    accanto a «Semaforo»): arriva nello stesso frame della fase 1, quando la banda (luci
+    spente) copre già la cella guida;
   - **lo stato** coi suoi colori, e accanto, piccolo, il **tempo trascorso** (`#clock`,
     sempre `RACE.formatClock`, «0:00.00» dopo Azzera);
   - **il giro veloce** con chi l'ha fatto.
-  Sul telefono la guida sta sulla prima riga, stato e giro veloce affiancati sotto; in
-  verticale i tre riquadri hanno l'etichetta sopra, e il valore resta su una riga con la
-  misura legata anche alla larghezza del riquadro (`cqi`: le parole più lunghe delle cinque
-  lingue, «Abgebrochen», «última vuelta», ci stanno): andando a capo, la striscia
-  diventava più alta proprio in gara («30 Runden» → «22 Runden»), e la classifica saltava.
+  **Chi cede quando lo spazio manca**: nella guida la nota, poi l'etichetta, mai il valore
+  (che si rimpicciolisce con `cqi` se la parola è più larga della cella); nello stato e nel
+  giro veloce prima l'etichetta (colonna `1fr`), poi il dato piccolo, mai il valore (prima
+  l'etichetta si prendeva tutto, e dopo un'ora il tempo si leggeva «1:01:…»). Il **nome del
+  vincitore** si adatta alla cella: app.js scrive quanto è largo per pixel di misura
+  (`--vince-k`, col canvas, +4%) e quanto prende l'etichetta (`--vince-l`), il CSS sceglie la
+  misura con `cqi` fra tre quarti e una volta e mezza `--str`, poi i puntini. Sul telefono
+  la guida sta sulla prima riga, stato e giro veloce affiancati sotto; **in orizzontale fino
+  a 760 px** (iPhone SE e 8) stato e giro veloce hanno il valore sopra e il dato piccolo
+  sotto, la nota della guida sta sotto l'etichetta, e il vincitore perde «VINCE» (resta per
+  il lettore di schermo: la 🏁 lo dice già). In verticale i tre riquadri hanno l'etichetta
+  sopra, e il valore resta su una riga con la misura legata anche alla larghezza del
+  riquadro (`cqi`: le parole più lunghe delle cinque lingue, «Abgebrochen», «última
+  vuelta», ci stanno): andando a capo, la striscia diventava più alta proprio in gara («30
+  Runden» → «22 Runden»), e la classifica saltava. Per questo in verticale la striscia esce
+  più piccola dei numeri del progetto (su iPad 820×1180 lo stato a ~28 px e la guida a ~48,
+  non 38 e 57): è il prezzo delle parole lunghe su una riga.
 - **Il semaforo è una banda** (`#clockFace`, `.banda`), in posizione assoluta in cima alla
   testa: copre striscia e prime righe senza spostare niente, e non arriva mai alla barra dei
   comandi. Alta `--sem` = `clamp(88px, 18svh, 200px)` (13svh in verticale): dentro una cella
@@ -1272,33 +1305,47 @@ l'ha notato subito. Le regole:
   così `.banda.sem ~ .striscia #clock` rende trasparenti le cifre durante le luci (con
   `opacity`, non `visibility`). Classi `sem`, `go`, `ann` su `#clockFace`; `#luci`, `#semLbl`,
   `#semSr`, `.semvia` come prima; l'etichetta «SEMAFORO» usa `--sem-txt`, uguale nei quattro
-  blocchi di `ui.css` come gli altri `--sem-*`. Coi colori forzati la banda ha
-  `forced-color-adjust:none`.
+  blocchi di `ui.css` come gli altri `--sem-*`. La banda ha `forced-color-adjust:none` (si
+  eredita: vale anche coi colori forzati, per lampade e «VIA!»). Alla prima luce la pagina
+  scorre alla **banda** (`scorriAlSemaforo`), non alla striscia, che è più bassa.
 - **Il motore risponde, l'interfaccia disegna** (nessun evento nuovo, nessun campo nuovo
-  negli eventi: `tools/test-motore-gp.js`):
+  negli eventi, e nessuna domanda che cambi qualcosa: `tools/test-motore-gp.js` le fa come
+  la pagina, dentro ogni evento e dopo ogni passo, e butta la risposta):
   - `race.vista(opts)` = `{nome, colonne, righe}`: le colonne vengono dalla definizione della
     modalità (`MODES.*.colonne`), ogni riga è `{g, pos, arrivato, distacco}`, nell'ordine di
     `standings(opts)`;
   - `race.traguardo(opts)` = il descrittore della cella guida (sopra); «mancano» guarda lo
     stesso primo della classifica (`opts.prefer`); il vincitore è quello dell'evento `end`,
     ricordato dal motore e azzerato in `_resetScores()` (newrace, via, Azzera e la rete di
-    sicurezza): schermo e voce dicono lo stesso nome, anche dopo uno Stop a metà gara;
+    sicurezza), e deciso **prima** di cambiare lo stato (chi ascolta `state` alla fine gara
+    sente già `vince`): schermo e voce dicono lo stesso nome, anche dopo uno Stop a metà
+    gara;
   - **il distacco** (`race.distacco`, la regola pura `RACE.distaccoTempi`): coi passaggi in
     tempo di gara (pause escluse), in una `WeakMap` guidatore → `{t, ms}` fuori dall'oggetto
     guidatore (che viaggia negli eventi). Chi insegue ha `kI` giri, il primo `kP`; `n` = i giri
     del primo all'istante dell'ultimo passaggio di chi insegue; `giri = max(n − kI, kP − kI −
-    1)`: con `giri ≥ 1` è doppiato, altrimenti è un tempo, al suo passaggio. La regola di prima
-    («ha meno giri») diceva «+1 giro» appena il primo passava, a chi era due secondi dietro.
-    Giri saltati: stesso istante. In pratica niente distacco (`MODES.pratica.distacco =
+    1)`: con `giri ≥ 1` è doppiato, altrimenti è un tempo, al suo passaggio; se quel tempo è
+    negativo (subito dopo un sorpasso: a quel giro chi insegue era davanti) non si sa, e il
+    distacco è `null` (prima «+0.0»). La regola di prima («ha meno giri») diceva «+1 giro»
+    appena il primo passava, a chi era due secondi dietro. Giri saltati: stesso istante. A
+    «In gara» senza un via (un sistema che manda «paused» da fermo e poi «running») i
+    passaggi contano dallo zero dell'orologio, e il distacco resta giusto; con uno stato
+    «finita → pausa → in gara» invece l'istante resta quello della fine (come l'orologio): un
+    percorso teorico, che il DS200 vero non fa. In pratica niente distacco (`MODES.pratica.distacco =
     false`): lì «+3 giri» vuol dire «è entrato dopo». Formato da tabellone: `RACE.formatGap`
     con un decimale («+2.3», «+1:02.3»: l'istante è quello d'arrivo del dato), «+1 giro» e
     «+3 giri» con le parole di `app.js`.
 - **`COLONNE` in `app.js`**: per ogni colonna intestazione, classe, larghezza per le misure e
   contenuto. `renderBoard` gira su `vista().colonne` (più `benzina` se il sistema ce l'ha),
-  e sullo stesso elenco si costruisce l'intestazione della tabella (`#boardHead`) e si fanno
-  le misure. Un attributo `data-vista` su `#race` lascia al CSS la griglia delle righe doppie.
-  Nessun ramo su `race.mode` in `app.js`: lo vieta una riga della CI (prende anche
-  `"gp" === …`, `cfg.mode == …`, `case "gp":`).
+  e sullo stesso elenco si costruiscono l'intestazione della tabella (`#boardHead`) e le
+  misure delle righe singole (`rigaLarga`). ⚠️ **Le righe doppie no**: hanno una griglia
+  loro con aree fisse (styles.css) e misure loro (`doppiaLarga`, `doppiaAlta`), perché lì il
+  migliore e la benzina stanno una sopra l'altra: una colonna nuova va scritta anche lì.
+  L'attributo `data-vista` su `#race` (da `vista().nome`) oggi il CSS non lo legge (c'è una
+  vista sola): servirà alla gara a manche. Nessun ramo su `race.mode` in `app.js`: lo vieta
+  una riga della CI (prende anche `"gp" === …`, `cfg.mode == …`, `case "gp":`, una tabella
+  indicizzata con la modalità e `indexOf/includes/test(….mode)`; è un allarme, non una
+  prova).
 - **Le misure della classifica le prende la pagina, non una costante** (`misura` in
   `app.js`, «il tabellone: le misure»): l'altezza della finestra (la minore fra `innerHeight`
   e una sonda alta `100svh`, così le barre di Safari non spingono i comandi fuori) meno
@@ -1310,9 +1357,10 @@ l'ha notato subito. Le regole:
   col carattere vero della pagina (`largoTesto`, un canvas). Dopo la stima si controlla la
   pagina vera e si corregge, e una volta sola si cresce se avanza altezza.
 - **Due disposizioni, vince quella coi numeri più grandi**: «riga» (una riga per guidatore:
-  posizione, nome con targhetta, distacco e «Auto N» sotto; giri e ultimo giro a 1em, migliore
-  a `max(14px, .5em)`, benzina) o «doppia» (sopra, su tutta la riga, nome, distacco e «Auto
-  N»; sotto giri e ultimo giro affiancati alla misura piena, e a destra il migliore piccolo
+  posizione; nome e, a destra accanto ai giri, il distacco; sotto targhetta e «Auto N»; giri
+  e ultimo giro a 1em, migliore a `max(14px, .5em)`, benzina a `max(12px, .42em)`) o
+  «doppia» (sopra, su tutta la riga, nome, distacco e «Auto N»; sotto giri e ultimo giro
+  affiancati alla misura piena, e a destra il migliore piccolo
   con sopra la benzina, «BENZINA 63», in riserva solo la targhetta). Nella doppia il nome non
   allarga le colonne (`width:0; min-width:100%`), così giri e ultimo giro stanno in colonna
   fra una riga e l'altra. La doppia vince sul telefono e sull'iPad in
@@ -1323,8 +1371,20 @@ l'ha notato subito. Le regole:
   se non ci stanno, la riga esce dalla tabella e `misura()` rimpicciolisce. `min-content` e
   non `max-content`: l'etichetta dell'ultimo giro può andare a capo fra le parole dove
   `misura()` l'ha previsto (`data-acapo`). Il test del tabellone confronta i rettangoli.
-- **Minimi**: ultimo giro 24 px, nome 16 px (`max(16px,…)` nel CSS), migliore 14 px; cifre
-  della striscia 20 px, guida 30. Sotto i minimi la classifica **scorre**, non rimpicciolisce.
+- **Il distacco sta sulla riga del nome** (`.gap` dentro `.nm`), a `max(16px, .8em)` del
+  nome, intero (i puntini li prende il nome): nella riga piccola sotto il nome, con le righe
+  singole, era il numero più piccolo del tabellone (un quarto della misura, 11 px con otto
+  auto), e con le doppie a 320 px si tagliava coi nomi lunghi. Alla misura piena del nome
+  toglieva troppe lettere ai nomi lunghi. `rigaLarga` tiene al nome almeno sette lettere,
+  oppure cinque accanto al distacco più largo: coi nomi lunghi («Francesco Saverio») e
+  un distacco accanto il nome finisce coi puntini qualche lettera prima.
+- **Minimi**: ultimo giro 24 px, nome 16 px (`max(16px,…)` nel CSS), migliore 14 px,
+  distacco 16 px, benzina 12 px; cifre della striscia 20 px, guida 30 (il vincitore,
+  adattato alla cella, fino a tre quarti di `--str`). Sotto i minimi la classifica
+  **scorre**, non rimpicciolisce. Unica eccezione: quando nessuna delle due disposizioni
+  entra in larghezza nemmeno al minimo (il DS200 coi suoi quattro decimali, in tedesco, a
+  320 px) la misura scende quanto serve (lì 23 px): un pixel in meno è meglio di una
+  classifica che scorre di lato.
 - **«Stop» sempre raggiungibile**: la barra dei comandi è `position:sticky; bottom:6px`
   dentro `#race`, e la classifica le scorre sotto. In verticale l'esportazione diventa
   «↓ CSV», sotto i 420 px voce e suoni solo 🔊 e 🔔, e lo stato del collegamento si
@@ -1336,7 +1396,7 @@ l'ha notato subito. Le regole:
   cinque auto restano distinguibili anche senza rosso o verde (vedi il commento in
   `ui.css`). Il colore non è mai il solo segno: «giro veloce» / «record personale» è una
   targhetta sotto il nome con le righe singole (la larghezza minima del nome la tiene
-  intera, col distacco accanto), e con le doppie è l'etichetta sopra il tempo al posto di
+  intera), e con le doppie è l'etichetta sopra il tempo al posto di
   «ULTIMO GIRO» (la targhetta lì è `display:none`, così il lettore di schermo la legge una
   volta sola); il migliore della gara ha anche un riquadro. La colonna dei migliori personali
   si chiama «Migliore» (`hdr.best`), mai come la targhetta del giro veloce. Il record
@@ -1348,12 +1408,14 @@ l'ha notato subito. Le regole:
   striscia. Il testo resta «0:07.23» per test, CSV e lettore di schermo.
 Lo tiene fermo `tools/test-cronometro-tabellone.js`: cinque schermi per 2, 4, 10 e 20
 guidatori, «Stop» nella finestra, i minimi (striscia compresa), giri e ultimo giro della
-stessa misura, il migliore piccolo, il distacco nel formato e prima di «Auto N», nessuna
-cella che ne tocca un'altra, niente scorrimento orizzontale, i colori e le parole, la finestra
-che gira senza ricaricare; poi le righe doppie in tedesco e spagnolo col tema scuro, oXigen
-col dongle finto, in italiano e in tedesco scuro (niente benzina, «box» intero, il distacco
-che resta un tempo quando il primo passa sul traguardo, barra dei comandi in due righe) e le
-targhette che non spostano la riga.
+stessa misura, il migliore piccolo, il distacco nel formato, intero, almeno 16 px e prima di
+«Auto N», nessuna cella che ne tocca un'altra, niente scorrimento orizzontale, i colori e le
+parole, la finestra che gira senza ricaricare; poi le righe doppie in tedesco e spagnolo col
+tema scuro, oXigen col dongle finto, in italiano e in tedesco scuro (niente benzina, «box»
+intero, il distacco intero coi nomi lunghi e che resta un tempo quando il primo passa sul
+traguardo, barra dei comandi in due righe), le targhette che non spostano la riga, e la
+striscia nelle cinque lingue su iPad e telefono (dopo un'ora tempo e stato interi, il nome
+lungo del vincitore intero, niente fuori dalla sua cella).
 
 ⭐ **Voce e suoni di gara** (cronometro 0.8.0). Il riquadro «Voce e suoni» in «Prima della
 gara»: le caselle nel markup (`data-voce`, `data-suono` = la chiave della preferenza),
@@ -1416,8 +1478,9 @@ Tre regole:
 
 ⚠️ Le cifre in più servono soprattutto all'**ordine**, non alla vetrina: il tempo sul giro
 arriva al motore **senza arrotondamento**, così due giri pari ai centesimi restano
-distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a due decimali:
-è un tempo di gara, non un tempo sul giro, e a distanza le cifre in più sono rumore.
+distinguibili e il giro veloce non è una lotteria. Il tempo trascorso, nella striscia, resta
+a due decimali: è un tempo di gara, non un tempo sul giro, e a distanza le cifre in più sono
+rumore.
 
 **Scelte già prese, per non ridiscuterle:**
 - **GP a giri**: alla bandiera la gara si chiude, gli altri restano ai giri fatti. Chi passa
@@ -1451,7 +1514,11 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   migliore personale acceso; la voce aspetta la fine della bandiera (~0,8 s) prima di dire
   «Vince …». Chi ha salvato una scelta diversa la tiene.
 - **Il distacco si mostra in tempo finché si è nello stesso giro**, e in giri solo da
-  doppiati davvero; in pratica non si mostra. La regola sta nel motore (vedi «Il tabellone»).
+  doppiati davvero; in pratica non si mostra; subito dopo un sorpasso, finché non si sa, non
+  si mostra (mai «+0.0» inventato). La regola sta nel motore (vedi «Il tabellone»).
+- **In pratica il tabellone non ha un vincitore**: a gara chiusa la cella guida dice
+  «Pratica» (`MODES.pratica.vincitore = false`). L'evento `end` il vincitore lo porta lo
+  stesso, e la voce lo dice, come nella 0.8.0: toglierlo alla voce lo decide l'utente.
 
 ## Trappole già pagate
 
@@ -1667,6 +1734,18 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   (`min-content` e non `max-content`: con `max-content` anche l'etichetta dell'ultimo giro
   restava su una riga sola, dove `misura()` l'aveva mandata a capo, e a 320 px la classifica
   scorreva di lato appena compariva «RÉCORD PERSONAL».)
+- ⭐ **Un registratore che non fa le domande non le controlla.** Il registratore del GP
+  della 0.8.1 registrava solo l'interfaccia della 0.8.0, e le domande nuove (`vista`,
+  `traguardo`, che chiede anche `distacco`) non le faceva mai: un distacco salvato sul
+  guidatore (che viaggia negli eventi), la classifica riordinata sul posto (che cambiava chi
+  ha il viola a parità di tempo) o «ultimo giro» segnato come già detto passavano con 414
+  scenari identici, mentre la pagina, che le chiede a ogni ridisegno, avrebbe cambiato il
+  GP. Ora il registratore le fa come la pagina, dentro ogni evento e dopo ogni passo, e butta
+  la risposta.
+- **In una griglia `auto minmax(0,1fr) auto` le colonne `auto` si prendono tutto il loro
+  spazio prima della `1fr`.** Nella cella dello stato l'etichetta («STATO», in colonna
+  `auto`) restava intera e il tempo trascorso, nella `1fr`, si tagliava per primo: dopo
+  un'ora «1:01:…». Chi deve cedere per primo va nella colonna `1fr`.
 - **Un campo `undefined` sparisce da `JSON.stringify`.** Il registratore del GP diceva
   «identici» anche con `manche: undefined` aggiunto allo stato del GP, cioè proprio
   l'errore che doveva prendere: ora ogni campo `undefined` si scrive con un segno.

@@ -14,11 +14,18 @@
  * fotografia (`snapshot`). Di ogni scenario si tiene uno sha256: le impronte,
  * in tools/test-motore-gp.impronte.json, prese dal motore della 0.8.0.
  *
- * ⭐ Legge SOLO l'interfaccia della 0.8.0: una domanda nuova al motore (il
+ * ⭐ Registra SOLO l'interfaccia della 0.8.0: una domanda nuova al motore (il
  * distacco, il traguardo della cella guida) qui non compare, un comportamento
  * diverso sì. Per questo i dati nuovi del motore non vanno sull'oggetto
  * guidatore, che viaggia negli eventi: se ci andassero, cambierebbero le
  * impronte del GP.
+ *
+ * ⭐ Le domande nuove però si FANNO, come le fa la pagina (dopo ogni passo e
+ * dentro ogni evento: app.js le chiede ridisegnando, a ogni 'change' e a ogni
+ * 'state'), e la risposta si butta (`domande`): una domanda che cambia
+ * qualcosa (un risultato salvato sul guidatore, la classifica riordinata sul
+ * posto, l'«ultimo giro» segnato come già detto) cambia le impronte. Senza,
+ * tre difetti così passavano tutti e tre.
  *
  * ⭐ Un campo che vale `undefined` si scrive con un segno (NON_DEFINITO), non si
  * lascia a JSON.stringify, che lo butta: senza il segno un `manche: undefined`
@@ -138,6 +145,13 @@ function ser(x, race) {
   }
   return x;
 }
+/* Le domande della 0.8.1 che la pagina fa al motore (vista() chiede anche il
+   distacco di ogni riga), con e senza la posizione dichiarata dal sistema. La
+   risposta non si registra: conta solo che chiederla non cambi niente. */
+function domande(r) {
+  if (typeof r.vista === "function") { r.vista(); r.vista({ prefer: "reported" }); }
+  if (typeof r.traguardo === "function") { r.traguardo(); r.traguardo({ prefer: "reported" }); }
+}
 /* Solo l'interfaccia pubblica della 0.8.0. */
 function digest(r) {
   const b = r.bestLap();
@@ -156,12 +170,13 @@ function Registro(RACE, opts) {
   const clock = { t: opts.t0 != null ? opts.t0 : 1000 };
   const r = new RACE.Race(Object.assign({ now: () => clock.t }, opts.race));
   const log = [];
-  r.on("*", (name, data) => log.push(["ev", name, ser(data, r)]));
+  r.on("*", (name, data) => { log.push(["ev", name, ser(data, r)]); domande(r); });
   return {
     r, clock, log,
     passo(nome, f) {
       let ret;
       try { ret = f(r, clock); } catch (e) { ret = "ECCEZIONE " + e.message; }
+      domande(r);
       log.push(["passo", nome, ser(ret === r ? null : ret, r), digest(r)]);
     }
   };
@@ -312,16 +327,16 @@ function scenarioSim({ RACE, SISTEMI }, semaforo, mode) {
   return conTimerFinti((avanza) => {
     const r = new RACE.Race({ now: () => Date.now(), mode, targetLaps: 6, guidatori: [1, 2, 3] });
     const log = [];
-    r.on("*", (name, data) => log.push(["ev", name, ser(data, r)]));
+    r.on("*", (name, data) => { log.push(["ev", name, ser(data, r)]); domande(r); });
     const s = SISTEMI.create("sim", { values: { seed: 4242, speed: 3, semaforo }, cars: 3, settings: {} });
     s.on("event", (ev) => { if (ev.type !== "semaforo") r.feed(ev); else log.push(["semaforo", ser(ev, r)]); });
     r.on("end", () => s.command("stop"));
     s.connect();
     /* come comando() in app.js: col semaforo del sistema il via non va al motore */
-    const cmd = (c) => { if (!(c === "start" && s.caps.startSequence)) r.command(c); s.command(c); log.push(["passo", c, digest(r)]); };
+    const cmd = (c) => { if (!(c === "start" && s.caps.startSequence)) r.command(c); s.command(c); domande(r); log.push(["passo", c, digest(r)]); };
     cmd("start"); avanza(9000); cmd("pause"); avanza(20000); cmd("resume"); avanza(40000);
     cmd("stop"); cmd("start"); avanza(2500); cmd("stop"); cmd("start"); avanza(200000);
-    cmd("reset"); cmd("start"); avanza(5000); s.disconnect(); log.push(["passo", "disconnect", digest(r)]);
+    cmd("reset"); cmd("start"); avanza(5000); s.disconnect(); domande(r); log.push(["passo", "disconnect", digest(r)]);
     return log;
   });
 }

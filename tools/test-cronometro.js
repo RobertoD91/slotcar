@@ -364,6 +364,15 @@ E0 2C 15 02 00 00 00 1B 00 00 02 00 03 00 00 22 31 08 BE 00 EB   corsia 2, giro 
   ok(race200 === 25, 'e il motore ha preso i suoi 25 giri: ' + race200);
   ok(/\b25\b/.test(await ds.locator('#targetVal').innerText()),
      'e ora il traguardo è il SUO: ' + await ds.locator('#targetVal').innerText());
+  /* «25 giri (individuali)» per intero alla misura della guida non ci stava
+     mai: il numero nel valore, come conta la centralina accanto, piccolo */
+  const qual = await ds.evaluate(() => I18N.t('prog.qual.laps'));
+  ok(qual && (await ds.locator('#toGo').innerText()).trim() === qual,
+     'accanto, piccolo, come conta la centralina: «' + (await ds.locator('#toGo').innerText()) + '»');
+  /* la fase 1 accende la banda (luci spente), che copre la cella guida: il
+     programma va anche lì, accanto a «Semaforo» */
+  ok(await ds.locator('#semLbl').isVisible() && new RegExp('25.*' + qual, 'i').test(await ds.locator('#semLbl').innerText()),
+     'e sulla banda del semaforo, che copre la striscia: «' + (await ds.locator('#semLbl').innerText()) + '»');
   ok(/25/.test(await ds.locator('#progVal').innerText()),
      'il programma è scritto per esteso: ' + await ds.locator('#progVal').innerText());
   ok(await ds.locator('#lapsFld').isHidden(),

@@ -986,6 +986,8 @@ for (const fine of ['aborted', 'finished']) {
   eq(D([], 0, [9, 19, 29], 3), { giri: 2 }, 'chi insegue a 0 giri, col primo a 3: 2 giri');
   eq(D([10, 20, 30], 3, [9, 19], 2), null, 'chi insegue ha più giri del primo: non è il primo, non si sa');
   eq(D([10, 20, 30], 3, [9, 19, 29, 39], 4), { ms: 1 }, 'il secondo, a gara finita, non doppiato: il tempo al suo ultimo passaggio');
+  eq(D([10, 20, 50], 3, [11, 21, 51, 57.5], 4), null, 'sorpasso: al giro 3 chi insegue era davanti, il primo ha passato il 4 dopo: non si sa (non «+0.0»)');
+  eq(D([10, 20, 50], 3, [11, 21, 50], 3), { ms: 0 }, 'due passaggi nello stesso istante: +0.0, che è vero');
   eq(RACE.formatGap(2340), '+2.3');
   eq(RACE.formatGap(62300), '+1:02.3');
   eq(RACE.formatGap(80), '+0.0');
@@ -1006,7 +1008,8 @@ for (const fine of ['aborted', 'finished']) {
     else {
       const n = tP.filter((x) => x <= tI[kI - 1]).length;
       const giri = Math.max(n - kI, kP - kI - 1);
-      atteso = giri >= 1 ? { giri } : { ms: tI[kI - 1] - tP[kI - 1] };
+      const ms = tI[kI - 1] - tP[kI - 1];
+      atteso = giri >= 1 ? { giri } : ms >= 0 ? { ms } : null;
     }
     eq(D(tI, kI, tP, kP), atteso, 'distaccoTempi come la regola scritta per esteso: ' + JSON.stringify({ tI, tP }));
   }
@@ -1085,6 +1088,31 @@ for (const fine of ['aborted', 'finished']) {
   pr._clock.adv(1000); pr.feed({ type: 'lap', slot: 2, laps: 1, lapMs: 7000 });
   eq(pr.vista().righe.map((x) => x.distacco), [null, null], 'pratica: distacco null');
   eq(pr.distacco(pr.guidatore(2), pr.guidatore(1)), null);
+
+  /* il sorpasso, coi passaggi del motore: l'auto 2 è davanti di 1 s al giro 5,
+     l'auto 1 la passa e taglia il 6 per prima. Finché l'auto 2 non ripassa il
+     distacco non si sa (prima diceva «+0.0»), poi torna un tempo. */
+  const so = newRace({ mode: 'gp', targetLaps: 30, guidatori: [{ slot: 1 }, { slot: 2 }] });
+  so.command('start');
+  const sg = (slot, at) => { so._clock.t = at; so.feed({ type: 'lap', slot, laps: so.guidatore(slot).laps + 1, lapMs: 7000 }); };
+  for (let l = 1; l <= 5; l++) { sg(2, l * 10000); sg(1, l * 10000 + 1000); }
+  eq(so.vista().righe.map((x) => [x.g.slot, x.distacco]), [[2, null], [1, { ms: 1000 }]], 'al giro 5 l\'auto 2 è davanti di 1 s');
+  sg(1, 57500);
+  eq(so.vista().righe.map((x) => [x.g.slot, x.distacco]), [[1, null], [2, null]], 'subito dopo il sorpasso: non si sa');
+  sg(2, 58000);
+  eq(so.vista().righe[1].distacco, { ms: 500 }, 'quando l\'auto 2 ripassa: +0.5');
+
+  /* a «In gara» senza un via (un sistema che manda «paused» da fermo e poi
+     «running»): l'orologio resta a zero, ma il distacco è giusto */
+  const nv = newRace({ mode: 'gp', targetLaps: 30, authority: 'sistema', guidatori: [{ slot: 1 }, { slot: 2 }] });
+  nv._clock.t = 1000; nv.feed({ type: 'state', state: 'paused' });
+  nv._clock.t = 2000; nv.feed({ type: 'state', state: 'running' });
+  eq(nv.startedAt, null, 'senza via non c\'è un inizio');
+  nv.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+  nv._clock.t = 9000; nv.feed({ type: 'lap', slot: 2, laps: 1, lapMs: 7000 });
+  nv._clock.t = 10000; nv.feed({ type: 'lap', slot: 1, laps: 2, lapMs: 7000 });
+  eq(nv.distacco(nv.guidatore(2), nv.guidatore(1)), { ms: 7000 }, 'senza un inizio: il distacco in tempo, 7 s (prima «+1 giro»)');
+  eq(nv.elapsedMs(), 0, 'e l\'orologio resta quello di prima');
 }
 
 /* ---------- traguardo(): la cella guida del tabellone (0.8.1) ---------- */
@@ -1113,6 +1141,32 @@ for (const fine of ['aborted', 'finished']) {
   eq(z.traguardo(), { tipo: 'finita' }, 'finita senza giri: nessun vincitore');
 
   eq(newRace({ mode: 'pratica' }).traguardo(), { tipo: 'pratica' }, 'pratica');
+  /* in pratica, a gara chiusa, nessuno «vince» sul tabellone: chi ha più giri è
+     solo entrato prima (come nella 0.8.0); l'evento 'end' il vincitore lo porta
+     lo stesso, e la voce lo dice come prima */
+  const pf = newRace({ mode: 'pratica', guidatori: [{ slot: 1 }] });
+  let finePratica = null;
+  pf.on('end', (e) => { finePratica = e; });
+  pf.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+  pf._clock.adv(7000); pf.feed({ type: 'lap', slot: 1, laps: 2, lapMs: 7000 });
+  pf.command('stop');
+  eq(pf.state, RACE.STATE.FINISHED);
+  eq(pf.traguardo(), { tipo: 'pratica' }, 'pratica dopo Stop: «Pratica», non «Vince»');
+  eq(finePratica.winner, pf.guidatore(1), 'l\'evento end porta il vincitore come prima');
+
+  /* chi ascolta 'state' alla fine gara sente già chi ha vinto */
+  for (const comeFinisce of ['traguardo', 'stop', 'centralina']) {
+    const o = newRace({ mode: 'gp', targetLaps: 2, guidatori: [{ slot: 1 }, { slot: 2 }] });
+    const visti = [];
+    o.on('state', (e) => { if (e.state === 'finished') visti.push(['state', o.traguardo().tipo]); });
+    o.on('end', () => visti.push(['end', o.traguardo().tipo]));
+    o.command('start');
+    o._clock.adv(7000); o.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+    if (comeFinisce === 'traguardo') { o._clock.adv(7000); o.feed({ type: 'lap', slot: 1, laps: 2, lapMs: 7000 }); }
+    else if (comeFinisce === 'stop') o.command('stop');
+    else o.feed({ type: 'state', state: 'finished' });
+    eq(visti, [['state', 'vince'], ['end', 'vince']], comeFinisce + ': il vincitore c\'è già durante l\'evento state');
+  }
   /* col DS prima che parli i giri non si sanno: l'interfaccia mette null */
   const ng = newRace({ mode: 'gp', authority: 'sistema' });
   ng.targetLaps = null;

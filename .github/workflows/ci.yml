@@ -52,12 +52,21 @@ jobs:
       # Nell'interfaccia del cronometro niente rami sulla modalità: cosa cambia da
       # una modalità all'altra (colonne, traguardo, campo dei giri) lo dice la
       # sua definizione in race.js, e app.js chiede al motore (vista, traguardo).
-      # Prende anche `"gp" === …`, `cfg.mode == …`, `case "gp":` e
-      # `switch (….mode)`; non scatta sulle assegnazioni (`race.mode = "gp"`) né
-      # su `MODES[race.mode].target`. Un id di modalità nuovo va aggiunto qui.
+      # Prende anche `"gp" === …`, `cfg.mode == …`, `case "gp":`,
+      # `switch (….mode)`, una tabella indicizzata con la modalità
+      # (`{gp: …, pratica: …}[race.mode]`) e `….indexOf/includes/test(….mode)`;
+      # non scatta sulle assegnazioni (`race.mode = "gp"`) né su
+      # `MODES[race.mode].target`. Un id di modalità nuovo va aggiunto qui. È un
+      # allarme, non una prova: un ramo scritto in un altro modo passa.
+      # ⚠️ `if grep …; then exit 1; fi`, non `! grep`: con `set -e` un `!` che
+      # fallisce non ferma lo script, e una riga aggiunta dopo renderebbe muto
+      # il controllo.
       - name: Il cronometro non ha rami sulla modalità (web/cronometro/app.js)
         run: |
-          ! grep -nE "\.mode *(===|!==|==|!=)|(===|!==|==|!=) *[\"'](gp|pratica|manche)[\"']|[\"'](gp|pratica|manche)[\"'] *(===|!==|==|!=)|case *[\"'](gp|pratica|manche)[\"']|switch *\([^)]*\.mode\)" web/cronometro/app.js
+          if grep -nE "\.mode *(===|!==|==|!=)|(===|!==|==|!=) *[\"'](gp|pratica|manche)[\"']|[\"'](gp|pratica|manche)[\"'] *(===|!==|==|!=)|case *[\"'](gp|pratica|manche)[\"']|switch *\([^)]*\.mode\)|\}\s*\[\s*[[:alnum:]_.]*\.mode\s*\]|\.(indexOf|includes|test)\([^)]*\.mode\)" web/cronometro/app.js; then
+            echo "rami sulla modalità in app.js: la regola va nella definizione della modalità (race.js)"
+            exit 1
+          fi
 
       # La workflow «Scansione segreti» gira anche una volta a settimana, e GitHub
       # spegne da solo le workflow programmate quando la repo resta ferma: è

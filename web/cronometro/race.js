@@ -39,12 +39,15 @@
      nell'interfaccia: `autoStart` (parte al primo passaggio), `target` (su cosa
      si chiude: "laps" = giri, null = mai da sola), `distacco` (se ha senso dire
      quanto manca dal primo: in pratica no, lì «+3 giri» vorrebbe dire solo «è
-     entrato dopo»), `vista` e `colonne` (cosa mostra la classifica, nell'ordine:
-     la benzina la aggiunge l'interfaccia, se il sistema ce l'ha). */
+     entrato dopo»), `vincitore` (se il tabellone, a gara chiusa, scrive chi ha
+     vinto: in pratica no, per lo stesso motivo; l'evento 'end' il suo vincitore
+     lo porta lo stesso, in tutte e due), `vista` e `colonne` (cosa mostra la
+     classifica, nell'ordine: la benzina la aggiunge l'interfaccia, se il
+     sistema ce l'ha). */
   var MODES = {
-    pratica: { autoStart: true, target: null, distacco: false,
+    pratica: { autoStart: true, target: null, distacco: false, vincitore: false,
                vista: "giri", colonne: ["giri", "ultimo", "migliore"] },
-    gp: { autoStart: false, target: "laps", distacco: true,
+    gp: { autoStart: false, target: "laps", distacco: true, vincitore: true,
           vista: "giri", colonne: ["giri", "ultimo", "migliore"] }
   };
 
@@ -127,6 +130,8 @@
     this._vincitore = null;      // chi ha vinto, come l'ha detto l'evento 'end'
     /* I passaggi di ogni guidatore, per il distacco: guidatore → {t:[], ms:[]},
        per ogni giro l'istante in tempo di gara e il tempo sul giro (o null).
+       Il distacco legge solo `t`; `ms` servirà al ritmo della gara a manche
+       (0.9.0), e oggi lo legge solo race.test.js.
        ⚠️ In una WeakMap e NON sull'oggetto guidatore: quello viaggia negli
        eventi, e un campo in più lo cambierebbe (il GP deve restare identico:
        tools/test-motore-gp.js); e un guidatore tolto e rimesso è un oggetto
@@ -208,12 +213,16 @@
      distacco (con una pausa fra due passaggi il distacco giusto è 7 s, con l'ora
      sarebbero 67). `_pausedAt` valorizzato vuol dire "orologio in sosta", e non
      solo nello stato di pausa: anche il semaforo di ripresa ferma il cronometro;
-     a gara chiusa il tempo resta quello della fine. */
+     a gara chiusa il tempo resta quello della fine. Senza un inizio (si arriva
+     a «In gara» da una pausa senza via: un sistema che ripete «paused» e poi
+     «running») si conta dallo zero dell'orologio: l'istante non vuol dire
+     niente, ma la differenza fra due passaggi sì, e il distacco resta giusto
+     (l'orologio della gara invece resta a zero: elapsedMs ha il suo controllo). */
   Race.prototype._tempoGara = function (t) {
-    if (this.startedAt == null) return 0;
+    var inizio = this.startedAt != null ? this.startedAt : 0;
     var fine = this.endedAt != null ? this.endedAt
              : (this._pausedAt != null ? this._pausedAt : t);
-    return fine - this.startedAt - this._pausedMs;
+    return fine - inizio - this._pausedMs;
   };
 
   /* Un giro contato: si ricorda quando (in tempo di gara) e in quanto. Se il
@@ -376,7 +385,10 @@
        qui, la voce annunciava il vincitore tre volte di fila.
        Chiudere una gara gia' chiusa non e' un evento. */
     if (this.state === STATE.FINISHED || this.state === STATE.ABORTED) return;
-    this._setState(STATE.FINISHED, t);
+    /* La classifica e il vincitore si fanno PRIMA di cambiare lo stato (la
+       classifica non dipende dallo stato): chi ascolta 'state' e chiede
+       traguardo() deve sentirsi già dire chi ha vinto, non «finita» senza
+       nessuno. */
     var st = this.standings();
     /* Vince chi è in testa, ma solo se ha fatto almeno un giro: una gara chiusa
        senza un giro (Stop subito dopo il via, la centralina che chiude durante
@@ -386,6 +398,7 @@
        cosa: prima, dopo uno Stop a metà gara, la voce diceva «Vince X» e lo
        schermo nessuno (guardava solo chi aveva tagliato il traguardo). */
     this._vincitore = winner || primo;
+    this._setState(STATE.FINISHED, t);
     this.emit("end", { winner: this._vincitore, standings: st, t: t });
   };
 
@@ -637,16 +650,18 @@
   /* La cella guida del tabellone: che cosa scrivere al posto del traguardo.
        {tipo:'giri', n}            GP prima del via (n null se i giri non si sanno)
        {tipo:'giri', n, mancano}   GP in gara o in pausa: quanti giri mancano al primo
-       {tipo:'pratica'}            pratica
+       {tipo:'pratica'}            pratica, anche a gara chiusa
        {tipo:'vince', guidatore}   gara finita, col vincitore dell'evento 'end'
        {tipo:'finita'}             gara finita senza vincitore (nessun giro)
-     `opts.prefer` è quello di standings(): «mancano» guarda lo stesso primo della
-     classifica. */
+     Chi ha vinto si scrive solo dove la modalità ha un vincitore
+     (`MODES.*.vincitore`): in pratica chi ha più giri non ha vinto, è entrato
+     prima. `opts.prefer` è quello di standings(): «mancano» guarda lo stesso
+     primo della classifica. */
   Race.prototype.traguardo = function (opts) {
-    if (this.state === STATE.FINISHED) {
+    var def = MODES[this.mode] || MODES.pratica;
+    if (this.state === STATE.FINISHED && def.vincitore) {
       return this._vincitore ? { tipo: "vince", guidatore: this._vincitore } : { tipo: "finita" };
     }
-    var def = MODES[this.mode] || MODES.pratica;
     if (def.target !== "laps") return { tipo: "pratica" };
     var n = this.targetLaps != null && this.targetLaps > 0 ? this.targetLaps : null;
     var out = { tipo: "giri", n: n };
@@ -725,7 +740,10 @@
          insegue, e giri = max(n − kI, kP − kI − 1). Con giri ≥ 1 è doppiato (il
          secondo termine: se da allora il primo ne ha passati due, al prossimo
          passaggio lo sarà comunque); altrimenti il distacco è un tempo, misurato
-         al passaggio di chi insegue: tI[kI−1] − tP[kI−1].
+         al passaggio di chi insegue: tI[kI−1] − tP[kI−1]. Se è negativo (a
+         quel giro chi insegue era davanti: il primo l'ha passato dopo, di
+         solito perché l'altro è uscito di pista), non si sa: il distacco vero
+         lo dirà il prossimo passaggio, e «+0.0» sarebbe un numero inventato.
      ⭐ Prima (0.8.0) la regola era «ha meno giri del primo»: appena il primo
      passava sul traguardo, chi era due secondi dietro diventava «+1 giro» finché
      non passava anche lui (il 18% dei distacchi, in gare simulate).
@@ -742,7 +760,8 @@
     }
     var giri = Math.max(lo - kI, kP - kI - 1);
     if (giri >= 1) return { giri: giri };
-    return { ms: tI[kI - 1] - tP[kI - 1] };
+    var ms = tI[kI - 1] - tP[kI - 1];
+    return ms >= 0 ? { ms: ms } : null;
   }
 
   /* Il distacco in tempo come sui tabelloni dei circuiti: «+2.3», «+1:02.3».

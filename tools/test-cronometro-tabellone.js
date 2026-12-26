@@ -15,8 +15,11 @@
  *     almeno 20 px, la cella guida («mancano N giri») almeno 30 px;
  *   - giri e ultimo giro della stessa misura; il migliore piccolo, «in
  *     sott'ordine», ma mai sotto i 14 px;
- *   - il distacco sotto il nome nel formato dei tabelloni («+2.3», «+1:02.3»,
- *     «+1 giro», «+3 giri»), prima di «Auto N»;
+ *   - il distacco sulla riga del nome, nel formato dei tabelloni («+2.3»,
+ *     «+1:02.3», «+1 giro», «+3 giri»), almeno 16 px e 0,8 del nome (dalla
+ *     revisione della 0.8.1: nella riga piccola era il numero più piccolo del
+ *     tabellone),
+ *     intero dentro la sua cella anche coi nomi lunghi, e prima di «Auto N»;
  *   - nessun numero sopra un altro: i rettangoli delle celle di ogni riga non si
  *     toccano (in una griglia le colonne possono sovrapporre i numeri invece di
  *     allargare la riga, e `scrollWidth` non se ne accorge);
@@ -35,7 +38,11 @@
  *     sta in due righe sul telefono anche in tedesco;
  *   - le targhette non cambiano l'altezza della riga;
  *   - la colonna dei migliori personali non si chiama come la targhetta del giro
- *     più veloce, in nessuna lingua.
+ *     più veloce, in nessuna lingua;
+ *   - la striscia nelle cinque lingue, su iPad e telefono: dopo un'ora di gara
+ *     il tempo trascorso e lo stato interi (prima «1:01:…»), il valore della
+ *     guida intero, a gara finita il nome lungo del vincitore intero (prima
+ *     «🏁 Giovan…»), nessun pezzo che esce dalla sua cella.
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
@@ -92,10 +99,26 @@ function rileva() {
     migliore: righe.map(tr => px(tr.querySelector('td.bst'))),
     /* il distacco e il posto sotto il nome: il testo, e se il posto viene dopo */
     distacchi: righe.map(tr => { const g = tr.querySelector('td.who .gap'); return g ? g.textContent : null; }).filter(x => x != null),
+    /* prima di «Auto N»: nel testo, e a video sopra (righe singole: il posto
+       sta nella riga piccola) o a sinistra (righe doppie: stessa riga) */
     distaccoPrima: righe.every(tr => {
       const g = tr.querySelector('td.who .gap'), r = tr.querySelector('td.who .resto');
-      return !g || !r || (g.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-        (!r.textContent || g.getBoundingClientRect().left < r.getBoundingClientRect().left);
+      if (!g || !r) return true;
+      const a = g.getBoundingClientRect(), b = r.getBoundingClientRect();
+      return !!(g.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (!r.textContent || (a.top + a.bottom) / 2 < b.top || a.right <= b.left + 1);
+    }),
+    /* il distacco intero dentro la sua cella (i puntini li prende il nome), e
+       grande: almeno 16 px e 0,8 del nome */
+    distaccoIntero: righe.every(tr => {
+      const g = tr.querySelector('td.who .gap'), td = tr.querySelector('td.who');
+      if (!g) return true;
+      const a = g.getBoundingClientRect(), c = td.getBoundingClientRect();
+      return a.width > 0 && a.left >= c.left - 0.5 && a.right <= c.right + 0.5 && g.scrollWidth <= g.clientWidth + 1;
+    }),
+    distaccoMisura: righe.every(tr => {
+      const g = tr.querySelector('td.who .gap');
+      return !g || (px(g) >= 16 && px(g) >= px(tr.querySelector('td.who .nome')) * 0.8 - 0.5);
     }),
     /* i rettangoli delle celle di ogni riga (numeri, nome, posizione): nessuno
        ne tocca un altro */
@@ -220,6 +243,7 @@ function targhette() {
       ok(m.celleSovrapposte === 0, `nessun numero sopra un altro: le celle di ogni riga non si toccano (${m.celleSovrapposte} righe)`);
       ok(m.distacchi.every(x => /^\+(\d+\.\d|\d+:\d\d\.\d|\d+ giri?)$/.test(x)) && m.distaccoPrima,
          `il distacco nel formato dei tabelloni, prima di «Auto N» (${[...new Set(m.distacchi)].slice(0, 4).join(', ') || 'nessuno ancora'})`);
+      ok(m.distaccoIntero && m.distaccoMisura, `il distacco intero nella sua cella, ≥ 16 px e ≥ 0,8 del nome (${m.distaccoIntero}, ${m.distaccoMisura})`);
       ok(m.sw <= m.cw && m.tsw <= m.tcw + 1, `niente scorrimento orizzontale (pagina ${m.sw}/${m.cw}, classifica ${m.tsw}/${m.tcw})`);
       if (m.doppia) ok(m.sovrapposti === 0, `righe doppie: l'ultimo giro non tocca il migliore (${m.sovrapposti} righe sovrapposte)`);
       if (n <= 4 && w >= 820) {
@@ -366,6 +390,7 @@ function targhette() {
          `${nome}: giri e ultimo giro uguali, nessun numero sopra un altro (${x.m.celleSovrapposte})`);
       if (x.m.doppia) ok(x.righeGriglia === 2 && x.m.sovrapposti === 0, `${nome}: righe doppie su due linee di griglia (${x.righeGriglia}), ultimo giro e migliore separati`);
       ok(x.box.length === 2 && x.box.every(Boolean), `${nome}: «box» intero accanto ai due nomi lunghi (${JSON.stringify(x.box)})`);
+      ok(x.m.distaccoIntero && x.m.distaccoPrima, `${nome}: coi nomi lunghi il distacco resta intero, e «Auto N» dopo`);
       ok(x.stato.vis && x.stato.title === x.stato.testo, `${nome}: lo stato del collegamento ha il testo intero nel suggerimento («${x.stato.title}»)`);
       if (w <= 560) ok(comandi <= 2, `${nome}: la barra dei comandi sta in due righe (${comandi})`);
       ok(x.m.sw <= x.m.cw && x.m.tsw <= x.m.tcw + 1 && x.m.stop.bottom <= x.m.vh, `${nome}: niente scorrimento orizzontale, «Stop» nella finestra`);
@@ -397,6 +422,65 @@ function targhette() {
     }
     ok(con > 0 && peggio <= 1, `10 guidatori, 1024×768: righe tutte alte uguali con e senza targhetta (scarto ${peggio} px, ${con} campioni con targhette)`);
     await ctx.close();
+  }
+
+  console.log('\n== LA STRISCIA NELLE CINQUE LINGUE: UN\'ORA DI GARA, E UN NOME LUNGO CHE VINCE ==');
+  {
+    const LUNGHI4 = ['Giovanni Battista', 'Maria Antonietta', 'Francesco Saverio', 'Massimiliano B.'];
+    /* la striscia: chi è tagliato (testo più largo del suo posto) e chi esce
+       dalla sua cella */
+    const striscia = () => {
+      const tagliato = (el) => el.scrollWidth > el.clientWidth + 1;
+      const fuori = [];
+      document.querySelectorAll('.striscia .cella').forEach((c) => {
+        const r = c.getBoundingClientRect();
+        [...c.children].forEach((x) => { const q = x.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.left < r.left - 1)) fuori.push(c.className + ' > ' + (x.id || x.tagName)); });
+      });
+      const clock = document.getElementById('clock');
+      return { clock: clock.textContent, clockTagliato: tagliato(clock.parentElement), stato: document.getElementById('stateVal').textContent,
+        statoTagliato: tagliato(document.getElementById('stateVal')), guida: document.getElementById('targetVal').textContent,
+        guidaTagliata: tagliato(document.getElementById('targetVal')), guidaPx: parseFloat(getComputedStyle(document.getElementById('targetVal')).fontSize),
+        strPx: parseFloat(getComputedStyle(document.getElementById('stateVal')).fontSize), fuori,
+        sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+    };
+    const casi = [['it', 1180, 820], ['en', 1180, 820], ['es', 1180, 820], ['fr', 1180, 820], ['de', 1180, 820],
+                  ['de', 1366, 1024], ['es', 844, 390], ['de', 844, 390], ['fr', 844, 390], ['de', 667, 375], ['de', 820, 1180], ['de', 390, 844]];
+    for (const [lang, w, h] of casi) {
+      for (const fase of ['ora', 'vince']) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+        const p = await ctx.newPage();
+        const nome = `${lang} ${w}×${h}, ${fase === 'ora' ? 'dopo un\'ora' : 'vince un nome lungo'}`;
+        p.on('pageerror', e => errors.push(nome + ': ' + e));
+        await p.addInitScript(({ lang, nomi, giri }) => {
+          if (sessionStorage.getItem('__pulito')) return;
+          sessionStorage.setItem('__pulito', '1');
+          localStorage.clear(); localStorage.setItem('lang', lang);
+          const nn = {}; nomi.forEach((x, i) => { nn[i + 1] = x; });
+          localStorage.setItem('cronometro.nomi', JSON.stringify(nn));
+          localStorage.setItem('cronometro.cfg', JSON.stringify({ sys: 'sim', mode: 'gp', laps: giri, tts: false, suoni: false,
+            slots: [1, 2, 3, 4], opts: { sim: { speed: 12, semaforo: '0', seed: 20260728 } } }));
+        }, { lang, nomi: LUNGHI4, giri: fase === 'ora' ? 999 : 3 });
+        await p.clock.install();
+        await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+        await p.click('#start');
+        await p.clock.runFor(5000);
+        /* un'ora e un minuto: la simulazione ha finito i suoi giri, la gara (a
+           999 giri) è ancora in corso */
+        if (fase === 'ora') { await p.clock.setSystemTime((await p.evaluate(() => Date.now())) + 61 * 60 * 1000); await p.clock.runFor(500); }
+        await p.clock.runFor(300);
+        const x = await p.evaluate(striscia);
+        if (fase === 'ora') {
+          ok(/^1:0\d:\d\d\.\d\d$/.test(x.clock) && !x.clockTagliato && !x.statoTagliato,
+             `${nome}: tempo e stato interi («${x.stato} ${x.clock}»${x.clockTagliato ? ', TEMPO TAGLIATO' : ''}${x.statoTagliato ? ', STATO TAGLIATO' : ''})`);
+          ok(!x.guidaTagliata && x.guidaPx >= 20, `${nome}: la guida intera («${x.guida}», ${x.guidaPx} px)`);
+        } else {
+          ok(/^🏁 /.test(x.guida) && !x.guidaTagliata && x.guidaPx >= x.strPx * 0.75 - 0.5,
+             `${nome}: il vincitore intero nella guida («${x.guida}», ${Math.round(x.guidaPx)} px, le altre celle ${Math.round(x.strPx)})`);
+        }
+        ok(x.fuori.length === 0 && x.sw <= x.cw, `${nome}: niente esce dalla sua cella, né dalla pagina (${x.fuori.join(', ') || 'nulla'})`);
+        await ctx.close();
+      }
+    }
   }
 
   console.log('\n== «MIGLIORE» NON È «GIRO VELOCE» ==');
