@@ -464,6 +464,16 @@
     var g = this.guidatore(ev.slot);
     g.present = true;
 
+    /* In pratica il primo passaggio fa partire il cronometro da solo. Ma non
+       durante il semaforo: lì il via lo danno le luci, e un giro arrivato prima
+       (un'auto che anticipa, un dato in ritardo) non deve far partire niente.
+       Oggi lo evitano i sistemi, che quei giri li scartano; qui non deve
+       dipendere da loro. Si decide qui, una volta: serve anche alla rete di
+       sicurezza, qui sotto. */
+    var parte = MODES[this.mode].autoStart && this.state !== STATE.RUNNING &&
+        this.state !== STATE.PAUSED && this.state !== STATE.FINISHED &&
+        this.state !== STATE.COUNTDOWN;
+
     /* Doppioni. Tutti e tre i sistemi ripetono i pacchetti: il DS200 manda lo
        stesso frame tre volte, la power base Ninco ripete i risultati finche'
        non cambia qualcosa. Se il numero di giri arriva dal sistema quello e' il
@@ -474,6 +484,31 @@
          gara iniziata, oppure e' partita una gara nuova e l'annuncio non ci e'
          arrivato. In ogni caso quello che avevamo in classifica non vale piu'. */
       if (ev.laps < g.laps) {
+        /* ⭐ Tranne a gara chiusa (finita o interrotta) quando la gara la
+           comanda l'app (0.8.2). Lì una gara nuova comincia solo da un comando
+           dell'app («Via!», Azzera), mai da un passaggio: un numero più basso
+           vuol dire soltanto che il sistema ha ricominciato a contare per conto
+           suo (oXigen, dopo Disconnetti e Connetti, conta da 1). Il passaggio
+           vale «il posto c'è», come ogni passaggio a gara chiusa, e la
+           classifica finale resta: prima si azzerava, con l'orologio che
+           ripartiva sotto «Finita», magari prima di averla esportata.
+           La rete resta com'era in due casi:
+             - quando comanda il sistema (DS200/DS300): le gare le fa partire la
+               centralina, e un numero più basso è la gara nuova di cui
+               l'annuncio si è perso (ci si è ricollegati dopo il via). Azzerare
+               lì non fa contare niente subito (la gara resta «Finita», con
+               l'orologio che riparte da quel passaggio), ma prepara il conto da
+               zero per quando la centralina ridice «In gara» (dopo una pausa):
+               senza, i giri della gara nuova che superano quelli della vecchia
+               si sommerebbero alla sua classifica;
+             - quando questo passaggio riapre la gara (`parte`: la pratica
+               interrotta riparte al primo passaggio): la classifica vecchia va
+               azzerata, o la pratica nuova continuerebbe quella. */
+        if (this.authority === "app" && !parte &&
+            (this.state === STATE.FINISHED || this.state === STATE.ABORTED)) {
+          this.emit("change", this);
+          return null;
+        }
         this._resetScores();
         this._resetTiming(t);
         this.emit("restart", { slot: ev.slot, laps: ev.laps, t: t });
@@ -485,16 +520,7 @@
       return null;
     }
 
-    /* In pratica il primo passaggio fa partire il cronometro da solo. Ma non
-       durante il semaforo: lì il via lo danno le luci, e un giro arrivato prima
-       (un'auto che anticipa, un dato in ritardo) non deve far partire niente.
-       Oggi lo evitano i sistemi, che quei giri li scartano; qui non deve
-       dipendere da loro. */
-    if (MODES[this.mode].autoStart && this.state !== STATE.RUNNING &&
-        this.state !== STATE.PAUSED && this.state !== STATE.FINISHED &&
-        this.state !== STATE.COUNTDOWN) {
-      this._setState(STATE.RUNNING, t);
-    }
+    if (parte) this._setState(STATE.RUNNING, t);
 
     /* Si contano solo i giri fatti a gara in corso. Prima del via le auto
        girano per scaldare le gomme e la power base li trasmette lo stesso; a

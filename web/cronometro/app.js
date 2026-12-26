@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.8.1";
+  var APP_VERSION = "0.8.2";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -24,7 +24,7 @@
     roster: $("roster"), addDriver: $("addDriver"), slotNote: $("slotNote"),
     ctrlNote: $("ctrlNote"), raceNote: $("raceNote"),
     clock: $("clock"), stateVal: $("stateVal"), bestVal: $("bestVal"), targetVal: $("targetVal"),
-    targetLbl: $("targetLbl"), guida: $("guida"), stateBox: $("stateBox"),
+    targetLbl: $("targetLbl"), guida: $("guida"), stateBox: $("stateBox"), bestBox: $("bestBox"),
     start: $("start"), pause: $("pause"), stop: $("stop"), reset: $("reset"), csv: $("csv"),
     board: $("board"), boardEmpty: $("boardEmpty"),
     bestWho: $("bestWho"), toGo: $("toGo"),
@@ -688,6 +688,52 @@
     els.targetVal.classList.toggle("vuoto", c.val === "—");
     els.toGo.textContent = c.sub || "";
     els.guida.className = "cella guida" + (c.cls ? " " + c.cls : "");
+    etichetteIntere();
+  }
+
+  /* ---- la striscia: le etichette, intere o niente ---------------------------
+     ⭐ Un'etichetta della striscia («GIRO VELOCE», «STATO», «MANCANO») si vede
+     intera o non si vede: tagliata a poche lettere («G..») non dice niente e
+     ruba posto. Tolta, resta per il lettore di schermo (classe `muta`, come
+     `.sr`). Chi cede quando lo spazio manca, nell'ordine: nella guida la nota
+     («su 30»); nel giro veloce il nome, coi puntini, fino a circa 8 lettere; poi
+     l'etichetta, tutta; poi il resto della nota (il nome, il tempo trascorso);
+     il valore mai. L'ordine lo fa il CSS: l'etichetta prende il suo spazio prima
+     della nota, che non scende sotto la sua misura minima (`--nota-w`, la sua
+     larghezza intera, scritta qui). Qui si guarda soltanto se l'etichetta, così,
+     è rimasta tagliata, e allora si toglie. Si misura la pagina vera, non il
+     canvas: le misure della striscia cambiano coi media query (in verticale
+     l'etichetta va a capo, e non si toglie mai). Si rifà quando cambiano testi
+     o classi delle celle (le cifre valgono tutte uguali: sono a larghezza
+     fissa) e quando cambia la finestra (`chiediMisura`). Due letture della
+     pagina in tutto, prima tutte le letture e poi tutte le scritture. */
+  var chiaveEtichette = null, muteEtichette = [false, false, false];
+  function etichetteIntere(forza) {
+    var celle = [els.guida, els.stateBox, els.bestBox];
+    var chiave = celle.map(function (c) {
+      return c.className.replace(/ muta\b/, "") + "|" + c.textContent.replace(/\d/g, "0");
+    }).join("¦");
+    /* niente di nuovo: si rimette solo `muta` dove serve (renderState e
+       renderTesta riscrivono la classe delle celle, e la toglierebbero) */
+    if (!forza && chiave === chiaveEtichette) {
+      celle.forEach(function (c, i) { c.classList.toggle("muta", muteEtichette[i]); });
+      return;
+    }
+    chiaveEtichette = chiave;
+    var note = celle.map(function (c) { return c.querySelector("small"); });
+    /* la larghezza intera della nota, senza la misura minima di prima */
+    note.forEach(function (n) { n.style.setProperty("--nota-w", "0px"); });
+    var intere = note.map(function (n) { return n.scrollWidth; });
+    celle.forEach(function (c, i) {
+      c.classList.remove("muta");
+      note[i].style.setProperty("--nota-w", intere[i] + "px");
+    });
+    var tagliate = celle.map(function (c) {
+      var e = c.firstElementChild;
+      return e.scrollWidth > e.clientWidth + 1;
+    });
+    muteEtichette = tagliate;
+    celle.forEach(function (c, i) { c.classList.toggle("muta", tagliate[i]); });
   }
 
   /* ---- il tabellone: le misure ------------------------------------------------
@@ -737,7 +783,7 @@
   function chiediMisura() {
     if (misuraChiesta) return;
     misuraChiesta = true;
-    requestAnimationFrame(function () { misuraChiesta = false; misura(); });
+    requestAnimationFrame(function () { misuraChiesta = false; misura(); etichetteIntere(true); });
   }
 
   function scrivi(nome, val) {
@@ -1100,12 +1146,16 @@
   clockZz.className = "zz";
   els.clock.textContent = "";
   els.clock.appendChild(clockZz); els.clock.appendChild(clockNn);
+  var cifreOrologio = 0;
   function renderClock() {
     var s = RACE.formatClock(race.elapsedMs());
     var m = /^(0:0?)(\d.*)$/.exec(s);
     var zz = m ? m[1] : "", nn = m ? m[2] : s;
     if (clockZz.textContent !== zz) clockZz.textContent = zz;
     if (clockNn.nodeValue !== nn) clockNn.nodeValue = nn;
+    /* dopo dieci minuti, o un'ora, il tempo trascorso si allunga: l'etichetta
+       dello stato può non starci più */
+    if (s.length !== cifreOrologio) { cifreOrologio = s.length; etichetteIntere(); }
     requestAnimationFrame(renderClock);
   }
 
@@ -1824,11 +1874,19 @@
     annuncia("ultimo", cfg.voce.ultimo ? t("tts.lastLap") : "", true);
   });
 
-  race.on("end", function (e) {
+  race.on("end", function () {
     if (sistema && caps.control && !sistema.command("stop") && sistema.pronto && !sistema.pronto()) nota(t("ctrl.notSent"));
-    /* Una partenza annullata ha già il suo suono e la sua frase: niente bandiera. */
+    /* Una partenza annullata ha già il suo suono e la sua frase: niente bandiera.
+       Chi ha vinto lo dice il TIPO del traguardo del motore, come nella cella
+       guida, così schermo e voce dicono la stessa cosa: «vince» nel GP, mai in
+       pratica (`MODES.*.vincitore`: lì chi ha più giri è solo entrato prima, e
+       la voce, fino alla 0.8.1, diceva «Vince …» anche lì). Nel GP il vincitore
+       è quello dell'evento 'end': la voce non cambia. */
     if (fineDaAnnullo) fineDaAnnullo = false;
-    else annuncia("bandiera", cfg.voce.gara ? (e.winner ? t("tts.winner", { who: nomeDi(e.winner) }) : t("tts.finished")) : "", true);
+    else {
+      var fine = race.traguardo();
+      annuncia("bandiera", cfg.voce.gara ? (fine.tipo === "vince" ? t("tts.winner", { who: nomeDi(fine.guidatore) }) : t("tts.finished")) : "", true);
+    }
     renderState(); renderBoard();
   });
 

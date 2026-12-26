@@ -12,7 +12,10 @@
  * dopo ogni passo: stato, modalità, traguardo, chi comanda, inizio e fine,
  * tempo trascorso, gara aperta, le due classifiche, il giro veloce e la
  * fotografia (`snapshot`). Di ogni scenario si tiene uno sha256: le impronte,
- * in tools/test-motore-gp.impronte.json, prese dal motore della 0.8.0.
+ * in tools/test-motore-gp.impronte.json, prese dal motore della 0.8.0 e
+ * cambiate apposta una volta, nella 0.8.2: a gara finita o interrotta, quando
+ * comanda l'app, un giro col numero più basso non azzera più la classifica
+ * finale (32 scenari, `restartDopoFine` compreso; tutti gli altri identici).
  *
  * ⭐ Registra SOLO l'interfaccia della 0.8.0: una domanda nuova al motore (il
  * distacco, il traguardo della cella guida) qui non compare, un comportamento
@@ -282,11 +285,14 @@ const SCENARI = {
     return R.log;
   },
   restartDopoFine({ RACE }) {
-    /* Il comportamento di oggi, anche se discutibile: un giro col numero più
-       basso a gara finita o interrotta (il sistema che ricomincia a contare da
-       1 dopo una riconnessione) fa scattare la rete di sicurezza, e la
-       classifica finale si azzera. Va tenuto fermo lo stesso, finché l'utente
-       non decide di cambiarlo. */
+    /* ⭐ Dalla 0.8.2 è VOLUTO (decisione dell'utente del 26/12/2026): un giro col
+       numero più basso a gara finita o interrotta (il sistema che ricomincia a
+       contare da 1 dopo una riconnessione), quando la gara la comanda l'app,
+       vale solo «il posto c'è», e la classifica finale resta. Fino alla 0.8.1
+       faceva scattare la rete di sicurezza e la classifica si azzerava, con
+       l'orologio che ripartiva sotto «Finita»: è il cambio che ha riscritto
+       queste impronte (vedi `_lap` in race.js). Il seguito, «Via!» e una gara
+       nuova da zero che conta normalmente, resta com'era. */
     const R = Registro(RACE, { race: { mode: "gp", targetLaps: 3, guidatori: [1, 2] } });
     const giro = (s, l) => R.passo("lap", (r, c) => { c.t += 7000; return r.feed({ type: "lap", slot: s, laps: l, lapMs: 7000 }); });
     R.passo("start", (r) => r.command("start"));

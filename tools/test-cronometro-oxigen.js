@@ -16,6 +16,9 @@
  *     durante il semaforo, in pausa o alla ripresa scartati;
  *   - Disconnetti durante una gara, la riconnessione, il dongle che non risponde,
  *     quello non attivato, quello vecchio, quello staccato a porta aperta;
+ *   - (0.8.2) un GP finito, Disconnetti e Connetti: la sessione nuova del dongle
+ *     conta da 1, e al primo passaggio classifica finale, orologio, vincitore e
+ *     CSV restano; poi «Via!» fa una gara nuova da zero;
  *   - `?sistemi=oxigen`: il menu col solo oXigen, già scelto, che resta dopo la
  *     ricarica e dopo «Aggiorna» e non si salva fra le preferenze;
  *   - la voce con una sintesi vocale finta che fa come Safari su iPhone e iPad
@@ -297,6 +300,69 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(/agganciato/.test(await txt('#sysState')) && !/non attivato/.test(await txt('#sysState')),
      'dopo lo Stop, dati spezzati col tempo di gara in coda: resta agganciato → ' + await txt('#sysState'));
   ok(/messaggio non riconosciuto/.test(await logTxt()) === false, 'e i pezzi si ricompongono: nessun «messaggio non riconosciuto»');
+
+  console.log('\n== GP FINITO, DISCONNETTI E CONNETTI: LA CLASSIFICA FINALE RESTA ==');
+  /* La sessione nuova del dongle parte in gara libera e i giri li conta da 1.
+     Fino alla 0.8.1 il primo passaggio col numero più basso azzerava la
+     classifica finale (magari prima di averla esportata) e faceva ripartire
+     l'orologio sotto «Finita». Dalla 0.8.2, quando la gara la comanda l'app, a
+     gara chiusa vale solo «il posto c'è»; una gara nuova la apre «Via!». */
+  const csv = async () => {
+    await page.evaluate(() => {
+      window.__csv = null;
+      if (window.__csvAgganciato) return;
+      window.__csvAgganciato = true;
+      const crea = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = (b) => { b.text().then((t) => { window.__csv = t; }); return crea(b); };
+    });
+    await page.click('#csv');
+    await page.waitForFunction(() => window.__csv != null, null, { timeout: 2000 }).catch(() => {});
+    return page.evaluate(() => window.__csv);
+  };
+  const finale = JSON.stringify(await board());
+  const csvFinale = await csv();
+  const orologioFinale = await txt('#clock');
+  const giriUno = async () => ((await logTxt()).match(/auto 1: giro 1,/g) || []).length;
+  const giriUnoPrima = await giriUno();
+  ok(/^1;[^;]*;1;3;/.test((csvFinale || '').split('\n')[1] || ''), 'il CSV della gara finita: l\'auto 1 prima, con 3 giri → ' + JSON.stringify((csvFinale || '').split('\n')[1]));
+  await page.click('#connect');                          // Disconnetti
+  await wait(400);
+  ok(/Finita/.test(await stato()), 'Disconnetti a gara finita: resta «Finita» (non è un\'interruzione) → ' + await stato());
+  await page.click('#connect');                          // Connetti
+  await wait(300);
+  await push(VERSION);
+  await wait(250);
+  ok(/agganciato/.test(await txt('#sysState')), 'ricollegato: ' + await txt('#sysState'));
+  /* il primo dato di ogni controller fa da punto di partenza, poi i giri da 1 */
+  await push(rec({ id: 1, laps: 5 })); await push(rec({ id: 2, laps: 2 }));
+  await wait(50);
+  await push(rec({ id: 1, laps: 6, cnt: 4100 }));      // giro 1 della sessione nuova, l'auto 1 ne aveva 3
+  await push(rec({ id: 2, laps: 3, cnt: 4100 }));
+  await push(rec({ id: 2, laps: 4, cnt: 4100 }));
+  await wait(700);
+  ok((await giriUno()) === giriUnoPrima + 1, 'il dongle ha mandato il giro 1 della sessione nuova (registro)');
+  ok(JSON.stringify(await board()) === finale, 'la classifica finale resta com\'era');
+  ok((await txt('#clock')) === orologioFinale, 'l\'orologio resta fermo sul tempo della gara: ' + await txt('#clock'));
+  ok(/Finita/.test(await stato()) && /Auto 1/.test(await txt('#targetVal')), 'stato «Finita» e vince ancora l\'auto 1: ' + await txt('#targetVal'));
+  ok((await csv()) === csvFinale, 'e il CSV è lo stesso di prima');
+
+  /* «Via!»: una gara nuova da zero, che conta normalmente i giri del controller */
+  await page.click('#start');
+  await wait(200);
+  ok((await board()).every(r => r[2] === '0'), '«Via!»: la classifica riparte da zero');
+  await wait(2200);
+  ok(/In gara/.test(await stato()), 'al verde si corre: ' + await stato());
+  await push(rec({ id: 1, laps: 0 })); await push(rec({ id: 2, laps: 0 }));   // il dongle azzera al verde
+  await wait(50);
+  await push(rec({ id: 1, laps: 1, cnt: 4000 }));
+  await push(rec({ id: 2, laps: 1, cnt: 4100 }));
+  await wait(250);
+  ok((await riga(1))[2] === '1' && (await riga(1))[3] === '0:40.30' && (await riga(2))[2] === '1',
+     'i giri della gara nuova contano dal primo: ' + (await riga(1)).slice(2, 4).join(' '));
+  await push(rec({ id: 1, laps: 2, cnt: 4000 }));
+  await push(rec({ id: 1, laps: 3, cnt: 4000 }));
+  await wait(250);
+  ok(/Finita/.test(await stato()) && (await riga(1))[2] === '3', 'e la gara nuova si chiude al traguardo: ' + await stato());
 
   console.log('\n== AZZERA: GARA LIBERA ==');
   m = await count();

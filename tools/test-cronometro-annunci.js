@@ -14,7 +14,8 @@
  *   - i suoni di gara: quale suona, uno solo quando ne arrivano più insieme (il
  *     giro che comincia l'ultimo giro, quello che chiude la gara), un passaggio
  *     ripetuto che non risuona, niente con «🔔 Suoni» spento;
- *   - la voce DOPO il suono: la frase parte quando il suono è finito, non sopra.
+ *   - la voce DOPO il suono: la frase parte quando il suono è finito, non sopra;
+ *   - (0.8.2) in pratica, dopo lo Stop, la voce non dice chi «vince».
  * Il dongle è finto (lo stesso di test-cronometro-oxigen.js): i giri e i tempi li
  * decide il test. Il tempo lo comanda `page.clock`. Un AudioContext finto registra
  * ogni oscillatore che parte (frequenza, forma, istante); una sintesi vocale
@@ -265,6 +266,35 @@ function finti(cfg) {
   ok(d.map(x => x.testo).join(' | ') === 'Auto 1, giro 4, 37 secondi e 27, giro veloce | Vince Auto 1!',
      'poi giro e vincitore, nell\'ordine: ' + d.map(x => x.testo).join(' | '));
   ok(vince && s[0] && vince.t - s[0].t >= DURATA.bandiera - 20, 'dopo la bandiera: ' + (vince && s[0] ? vince.t - s[0].t : '?') + ' ms');
+
+  console.log('\n== PRATICA: DOPO LO STOP NESSUNO «VINCE» (0.8.2) ==');
+  /* In pratica non c'è una gara da vincere: il tabellone a gara chiusa dice
+     «Pratica» (MODES.pratica.vincitore), e dalla 0.8.2 anche la voce, che dice
+     «Gara finita» invece di «Vince …». La frase la sceglie il tipo del
+     traguardo del motore, come la cella guida: nel GP non cambia niente (il
+     registro della voce, più sotto). */
+  await page.selectOption('#mode', 'pratica');
+  await page.click('#reset');
+  await run(1000);
+  await page.click('#start');
+  await run(2100);
+  await push(rec({ id: 1, laps: 0 }));
+  await push(rec({ id: 2, laps: 0 }));
+  await run(100);
+  await push(rec({ id: 1, laps: 1, cnt: 4000 }));
+  await push(rec({ id: 2, laps: 1, cnt: 4100 }));
+  await push(rec({ id: 1, laps: 2, cnt: 3900 }));
+  await run(DURATA.record + 100);
+  ok(/In gara/.test(await stato()), 'pratica in corso: ' + await stato());
+  await azzeraReg();
+  await page.click('#stop');
+  await run(DURATA.bandiera + 100);
+  s = suoniDi(await osc()); d = await detto();
+  ok(/Finita/.test(await stato()) && (await page.locator('#targetVal').innerText()) === 'Pratica',
+     'Stop in pratica: «Finita», e la cella guida dice «Pratica»: ' + await page.locator('#targetVal').innerText());
+  ok(s.map(x => x.nome).join() === 'bandiera', 'la bandiera suona come sempre (' + s.map(x => x.nome) + ')');
+  ok(d.map(x => x.testo).join(' | ') === 'Gara finita', 'e la voce dice «Gara finita», non chi «vince»: ' + d.map(x => x.testo).join(' | '));
+  await page.selectOption('#mode', 'gp');               // come prima di questo blocco
 
   console.log('\n== LE SCELTE CAMBIATE ==');
   /* Passaggio acceso, «Ultimo giro» a voce, solo i giri veloci, niente via e fine. */

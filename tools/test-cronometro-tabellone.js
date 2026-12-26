@@ -12,7 +12,10 @@
  *   - l'ultimo giro di ogni riga almeno 24 px, il nome almeno 16 px: sotto quei
  *     minimi la classifica scorre, non rimpicciolisce;
  *   - la striscia in alto (dalla 0.8.1, al posto del grande orologio): cifre
- *     almeno 20 px, la cella guida («mancano N giri») almeno 30 px;
+ *     almeno 20 px, la cella guida («mancano N giri») almeno 30 px; e (0.8.2)
+ *     ogni etichetta della striscia («GIRO VELOCE», «STATO», «MANCANO») intera
+ *     o tolta, mai tagliata («G..»), e tolta solo alla vista: per il lettore
+ *     di schermo resta;
  *   - giri e ultimo giro della stessa misura; il migliore piccolo, «in
  *     sott'ordine», ma mai sotto i 14 px;
  *   - il distacco sulla riga del nome, nel formato dei tabelloni («+2.3»,
@@ -71,6 +74,23 @@ function prepara({ n, nomi, lang }) {
 
 /* Tutto quello che si misura, in una volta, nella pagina. */
 function rileva() {
+  /* Le etichette della striscia: quelle a video e tagliate (devono essere
+     nessuna), quelle tolte (`muta`) e se restano per il lettore di schermo (il
+     testo c'è, e non sono nascoste a tutti: display, visibility, aria-hidden).
+     Sta qui dentro perché `rileva` va nella pagina da sola (anche come testo). */
+  function etichetteStriscia() {
+    const tagliate = [], tolte = [], sparite = [];
+    document.querySelectorAll('.striscia .cella').forEach((c) => {
+      const e = c.firstElementChild, st = getComputedStyle(e);
+      const aVideo = e.getBoundingClientRect().width > 1 && st.clip !== 'rect(0px, 0px, 0px, 0px)';
+      if (aVideo && e.scrollWidth > e.clientWidth + 1) tagliate.push(e.textContent + ' (' + e.clientWidth + '/' + e.scrollWidth + ' px)');
+      if (!aVideo) {
+        tolte.push(e.textContent);
+        if (!e.textContent.trim() || st.display === 'none' || st.visibility === 'hidden' || e.closest('[aria-hidden="true"]')) sparite.push(c.className);
+      }
+    });
+    return { tagliate, tolte, sparite };
+  }
   const px = (el, p) => parseFloat(getComputedStyle(el, p).fontSize);
   const r = (el) => el.getBoundingClientRect();
   const righe = [...document.querySelectorAll('#board > tr')];
@@ -94,6 +114,7 @@ function rileva() {
     /* la striscia: le cifre delle tre celle, e la guida */
     str: Math.min(px(document.getElementById('stateVal')), px(document.getElementById('bestVal'))),
     guida: px(document.getElementById('targetVal')),
+    etichette: etichetteStriscia(),
     ultimo: righe.map(tr => px(tr.querySelector('td.last'))),
     giri: righe.map(tr => px(tr.querySelector('td.laps'))),
     migliore: righe.map(tr => px(tr.querySelector('td.bst'))),
@@ -238,6 +259,8 @@ function targhette() {
       ok(m.alte && Math.min(...m.ultimo) >= 24, `ultimo giro di ogni riga ≥ 24 px (${Math.min(...m.ultimo)})`);
       ok(Math.min(...m.nome) >= 16, `nome ≥ 16 px (${Math.min(...m.nome)})`);
       ok(m.str >= 20 && m.guida >= 30, `striscia: cifre ≥ 20 px (${m.str}), guida ≥ 30 px (${m.guida})`);
+      ok(m.etichette.tagliate.length === 0 && m.etichette.sparite.length === 0,
+         `striscia: etichette intere o tolte, mai tagliate (${m.etichette.tagliate.join(', ') || 'nessuna tagliata'}; tolte: ${m.etichette.tolte.join(', ') || 'nessuna'})`);
       ok(m.giri.every((g, i) => Math.abs(g - m.ultimo[i]) <= 1), `giri e ultimo giro della stessa misura (${m.giri[0]}/${m.ultimo[0]})`);
       ok(m.migliore.every((b, i) => b >= 14 && b <= m.ultimo[i] * 0.75 + 0.5), `migliore ≥ 14 px e ≤ 0,75 dell'ultimo giro (${Math.min(...m.migliore)}…${Math.max(...m.migliore)})`);
       ok(m.celleSovrapposte === 0, `nessun numero sopra un altro: le celle di ogni riga non si toccano (${m.celleSovrapposte} righe)`);
@@ -393,7 +416,8 @@ function targhette() {
       ok(x.m.distaccoIntero && x.m.distaccoPrima, `${nome}: coi nomi lunghi il distacco resta intero, e «Auto N» dopo`);
       ok(x.stato.vis && x.stato.title === x.stato.testo, `${nome}: lo stato del collegamento ha il testo intero nel suggerimento («${x.stato.title}»)`);
       if (w <= 560) ok(comandi <= 2, `${nome}: la barra dei comandi sta in due righe (${comandi})`);
-      ok(x.m.sw <= x.m.cw && x.m.tsw <= x.m.tcw + 1 && x.m.stop.bottom <= x.m.vh, `${nome}: niente scorrimento orizzontale, «Stop» nella finestra`);
+      ok(x.m.sw <= x.m.cw && x.m.tsw <= x.m.tcw + 1 && x.m.stop.bottom <= x.m.vh,
+         `${nome}: niente scorrimento orizzontale, «Stop» nella finestra (pagina ${x.m.sw}/${x.m.cw}, classifica ${x.m.tsw}/${x.m.tcw}, «Stop» fino a ${Math.round(x.m.stop.bottom)} su ${x.m.vh})`);
       ok(Math.min(...x.m.ultimo) >= 24 && Math.min(...x.m.nome) >= 16, `${nome}: minimi rispettati`);
       await ctx.close();
     }
@@ -437,7 +461,19 @@ function targhette() {
         [...c.children].forEach((x) => { const q = x.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.left < r.left - 1)) fuori.push(c.className + ' > ' + (x.id || x.tagName)); });
       });
       const clock = document.getElementById('clock');
-      return { clock: clock.textContent, clockTagliato: tagliato(clock.parentElement), stato: document.getElementById('stateVal').textContent,
+      /* le etichette: a video intere, o tolte (0.8.2); e tolta quella del giro
+         veloce, il nome accanto almeno di 8 lettere (8ch) o intero: prima cede
+         il nome, fino a 8 lettere, poi l'etichetta */
+      const etichette = [], ch = (el) => { const m = document.createElement('span'); m.textContent = '00000000'; el.appendChild(m); const w = m.getBoundingClientRect().width; m.remove(); return w; };
+      document.querySelectorAll('.striscia .cella').forEach((c) => {
+        const e = c.firstElementChild, nota = c.querySelector('small');
+        const aVideo = e.getBoundingClientRect().width > 1 && getComputedStyle(e).clip !== 'rect(0px, 0px, 0px, 0px)';
+        if (aVideo && tagliato(e)) etichette.push('TAGLIATA «' + e.textContent + '»');
+        if (!aVideo && !e.textContent.trim()) etichette.push('SENZA TESTO ' + c.className);
+        if (!aVideo && c.id === 'bestBox' && nota.clientWidth < Math.min(nota.scrollWidth, ch(nota)) - 1) etichette.push('giro veloce tolto con il nome a ' + nota.clientWidth + ' px');
+      });
+      return { etichette, tolte: [...document.querySelectorAll('.striscia .cella.muta')].map(c => c.firstElementChild.textContent),
+        clock: clock.textContent, clockTagliato: tagliato(clock.parentElement), stato: document.getElementById('stateVal').textContent,
         statoTagliato: tagliato(document.getElementById('stateVal')), guida: document.getElementById('targetVal').textContent,
         guidaTagliata: tagliato(document.getElementById('targetVal')), guidaPx: parseFloat(getComputedStyle(document.getElementById('targetVal')).fontSize),
         strPx: parseFloat(getComputedStyle(document.getElementById('stateVal')).fontSize), fuori,
@@ -478,6 +514,7 @@ function targhette() {
              `${nome}: il vincitore intero nella guida («${x.guida}», ${Math.round(x.guidaPx)} px, le altre celle ${Math.round(x.strPx)})`);
         }
         ok(x.fuori.length === 0 && x.sw <= x.cw, `${nome}: niente esce dalla sua cella, né dalla pagina (${x.fuori.join(', ') || 'nulla'})`);
+        ok(x.etichette.length === 0, `${nome}: etichette della striscia intere o tolte (${x.etichette.join(', ') || 'tolte: ' + (x.tolte.join(', ') || 'nessuna')})`);
         await ctx.close();
       }
     }

@@ -268,6 +268,136 @@ eq(RACE.formatClock(3661500), '1:01:01.50', 'oltre l\'ora compaiono le ore');
   eq(r.elapsedMs(), 0, 'e il cronometro riparte da zero');
 }
 
+/* ---------- la classifica finale resta (0.8.2) ----------
+   A gara finita o interrotta, quando la gara la comanda l'app, un giro col
+   numero più basso (il sistema che ricomincia a contare da 1: oXigen dopo
+   Disconnetti e Connetti) vale solo «il posto c'è». Fino alla 0.8.1 la rete di
+   sicurezza azzerava la classifica finale e faceva ripartire l'orologio sotto
+   «Finita». */
+{
+  /* Una gara chiusa coi giri che fa il dongle: la sessione nuova conta da 1. */
+  function chiusa(mode, come, target) {
+    const r = newRace({ mode, targetLaps: target || 3, guidatori: [{ slot: 1, name: 'Marta' }, { slot: 2 }] });
+    const c = r._clock;
+    const ev = [];
+    r.on('*', (n) => { if (n !== 'change') ev.push(n); });
+    r.command('start');
+    [[1, 1, 7000], [2, 1, 7400], [1, 2, 6900], [2, 2, 7300], [1, 3, 7100]].forEach(([s, l, ms]) => {
+      c.adv(ms); r.feed({ type: 'lap', slot: s, laps: l, lapMs: ms });
+    });
+    if (come === 'stop') r.command('stop');
+    else if (come === 'abort') r.feed({ type: 'state', state: 'aborted' });
+    return { r, c, ev };
+  }
+  const foto = (r) => JSON.stringify({ st: r.standings(), stato: r.state, t: r.elapsedMs(), best: r.bestLap(), trg: r.traguardo() });
+  /* il traguardo a 3 giri; Stop e interruzione a metà di una gara a 10 */
+  for (const [mode, come, stato, target] of [['gp', 'traguardo', 'finished', 3], ['gp', 'stop', 'finished', 10],
+                                             ['gp', 'abort', 'aborted', 10], ['pratica', 'stop', 'finished', 3]]) {
+    const caso = mode + ' ' + come;
+    const { r, c, ev } = chiusa(mode, come, target);
+    eq(r.state, stato, caso);
+    const prima = foto(r);
+    ev.length = 0;
+    /* riconnessione: la sessione nuova parte da 1, per tutti e due */
+    c.adv(5000); eq(r.feed({ type: 'lap', slot: 2, laps: 1, lapMs: 7000 }), null, caso + ': il giro non conta');
+    c.adv(7000); r.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+    c.adv(7000); r.feed({ type: 'lap', slot: 2, laps: 2, lapMs: 7000 });
+    c.adv(9000);
+    eq(foto(r), prima, caso + ': classifica, stato, orologio, giro veloce e vincitore restano quelli di prima');
+    eq(ev, [], caso + ': niente «restart», niente giri');
+    eq(r.guidatore(2).present, true, caso + ': il posto c\'è');
+    if (mode === 'gp' && stato === 'finished') eq(r.traguardo(), { tipo: 'vince', guidatore: r.guidatore(1) }, caso + ': vince ancora Marta');
+
+    /* «Via!» (come col dongle: 'newrace', poi 'running' allo spegnimento delle
+       luci; il sistema riprende a contare da 1): una gara nuova da zero, che
+       conta normalmente. */
+    r.feed({ type: 'state', state: 'newrace' });
+    eq(r.guidatori.map((g) => g.laps), [0, 0], caso + ': «Via!» azzera');
+    r.feed({ type: 'state', state: 'running' });
+    eq(r.elapsedMs(), 0, caso + ': l\'orologio parte dal via');
+    const giri = [];
+    r.on('lap', (e) => giri.push([e.slot, e.laps, e.prevLaps]));
+    [[2, 1], [1, 1], [2, 2], [1, 2], [2, 3]].forEach(([s, l]) => { c.adv(7000); r.feed({ type: 'lap', slot: s, laps: l, lapMs: 7000 - s * 100 }); });
+    eq(giri, [[2, 1, 0], [1, 1, 0], [2, 2, 1], [1, 2, 1], [2, 3, 2]], caso + ': i giri della gara nuova contano dal primo');
+    eq(r.elapsedMs(), 35000, caso + ': e l\'orologio con loro');
+    if (mode === 'gp' && target === 3) {
+      eq(r.state, RACE.STATE.FINISHED, caso + ': la gara nuova si chiude al traguardo');
+      eq(r.traguardo(), { tipo: 'vince', guidatore: r.guidatore(2) }, caso + ': col vincitore nuovo');
+    } else {
+      eq(r.state, RACE.STATE.RUNNING, caso + ': la gara nuova gira');
+      eq([r.guidatore(1).bestLapMs, r.guidatore(2).bestLapMs], [6900, 6800], caso + ': coi tempi nuovi');
+    }
+  }
+
+  /* Gara ancora in corso: la rete scatta come sempre (si è ricollegati a gara
+     iniziata, il conto riparte da lì). */
+  {
+    const r = newRace({ mode: 'gp', targetLaps: 10, guidatori: [{ slot: 1 }, { slot: 2 }] });
+    let riavvii = 0;
+    r.on('restart', () => riavvii++);
+    r.command('start');
+    for (let l = 1; l <= 4; l++) { r._clock.adv(7000); r.feed({ type: 'lap', slot: 1, laps: l, lapMs: 7000 }); }
+    r.command('pause'); r._clock.adv(3000);
+    r.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+    eq(riavvii, 1, 'in pausa la gara è ancora aperta: la rete scatta');
+    eq(r.state, RACE.STATE.PAUSED);
+    r.command('resume');
+    r._clock.adv(7000); r.feed({ type: 'lap', slot: 1, laps: 2, lapMs: 7000 });
+    eq(r.guidatore(1).laps, 2, 'e i giri contano da lì');
+  }
+
+  /* La pratica interrotta riparte al primo passaggio (era già così, e resta):
+     lì la rete azzera, o la pratica nuova continuerebbe quella vecchia. */
+  {
+    const { r, c } = chiusa('pratica', 'abort');
+    eq(r.state, RACE.STATE.ABORTED);
+    let riavvii = 0;
+    r.on('restart', () => riavvii++);
+    c.adv(5000); r.feed({ type: 'lap', slot: 2, laps: 1, lapMs: 7000 });
+    eq(riavvii, 1, 'pratica interrotta: un numero più basso azzera');
+    eq(r.state, RACE.STATE.RUNNING, 'e il passaggio la fa ripartire');
+    eq(r.guidatori.map((g) => g.laps), [0, 1], 'da zero, col giro che l\'ha fatta ripartire');
+    c.adv(7000); r.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });
+    eq(r.guidatori.map((g) => g.laps), [1, 1], 'e i giri della sessione nuova contano dal primo');
+  }
+
+  /* ⭐ Col DS200 (comanda la centralina) la rete resta com'era: la gara nuova la
+     fa partire lei, e un numero più basso a gara finita è quella gara, di cui
+     l'annuncio si è perso (ricollegati dopo il via: A1, A2 e A3 mai arrivati).
+     Azzerare prepara il conto: quando la centralina ridice «In gara» (la ripresa
+     dopo una pausa), i giri della gara nuova contano da zero, anche quelli che
+     superano la gara vecchia. Se il passaggio valesse solo «il posto c'è», la
+     classifica vecchia resterebbe, e il giro 7 della gara nuova si sommerebbe ai
+     5 della vecchia, col suo giro veloce. */
+  {
+    const r = newRace({ mode: 'gp', targetLaps: 5, authority: 'sistema', guidatori: [{ slot: 1 }, { slot: 2 }] });
+    const c = r._clock;
+    const S = (s) => r.feed({ type: 'state', state: s });
+    ['newrace', 'countdown', 'running'].forEach(S);
+    for (let l = 1; l <= 5; l++) { c.adv(5000); r.feed({ type: 'lap', slot: 1, laps: l, lapMs: 4000 }); c.adv(100); r.feed({ type: 'lap', slot: 2, laps: l, lapMs: 5000 }); }
+    S('finished');
+    let riavvii = 0;
+    r.on('restart', () => riavvii++);
+    c.adv(60000); r.feed({ type: 'lap', slot: 1, laps: 2, lapMs: 6000 });   // gara nuova, già al giro 2
+    eq(riavvii, 1, 'DS: a gara finita la rete scatta come prima');
+    eq(r.guidatori.map((g) => g.laps), [0, 0], 'DS: la classifica vecchia non vale più');
+    eq(r.state, RACE.STATE.FINISHED, 'DS: lo stato resta quello che ha detto la centralina');
+    S('paused'); c.adv(10000); S('countdown'); S('running');
+    c.adv(6000); r.feed({ type: 'lap', slot: 1, laps: 7, lapMs: 6000 });
+    c.adv(100); r.feed({ type: 'lap', slot: 2, laps: 6, lapMs: 6100 });
+    eq(r.guidatori.map((g) => g.laps), [7, 6], 'DS: dopo la ripresa la gara nuova si conta');
+    eq(r.bestLap().bestLapMs, 6000, 'DS: col giro veloce della gara nuova, non dei 4 s della vecchia');
+    /* e se A2 e A3 arrivano (si è perso solo A1), si conta già dal primo giro */
+    const a = newRace({ mode: 'gp', targetLaps: 5, authority: 'sistema', guidatori: [{ slot: 1 }] });
+    ['newrace', 'countdown', 'running'].forEach((s) => a.feed({ type: 'state', state: s }));
+    for (let l = 1; l <= 5; l++) { a._clock.adv(5000); a.feed({ type: 'lap', slot: 1, laps: l, lapMs: 5000 }); }
+    a.feed({ type: 'state', state: 'finished' });
+    a.feed({ type: 'state', state: 'countdown' }); a.feed({ type: 'state', state: 'running' });
+    a._clock.adv(5000); a.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 5000 });
+    eq([a.state, a.guidatore(1).laps], [RACE.STATE.RUNNING, 1], 'DS, A1 perso: la gara nuova si conta dal primo giro');
+  }
+}
+
 /* ---------- quando comanda il sistema, il motore non chiude la gara ---------- */
 {
   const r = newRace({ mode: 'gp', targetLaps: 3, authority: 'sistema', guidatori: [{ slot: 1 }] });
@@ -1174,15 +1304,23 @@ for (const fine of ['aborted', 'finished']) {
   ng.feed({ type: 'state', state: 'running' });
   eq(ng.traguardo(), { tipo: 'giri', n: null }, 'giri non noti in gara: niente «mancano»');
 
-  /* il vincitore lo azzera la rete di sicurezza: dopo una classifica azzerata
-     a gara finita non resta «Vince» (il difetto della 0.8.0 è un altro, e resta) */
-  const d = newRace({ mode: 'gp', targetLaps: 2, guidatori: [{ slot: 1 }, { slot: 2 }] });
-  d.command('start');
+  /* il vincitore lo azzera la rete di sicurezza, dove a gara finita scatta
+     ancora (col DS, che comanda lui): dopo una classifica azzerata non resta
+     «Vince». Quando comanda l'app, dalla 0.8.2 lì la rete non scatta e il
+     vincitore resta (vedi «la classifica finale resta»). */
+  const d = newRace({ mode: 'gp', targetLaps: 2, authority: 'sistema', guidatori: [{ slot: 1 }, { slot: 2 }] });
+  d.feed({ type: 'state', state: 'running' });
   [[1, 1], [2, 1], [1, 2]].forEach(([sl, l]) => { d._clock.adv(7000); d.feed({ type: 'lap', slot: sl, laps: l, lapMs: 7000 }); });
+  d.feed({ type: 'state', state: 'finished' });
   eq(d.traguardo().tipo, 'vince');
-  d._clock.adv(5000); d.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });   // il sistema riparte da 1
-  eq(d.state, RACE.STATE.FINISHED, 'lo stato resta «Finita» (il difetto da decidere)');
+  d._clock.adv(5000); d.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });   // la centralina riparte da 1
+  eq(d.state, RACE.STATE.FINISHED, 'lo stato resta «Finita» finché la centralina non dice altro');
   eq(d.traguardo(), { tipo: 'finita' }, 'ma il vincitore non resta: la classifica è a zero');
+  const da = newRace({ mode: 'gp', targetLaps: 2, guidatori: [{ slot: 1 }, { slot: 2 }] });
+  da.command('start');
+  [[1, 1], [2, 1], [1, 2]].forEach(([sl, l]) => { da._clock.adv(7000); da.feed({ type: 'lap', slot: sl, laps: l, lapMs: 7000 }); });
+  da._clock.adv(5000); da.feed({ type: 'lap', slot: 1, laps: 1, lapMs: 7000 });   // il sistema riparte da 1
+  eq(da.traguardo(), { tipo: 'vince', guidatore: da.guidatore(1) }, 'quando comanda l\'app il vincitore resta');
 
   // mancano guarda lo stesso primo della classifica, anche con la posizione del sistema
   const n = newRace({ mode: 'gp', targetLaps: 10, guidatori: [{ slot: 1 }, { slot: 2 }] });
