@@ -434,6 +434,10 @@ su hardware)
       dal commit `1699c79` a `fac5a05` (non nei messaggi di commit). Finché non è fatto,
       «Scansione segreti» fallisce sulla storia se il secret `SECRET_SCAN_EXTRA` li elenca — ed
       è giusto così: quel rosso è il promemoria. Dopo il force push ogni clone va rifatto.
+      Da ripulire insieme (26/12/2026): i **due byte bassi del MAC dell'SCP-3 vecchio**, usati
+      per sbaglio come MAC O2 del controller finto in `tools/test-o2bootloader.js` nel commit
+      `c1a32c3` (tolti nel commit dopo) e, da prima, come esempio di incolla in questo file.
+      Sono 2 byte, quindi lo scanner non li vede: vanno cercati a mano.
 
 **Ninco**
 - [ ] **Prova sul campo del contagiri** (il cavo ce l'ha già). Targhetta **mai provata**.
