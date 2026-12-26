@@ -336,7 +336,7 @@ provato su hardware; grafica, voce e suoni escono insieme)
       controller, se l'auto risponde); che versione aveva, se la conosci. Intanto la pagina è
       segnata **difettosa** (targhetta rossa) e rifiuta ogni dispositivo che non sia il dongle,
       un SCP-3 o un chip auto.
-- [ ] ⭐ **Configuratore dongle 2.0.0 — le prove per toglierlo dal rosso** (`o2-bootloader`,
+- [ ] ⭐ **Configuratore dongle 2.0.1 — le prove per toglierlo dal rosso** (`o2-bootloader`,
       26/12/2026, mai provato su hardware). Novità: lettura automatica dopo BOOTOK e dopo ogni
       scrittura, riscontro accanto a ogni pulsante, letture di al massimo 5 byte, solo i tre
       dispositivi (`0c`, `09`, `0a`), modo dell'auto, modo del tondo, De Clone, schema delle
@@ -391,6 +391,29 @@ provato su hardware; grafica, voce e suoni escono insieme)
           tornare indietro. Il clone comanda le auto dell'altro solo **a parità di ID** (l'auto
           ascolta sul canale del suo ID): con ID diversi la conferma lo dice, e in pista l'auto
           non deve rispondere al clone finché non gli dai lo stesso ID.
+      16. **scrittura dopo una lettura di 1 byte** (corretta nella 2.0.1, mai provata): nella
+          2.0.0 ID e modo dell'auto si leggevano con 1 byte, e dopo una lettura di 1 byte il
+          dongle prende l'intestazione di scrittura per una lettura: con ogni probabilità ogni
+          scrittura sull'auto dopo la lettura automatica (che finiva col modo) riceveva `AB`,
+          «Collega» compreso, e sul controller ogni scrittura dopo «Leggi» l'ID. Ora si leggono
+          con 2 byte. Prova: chip auto in boot, e **senza premere altro** scrivi l'ID: accanto al
+          pulsante «✓ scritto e riletto uguale», non «intestazione rifiutata (AB)»; poi un modo
+          dell'auto e «Collega». Sul controller «Leggi» l'ID, poi «Scrivi». Infine la console: in
+          boot su un SCP-3 leggi `0x02` con **1 byte**, poi scrivi la velocità pit lane dalla
+          console: nel registro deve comparire «l'ultima lettura era di 1 byte: prima della
+          scrittura rileggo la versione (2 byte)», poi `DO`, `DO` e la rilettura. Se invece vedi
+          `AB` all'intestazione, copia il registro e mandamelo. Rimetti poi la velocità di prima.
+          ⚠️ Prima di tutto guarda nel piè che la pagina sia la **2.0.1**: il dispositivo che
+          serve le pagine via USB ha ancora una versione precedente, che legge l'ID con 1 byte e
+          non ha nemmeno i blocchi della 2.0.0. Lì «Leggi» l'ID e poi «Scrivi» riceve `AB`:
+          quella pagina usala solo per leggere, finché non gli carichi le pagine nuove, e per
+          queste prove usa il sito, dal computer.
+          Facoltativo, per vedere il difetto con un terminale seriale: `09 12 00 10 02` e annota
+          il primo byte, `vv` (la velocità pit lane), poi `09 12 00 02 01` e, 10 ms dopo la
+          risposta, `09 02 00 10 01 vv` (riscrive lo stesso valore): oggi `AB` invece di `DO`,
+          ma il comando dopo (`09 12 00 00 02`) deve avere la sua risposta, non un altro `AB`
+          (quell'AB lo manda il controller, non il dongle). Se `vv` vale `ff` la prova non vale:
+          annotalo e dimmelo.
       Se le prove per «beta» vanno, la targhetta può passare a gialla «beta» (nell'indice
       `badge partial` + `badgeBeta`, e la nota in cima alla pagina): la decisione è tua.
 - [ ] ⭐ **Riprovare `chron02` dopo il rifacimento (v1.4.0, 14/10/2026)**: prima non mandava lo
@@ -660,7 +683,7 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   sbagliato (dettagli ancora da chiedere: voce «Cosa è successo alla cartuccia SCP-2»).
   Targhetta rossa (`broken`, «difettoso») e nota rossa in cima; la pagina parla solo coi suoi
   tre dispositivi e legge al massimo 5 byte. Le prove per riportarla su stanno nella voce
-  «Configuratore dongle 2.0.0».
+  «Configuratore dongle 2.0.1».
 - ✅ **Configuratore scambio usato su uno scambio vero** (`lane-config/`, 25/12/2026):
   l'utente ha scoperto che il pulsante si preme **da fuori**, vicino al LED di stato, con un
   oggetto sottile (spillo, attrezzo della SIM, pin di un cavetto Dupont): il LED diventa
@@ -1316,6 +1339,27 @@ distinguibili e il giro veloce non è una lotteria. Il grande orologio resta a d
   perde o se ci si collega a gara iniziata.
 
 ## Trappole già pagate
+
+- ⭐ **Dopo una lettura di 1 byte, la scrittura dopo riceve AB.** In boot su auto o
+  controller l'eco di un comando ha la lunghezza dell'ultima risposta del dispositivo, e il
+  dongle decide se il comando è una scrittura dal **secondo** byte di quello che ha
+  ricevuto: con un'eco di un byte solo guarda un byte rimasto da prima, che dice «lettura».
+  L'intestazione di scrittura diventa una lettura, il dispositivo (che aspettava i dati)
+  risponde `AB`, e la pagina non lo distingue dall'AB a tutto dell'eco che non coincide
+  (questo invece lo manda il dispositivo, e il comando dopo ha la sua risposta: per questo il
+  riscontro della pagina dice «con ogni probabilità»). Una **lettura** dopo una lettura di 1 byte
+  invece va, ed è per questo che il programma ufficiale ci convive: legge ID e modo con 1
+  byte, ma non scrive mai subito dopo una lettura di 1 byte (nelle sue catture le 47
+  intestazioni di scrittura vengono 42 dopo una lettura di 5 byte, 4 dopo il `DO` dei dati di
+  un'altra scrittura, 1 dopo una lettura di 2 byte). La 2.0.0 leggeva ID e modo
+  con 1 byte e sull'auto il ciclo finiva col modo: ogni scrittura sull'auto dopo la lettura
+  automatica, con ogni probabilità, riceveva `AB`. Il dongle finto dei test rispondeva `DO` a
+  ogni intestazione e non poteva vederlo; ora fa come quello vero (eco lunga quanto l'ultima
+  risposta, tipo di operazione dal secondo byte anche quando l'eco non ce l'ha). Rimedio: ID
+  e modo si leggono con 2 byte (il valore è nel primo, ripetuto nel secondo), e se dalla
+  console arriva una lettura di 1 byte, `doWrite()` rilegge prima la versione con 2 byte e lo
+  scrive nel registro (`ecoCorta`, tenuta da `write()`). Lezione: copiare le lunghezze del
+  programma ufficiale non basta, conta anche **in che ordine** le usa.
 
 - ⭐ **Il dongle in boot inoltra qualunque cosa, a chiunque.** Dopo `BOOT` il dongle manda
   via radio ogni messaggio così com'è, e accetta in `BOOT` codici di dispositivi che il
