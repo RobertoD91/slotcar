@@ -13,10 +13,16 @@
  *              sistema collegato (lo dichiara lui, in caps.slotLabel).
  *   sistema    il pezzo che parla con la pista e produce gli eventi.
  *
- * Modalita' (per ora due):
+ * Modalita':
  *   pratica    nessun traguardo, non finisce mai da sola, parte al primo
  *              passaggio. Serve per girare e guardare i tempi.
  *   gp         gara a numero di giri: vince chi arriva per primo a targetLaps.
+ *   manche     la gara a manche: sta in manche.js, che la registra in MODES
+ *              quando è caricato dopo questo file. Qui ci sono solo i punti
+ *              d'aggancio, e ognuno chiama un metodo della serie (`this.serie`):
+ *              senza una serie non fanno niente, e il GP e la pratica restano
+ *              quelli di prima (lo prova tools/test-motore-gp.js, con e senza
+ *              manche.js caricato).
  *
  * Il motore accetta lo stato gara da DUE parti, e le tratta allo stesso modo:
  *   - dall'interfaccia (command), per i sistemi che non dicono niente (Ninco)
@@ -31,6 +37,7 @@
     COUNTDOWN: "countdown", // semaforo / fasi di partenza annunciate dal sistema
     RUNNING: "running",
     PAUSED: "paused",
+    BREAK: "break",         // gara a manche: fra una manche e l'altra (ci porta solo manche.js)
     FINISHED: "finished",   // conclusa regolarmente
     ABORTED: "aborted"      // interrotta
   };
@@ -43,13 +50,30 @@
      vinto: in pratica no, per lo stesso motivo; l'evento 'end' il suo vincitore
      lo porta lo stesso, in tutte e due), `vista` e `colonne` (cosa mostra la
      classifica, nell'ordine: la benzina la aggiunge l'interfaccia, se il
-     sistema ce l'ha). */
+     sistema ce l'ha), `opzioni` (quali campi di «Prima della gara» la
+     riguardano: i campi col `data-opzione` uguale).
+     Una modalità può dichiarare anche (lo fa la gara a manche, in manche.js):
+     `serve` (la caps che il sistema deve avere perché la si possa scegliere,
+     vedi `modalitaAmmessa`), `Serie` (il costruttore della gara a più parti,
+     che nasce alla partenza vera) e `schermo` ({vista, traguardo, info}: le
+     risposte allo schermo, al posto di quelle dei giri qui sotto). */
   var MODES = {
     pratica: { autoStart: true, target: null, distacco: false, vincitore: false,
-               vista: "giri", colonne: ["giri", "ultimo", "migliore"] },
+               vista: "giri", colonne: ["giri", "ultimo", "migliore"], opzioni: [] },
     gp: { autoStart: false, target: "laps", distacco: true, vincitore: true,
-          vista: "giri", colonne: ["giri", "ultimo", "migliore"] }
+          vista: "giri", colonne: ["giri", "ultimo", "migliore"], opzioni: ["laps"] }
   };
+
+  /* La modalità da usare con un sistema: `id` se c'è e se il sistema ha quello
+     che serve (la gara a manche vuole `caps.control`: allo scadere qualcuno deve
+     fermare le auto), altrimenti il GP. Così `race.mode` non vale mai una
+     modalità che il sistema collegato non regge, e nemmeno un id che non esiste
+     (una preferenza salvata con manche.js che poi non si carica). */
+  function modalitaAmmessa(id, caps) {
+    var def = Object.prototype.hasOwnProperty.call(MODES, id) ? MODES[id] : null;
+    if (!def) return "gp";
+    return !def.serve || (caps && caps[def.serve]) ? id : "gp";
+  }
 
   /* Due passaggi piu' ravvicinati di questo, per lo stesso posto, sono un
      doppione: nessuna slot car gira in mezzo secondo. Serve solo quando il
@@ -130,13 +154,20 @@
     this._vincitore = null;      // chi ha vinto, come l'ha detto l'evento 'end'
     /* I passaggi di ogni guidatore, per il distacco: guidatore → {t:[], ms:[]},
        per ogni giro l'istante in tempo di gara e il tempo sul giro (o null).
-       Il distacco legge solo `t`; `ms` servirà al ritmo della gara a manche
-       (0.9.0), e oggi lo legge solo race.test.js.
+       Il distacco legge solo `t`; la gara a manche (manche.js) legge `t` per
+       l'ultimo passaggio e `ms` per il ritmo.
        ⚠️ In una WeakMap e NON sull'oggetto guidatore: quello viaggia negli
        eventi, e un campo in più lo cambierebbe (il GP deve restare identico:
        tools/test-motore-gp.js); e un guidatore tolto e rimesso è un oggetto
        nuovo, che non si porta dietro i passaggi di prima. */
     this._passaggi = new WeakMap();
+
+    /* La gara a manche (manche.js): la configurazione, che si scrive come
+       `targetLaps` ({n, durataMs, intervalloMs}: la serie la legge alla
+       partenza, e da lì non cambia), e la serie in corso, che nasce alla
+       partenza vera. Nel GP e in pratica la serie non c'è mai. */
+    this.manche = opts.manche || null;
+    this.serie = null;
 
     this.guidatori = [];
     this.bySlot = Object.create(null);
@@ -276,6 +307,10 @@
          A gara aperta il semaforo vale come sosta, e il cronometro si ferma. */
       if (this.inCorso()) { if (this._pausedAt == null) this._pausedAt = t; }
       else { this.startedAt = null; this.endedAt = null; this._pausedAt = null; this._pausedMs = 0; }
+    } else if (next === STATE.BREAK) {
+      /* Fra una manche e l'altra l'orologio è in sosta, come in pausa: conta il
+         tempo corso, non gli intervalli. Ci porta solo la serie di manche.js. */
+      if (this._pausedAt == null) this._pausedAt = t;
     } else if (next === STATE.FINISHED || next === STATE.ABORTED) {
       if (this.startedAt != null && this.endedAt == null) {
         /* La sosta in corso si chiude qui, da qualunque stato: non solo dalla
@@ -294,8 +329,33 @@
        dopo la pausa passa da «Pronti…» (la centralina rifà il semaforo), e
        prendere ogni «Pronti… → In gara» per una partenza faceva ridire «Via!,
        gara a 25 giri» a metà gara. */
-    this.emit("state", { state: next, prev: prev, t: t, partenza: partenza });
+    var ev = { state: next, prev: prev, t: t, partenza: partenza };
+    /* La gara a manche (manche.js): la serie nasce alla partenza vera, PRIMA di
+       dirlo (chi ascolta 'state' deve già trovare la scadenza), e a ogni cambio
+       di stato può aggiungere i suoi campi all'evento (la manche che parte, lo
+       scadere). Senza serie, niente: nel GP l'evento è quello di sempre. */
+    if (partenza) this._nuovaSerie();
+    if (this.serie) this.serie.cambiaStato(this, ev);
+    this.emit("state", ev);
     this.emit("change", this);
+  };
+
+  /* Alla partenza vera: una modalità con una `Serie` (la gara a manche), quando
+     la gara la comanda l'app, fa nascere la sua serie; in tutte le altre
+     partenze la serie di prima, se c'era, se ne va. Quando comanda il sistema
+     (il DS200) la gara è sua, e una serie non nasce mai. */
+  Race.prototype._nuovaSerie = function () {
+    var def = MODES[this.mode];
+    this.serie = def && def.Serie && this.authority === "app" ? new def.Serie(this, def) : null;
+  };
+
+  /* La modalità di cui parla lo schermo e con le cui regole si conta: quella
+     della serie, se ce n'è una (una serie partita va avanti con le sue regole
+     finché non si azzera, anche se cambia `race.mode`), altrimenti quella
+     scelta. Un id che non esiste vale la pratica, invece di far cadere ogni
+     giro. */
+  Race.prototype._def = function () {
+    return (this.serie && this.serie.def) || MODES[this.mode] || MODES.pratica;
   };
 
   Race.prototype._resetTiming = function (t) {
@@ -331,6 +391,12 @@
   /* Comandi dall'interfaccia. Ritorna true se il comando aveva senso adesso. */
   Race.prototype.command = function (cmd, t) {
     t = t != null ? t : this.now();
+    /* Gara a manche (manche.js): prima lo scadere e la fine della tolleranza,
+       poi i comandi che fra una manche e l'altra vogliono dire un'altra cosa
+       («Via!» = la manche dopo, non una gara nuova). La serie risponde, oppure
+       torna undefined e il comando va avanti come sempre. Senza serie, niente. */
+    this.tick(t);
+    if (this.serie) { var r = this.serie.comando(this, cmd, t); if (r !== undefined) return r; }
     switch (cmd) {
       case "newrace":                   // gara nuova: azzera e aspetta il via
         this._resetScores();
@@ -389,17 +455,24 @@
        classifica non dipende dallo stato): chi ascolta 'state' e chiede
        traguardo() deve sentirsi già dire chi ha vinto, non «finita» senza
        nessuno. */
-    var st = this.standings();
+    /* Gara a manche (manche.js): la serie chiude la manche in corso (Stop a
+       metà, o l'ultima che scade) e dà l'ordine e il vincitore della classifica
+       generale, al posto di quelli dei giri. Senza serie, `chiusa` è null. */
+    var chiusa = this.serie ? this.serie.chiudiGara(this, t) : null;
+    var st = chiusa ? chiusa.standings : this.standings();
     /* Vince chi è in testa, ma solo se ha fatto almeno un giro: una gara chiusa
        senza un giro (Stop subito dopo il via, la centralina che chiude durante
        il semaforo) non ha un vincitore, e la voce diceva «Vince Corsia 1!». */
-    var primo = st[0] && st[0].laps > 0 ? st[0] : null;
+    var primo = chiusa ? chiusa.winner : (st[0] && st[0].laps > 0 ? st[0] : null);
     /* Il vincitore lo ricorda il motore, così schermo e voce dicono la stessa
        cosa: prima, dopo uno Stop a metà gara, la voce diceva «Vince X» e lo
        schermo nessuno (guardava solo chi aveva tagliato il traguardo). */
     this._vincitore = winner || primo;
     this._setState(STATE.FINISHED, t);
-    this.emit("end", { winner: this._vincitore, standings: st, t: t });
+    /* L'ultima manche si dice dopo lo stato e prima della fine; e `end` porta i
+       campi della serie (la classifica generale, lo scadere) solo se c'è. */
+    if (chiusa && chiusa.mancheEnd) this.emit("mancheEnd", chiusa.mancheEnd);
+    this.emit("end", Object.assign({ winner: this._vincitore, standings: st, t: t }, chiusa && chiusa.end));
   };
 
   /* -- eventi dal sistema ---------------------------------------------------- */
@@ -415,6 +488,12 @@
   Race.prototype.feed = function (ev) {
     if (!ev || !ev.type) return null;
     var t = ev.t != null ? ev.t : this.now();
+    /* Gara a manche (manche.js): prima lo scadere (un passaggio arrivato dopo
+       trova la manche già chiusa, anche a pagina nascosta, dove i timer
+       rallentano), poi i giri del sistema rinumerati sulla serie (a ogni
+       partenza il sistema riconta da 1). Senza serie, niente. */
+    this.tick(t);
+    if (this.serie) ev = this.serie.giro(this, ev);
     switch (ev.type) {
       case "lap": return this._lap(ev, t);
       case "state": return this._stateEvent(ev, t);
@@ -443,6 +522,11 @@
     /* 'newrace' e 'countdown' finiscono nello stesso stato ma NON sono la
        stessa cosa: il primo apre una gara nuova (azzera), il secondo e' solo
        il semaforo — che il DS200 rimanda anche dopo ogni pausa. */
+    /* Gara a manche (manche.js): l'interruzione a metà manche chiude la manche e
+       non la gara, e le luci annullate fra una manche e l'altra riportano
+       all'intervallo. La serie risponde, oppure torna undefined. Senza serie,
+       niente. */
+    if (this.serie) { var r = this.serie.statoSistema(this, ev, t); if (r !== undefined) return r; }
     if (ev.state === "newrace") { this.command("newrace", t); return this.state; }
 
     var map = {
@@ -470,7 +554,8 @@
        Oggi lo evitano i sistemi, che quei giri li scartano; qui non deve
        dipendere da loro. Si decide qui, una volta: serve anche alla rete di
        sicurezza, qui sotto. */
-    var parte = MODES[this.mode].autoStart && this.state !== STATE.RUNNING &&
+    var def = this._def();
+    var parte = def.autoStart && this.state !== STATE.RUNNING &&
         this.state !== STATE.PAUSED && this.state !== STATE.FINISHED &&
         this.state !== STATE.COUNTDOWN;
 
@@ -530,8 +615,11 @@
     /* Si contano solo i giri fatti a gara in corso. Prima del via le auto
        girano per scaldare le gomme e la power base li trasmette lo stesso; a
        gara ferma o finita passa chi si sta rimettendo in pista. In tutti questi
-       casi il passaggio serve solo a dire "questo posto e' occupato". */
-    if (this.state !== STATE.RUNNING) {
+       casi il passaggio serve solo a dire "questo posto e' occupato".
+       Gara a manche (manche.js): conta anche il giro chiuso un attimo dopo lo
+       scadere, nel secondo di tolleranza (quali giri, lo decide la serie quando
+       li rinumera, in feed). Senza serie, niente. */
+    if (this.state !== STATE.RUNNING && !(this.serie && this.serie.inTolleranza())) {
       this.emit("change", this);
       return null;
     }
@@ -547,6 +635,11 @@
     } else if (ev.totalMs == null && g.lastCrossAt != null) {
       lapMs = t - g.lastCrossAt;
     }
+    /* Gara a manche (manche.js): il primo passaggio di ogni manche conta, ma è
+       un pezzo di giro (dalla griglia, o il resto del giro della manche prima),
+       e non ha tempo: con un tempo vero darebbe un «migliore» di un secondo.
+       Senza serie, niente. */
+    if (this.serie) lapMs = this.serie.tempoGiro(g, lapMs);
 
     var prevLaps = g.laps;
     g.laps = ev.laps != null ? ev.laps : g.laps + 1;
@@ -593,7 +686,7 @@
        cioè quando qualcuno arriva a un giro dal traguardo. Una volta per gara.
        Vale anche quando la regola di fine gara è della centralina: che manchi un
        giro al numero che lei ha annunciato è un fatto, la bandiera resta sua. */
-    if (MODES[this.mode].target === "laps" && this.targetLaps > 1 && !this._ultimoDetto &&
+    if (def.target === "laps" && this.targetLaps > 1 && !this._ultimoDetto &&
         this.state === STATE.RUNNING && g.laps === this.targetLaps - 1) {
       this._ultimoDetto = true;
       this.emit("lastLap", { slot: g.slot, guidatore: g, laps: g.laps, t: t });
@@ -602,7 +695,7 @@
     /* Traguardo (solo GP a giri, e solo se la regola e' nostra: quando comanda
        la centralina, la bandiera la sventola lei con un evento 'finished'). */
     if (this.authority === "app" &&
-        MODES[this.mode].target === "laps" && this.targetLaps > 0 &&
+        def.target === "laps" && this.targetLaps > 0 &&
         this.state === STATE.RUNNING && !g.finished && g.laps >= this.targetLaps) {
       g.finished = true;
       g.finishedAt = t;
@@ -669,7 +762,7 @@
   /* Il distacco di `g` da `primo`, coi passaggi del motore. null se la modalità
      non ha distacco (la pratica), se `g` è il primo o se non si sa. */
   Race.prototype.distacco = function (g, primo) {
-    var def = MODES[this.mode] || MODES.pratica;
+    var def = this._def();
     if (!def.distacco || !g || !primo || g === primo) return null;
     var a = this._passaggi.get(g) || { t: [] }, b = this._passaggi.get(primo) || { t: [] };
     /* i passaggi sono quelli dei giri contati: se non tornano coi giri, il
@@ -689,10 +782,13 @@
      prima. `opts.prefer` è quello di standings(): «mancano» guarda lo stesso
      primo della classifica. */
   Race.prototype.traguardo = function (opts) {
-    var def = MODES[this.mode] || MODES.pratica;
+    var def = this._def();
     if (this.state === STATE.FINISHED && def.vincitore) {
       return this._vincitore ? { tipo: "vince", guidatore: this._vincitore } : { tipo: "finita" };
     }
+    /* Una modalità con le sue risposte (la gara a manche: il tempo che resta,
+       l'intervallo) risponde da sé, anche prima del via. */
+    if (def.schermo) return def.schermo.traguardo(this, opts);
     if (def.target !== "laps") return { tipo: "pratica" };
     var n = this.targetLaps != null && this.targetLaps > 0 ? this.targetLaps : null;
     var out = { tipo: "giri", n: n };
@@ -707,7 +803,8 @@
      una riga per guidatore, nell'ordine di standings(opts), col distacco già
      calcolato. */
   Race.prototype.vista = function (opts) {
-    var def = MODES[this.mode] || MODES.pratica;
+    var def = this._def();
+    if (def.schermo) return def.schermo.vista(this, opts);
     var st = this.standings(opts);
     var primo = st[0] || null;
     var self = this;
@@ -718,6 +815,41 @@
         return { g: g, pos: i + 1, arrivato: !!g.finished, distacco: self.distacco(g, primo) };
       })
     };
+  };
+
+  /* -- gara a manche: le domande dell'interfaccia --------------------------------
+     Le regole stanno in manche.js; qui ci sono solo le porte d'ingresso, che
+     nel GP e in pratica rispondono «niente». Il motore non ha timer: lo scadere
+     lo vede chi lo chiama, cioè feed() e command() prima di tutto, e
+     l'interfaccia (un setTimeout puntato a scadenza(), il disegno, il ritorno
+     della pagina in primo piano). */
+
+  /* Guarda l'ora: chiude la manche scaduta, o la tolleranza finita. Torna true
+     se ha cambiato qualcosa. */
+  Race.prototype.tick = function (t) {
+    return this.serie ? this.serie.tick(this, t != null ? t : this.now()) : false;
+  };
+  /* Il prossimo istante (orologio del motore) in cui chiamare tick(), o null. */
+  Race.prototype.scadenza = function () {
+    return this.serie ? this.serie.scadenza(this) : null;
+  };
+  /* A che punto sono le manche (null se la modalità non le ha). */
+  Race.prototype.infoManche = function () {
+    var def = this._def();
+    return def.schermo ? def.schermo.info(this) : null;
+  };
+  /* Se la pagina che va in secondo piano deve mettere in pausa la gara: sì solo
+     durante una manche che corre (a pagina nascosta i timer rallentano, e la
+     manche potrebbe scadere senza che nessuno fermi le auto). Lo decide il
+     motore, la pausa la manda l'interfaccia (anche al sistema). */
+  Race.prototype.pausaSeNascosta = function () {
+    return !!this.serie && this.serie.pausaSeNascosta(this);
+  };
+  /* L'interfaccia dice al motore che le auto possono essersi mosse senza che
+     lui lo sapesse (l'alt o la pausa non sono partiti: il dongle non era
+     agganciato): da questa manche in poi i totali sono una stima. */
+  Race.prototype.segnaIncerta = function (motivo) {
+    return !!this.serie && this.serie.segnaIncerta(this, motivo);
   };
 
   Race.prototype.snapshot = function () {
@@ -808,7 +940,7 @@
 
   var RACE = {
     Race: Race, Emitter: Emitter,
-    STATE: STATE, MODES: MODES, MIN_LAP_MS: MIN_LAP_MS,
+    STATE: STATE, MODES: MODES, MIN_LAP_MS: MIN_LAP_MS, modalitaAmmessa: modalitaAmmessa,
     formatMs: formatMs, formatClock: formatClock,
     distaccoTempi: distaccoTempi, formatGap: formatGap
   };

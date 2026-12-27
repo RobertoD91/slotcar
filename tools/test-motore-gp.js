@@ -36,10 +36,12 @@
  * inosservati. Un campo nuovo si aggiunge a un evento solo quando c'è
  * qualcosa da dire, mai come chiave vuota.
  *
- * ⭐ Se accanto a race.js c'è manche.js (la gara a manche, quando arriverà), lo
+ * ⭐ Se accanto a race.js c'è manche.js (la gara a manche, dalla 0.9.0), lo
  * scenario gira due volte: senza, e con manche.js caricato dopo race.js come
  * nella pagina. Le impronte devono essere le stesse tutte e due le volte: è la
- * prova che una modalità nuova non tocca il GP.
+ * prova che una modalità nuova non tocca il GP. Le domande della gara a manche
+ * (tick, scadenza, infoManche, pausaSeNascosta), che la pagina fa in tutte le
+ * modalità, si fanno anche qui, e anche lì la risposta si butta.
  *
  * Gli scenari (414):
  *   - 8 scritti a mano: GP simulato; GP con pausa, stop, gara nuova e azzera;
@@ -148,12 +150,19 @@ function ser(x, race) {
   }
   return x;
 }
-/* Le domande della 0.8.1 che la pagina fa al motore (vista() chiede anche il
-   distacco di ogni riga), con e senza la posizione dichiarata dal sistema. La
-   risposta non si registra: conta solo che chiederla non cambi niente. */
+/* Le domande che la pagina fa al motore: quelle della 0.8.1 (vista() chiede
+   anche il distacco di ogni riga), con e senza la posizione dichiarata dal
+   sistema, e quelle della 0.9.0 (il disegno guarda l'ora con tick(), il timer
+   chiede scadenza(), la cella dello stato infoManche(), il ritorno della pagina
+   pausaSeNascosta()). La risposta non si registra: conta solo che chiederla non
+   cambi niente. */
 function domande(r) {
   if (typeof r.vista === "function") { r.vista(); r.vista({ prefer: "reported" }); }
   if (typeof r.traguardo === "function") { r.traguardo(); r.traguardo({ prefer: "reported" }); }
+  if (typeof r.tick === "function") r.tick();
+  if (typeof r.scadenza === "function") r.scadenza();
+  if (typeof r.infoManche === "function") r.infoManche();
+  if (typeof r.pausaSeNascosta === "function") r.pausaSeNascosta();
 }
 /* Solo l'interfaccia pubblica della 0.8.0. */
 function digest(r) {

@@ -44,7 +44,16 @@
  *   Azzera    gara libera: è lo stato «in attesa», lo stesso di quando il dongle
  *             si accende.
  *   Disconnetti durante una gara: prima uno STOP (il dongle non ha timeout), e la
- *             gara risulta interrotta.
+ *             gara risulta interrotta. Col dongle PERSO (staccato, caduto) lo STOP
+ *             non parte: l'interruzione lo dice (`perso`), perché senza dongle le
+ *             auto possono essersi mosse (la gara a manche segna i totali come
+ *             stima).
+ *   halt      lo scadere di una manche (la gara a manche): STOP SEMPRE, anche con
+ *             «A fine gara: Gara libera» (quello vale solo a fine gara), perché fra
+ *             una manche e l'altra le auto devono restare dove sono. Da lì la gara
+ *             non è più «in corso» per il sistema: Disconnetti fra le manche non
+ *             interrompe niente. Il «Via!» della manche dopo è quello di sempre
+ *             (STOP, luci, GARA): il dongle azzera i suoi giri, e si riconta da 1.
  *
  * I giri che non contano (arrivati in Stop o in Pausa, o fatti in pausa e
  * consegnati alla ripresa) li scarta il modulo, con le stesse regole di chron02;
@@ -173,7 +182,7 @@
        solo con `inGara`, che durante il rosso è falso, e il cronometro restava
        su «Pronti…» con «Via!» spento finché non si premeva Azzera. */
     if (eraSem) this.raw(tr("sys.oxigen.lightsLost"));
-    if (this.inGara || eraSem) this.send({ type: "state", state: "aborted" });
+    if (this.inGara || eraSem) this.send({ type: "state", state: "aborted", perso: true });
     this.inGara = false;
     this.sess = null;
     this.setStatus(SISTEMI.STATUS.ERROR, tr("sys.oxigen.lost"));
@@ -251,6 +260,11 @@
       case "stop":
         this.inGara = false;
         return s.stato(this.fine);
+      case "halt":
+        /* Lo scadere di una manche: auto ferme dove sono (vedi in cima). Al
+           motore non si dice niente: lo scadere l'ha visto lui. */
+        this.inGara = false;
+        return s.stato("stop");
       case "reset":
         this.inGara = false;
         /* Il motore riparte da zero, il dongle no (in gara libera non azzera):

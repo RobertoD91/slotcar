@@ -22,7 +22,19 @@
  *   connect()      Promise — apre la porta / avvia
  *   disconnect()   Promise
  *   command(cmd)   solo se caps.control: 'start' | 'pause' | 'resume' | 'stop' |
- *                  'reset'. Torna false se adesso non lo può eseguire.
+ *                  'reset' | 'halt'. Torna false se adesso non lo può eseguire.
+ *                  'halt' lo manda la gara a manche allo scadere: ferma le auto
+ *                  dove sono, senza annunciare niente al motore (lo scadere l'ha
+ *                  visto lui) e senza azzerare; chi non lo sa fare torna false.
+ *                  Dopo un 'halt' non c'è una gara da interrompere: Disconnetti
+ *                  fra una manche e l'altra non manda 'aborted'. Il 'start' dopo
+ *                  un 'halt' riparte da dove le auto sono.
+ *                  ⭐ A ogni partenza ('start', dopo il verde se c'è il semaforo)
+ *                  il sistema riconta i giri da 1: la gara a manche li rinumera
+ *                  sulla sua serie (oXigen azzera la base a ogni «Via!», e il
+ *                  dongle i suoi contatori; la simulazione conta dall'ultima
+ *                  partenza). Un sistema che non lo facesse vedrebbe i giri
+ *                  sommati due volte.
  *   pronto()       facoltativo, solo se caps.control: false quando i comandi
  *                  adesso non arriverebbero alla pista (oXigen: dongle non
  *                  agganciato). Pausa e Riprendi allora non cambiano il motore.
@@ -33,7 +45,11 @@
  *                             sé (sistemi/semaforo.js) e il DS200, che mostra le
  *                             fasi della centralina. L'ESITO — via o annullo —
  *                             non è un evento: è lo stato del motore che esce
- *                             da «Pronti…» (verso «In gara» = via)
+ *                             da «Pronti…» (verso «In gara» = via).
+ *                             {type:'state', state:'aborted', perso:true}: la
+ *                             gara si è interrotta perché il collegamento si è
+ *                             perso da solo (le auto possono essersi mosse:
+ *                             la gara a manche segna i totali come stima)
  *                  'status' → {state, detail, detailKey?, detailParams?,
  *                              noteKey?, noteParams?} per lo stato accanto a
  *                              «Connetti»: detailKey/noteKey sono chiavi di

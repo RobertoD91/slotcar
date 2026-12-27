@@ -18,6 +18,22 @@
  * gara: `plan()` resta identico, e con lo stesso seme escono la stessa gara e la
  * stessa sequenza di semafori. Con «Subito» il percorso è quello di sempre: il
  * via lo dà il motore (`caps.startSequence` falso), senza luci né suoni.
+ *
+ * ⭐ La gara a manche. Allo scadere arriva `halt`: le auto finte si fermano dove
+ * sono, cioè il piano si SOSPENDE (come in pausa, ma senza dire niente al
+ * motore), e il «Via!» dopo lo RIPRENDE da dove era, coi giri contati da 1 (il
+ * contratto: a ogni partenza si riconta). Rifatto da capo, il piano riporterebbe
+ * le auto alla linea, cioè correrebbe un altro conto da quello del motore (le
+ * auto ferme dove sono), e le manche sarebbero tutte uguali. Il GP non manda mai
+ * `halt`: lì non cambia niente.
+ *
+ * ⭐ Il piano non finisce. `plan()` ne fa uno lungo `maxLaps` giri o `maxMs` (coi
+ * valori di serie, 200 giri: una ventina di minuti per l'auto più veloce), e
+ * resta com'è (il seme è uno per tutte le auto: allungarlo cambierebbe anche
+ * le auto dopo, e le gare di prima). Quando la prima auto arriva in fondo, in
+ * coda se ne attacca un altro, con un seme derivato e le stesse auto, coi giri
+ * che continuano: una serie di manche (fino a 12 da un'ora) ha giri fino alla
+ * fine. Prima la pista finta si fermava da sola dopo il suo piano.
  */
 (function (global) {
   "use strict";
@@ -114,6 +130,19 @@
     return { cfg: cfg, cars: cars, events: events };
   }
 
+  /* Il seme del pezzo `k` di un piano che si allunga (k = 1, 2, …): diverso per
+     ogni pezzo, sempre lo stesso per lo stesso seme. */
+  function semeDerivato(seed, k) { return ((seed ^ Math.imul(k, 0x9E3779B1)) >>> 0) || 1; }
+
+  /* Dove è arrivata ogni auto di un piano: posto → {at, laps} dell'ultimo giro;
+     e quando la prima auto finisce i suoi giri (`primaFine`). */
+  function fondo(events) {
+    var fine = Object.create(null), prima = Infinity, s;
+    events.forEach(function (x) { if (x.ev.type === "lap") fine[x.ev.slot] = { at: x.at, laps: x.ev.laps }; });
+    for (s in fine) prima = Math.min(prima, fine[s].at);
+    return { fine: fine, primaFine: prima };
+  }
+
   /* ---- il sistema vero e proprio ------------------------------------------- */
 
   function SimSistema(def, opts) {
@@ -130,6 +159,11 @@
     this._t0 = null;
     this._pausedAt = null;
     this._timer = null;
+    this._fermo = false;     // dopo un `halt`: il piano è sospeso, e il «Via!» lo riprende
+    this._fermoAt = null;
+    this._pezzi = 0;         // quante volte il piano si è allungato
+    this._mandati = Object.create(null);  // posto → l'ultimo giro mandato, nel conto del piano
+    this._sottrai = Object.create(null);  // posto → i giri del piano prima dell'ultima partenza
     this.tipoSem = SEM.norma(v.semaforo, true);
     if (this.tipoSem === null) this.tipoSem = SEM.DFLT;
     this._sem = null;
@@ -156,14 +190,22 @@
     /* Interrotta durante le luci, ma anche a gara partita e non chiusa (il piano
        c'è finché Stop, Azzera o la fine gara non lo tolgono): senza, il motore
        restava «In gara» e il cronometro scorreva su una gara che nessuno corre
-       più. È quello che fa oXigen con `inGara`. */
-    var interrotta = this._annullaSem() || !!this._plan;
-    this._stopTimer();
-    this._plan = null;
-    this._pausedAt = null;
+       più. È quello che fa oXigen con `inGara`. Fra una manche e l'altra (piano
+       fermo dopo un `halt`) invece non c'è niente da interrompere. */
+    var interrotta = this._annullaSem() || (!!this._plan && !this._fermo);
+    this._butta();
     if (interrotta) this.send({ type: "state", state: "aborted" });
     this.setStatus(SISTEMI.STATUS.OFF);
     return Promise.resolve();
+  };
+
+  /* Niente più piano (Stop, Azzera, Disconnetti, una gara nuova). */
+  SimSistema.prototype._butta = function () {
+    this._stopTimer();
+    this._plan = null;
+    this._pausedAt = null;
+    this._fermo = false;
+    this._fermoAt = null;
   };
 
   SimSistema.prototype._stopTimer = function () {
@@ -172,12 +214,27 @@
   /* Spegne il semaforo, se è acceso, senza mandare niente. Torna true se lo era. */
   SimSistema.prototype._annullaSem = function () { return !!(this._sem && this._sem.annulla()); };
 
-  /* Il via: il piano parte da qui (con o senza semaforo). */
-  SimSistema.prototype._via = function () {
+  /* Il via: dopo un `halt` il piano riprende da dove era, altrimenti ne parte
+     uno nuovo (con o senza semaforo). */
+  SimSistema.prototype._parti = function () {
+    if (this._fermo) { this._riprendi(); return; }
     this._plan = plan(this.settings);
+    Object.assign(this._plan, fondo(this._plan.events));
     this._i = 0;
     this._t0 = Date.now();
     this._pausedAt = null;
+    this._pezzi = 0;
+    this._mandati = Object.create(null);
+    this._sottrai = Object.create(null);
+  };
+  /* La ripresa dopo un `halt`: l'origine dei tempi si sposta di quanto è stato
+     fermo (come `resume`), e da qui i giri si contano da 1: a ogni posto si
+     tolgono quelli già mandati. */
+  SimSistema.prototype._riprendi = function () {
+    this._t0 += Date.now() - this._fermoAt;
+    this._fermo = false;
+    this._fermoAt = null;
+    this._sottrai = Object.assign(Object.create(null), this._mandati);
   };
 
   SimSistema.prototype.command = function (cmd) {
@@ -186,39 +243,45 @@
       case "start":
         if (this.tipoSem !== 0) {
           if (this._sem && this._sem.attivo()) return false;
-          this._stopTimer();
-          this._plan = null;
-          this._pausedAt = null;
+          if (!this._fermo) this._butta(); else this._stopTimer();
           this.send({ type: "state", state: "newrace" });
           this._sem = SEM.parti(this, this.tipoSem, {
             rnd: this._rndSem,
-            alVerde: function () { self._via(); self._schedule(); return true; }
+            alVerde: function () { self._parti(); self._schedule(); return true; }
           });
           return true;
         }
-        this._via();
+        this._parti();
         this.send({ type: "state", state: "running" });
         this._schedule();
         return true;
+      case "halt":
+        /* Lo scadere di una manche: le auto si fermano dove sono. Il piano resta,
+           sospeso; al motore non si dice niente (lo scadere l'ha visto lui). */
+        if (!this._plan || this._fermo) return false;
+        this._stopTimer();
+        this._fermoAt = this._pausedAt != null ? this._pausedAt : Date.now();
+        this._pausedAt = null;
+        this._fermo = true;
+        return true;
       case "pause":
-        if (!this._plan || this._pausedAt != null) return false;
+        if (!this._plan || this._fermo || this._pausedAt != null) return false;
         this._stopTimer();
         this._pausedAt = Date.now();
         this.send({ type: "state", state: "paused" });
         return true;
       case "resume":
-        if (!this._plan || this._pausedAt == null) return false;
+        if (!this._plan || this._fermo || this._pausedAt == null) return false;
         this._t0 += Date.now() - this._pausedAt;
         this._pausedAt = null;
         this.send({ type: "state", state: "running" });
         this._schedule();
         return true;
       case "stop":
-        /* Durante le luci annulla la partenza: la gara risulta interrotta. */
+        /* Durante le luci annulla la partenza: la gara risulta interrotta (o,
+           alla manche dopo, si torna all'intervallo: il piano fermo resta). */
         if (this._annullaSem()) { this.send({ type: "state", state: "aborted" }); return true; }
-        this._stopTimer();
-        this._plan = null;
-        this._pausedAt = null;
+        this._butta();
         return true;
       case "reset":
         /* ⚠️ Azzera ferma anche la simulazione. Prima non lo faceva: il motore
@@ -226,9 +289,7 @@
            che arrivava faceva ripartire il cronometro da solo, a giri già
            avanzati. Durante le luci, si spengono in silenzio. */
         this._annullaSem();
-        this._stopTimer();
-        this._plan = null;
-        this._pausedAt = null;
+        this._butta();
         return true;
       default:
         return false;
@@ -237,26 +298,69 @@
 
   SimSistema.prototype._schedule = function () {
     var self = this;
-    if (!this._plan || this._i >= this._plan.events.length) return;
-    var next = this._plan.events[this._i];
+    if (!this._plan || this._fermo) return;
+    var ev = this._plan.events;
+    /* La prima auto è in fondo al piano: se ne attacca un altro (vedi in cima),
+       che fa un elenco nuovo. */
+    if (this._i >= ev.length || ev[this._i].at > this._plan.primaFine) { this._allunga(); ev = this._plan.events; }
+    if (this._i >= ev.length) return;
+    var next = ev[this._i];
     var due = this._t0 + next.at / this.speed;
     var delay = Math.max(0, due - Date.now());
     this._timer = setTimeout(function () {
       self._timer = null;
-      if (!self._plan) return;
+      if (!self._plan || self._fermo) return;
       /* Con velocita' alte piu' eventi cadono nello stesso istante: li sparo
          tutti quelli scaduti, altrimenti il ritmo si allunga da solo.
-         `self._plan` va ricontrollato ad ogni giro e non solo all'ingresso:
-         un evento puo' far finire la gara, e chi ascolta reagisce fermando il
-         simulatore — cioe' azzerando il piano — mentre siamo ancora qui dentro. */
+         `self._plan` (e `_fermo`) va ricontrollato ad ogni giro e non solo
+         all'ingresso: un evento puo' far finire la gara, o scadere la manche, e
+         chi ascolta reagisce fermando il simulatore — Stop toglie il piano,
+         `halt` lo sospende — mentre siamo ancora qui dentro. Per questo l'indice
+         avanza PRIMA di mandare: dopo un `halt` la ripresa non rimanda lo stesso
+         evento. */
       var ora = Date.now();
-      while (self._plan && self._i < self._plan.events.length &&
+      while (self._plan && !self._fermo && self._i < self._plan.events.length &&
              self._t0 + self._plan.events[self._i].at / self.speed <= ora) {
-        self.send(self._plan.events[self._i].ev);
+        var x = self._plan.events[self._i];
         self._i++;
+        self.send(self._evento(x.ev));
       }
       self._schedule();
     }, delay);
+  };
+
+  /* L'evento del piano come lo vede il motore: i giri contati dall'ultima
+     partenza (dopo un `halt` si riparte da 1). */
+  SimSistema.prototype._evento = function (ev) {
+    if (ev.type !== "lap") return ev;
+    this._mandati[ev.slot] = ev.laps;
+    var meno = this._sottrai[ev.slot] || 0;
+    return meno ? Object.assign({}, ev, { laps: ev.laps - meno }) : ev;
+  };
+
+  /* Il piano si allunga: un piano nuovo, col seme del pezzo e le stesse auto,
+     attaccato in coda a ognuna, coi giri che continuano. Ogni auto riparte dal
+     suo ultimo passaggio, o da adesso se la simulazione è in ritardo (un timer
+     arrivato molto tardi, la pagina ferma): le auto finte non recuperano in un
+     colpo il tempo perso. */
+  SimSistema.prototype._allunga = function () {
+    var p = this._plan;
+    this._pezzi++;
+    var altro = plan(Object.assign({}, this.settings, {
+      seed: semeDerivato(this.settings.seed, this._pezzi), carList: p.cars
+    }));
+    var adesso = (Date.now() - this._t0) * this.speed;
+    var da = Object.create(null), s;
+    for (s in p.fine) da[s] = Math.max(p.fine[s].at, adesso);
+    var nuovi = altro.events.map(function (x) {
+      var f = p.fine[x.ev.slot], ev = Object.assign({}, x.ev);
+      if (ev.type === "lap") ev.laps += f ? f.laps : 0;
+      return { at: x.at + (x.ev.slot in da ? da[x.ev.slot] : adesso), ev: ev };
+    });
+    var resto = p.events.slice(this._i).concat(nuovi);
+    resto.sort(function (a, b) { return a.at - b.at || a.ev.slot - b.ev.slot; });
+    p.events = p.events.slice(0, this._i).concat(resto);
+    Object.assign(p, fondo(p.events));
   };
 
   var def = {
@@ -301,7 +405,7 @@
   SISTEMI.register(def);
 
   var SIM = { plan: plan, mulberry32: mulberry32, DEFAULTS: DEFAULTS, def: def, MESCOLA_SEM: MESCOLA_SEM,
-              Sistema: SimSistema };
+              semeDerivato: semeDerivato, Sistema: SimSistema };
   global.SIM = SIM;
   if (typeof module !== "undefined" && module.exports) module.exports = SIM;
 })(typeof window !== "undefined" ? window : globalThis);

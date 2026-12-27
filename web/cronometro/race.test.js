@@ -4,6 +4,9 @@
  * qui il tempo lo decidiamo noi e le gare sono ripetibili al millisecondo. */
 const assert = require('assert');
 const RACE = require('./race.js');
+/* La gara a manche, come nella pagina: dopo race.js. Le sue prove stanno in
+   manche.test.js; qui conta che con lei caricata tutto il resto non cambi. */
+require('./manche.js');
 require('./sistemi/registry.js');
 const SEM = require('./sistemi/semaforo.js');   // prima di sim.js, come nella pagina
 const SIM = require('./sistemi/sim.js');
@@ -719,6 +722,20 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
       return { s, evs };
     };
     const fine = () => T.avanza(60 * 60 * 1000);
+    /* Dalla 0.9.0 il piano non finisce: quando la prima auto arriva in fondo ne
+       comincia un altro, coi giri che continuano (sim.js, «Il piano non
+       finisce»). Fin lì gli eventi sono ESATTAMENTE quelli di SIM.plan(); dopo,
+       quelli del piano rimasti ci sono tutti e in ordine, mescolati coi nuovi. */
+    const comeIlPiano = (evs, piano, msg) => {
+      const ultimo = {};
+      piano.forEach((e) => { if (e.ev.type === 'lap') ultimo[e.ev.slot] = e.at; });
+      const primaFine = Math.min(...Object.values(ultimo));
+      const k = piano.filter((e) => e.at <= primaFine).length;
+      eq(evs.slice(0, k).map((x) => x.ev), piano.slice(0, k).map((e) => e.ev), msg);
+      let j = 0;
+      evs.forEach((x) => { if (j < piano.length && JSON.stringify(x.ev) === JSON.stringify(piano[j].ev)) j++; });
+      eq(j, piano.length, msg + ' (e dopo, tutto il resto del piano, in ordine)');
+    };
 
     /* «Subito»: la sequenza di sempre, identica. */
     let { s, evs } = crea(0);
@@ -726,9 +743,14 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     eq(SIM.def.caps.startSequence, false, 'e nella definizione resta falso');
     eq(s.command('start'), true);
     fine();
-    const piano = SIM.plan(s.settings).events.map((e) => e.ev);
-    eq(evs.map((x) => x.ev), [{ type: 'state', state: 'running' }].concat(piano),
-       '«Subito»: running, poi ESATTAMENTE gli eventi di SIM.plan()');
+    const pianoT = SIM.plan(s.settings).events;
+    eq(evs[0].ev, { type: 'state', state: 'running' });
+    comeIlPiano(evs.slice(1), pianoT, '«Subito»: running, poi ESATTAMENTE gli eventi di SIM.plan()');
+    {
+      const giri = evs.filter((x) => x.ev.type === 'lap' && x.ev.slot === 1).map((x) => x.ev.laps);
+      eq(giri.length > 3 && giri.every((l, i) => l === i + 1), true,
+         'dopo il piano (3 giri) la pista finta continua, coi giri che continuano: 1, 2, 3, 4, …');
+    }
 
     /* «3 s»: newrace, tre luci, running a +3 s, poi lo stesso piano. */
     ({ s, evs } = crea(3));
@@ -740,7 +762,7 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     eq(evs.slice(0, 5).map((x) => [x.t - t0, x.ev.type, x.ev.state || x.ev.accese]),
        [[0, 'state', 'newrace'], [0, 'semaforo', 1], [1000, 'semaforo', 2], [2000, 'semaforo', 3], [3000, 'state', 'running']],
        '«3 s»: newrace, tre luci, il via a 3 s');
-    eq(evs.slice(5).map((x) => x.ev), piano, 'e dopo il via la stessa gara, evento per evento');
+    comeIlPiano(evs.slice(5), pianoT, 'e dopo il via la stessa gara, evento per evento');
     eq(evs[5].t - t0, 3000 + SIM.plan(s.settings).events[0].at, 'col piano che parte dal via');
 
     /* F1: stesso seme, stesso semaforo (un generatore suo, separato dalla gara). */

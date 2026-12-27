@@ -112,12 +112,18 @@ jobs:
       - name: Motore di gara e simulatore (web/cronometro/)
         run: node web/cronometro/race.test.js
 
+      # La gara a manche (manche.js): le regole, la simulazione e il modulo del
+      # dongle coi timer finti, e duemila gare a caso con le loro invarianti.
+      - name: Gara a manche (web/cronometro/manche.js)
+        run: node web/cronometro/manche.test.js
+
       # Il GP a giri e la pratica restano identici: 414 gare a seme fisso, ogni
       # evento del motore col suo contenuto e quello che gli si può chiedere dopo
       # ogni passo, contro le impronte prese dalla 0.8.0 (cambiate apposta una
       # volta, nella 0.8.2: la classifica finale che non si cancella). Un cambio
       # di regole del GP si vede qui anche quando nessun test di race.test.js lo
-      # guarda.
+      # guarda. Gira due volte, senza e con manche.js caricato: la gara a manche
+      # non deve toccare il GP.
       - name: Il GP e la pratica restano identici (tools/test-motore-gp.js)
         run: node tools/test-motore-gp.js
 
