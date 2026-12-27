@@ -25,7 +25,7 @@
     intervalloFld: $("intervalloFld"), mancheSum: $("mancheSum"), mancheNote: $("mancheNote"),
     roster: $("roster"), addDriver: $("addDriver"), slotNote: $("slotNote"),
     ctrlNote: $("ctrlNote"), raceNote: $("raceNote"),
-    clock: $("clock"), stateVal: $("stateVal"), stateLbl: $("stateLbl"), bestVal: $("bestVal"), targetVal: $("targetVal"),
+    clock: $("clock"), stateVal: $("stateVal"), bestVal: $("bestVal"), targetVal: $("targetVal"),
     targetLbl: $("targetLbl"), guida: $("guida"), stateBox: $("stateBox"), bestBox: $("bestBox"),
     start: $("start"), pause: $("pause"), stop: $("stop"), reset: $("reset"), csv: $("csv"),
     board: $("board"), boardEmpty: $("boardEmpty"),
@@ -437,12 +437,14 @@
      perché l'istante del passaggio è quello d'arrivo del dato), «+1 giro»,
      «+3 giri». In pratica il motore non lo dà: lì «+3 giri» vorrebbe dire solo
      «è entrato dopo». */
-  function testoDistacco(d) {
+  function testoDistacco(d, riga, primo) {
     if (!d) return "";
     /* All'esito della gara a manche il distacco è in giri con la frazione
        («+0,9 giri»), e la frazione è una stima (`stimato`): un decimale, con la
-       virgola della lingua. */
-    if (d.stimato) return t("gap.laps", { n: numero(Math.round(d.giri * 10) / 10, 1) });
+       virgola della lingua. È la differenza fra i due totali COME SI VEDONO
+       (troncati al decimo, vedi `decimo`): dalla differenza vera, arrotondata,
+       uscivano «+0,0 giri» fra 26,0 e 25,9 e «+8,1» fra 100,4 e 92,4. */
+    if (d.stimato) return t("gap.laps", { n: numero(Math.max(0, Math.round((decimo(primo.totale) - decimo(riga.totale)) * 10) / 10), 1) });
     if (d.giri != null) return d.giri === 1 ? t("gap.lap") : t("gap.laps", { n: d.giri });
     return RACE.formatGap(d.ms);
   }
@@ -517,7 +519,8 @@
      colonna nuova si scrive qui, e la sua area in styles.css.
      Una colonna che cambia da una vista all'altra (il totale: piccolo e intero
      dal vivo, a misura piena e col decimale all'esito) ha in `viste` quello che
-     cambia (`colonna`).
+     cambia (`colonna`). `cede`: la colonna si toglie quando nessuna
+     disposizione entra in larghezza al minimo (le proiezioni: vedi misura).
      La cella riceve il guidatore, i colori della riga (`ob` il giro più veloce
      della gara, `pb` il record personale, `suoMigliore` se il migliore della
      gara è suo) e la riga della vista (i numeri della gara a manche li porta
@@ -531,10 +534,19 @@
   /* La stima a fine manche e la proiezione a fine gara: 0,6 della misura, mai
      sotto i 14 px, come il migliore. */
   function piccola(fs) { return Math.max(MIN_BST, fs * 0.6); }
-  /* Il totale col decimale («~48,6»): «~» e la cifra dopo la virgola, più
-     piccola, valgono circa 0,9 di una misura; il P della manche («P1») circa
-     1,3 della sua cella. */
-  var TOT_DEC = 0.9, MPOS = 1.3;
+  /* All'esito, quello che sta accanto alle cifre, MISURATO col carattere vero
+     (una stima a frazioni di misura sbagliava di una lettera e mezza, e la
+     pagava il nome): nel totale («~48,6») «~», se qualche totale è incerto, e
+     la virgola con la cifra dopo, più piccole (`.dd`, 0,62); nella manche
+     («25 P10») lo spazio e la targhetta `.mpos` (0,6 della cella, padding .4em
+     per parte, .15em prima), col posto più lungo che c'è. */
+  function codaTotale(fs, m) {
+    return (m.circa ? largoTesto("~", fs, 800) + fs * 0.05 : 0) + largoTesto(numero(0.8, 1).slice(-2), fs * 0.62, 800);
+  }
+  function postoManche(px, m) {
+    var p = px * 0.6;
+    return largoTesto(" ", px, 800) + px * 0.15 + largoTesto(t("tbl.mPos", { n: "8".repeat(m.posCifre || 1) }), p, 800) + p * 0.8;
+  }
   var COLONNE = {
     giri: { h: "hdr.laps", cls: "laps",
       larga: function (fs, m) { return fs * (m.cifre * CIFRA + RIGA.pad); },
@@ -559,8 +571,8 @@
         alta: function (fs) { return Math.max(MIN_NOME, fs * 0.5) * 1.1; } },
       cella: function (g, colori, r) { return { html: String(r.totale) }; },
       viste: { esito: {
-        larga: function (fs, m) { return fs * (m.cifre * CIFRA + TOT_DEC + RIGA.pad); },
-        dp: { larga: function (fs, m, lab) { return Math.max(fs * (m.cifre * CIFRA + TOT_DEC), lab); }, alta: altaPiena },
+        larga: function (fs, m) { return fs * (m.cifre * CIFRA + RIGA.pad) + codaTotale(fs, m); },
+        dp: { larga: function (fs, m, lab) { return Math.max(fs * m.cifre * CIFRA + codaTotale(fs, m), lab); }, alta: altaPiena },
         cella: function (g, colori, r) { return { html: totaleHtml(r) }; } } } },
     ultimo: { h: "hdr.last", cls: "last",
       larga: function (fs, m) { return fs * (RIGA.tempo + m.dd * RIGA.dec + RIGA.pad); },
@@ -580,7 +592,7 @@
     /* La gara a manche, dal vivo: i giri che avrà fatto allo scadere, interi
        («→26»: allo scadere sono i giri della manche). Il motore la dà solo
        quando c'è un ritmo. */
-    stima: { h: "hdr.proj", cls: "stima",
+    stima: { h: "hdr.proj", cls: "stima", cede: true,
       larga: function (fs, m) { return piccola(fs) * (m.cifre + 1.5) * CIFRA + fs * RIGA.pad; },
       dp: { larga: function (fs, m, lab) { return Math.max(piccola(fs) * (m.cifre + 1.5) * CIFRA, lab); }, alta: altaPiccola(piccola) },
       cella: function (g, colori, r) { return { html: r.stima == null ? "—" : "→" + r.stima }; } },
@@ -592,8 +604,8 @@
         var im = race.infoManche(), c = im && im.chiuse.length ? im.chiuse[im.chiuse.length - 1] : null;
         return t("hdr.mancheN", { i: c ? c.indice : 1 });
       },
-      larga: function (fs, m) { return fs * (0.7 * (m.cifre * CIFRA + MPOS) + RIGA.pad); },
-      dp: { larga: function (fs, m, lab) { return Math.max(fs * 0.7 * (m.cifre * CIFRA + MPOS), lab); },
+      larga: function (fs, m) { return fs * (0.7 * m.cifre * CIFRA + RIGA.pad) + postoManche(fs * 0.7, m); },
+      dp: { larga: function (fs, m, lab) { return Math.max(fs * 0.7 * m.cifre * CIFRA + postoManche(fs * 0.7, m), lab); },
             alta: altaPiccola(function (fs) { return fs * 0.7; }) },
       cella: function (g, colori, r) {
         var p = r.manche.pos;
@@ -602,12 +614,16 @@
           '<span class="sr">' + esc(t("tbl.mPosSr", { n: p })) + "</span>") };
       } },
     /* All'esito, se restano manche: i giri a fine gara col ritmo medio della
-       gara fin qui, interi e sempre con «~» («~97»: sbaglia dei giri che restano
-       da fare). */
-    finale: { h: "hdr.final", cls: "fin",
-      larga: function (fs, m) { return piccola(fs) * (m.cifre + 2) * CIFRA + fs * RIGA.pad; },
-      dp: { larga: function (fs, m, lab) { return Math.max(piccola(fs) * (m.cifre + 2) * CIFRA, lab); }, alta: altaPiccola(piccola) },
-      cella: function (g, colori, r) { return { html: r.finale == null ? "—" : "~" + r.finale }; } },
+       gara fin qui, interi («→97», come la stima a fine manche: è la stessa
+       idea, «arriverà a»; sbaglia dei giri che restano da fare). Non «~97»:
+       «~» vuol dire «totale incerto», e sulla stessa riga «~50,6» e «~97»
+       facevano leggere la spiegazione del primo anche per il secondo. */
+    finale: { h: "hdr.final", cls: "fin", cede: true,
+      /* la freccia vale circa una cifra e mezza, e la proiezione può avere una
+         cifra più del totale (55 giri dopo la prima manche → 110) */
+      larga: function (fs, m) { return piccola(fs) * (m.cifre + 2.5) * CIFRA + fs * RIGA.pad; },
+      dp: { larga: function (fs, m, lab) { return Math.max(piccola(fs) * (m.cifre + 2.5) * CIFRA, lab); }, alta: altaPiccola(piccola) },
+      cella: function (g, colori, r) { return { html: r.finale == null ? "—" : "→" + r.finale }; } },
     /* Il migliore è «in sott'ordine»: metà misura, mai sotto i 14 px. */
     migliore: { h: "hdr.best", cls: "bst",
       larga: function (fs, m) { return misuraMigliore(fs) * (RIGA.tempo + m.dd * RIGA.dec) + fs * RIGA.pad; },
@@ -664,7 +680,7 @@
     chiaveIntestazione = chiave;
     els.boardHeadRow.innerHTML = "";
     [["pos", t("hdr.pos")], ["who", t("hdr.driver")]]
-      .concat(cols.map(function (c, i) { return [c.cls, titoli[i]]; }))
+      .concat(cols.map(function (c, i) { return [c.cls + (c.cede ? " cede" : ""), titoli[i]]; }))
       .forEach(function (c) {
         var th = document.createElement("th");
         th.setAttribute("role", "columnheader");
@@ -759,7 +775,7 @@
          singole, era il numero più piccolo del tabellone. */
       var etq = ob ? '<b class="etq ob">' + esc(t("tbl.fast")) + "</b>"
               : pb ? '<b class="etq pb">' + esc(t("tbl.pb")) + "</b>" : "";
-      var gap = testoDistacco(riga.distacco);
+      var gap = testoDistacco(riga.distacco, riga, v.righe[0]);
       var posto = g.name ? t("slot." + (caps.slotLabel || "car")) + " " + g.slot : "";
       /* Il box sta accanto al nome, con tutti i sistemi. I puntini li prende il
          nome, non la riga: targhetta e distacco restano interi anche con un
@@ -782,7 +798,7 @@
       var colori = { ob: ob, pb: pb, suoMigliore: suoMigliore };
       cols.forEach(function (col) {
         var c = col.cella(g, colori, riga);
-        tr.appendChild(td(c.html, col.cls + " num" + (c.cls ? " " + c.cls : ""), c.etichetta || titolo(col)));
+        tr.appendChild(td(c.html, col.cls + " num" + (col.cede ? " cede" : "") + (c.cls ? " " + c.cls : ""), c.etichetta || titolo(col)));
       });
 
       els.board.appendChild(tr);
@@ -798,8 +814,22 @@
     /* Le misure del tabellone dipendono da quante righe ci sono, dai decimali,
        dalle colonne (e dalla vista, che cambia la misura del totale) e da
        quante cifre hanno i giri: si rifanno solo se cambia una di queste. */
-    daMisurare = { colonne: colonne, vista: v.nome, cifre: cifreGiri(v), varia: cifreVariazione(v) };
-    var chiave = v.righe.length + "|" + dec() + "|" + v.nome + "|" + colonne.join() + "|" + daMisurare.cifre + "|" + daMisurare.varia;
+    daMisurare = {
+      colonne: colonne, vista: v.nome, cifre: cifreGiri(v), varia: cifreVariazione(v),
+      /* all'esito della gara a manche: «~» nel totale, il posto nella manche
+         più lungo («P10»), il distacco col decimale («+12,8 giri») */
+      circa: v.righe.some(function (r) { return r.incerta; }),
+      posCifre: String(v.righe.length).length,
+      gapDec: v.righe.some(function (r) { return !!r.distacco && !!r.distacco.stimato; }),
+      /* ⭐ La targhetta «box» di solito non ha un posto suo: in gara entra ed
+         esce, e le misure di tutta la classifica cambierebbero a ogni pit. All'
+         esito invece la classifica sta ferma per tutto l'intervallo (le auto
+         rimaste in corsia box ci restano), e senza il suo posto il nome di chi
+         è ai box restava senza lettere. */
+      box: v.nome === "esito" && v.righe.some(function (r) { return !!r.g.pit; })
+    };
+    var chiave = [v.righe.length, dec(), v.nome, colonne.join(), daMisurare.cifre, daMisurare.varia,
+                  daMisurare.circa, daMisurare.posCifre, daMisurare.gapDec, daMisurare.box].join("|");
     if (chiave !== chiaveMisure) { chiaveMisure = chiave; chiediMisura(); }
   }
 
@@ -812,7 +842,6 @@
      un'auto ferma o lenta allo scadere). Nel GP e in pratica non c'è. */
   var pausaDaNascosta = false;          // la pausa l'ha messa la pagina in secondo piano
   var ultimaVista = null;
-  var MOTIVI = { ritardo: 1, perso: 1, nonFermate: 1, ricollegato: 1 };
   function renderNotaManche(v) {
     if (v) ultimaVista = v;
     var im = race.infoManche(), righe = [];
@@ -820,7 +849,9 @@
       if (race.state === "paused" && pausaDaNascosta) righe.push(t("note.autoPause"));
       if (race.traguardo().tipo === "intervallo") righe.push(t("hint.mancheFerme"));
       if (im.incerta) {
-        righe.push(t("note.uncertain." + (MOTIVI[im.incerta.motivo] ? im.incerta.motivo : "altro"), { i: im.incerta.indice }));
+        /* i motivi sono quelli di manche.js e di segnaIncerta: ritardo, perso,
+           nonFermate, ricollegato (ognuno ha la sua frase) */
+        righe.push(t("note.uncertain." + im.incerta.motivo, { i: im.incerta.indice }));
       } else if (ultimaVista && ultimaVista.righe.some(function (r) { return r.incerta; })) {
         righe.push(t("tbl.uncertain"));
       }
@@ -843,16 +874,21 @@
                 (la voce dice lo stesso nome, anche dopo uno Stop a metà gara);
        finita   a gara chiusa senza nessun giro, «TRAGUARDO · 🏁».
      E quelli della gara a manche (manche.js):
-       tempo      il tempo che resta, «RESTANO · di 4:00 · 3:42» (prima del via,
-                  in gara, in pausa, alle luci della manche dopo); nell'ultimo
-                  minuto in ambra (`minuto`), negli ultimi dieci secondi la cella
-                  rovesciata (`dieci`, fissa: niente lampeggi), solo a manche
-                  aperta;
+       tempo      il tempo che resta, «RESTANO · Manche 2 di 4 · 3:42» (prima del
+                  via, in gara, in pausa, alle luci della manche dopo; con una
+                  manche sola «di 4:00»); nell'ultimo minuto in ambra (`minuto`),
+                  negli ultimi dieci secondi la cella rovesciata (`dieci`, fissa:
+                  niente lampeggi), solo a manche aperta. ⭐ Il numero della manche
+                  sta nella nota, e la nota resta intera (`intera`: cede prima
+                  l'etichetta «RESTANO»): nell'etichetta dello stato, a 12 px,
+                  da 2 m non si leggeva. Durante le luci lo scrive anche la banda
+                  del semaforo (`prog`, in `#semProg`), che copre la striscia;
        scaduta    il secondo di tolleranza dopo lo scadere, «MANCHE 2 DI 4 · Tempo!»,
                   rovesciata;
        intervallo fra le manche, «INTERVALLO · poi manche 3 · 0:45», e finito
-                  il conto «PRONTI · premi Via!» in ambra: la manche dopo non
-                  parte da sola.
+                  il conto «MANCHE 3 DI 4 · premi Via!» in ambra: la manche dopo
+                  non parte da sola. (Con «PRONTI» nell'etichetta il numero
+                  stava nella nota, e accanto a «premi Via!» usciva «poi ma…».)
      `vivo` vuol dire che il valore cambia col tempo: il disegno
      (`renderClock`) la riscrive a ogni fotogramma, se la stringa cambia.
      Un tipo che qui non c'è (una modalità nuova che lo porta prima che
@@ -872,18 +908,22 @@
       return { lbl: "info.target", val: ds ? ds.testo : "—" };
     },
     pratica: function (trg, ds) { return { lbl: "info.target", val: ds ? ds.testo : t("mode.pratica") }; },
-    vince: function (trg) { return { lbl: "info.winner", val: "🏁 " + nomeDi(trg.guidatore), cls: "vince" }; },
+    vince: function (trg) { return { lbl: "info.winner", val: "🏁 " + nomeDi(trg.guidatore), cls: "vince", adatta: true }; },
     finita: function () { return { lbl: "info.target", val: "🏁" }; },
     tempo: function (trg) {
       var aperta = race.state === "running" || race.state === "paused";
-      return { lbl: "info.remaining", val: mss(trg.restaMs), sub: t("info.ofTime", { t: mss(trg.durataMs) }), vivo: true,
+      var manche = trg.di > 1 ? t("info.manche", { i: trg.indice, n: trg.di }) : "";
+      return { lbl: "info.remaining", val: mss(trg.restaMs), sub: manche || t("info.ofTime", { t: mss(trg.durataMs) }),
+               intera: !!manche, prog: manche, vivo: true,
                cls: !aperta ? "" : trg.restaMs <= 10000 ? "dieci" : trg.restaMs <= 60000 ? "minuto" : "" };
     },
     /* «MANCHE 2 DI 4 · Tempo!»: «RESTANO · Tempo!» non voleva dire niente */
     scaduta: function (trg) { return { lbl: "info.manche", lblArgs: { i: trg.indice, n: trg.di }, val: t("info.timeUp"), cls: "dieci" }; },
     intervallo: function (trg) {
       if (trg.restaMs > 0) return { lbl: "state.break", val: mss(trg.restaMs), sub: t("info.next", { i: trg.prossima }), vivo: true };
-      return { lbl: "info.ready", val: t("info.pressGo", { via: t("btn.start") }), sub: t("info.next", { i: trg.prossima }), cls: "ultimo" };
+      /* «appuyez sur Départ !» è lunga: la misura si adatta alla cella, come il
+         nome del vincitore (`adatta`); a 320 px in francese usciva dalla pagina */
+      return { lbl: "info.manche", lblArgs: { i: trg.prossima, n: trg.di }, val: t("info.pressGo", { via: t("btn.start") }), cls: "ultimo", adatta: true };
     }
   };
   function guidaIgnota() { return { lbl: "info.target", val: "—" }; }
@@ -902,27 +942,27 @@
     var c = (GUIDA[trg.tipo] || guidaIgnota)(trg, ds);
     guidaViva = !!c.vivo;
     var etichetta = t(c.lbl, c.lblArgs);
-    var chiave = [etichetta, c.val, c.sub || "", c.cls || "", ds && programma ? ds.testo : "", I18N.current].join("|");
+    var chiave = [etichetta, c.val, c.sub || "", c.cls || "", c.intera ? 1 : 0, c.adatta ? 1 : 0, c.prog || "", ds && programma ? ds.testo : "", I18N.current].join("|");
     if (chiave === chiaveGuida) return trg;
     chiaveGuida = chiave;
-    els.semProg.textContent = ds && programma ? ds.testo : "";
-    /* Il nome del vincitore ha la lunghezza che ha («Giovanni Battista»): la
-       misura la fa il CSS sulla larghezza della cella (`cqi`), e qui gli si dice
-       solo quanto è largo il testo per ogni pixel di misura e quanto prende
-       l'etichetta accanto. Niente letture della pagina: si rifà da solo quando
-       la finestra cambia. */
-    if (c.cls === "vince") {
-      els.targetVal.style.setProperty("--vince-k", (largoTesto(c.val, 100, 800) / 100 * 1.04).toFixed(3));
-      els.targetVal.style.setProperty("--vince-l", Math.ceil(largoTesto(etichetta, 12, 700, true, 0.07) + 20) + "px");
+    els.semProg.textContent = ds && programma ? ds.testo : (c.prog || "");
+    /* Il nome del vincitore ha la lunghezza che ha («Giovanni Battista»), e
+       così «premi Via!» nelle cinque lingue (`adatta`): la misura la fa il CSS
+       sulla larghezza della cella (`cqi`), e qui gli si dice solo quanto è largo
+       il testo per ogni pixel di misura e quanto prende l'etichetta accanto.
+       Niente letture della pagina: si rifà da solo quando la finestra cambia. */
+    if (c.adatta) {
+      els.targetVal.style.setProperty("--adatta-k", (largoTesto(c.val, 100, 800) / 100 * 1.04).toFixed(3));
+      els.targetVal.style.setProperty("--adatta-l", Math.ceil(largoTesto(etichetta, 12, 700, true, 0.07) + 20) + "px");
     } else {
-      els.targetVal.style.removeProperty("--vince-k");
-      els.targetVal.style.removeProperty("--vince-l");
+      els.targetVal.style.removeProperty("--adatta-k");
+      els.targetVal.style.removeProperty("--adatta-l");
     }
     els.targetLbl.textContent = etichetta;
     els.targetVal.textContent = c.val;
     els.targetVal.classList.toggle("vuoto", c.val === "—");
     els.toGo.textContent = c.sub || "";
-    els.guida.className = "cella guida" + (c.cls ? " " + c.cls : "");
+    els.guida.className = "cella guida" + (c.cls ? " " + c.cls : "") + (c.intera ? " intera" : "") + (c.adatta ? " adatta" : "");
     etichetteIntere();
     return trg;
   }
@@ -1034,12 +1074,12 @@
   function misuraMigliore(fs) { return Math.max(MIN_BST, fs * 0.5); }
 
   var chiaveMisure = null, misuraChiesta = false, altezzaTesta = 22;
-  var daMisurare = { colonne: ["giri", "ultimo", "migliore"], vista: "giri", cifre: 2, varia: 0 };
+  var daMisurare = { colonne: ["giri", "ultimo", "migliore"], vista: "giri", cifre: 2, varia: 0, circa: false, posCifre: 1, gapDec: false, box: false };
   var sondaSvh = document.createElement("div");
   sondaSvh.className = "sonda-svh";
   sondaSvh.setAttribute("aria-hidden", "true");
   document.body.appendChild(sondaSvh);
-  var misure = { fs: null, righe: null, sopra: null, acapo: null };
+  var misure = { fs: null, righe: null, sopra: null, acapo: null, cede: null };
 
   function chiediMisura() {
     if (misuraChiesta) return;
@@ -1050,7 +1090,7 @@
   function scrivi(nome, val) {
     if (misure[nome] === val) return false;
     misure[nome] = val;
-    if (nome === "righe" || nome === "acapo") els.race.setAttribute("data-" + nome, val);
+    if (nome === "righe" || nome === "acapo" || nome === "cede") els.race.setAttribute("data-" + nome, val);
     else els.race.style.setProperty("--" + nome, val + "px");
     return true;
   }
@@ -1080,7 +1120,8 @@
   /* il distacco più largo che si può scrivere («+1:02.3», «+12 giri»), in
      grassetto, alla misura `px`, col suo spazio prima */
   function largoDistacco(px) {
-    return Math.max(largoTesto("+0:00.0", px, 800), largoTesto(t("gap.laps", { n: 12 }), px, 800)) + px * 0.5;
+    return Math.max(largoTesto("+0:00.0", px, 800), largoTesto(t("gap.laps", { n: 12 }), px, 800),
+                    daMisurare.gapDec ? largoTesto(t("gap.laps", { n: numero(12.8, 1) }), px, 800) : 0) + px * 0.5;
   }
   /* la misura del distacco per una misura del nome `nf` (CSS: max(16px, .8em)) */
   function misuraDistacco(nf) { return Math.max(MIN_NOME, nf * 0.8); }
@@ -1090,6 +1131,13 @@
     if (!daMisurare.varia) return 0;
     var px = Math.max(MIN_BST, nf * 0.7);
     return largoTesto("▲" + "8".repeat(daMisurare.varia), px, 800) + px * 0.35 + 1;
+  }
+  /* la targhetta «box» accanto al nome, solo quando le misure la tengono
+     (`daMisurare.box`, vedi renderBoard) */
+  function largoBox(nf) { return daMisurare.box ? largoTag(t("tbl.pit"), Math.max(MIN_TAG, nf * 0.5)) : 0; }
+  /* quello che le larghezze delle colonne sanno della vista di adesso */
+  function metro(d) {
+    return { dd: Math.max(0, d - 2), cifre: daMisurare.cifre, circa: daMisurare.circa, posCifre: daMisurare.posCifre };
   }
 
   /* Altezza di una riga e larghezza minima, in px, per una misura `fs`. Le
@@ -1102,7 +1150,7 @@
   }
   function rigaLarga(fs, d) {
     var nf = Math.max(MIN_NOME, fs * 0.5), sf = Math.max(MIN_PICCOLO, nf * 0.52);
-    var m = { dd: Math.max(0, d - 2), cifre: daMisurare.cifre }, pad = fs * RIGA.pad;
+    var m = metro(d), pad = fs * RIGA.pad;
     var thPx = Math.min(12, Math.max(10, fs * 0.3));
     /* ogni colonna: il suo numero, o la parola più lunga dell'intestazione */
     var cols = colonneDaMisurare().reduce(function (s, c) {
@@ -1115,13 +1163,15 @@
        «box» e un paio), senza almeno le sue sette: con meno, coi nomi lunghi i
        numeri crescevano e i nomi perdevano metà delle lettere. */
     var targa = Math.max(largoTesto(t("tbl.pb"), sf, 800), largoTesto(t("tbl.fast"), sf, 800)) + sf * 1.35 + 4;
-    var lv = largoVariazione(nf);
+    var lv = largoVariazione(nf) + largoBox(nf);
     var chi = Math.max(nf * RIGA.nomeCar + lv, nf * RIGA.nomeMin + largoDistacco(misuraDistacco(nf)) + lv, targa);
     return bordoPosto(fs) + fs * RIGA.pos + cols + chi + pad + 2;
   }
   /* Le colonne di adesso, come sono nella vista di adesso (vedi `colonna`). */
+  var senzaCedevoli = false;   // le colonne `cede` sono tolte (vedi misura)
   function colonneDaMisurare() {
-    return daMisurare.colonne.map(function (k) { return colonna(k, daMisurare.vista); });
+    return daMisurare.colonne.filter(function (k) { return !(senzaCedevoli && COLONNE[k].cede); })
+      .map(function (k) { return colonna(k, daMisurare.vista); });
   }
   /* Le righe doppie, dalle misure delle colonne (`dp` in COLONNE). Sopra il
      nome, e sulla stessa riga distacco e posto (e il totale dal vivo, nella
@@ -1152,7 +1202,7 @@
      non cresca quando arriva un record. */
   function doppiaLarga(fs, d, aCapo) {
     var lf = Math.min(17, Math.max(10, fs * 0.2));
-    var m = { dd: Math.max(0, d - 2), cifre: daMisurare.cifre };
+    var m = metro(d);
     var et = aCapo ? function (x) { return parolaLunga(x, lf); }
                    : function (x) { return largoTesto(x, lf, 700, true, 0.06); };
     var fila = 0, pila = 0, colonneFila = 0, testa = 0;
@@ -1163,7 +1213,7 @@
       else { fila += w; colonneFila++; }
     });
     var nf = Math.max(MIN_NOME, fs * 0.44);
-    var nome = nf * 2.5 + largoDistacco(misuraDistacco(nf)) + largoVariazione(nf) + testa;
+    var nome = nf * 2.5 + largoDistacco(misuraDistacco(nf)) + largoVariazione(nf) + largoBox(nf) + testa;
     var spazi = DOPPIA.spazi + Math.max(0, colonneFila + (pila > 0 ? 1 : 0) - 3) * DOPPIA.gap;
     return bordoPosto(fs) + fs * (DOPPIA.pos + spazi) + 2 + Math.max(fila + pila, nome);
   }
@@ -1202,17 +1252,36 @@
       var h = cerca(function (fs) { return n * alta(fs) <= alto; }, 8, max);
       return { w: w, h: h, fs: Math.min(w, h, max) };
     }
-    var r = stima(rigaAlta, rigaLarga, altoRiga, MAX_RIGA);
-    var dd = stima(doppiaAlta, doppiaLarga, altoDoppia, MAX_DOPPIA);
-    /* l'etichetta dell'ultimo giro non ci sta su una riga nemmeno al minimo:
-       la si manda a capo, se così si guadagna */
-    var aCapo = false;
-    if (dd.w < MIN_FS) {
-      var dd2 = stima(function (fs) { return doppiaAlta(fs, true); },
-                      function (fs, d) { return doppiaLarga(fs, d, true); }, altoDoppia, MAX_DOPPIA);
-      if (dd2.w > dd.w) { dd = dd2; aCapo = true; }
+    function disposizioni() {
+      var r = stima(rigaAlta, rigaLarga, altoRiga, MAX_RIGA);
+      var dd = stima(doppiaAlta, doppiaLarga, altoDoppia, MAX_DOPPIA);
+      /* l'etichetta dell'ultimo giro non ci sta su una riga nemmeno al minimo:
+         la si manda a capo, se così si guadagna */
+      var aCapo = false;
+      if (dd.w < MIN_FS) {
+        var dd2 = stima(function (fs) { return doppiaAlta(fs, true); },
+                        function (fs, d) { return doppiaLarga(fs, d, true); }, altoDoppia, MAX_DOPPIA);
+        if (dd2.w > dd.w) { dd = dd2; aCapo = true; }
+      }
+      return { r: r, dd: dd, aCapo: aCapo };
     }
-    scrivi("acapo", aCapo ? "1" : "0");
+    /* ⭐ Nessuna delle due disposizioni entra in larghezza nemmeno al minimo:
+       prima di scendere sotto il minimo cedono le colonne che si possono
+       togliere (`cede` in COLONNE: le proiezioni, «→26» e «→97»), e solo dopo,
+       se ancora non basta, la misura scende (vedi «Minimi» in CLAUDE.md). A
+       320 px in tedesco la classifica della manche scendeva a 12 px per far
+       stare la stima, cioè il numero meno importante della riga. Si nascondono
+       col CSS (`data-cede`), senza ridisegnare: il lettore di schermo le perde
+       con la vista. */
+    senzaCedevoli = false;
+    var k = disposizioni();
+    if (k.r.w < MIN_FS && k.dd.w < MIN_FS && daMisurare.colonne.some(function (c) { return COLONNE[c].cede; })) {
+      senzaCedevoli = true;
+      k = disposizioni();
+    }
+    var r = k.r, dd = k.dd;
+    scrivi("cede", senzaCedevoli ? "1" : "0");
+    scrivi("acapo", k.aCapo ? "1" : "0");
     var scelta;
     if (r.w < MIN_FS && dd.w < MIN_FS) scelta = { righe: "doppia", fs: Math.max(8, dd.w) };
     else if (r.w < MIN_FS) scelta = { righe: "doppia", fs: Math.max(MIN_FS, dd.fs) };
@@ -1283,10 +1352,9 @@
 
   function renderState() {
     els.stateVal.textContent = t("state." + race.state);
-    /* Nella gara a manche l'etichetta dice quale manche: quella che corre (o
-       che sta per partire, alle luci), fra le manche l'ultima chiusa. */
-    var im = race.infoManche(), tg = race.traguardo(preferenza());
-    els.stateLbl.textContent = im ? t("info.manche", { i: tg.indice != null ? tg.indice : im.indice, n: im.di }) : t("info.state");
+    /* Il numero della manche lo dice la cella guida, alla misura delle note (a
+       12 px, qui nell'etichetta, da 2 m non si leggeva). */
+    var tg = race.traguardo(preferenza());
     /* Lo stato cambia colore: da lontano il colore si legge prima della parola,
        e spesso è l'unica cosa che serve sapere. */
     els.stateBox.className = "cella stato" +
@@ -1300,8 +1368,9 @@
     var inSemaforo = race.state === "countdown";
     /* Fra una manche e l'altra: «Via!» fa partire la manche dopo, «Stop» chiude
        la gara con le manche corse. Nel secondo di tolleranza dopo lo scadere
-       «Via!» resta spento: il motore lo rifiuterebbe, ma le luci del sistema
-       partirebbero lo stesso. */
+       «Via!» resta spento: il motore lo prenderebbe (chiude la tolleranza e fa
+       partire la manche dopo), ma così il giro in arrivo nella tolleranza
+       andrebbe perso. */
     var fraManche = race.state === "break";
     var tolleranza = tg.tipo === "scaduta";
 
@@ -1994,7 +2063,17 @@
   els.pause.addEventListener("click", function () {
     comando(race.state === "paused" ? "resume" : "pause");
   });
-  els.stop.addEventListener("click", function () { comando("stop"); });
+  /* Stop fra una manche e l'altra chiude la gara con le manche corse, e le
+     altre non si corrono più: si chiede prima, come per Azzera. Durante una
+     manche no: lì Stop deve fermare le auto subito (e nel secondo di
+     tolleranza una finestra bloccherebbe la pagina proprio mentre arriva
+     l'ultimo giro). */
+  els.stop.addEventListener("click", function () {
+    var im = race.infoManche();
+    if (im && race.traguardo().tipo === "intervallo" && im.chiuse.length < im.di &&
+        !window.confirm(t("confirm.stopManche", { n: im.di - im.chiuse.length }))) return;
+    comando("stop");
+  });
   /* Azzera a gara a manche aperta, con almeno una manche corsa: si chiede
      prima, perché le manche già corse si perdono. */
   els.reset.addEventListener("click", function () {
@@ -2120,9 +2199,15 @@
      telefono). Se la pausa non parte (il dongle non è agganciato) le auto non
      si fermano: da qui i totali sono una stima. Nel GP e in pratica non cambia
      niente. Tornando alla pagina si guarda subito l'ora (`guarda`): un timer
-     rallentato può aver mancato lo scadere. */
+     rallentato può aver mancato lo scadere. E se la manche è ancora nella
+     pausa della pagina nascosta, lo si dice anche in alto (`nota`): la riga
+     sotto la classifica, sugli schermi bassi, sta sotto la barra dei comandi. */
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) { guarda(); return; }
+    if (!document.hidden) {
+      guarda();
+      if (pausaDaNascosta && race.state === "paused") nota(t("note.autoPause"));
+      return;
+    }
     if (race.state === "countdown") {
       if (!sistema || !caps.control || !caps.startSequence) return;
       logga(t("log.startHidden"));
@@ -2131,11 +2216,15 @@
     }
     if (race.pausaSeNascosta()) pausaAutomatica();
   });
+  /* La pausa al sistema deve partire QUI, non al prossimo giro di un suo timer
+     (che a pagina nascosta il browser rallenta): `subito()` la manda adesso. */
   function pausaAutomatica() {
     logga(t("log.autoPause"));
     comando("pause");
-    if (race.state === "paused") pausaDaNascosta = true;
-    else race.segnaIncerta("nonFermate");
+    if (race.state === "paused") {
+      pausaDaNascosta = true;
+      if (sistema && caps.control && sistema.subito) sistema.subito();
+    } else race.segnaIncerta("nonFermate");
     renderNotaManche();
   }
 
@@ -2454,7 +2543,10 @@
       ].concat(perManche, [
         conDecimale ? numero(Math.round((decimo(r.totale) - g.laps) * 10) / 10, 1) : "",
         g.laps,
-        g.bestLapMs == null ? "" : g.bestLapMs
+        /* in millesimi interi: col dongle il tempo arriva coi decimali del
+           fattore («4493.702770780857»), e un foglio di calcolo italiano il
+           punto non lo legge come virgola (il CSV del GP resta com'era) */
+        g.bestLapMs == null ? "" : Math.round(g.bestLapMs)
       ]).join(";"));
     });
     return righe;

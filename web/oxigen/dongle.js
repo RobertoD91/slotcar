@@ -475,6 +475,23 @@
     this.dirty = false;
     this._invia(this._frame(g, i));
   };
+  /* Lo stato di adesso, SUBITO, senza aspettare il prossimo giro della pompa:
+     chi chiama sa che la pompa può tardare (la pagina che va in secondo piano:
+     lì il browser rallenta i timer, a un secondo e oltre, e su iPhone e iPad
+     può fermarli). La pompa tiene i frame a 50 ms l'uno dall'altro, e uno
+     stato cambiato da meno di 40 ms dall'ultimo frame aspettava il suo timer:
+     così la pausa della pagina nascosta, nel 4% dei casi (il frame che si
+     ripete ogni secondo), restava indietro, con le auto in gara. Parte un frame
+     nudo, senza comandi (quelli in coda non partono due volte), e la pompa lo
+     ripete al suo giro, coi comandi: `dirty` resta acceso. Due frame di stato
+     ravvicinati vanno bene, come quello che parte alla chiusura della pagina
+     (`fermaSubito`): ogni trasferimento USB è un messaggio, e il dongle tiene
+     l'ultimo stato che riceve. Niente se lo stato è già partito. */
+  Sessione.prototype.subito = function () {
+    if (this.fase !== "synced" || !this._writer || !this.dirty) return false;
+    this._invia(this._frame(null, null));
+    return true;
+  };
   Sessione.prototype._invia = function (b) {
     this.lastTxAt = Date.now();
     var s = hex(b);

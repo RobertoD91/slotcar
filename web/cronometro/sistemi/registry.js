@@ -46,6 +46,12 @@
  *   pronto()       facoltativo, solo se caps.control: false quando i comandi
  *                  adesso non arriverebbero alla pista (oXigen: dongle non
  *                  agganciato). Pausa e Riprendi allora non cambiano il motore.
+ *   subito()       facoltativo, solo se caps.control: manda adesso quello che
+ *                  l'ultimo comando ha cambiato, senza aspettare i timer del
+ *                  sistema. Lo chiama la pagina che va in secondo piano, dopo
+ *                  la pausa automatica della gara a manche: lì il browser
+ *                  rallenta i timer, e la pausa deve arrivare alle auto dentro
+ *                  il gestore. Chi manda già tutto dentro command() non ce l'ha.
  *   on/off/emit    'event'  → evento normalizzato per il motore; in più, solo
  *                             per l'interfaccia (il motore lo ignora),
  *                             {type:'semaforo', luci, accese}: quante luci del

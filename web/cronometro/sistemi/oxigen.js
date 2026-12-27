@@ -238,6 +238,10 @@
      chiede prima di Pausa e Riprendi: se non è così, il motore non cambia stato
      (vedi `comando` in app.js). */
   OxigenSistema.prototype.pronto = function () { return !!this.sess && this.sess.fase === "synced"; };
+  /* Lo stato appena cambiato, al dongle adesso (vedi Sessione.subito): la
+     pompa dei frame gira su un timer, e a pagina nascosta il browser lo
+     rallenta. */
+  OxigenSistema.prototype.subito = function () { return !!this.sess && this.sess.subito(); };
 
   OxigenSistema.prototype.command = function (cmd) {
     var s = this.sess;

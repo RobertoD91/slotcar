@@ -74,8 +74,10 @@ function prepara({ n, nomi, lang, manche }) {
   localStorage.setItem('cronometro.cfg', JSON.stringify({
     sys: 'sim', mode: manche ? 'manche' : 'gp', laps: 50, tts: false, suoni: false,
     slots: Array.from({ length: n }, (_, i) => i + 1),
-    manche: { n: 2, durataMs: 30000, intervalloMs: 0 },
-    opts: { sim: { speed: manche ? 1 : 12, semaforo: '0', seed: 20260728 } }
+    manche: { n: 3, durataMs: 30000, intervalloMs: 0 },
+    /* nella gara a manche a 3×: dalla manche 2 i totali hanno due cifre, e con
+       10 guidatori il posto nella manche arriva a «P10» */
+    opts: { sim: { speed: manche ? 3 : 12, semaforo: '0', seed: 20260728 } }
   }));
 }
 
@@ -117,7 +119,17 @@ function rilevaManche() {
       for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (tocca(c[i], c[j])) return true;
       return false;
     }).length,
-    largo: document.documentElement.scrollWidth <= document.documentElement.clientWidth && wrap.scrollWidth <= wrap.clientWidth + 1
+    largo: document.documentElement.scrollWidth <= document.documentElement.clientWidth && wrap.scrollWidth <= wrap.clientWidth + 1,
+    /* i nomi che restano con meno di quattro lettere (i puntini li prende il
+       nome, ma un nome di due lettere non dice chi è) */
+    corti: righe.map(tr => {
+      const n = tr.querySelector('.nome'), g = document.createRange();
+      g.selectNodeContents(n);
+      const w = g.getBoundingClientRect().width, b = r(n).width;
+      const vis = w > b + 0.5 ? Math.floor(n.textContent.length * b / w) - 1 : n.textContent.length;
+      return vis < Math.min(4, n.textContent.length) ? n.textContent + ' (' + Math.max(0, vis) + ')' : null;
+    }).filter(Boolean),
+    cede: document.getElementById('race').dataset.cede === '1'
   };
 }
 
@@ -699,17 +711,56 @@ function targhette() {
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await p.clock.runFor(300);
       const e = await p.evaluate(rilevaManche);
-      ok(e.vista === 'esito' && e.stop && e.minimi.length === 0 && e.sovrapposte === 0 && e.largo,
-         `${nome}, esito: «Stop» nella finestra, minimi (totale ≥ 24, nome ≥ 16, piccoli ≥ 14) ${e.minimi.join(', ') || 'rispettati'}${e.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + e.stretti.join(', ') + ' px)' : ''}, celle che si toccano ${e.sovrapposte}, niente scorrimento di lato (${e.vista}, ${e.righe})`);
+      ok(e.vista === 'esito' && e.stop && e.minimi.length === 0 && e.sovrapposte === 0 && e.largo && !e.corti.length,
+         `${nome}, esito: «Stop» nella finestra, minimi (totale ≥ 24, nome ≥ 16, piccoli ≥ 14) ${e.minimi.join(', ') || 'rispettati'}${e.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + e.stretti.join(', ') + ' px)' : ''}, celle che si toccano ${e.sovrapposte}, nomi sotto le quattro lettere ${e.corti.join(', ') || 'nessuno'}, niente scorrimento di lato (${e.vista}, ${e.righe}${e.cede ? ', senza proiezione' : ''})`);
       await p.click('#start');
       await p.clock.runFor(16000);                     // a metà della manche 2
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await p.clock.runFor(300);
       const m = await p.evaluate(rilevaManche);
       ok(m.vista === 'manche' && m.colonne.includes('tot') && m.stop && m.minimi.length === 0 && m.sovrapposte === 0 && m.largo && m.pari,
-         `${nome}, manche 2: «Stop» nella finestra, minimi ${m.minimi.join(', ') || 'rispettati'}${m.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + m.stretti.join(', ') + ' px, la riga riempie la classifica)' : ''}, giri della manche e ultimo giro della stessa misura (${m.pari}), celle che si toccano ${m.sovrapposte}, niente scorrimento di lato (${m.righe}, ${m.colonne.join(' ')})`);
+         `${nome}, manche 2: «Stop» nella finestra, minimi ${m.minimi.join(', ') || 'rispettati'}${m.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + m.stretti.join(', ') + ' px, la riga riempie la classifica)' : ''}, giri della manche e ultimo giro della stessa misura (${m.pari}), celle che si toccano ${m.sovrapposte}, niente scorrimento di lato (${m.righe}, ${m.colonne.join(' ')}${m.cede ? ', senza stima' : ''})`);
+      /* l'esito dopo la manche 2: totali a due cifre, ▲▼, «P10», la proiezione */
+      await p.clock.runFor(16000);
+      await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await p.clock.runFor(300);
+      const e2 = await p.evaluate(rilevaManche);
+      ok(e2.vista === 'esito' && e2.stop && e2.minimi.length === 0 && e2.sovrapposte === 0 && e2.largo && !e2.corti.length,
+         `${nome}, esito della manche 2: minimi ${e2.minimi.join(', ') || 'rispettati'}${e2.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + e2.stretti.join(', ') + ' px)' : ''}, celle che si toccano ${e2.sovrapposte}, nomi sotto le quattro lettere ${e2.corti.join(', ') || 'nessuno'}, niente scorrimento di lato (${e2.righe}, ${e2.colonne.join(' ')}${e2.cede ? ', senza proiezione' : ''})`);
       await ctx.close();
     }
+  }
+
+  /* A 320 px nelle altre lingue: le etichette di due parole sopra i numeri
+     («RUNDEN LAUF», «AM LAUFENDE») non scendono sotto i 10 px, e in tedesco la
+     classifica della manche scendeva a 12 px per far stare la stima. Ora prima
+     cedono le proiezioni (`data-cede`), e solo dopo la misura scende, al più
+     fino a 20 px. */
+  for (const lang of ['en', 'es', 'fr', 'de']) {
+    const nome = `manche, 320×568, 4 guidatori, ${lang}`;
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 568 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errors.push(nome + ': ' + e));
+    await p.addInitScript(prepara, { n: 4, nomi: NOMI, manche: true, lang });
+    await p.clock.install();
+    await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+    await p.clock.runFor(300);
+    await p.click('#start');
+    for (const [fase, ms] of [['manche 1', 16000], ['esito 1', 15800], ['manche 2', 16000], ['esito 2', 16000]]) {
+      if (fase === 'manche 2') await p.click('#start');
+      await p.clock.runFor(ms);
+      await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await p.clock.runFor(300);
+      const m = await p.evaluate(rilevaManche);
+      /* I nomi si guardano all'esito. Dal vivo, a 320 px, sulla riga del nome
+         ci sono anche distacco, totale e a volte «box», che in gara non ha un
+         posto suo: lì il nome può restare di una o due lettere (in CLAUDE.md,
+         «Il tabellone», e la domanda all'utente nella voce della 0.9.0). */
+      const nomi = m.vista === 'esito' ? m.corti : [];
+      ok(m.stop && m.minimi.length === 0 && m.sovrapposte === 0 && m.largo && !nomi.length,
+         `${nome}, ${fase}: minimi ${m.minimi.join(', ') || 'rispettati'}${m.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + m.stretti.join(', ') + ' px)' : ''}, celle che si toccano ${m.sovrapposte}${m.vista === 'esito' ? ', nomi sotto le quattro lettere ' + (nomi.join(', ') || 'nessuno') : ''}, niente scorrimento di lato (${m.vista}, ${m.colonne.join(' ')}${m.cede ? ', senza proiezione' : ''})`);
+    }
+    await ctx.close();
   }
 
   ok(errors.length === 0, 'nessun errore JS' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));

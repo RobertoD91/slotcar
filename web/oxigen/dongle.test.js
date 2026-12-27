@@ -146,6 +146,23 @@ ok(OX.fattore.salva(97.7) === 97.7 && OX.fattore.leggi() === 97.7, "97,7 sì, e 
   ora += 700; s.lastTxAt = 0; s.pump(); await tick();
   ok(scritti[scritti.length - 1][0] === 0x6f, "e dopo 0,6 s gara libera");
 
+  /* subito(): uno stato cambiato a meno di 40 ms dall'ultimo frame aspetta il
+     giro della pompa, che a pagina nascosta il browser rallenta. La pausa
+     automatica della gara a manche lo manda adesso. */
+  console.log("\n== SUBITO: LO STATO ADESSO, SENZA ASPETTARE LA POMPA ==");
+  ora += 1000; s.lastTxAt = ora - 10;                 // l'ultimo frame, 10 ms fa
+  const primaP = scritti.length;
+  s.stato("pause"); await tick();
+  ok(scritti.length === primaP, "Pausa 10 ms dopo un frame: la pompa la tiene per il suo giro");
+  ok(s.subito() === true, "subito() la manda");
+  await tick();
+  const fp = scritti[scritti.length - 1];
+  ok(scritti.length === primaP + 1 && fp[0] === 0x64 && fp[3] === 0 && fp[5] === 0, "un frame solo, Pausa (64), senza comandi: " + hex(fp));
+  ok(s.dirty === true, "e la pompa lo ripete al suo giro, coi comandi in coda");
+  ora += 60; s.pump(); await tick();
+  ok(scritti.length === primaP + 2 && scritti[scritti.length - 1][0] === 0x64 && !s.dirty, "ripetuto, e poi basta");
+  ok(s.subito() === false, "subito() senza niente di nuovo da mandare: niente");
+
   ora += 1000; await stato("run");
   const fermate = await s.chiudi();
   ok(fermate && scritti[scritti.length - 1][0] === 0x61, "chiudere durante una gara manda prima uno Stop");

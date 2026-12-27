@@ -119,7 +119,9 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
    prende il suo spazio prima della nota (`1fr`), e finché l'etichetta c'è la
    nota non scende sotto la sua misura minima: nello stato tutta (`--nota-w`, la
    sua larghezza intera arrotondata in su, scritta da app.js: un tempo coi
-   puntini è un numero rotto), nel giro veloce 8 lettere, nella guida niente.
+   puntini è un numero rotto), nel giro veloce 8 lettere, nella guida niente;
+   ma nella gara a manche la nota della guida è il numero della manche
+   («Manche 2 di 4», classe `intera`), e resta tutta: cede prima «RESTANO».
    Il valore non è mai più largo della cella: le parole lunghe («Letzte Runde»,
    «Última vuelta») si rimpiccioliscono (13cqi, la larghezza della cella in
    centesimi: la più lunga delle cinque lingue è larga 7,4 volte la sua
@@ -130,9 +132,10 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
 .cella.stato>b{font-size:min(var(--str),14cqi);min-width:min-content}
 .cella.stato>small{min-width:var(--nota-w,0px)}
 .cella.sbest>small{min-width:min(var(--nota-w,0px),8ch)}
+.cella.guida.intera>small{min-width:var(--nota-w,0px)}
 .cella>span.muta{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
                  clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.cella>span.muta~small{min-width:0}
+.cella>span.muta~small,.cella.guida.intera>span.muta~small{min-width:0}
 /* «Ultimo giro» in ambra. */
 .cella.guida.ultimo>b{color:var(--warn)}
 /* La gara a manche: il tempo che resta. Nell'ultimo minuto le cifre in ambra
@@ -142,14 +145,16 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
 .cella.guida.minuto>b{color:var(--warn)}
 .cella.guida.dieci{background:var(--err);border-color:var(--err)}
 .cella.guida.dieci>b,.cella.guida.dieci>span,.cella.guida.dieci>small{color:var(--errfg)}
-/* Il vincitore: il nome ha la lunghezza che ha, e la misura la sceglie la
-   larghezza della cella, fra quella della guida e quella delle altre celle
-   (`--vince-k`, quanto è largo il nome per ogni pixel di misura, con un 4% di
-   margine, e `--vince-l`, l'etichetta accanto, li scrive app.js col carattere
-   vero); mai sotto tre quarti delle altre celle, e sotto, i puntini. Prima
-   «Giovanni Battista» si leggeva «🏁 Giovan…». */
-.cella.guida.vince>b{color:var(--acc);min-width:0;
-  font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--vince-l,0px)) / var(--vince-k,8)),calc(var(--str)*1.5))}
+/* Il vincitore (e «premi Via!» fra le manche: classe `adatta`): il testo ha la
+   lunghezza che ha, e la misura la sceglie la larghezza della cella, fra quella
+   della guida e quella delle altre celle (`--adatta-k`, quanto è largo il testo
+   per ogni pixel di misura, con un 4% di margine, e `--adatta-l`, l'etichetta
+   accanto, li scrive app.js col carattere vero); mai sotto tre quarti delle
+   altre celle, e sotto, i puntini. Prima «Giovanni Battista» si leggeva «🏁
+   Giovan…», e «appuyez sur Départ !» usciva dalla pagina a 320 px. */
+.cella.guida.vince>b{color:var(--acc)}
+.cella.guida.adatta>b{min-width:0;
+  font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--adatta-l,0px)) / var(--adatta-k,8)),calc(var(--str)*1.5))}
 .cella b .zz,.cella small .zz{opacity:.45}
 .cella>b.vuoto{color:var(--mut)}
 /* Lo stato: il colore dice com'è la gara senza doverlo leggere. */
@@ -353,6 +358,11 @@ table.board{border-collapse:separate;border-spacing:0 calc(var(--fs)*.08);margin
 .tabellone[data-vista="esito"] .board td.tot{font-size:1em}
 .board td.stima,.board td.fin{width:1%;font-size:max(14px,.6em);font-weight:700;color:var(--mut)}
 .board td.mch{width:1%;font-size:.7em;font-weight:800}
+/* Le proiezioni («→26», «→97») cedono quando la riga non ci sta nemmeno coi
+   numeri al minimo (app.js scrive `data-cede`, vedi `misura`): meglio senza
+   proiezione che coi giri a 12 px. Forte come `[hidden]`: le righe doppie danno
+   `display:block` a tutte le celle con un selettore più specifico. */
+.tabellone[data-cede="1"] .board .cede{display:none!important}
 .board td .dd{font-size:.62em;opacity:.55}
 .board td .circa{color:var(--mut);margin-right:.05em}
 /* Il posto nella manche: una targhetta col contorno (`outline`, come `.tag`:
@@ -662,11 +672,11 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella.guida>b{font-size:min(calc(var(--str)*1.5),15cqi)}
   .cella.stato>b{font-size:min(var(--str),14.5cqi)}
   /* il vincitore, con l'etichetta sopra: tutta la larghezza è sua */
-  .cella.guida.vince>b{font-size:clamp(min(calc(var(--str)*.75),14.5cqi),calc(100cqi / var(--vince-k,8)),min(calc(var(--str)*1.5),15cqi))}
+  .cella.guida.adatta>b{font-size:clamp(min(calc(var(--str)*.75),14.5cqi),calc(100cqi / var(--adatta-k,8)),min(calc(var(--str)*1.5),15cqi))}
   /* La nota ha il suo posto anche vuota: comparendo al via non sposta niente. */
   .cella>small{display:block;justify-self:start;text-align:left;min-height:1.3em}
   /* qui la nota sta sotto il valore, e non toglie posto all'etichetta */
-  .cella.stato>small,.cella.sbest>small{min-width:0}
+  .cella.stato>small,.cella.sbest>small,.cella.guida.intera>small{min-width:0}
   .ctrl button{flex:1 1 auto}
   .ctrl .sep,.ctrl .spacer{display:none}
   /* l'esportazione col solo simbolo: intera andava su una riga sua */
@@ -686,7 +696,7 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella.guida>b{grid-column:3;text-align:right;white-space:nowrap}
   .cella.guida>small{grid-column:2;justify-self:end;text-align:right;min-height:0}
   /* qui l'etichetta torna accanto al valore, come in orizzontale */
-  .cella.guida.vince>b{font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--vince-l,0px)) / var(--vince-k,8)),calc(var(--str)*1.5))}
+  .cella.guida.adatta>b{font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--adatta-l,0px)) / var(--adatta-k,8)),calc(var(--str)*1.5))}
   .cella>span{font-size:10px;letter-spacing:.04em}
   .ctrl{padding:6px;gap:6px}
   .ctrl button{min-height:44px;padding:8px 10px;font-size:15px}
@@ -750,9 +760,10 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella.guida>span{grid-column:1;grid-row:1;align-self:end}
   .cella.guida>small{grid-column:1;grid-row:2;justify-self:start;text-align:left;line-height:1.2;align-self:start}
   .cella.guida>b{grid-column:2;grid-row:1 / span 2;align-self:center}
+  .cella.guida.adatta>b{font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--adatta-l,0px)) / var(--adatta-k,8)),calc(var(--str)*1.5))}
   .cella.guida.vince>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
   .cella.guida.vince>b{grid-column:1 / -1;grid-row:1 / span 2;
-    font-size:clamp(calc(var(--str)*.75),calc(100cqi / var(--vince-k,8)),calc(var(--str)*1.5))}
+    font-size:clamp(calc(var(--str)*.75),calc(100cqi / var(--adatta-k,8)),calc(var(--str)*1.5))}
 }
 
 /* Telefono in orizzontale (poca altezza): la barra dei comandi più bassa,
@@ -783,6 +794,9 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
    parole («giro veloce», «record personale») restano. */
 @media (forced-colors:active){
   .cella.guida.dieci{outline:3px solid CanvasText;outline-offset:-3px}
+  /* l'ultimo minuto perde l'ambra: un bordo tratteggiato, più leggero di
+     quello degli ultimi dieci secondi */
+  .cella.guida.minuto{outline:2px dashed CanvasText;outline-offset:-3px}
   .board tr.lead td.pos{outline:3px solid CanvasText;outline-offset:-4px}
   .board tr.nuovo td.last{outline:3px solid Highlight;outline-offset:-3px}
   .board td.bst.ob{box-shadow:none;outline:3px solid CanvasText;outline-offset:-3px}

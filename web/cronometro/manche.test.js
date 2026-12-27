@@ -932,6 +932,49 @@ function colla(race, sistema, o) {
   } finally { T.ripristina(); }
 }
 
+/* ---------- la simulazione ferma poco prima dello scadere: i giri arrivano dopo l'alt ---------- */
+{
+  /* La pagina ferma da poco prima dello scadere a poco dopo (meno di un
+     secondo di ritardo: la tolleranza c'è). I giri che le auto finte hanno
+     fatto nel frattempo, PRIMA dello scadere, contano: la simulazione li manda
+     subito dopo l'alt, come la pista vera manda i dati rimasti indietro, e il
+     motore ne prende uno per auto nella tolleranza. Prima l'alt li buttava in
+     silenzio, senza «~». */
+  const T = timerGlobaliFinti(6e8);
+  try {
+    const s = SISTEMI.create("sim", { values: { seed: 9, speed: 1, semaforo: 0 }, cars: 4, settings: {} });
+    const race = new RACE.Race({ now: () => Date.now(), mode: "manche", manche: { n: 2, durataMs: 60000, intervalloMs: 0 } });
+    colla(race, s, { timer: true });
+    s.connect();
+    race.command("start"); s.command("start");
+    const t0 = Date.now();
+    const piano = SIM.plan(s.settings).events.filter((e) => e.ev.type === "lap");
+    /* un giro poco prima dello scadere: la pagina si ferma 50 ms prima */
+    const giro = piano.find((e) => e.at > 59000 && e.at < 59800);
+    eq(!!giro, true, "c'è un giro nell'ultimo secondo della manche (seme 9)");
+    T.avanza(giro.at - 50);
+    T.salta(60000 + 400 - (giro.at - 50));         // ferma fino a 0,4 s dopo lo scadere
+    T.avanza(2000);
+    eq([race.state, race.serie.fase, race.infoManche().incerta], [S.BREAK, "chiusa", null], "manche chiusa nella tolleranza, senza «~»");
+    for (const slot of [1, 2, 3, 4]) {
+      const dovuti = piano.filter((e) => e.ev.slot === slot && t0 + e.at <= t0 + 60000).length;
+      eq(race.guidatore(slot).laps >= dovuti, true,
+         "posto " + slot + ": i giri fatti prima dello scadere contano tutti (" + race.guidatore(slot).laps + " ≥ " + dovuti + ")");
+    }
+    eq(race.guidatore(giro.ev.slot).laps, giro.ev.laps, "il giro dell'ultimo secondo, arrivato dopo l'alt, c'è");
+    /* e alla manche dopo i giri ripartono da 1, senza ondata */
+    const evs = [];
+    s.on("event", (ev) => evs.push({ t: Date.now(), ev }));
+    race.command("start"); s.command("start");
+    const t1 = Date.now();
+    T.avanza(50);
+    eq(evs.filter((x) => x.ev.type === "lap").length, 0, "al via della manche 2 niente ondata di giri vecchi");
+    T.avanza(9000);
+    const primi = evs.filter((x) => x.ev.type === "lap" && x.t >= t1);
+    eq([1, 2, 3, 4].every((k) => primi.find((x) => x.ev.slot === k).ev.laps === 1), true, "e i giri del sistema ripartono da 1");
+  } finally { T.ripristina(); }
+}
+
 /* ---------- il piano della simulazione che si allunga ---------- */
 {
   const T = timerGlobaliFinti(5e8);

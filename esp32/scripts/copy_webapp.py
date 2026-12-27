@@ -53,8 +53,9 @@ CARTELLE = [
 ]
 # `sw.js`: la cache-first non ha senso su LittleFS — la pagina la serve un
 # dispositivo che hai in mano, e su origine non sicura un service worker non si
-# registra nemmeno. `race.test.js`: gira da riga di comando, non sul dispositivo.
-SALTA = {"sw.js", "race.test.js"}
+# registra nemmeno. I test (`race.test.js`, `manche.test.js`, ogni `*.test.js`):
+# girano da riga di comando, non sul dispositivo.
+SALTA = {"sw.js"}
 
 
 def copia():
@@ -76,7 +77,7 @@ def copia():
             raise SystemExit("copy_webapp: manca la cartella %s" % src)
         for radice, _, files in os.walk(src):
             for f in files:
-                if f in SALTA:
+                if f in SALTA or f.endswith(".test.js"):
                     continue
                 if soltanto is not None and f not in soltanto:
                     continue

@@ -204,15 +204,16 @@ function strumenti(page) {
   await page.setViewportSize({ width: 1180, height: 820 }); await T.run(200);
 
   console.log('\n== PRIMA DEL VIA ==');
-  ok(/Restano/i.test(await T.txt('#targetLbl')) && (await T.txt('#targetVal')) === '0:30' && (await T.txt('#toGo')) === 'di 0:30',
-     'la cella guida: il tempo di una manche → ' + (await T.txt('#guida')).replace(/\n/g, ' · '));
-  ok(/Manche 1 di 2/i.test(await T.txt('#stateLbl')), 'lo stato: ' + await T.txt('#stateLbl'));
+  ok(/Restano/i.test(await T.txt('#targetLbl')) && (await T.txt('#targetVal')) === '0:30' && /^Manche 1 di 2$/.test(await T.txt('#toGo')),
+     'la cella guida: il tempo di una manche, e quale manche nella nota → ' + (await T.txt('#guida')).replace(/\n/g, ' · '));
+  ok((await page.getAttribute('#guida', 'class')).includes('intera') && /^Stato$/i.test(await T.txt('#stateBox > span')),
+     'la nota col numero della manche resta intera (cede prima «Restano»), e lo stato torna «Stato»');
   ok((await page.getAttribute('#race', 'data-vista')) === 'manche', 'la vista della manche');
 
   console.log('\n== MANCHE 1 ==');
   await page.click('#connect'); await T.run(100);
   await page.click('#start'); await T.run(100);
-  ok(/In gara/.test(await T.stato()) && /Manche 1 di 2/i.test(await T.txt('#stateLbl')), 'in gara: ' + (await T.txt('#stateLbl')) + ' · ' + await T.stato());
+  ok(/In gara/.test(await T.stato()) && /^Manche 1 di 2$/.test(await T.txt('#toGo')), 'in gara: ' + (await T.txt('#toGo')) + ' · ' + await T.stato());
   ok((await T.detto()).includes('Via!, manche 1 di 2'), 'la voce: «Via!, manche 1 di 2»');
   ok(await page.locator('#sys').isDisabled() && await page.locator('#mode').isDisabled() && await page.locator('#mancheN').isDisabled(),
      'a serie aperta sistema, modalità e campi delle manche spenti');
@@ -254,8 +255,12 @@ function strumenti(page) {
   ok(es.every(r => /^~?\d+,\d$/.test(r.tot)), 'il totale con un decimale e la virgola: ' + es.map(r => r.tot).join(', '));
   ok(es.every(r => /^\d+ P\d/.test(r.mch)) && es[0].mch.includes('P') && /1° nella manche/.test(es.map(r => r.mch).join()),
      'i giri della manche col posto («P1», e a parole): ' + es.map(r => r.mch.split('\n')[0]).join(', '));
-  ok(es.every(r => /^~\d+$/.test(r.fin)), 'la proiezione a fine gara, intera e con «~»: ' + es.map(r => r.fin).join(', '));
+  ok(es.every(r => /^→\d+$/.test(r.fin)), 'la proiezione a fine gara, intera e con la freccia («~» vuol dire solo «incerto»): ' + es.map(r => r.fin).join(', '));
   ok(es.slice(1).every(r => /^\+\d+,\d giri$/.test(r.gap)), 'il distacco in giri con un decimale: ' + es.slice(1).map(r => r.gap).join(', '));
+  /* il distacco è la differenza dei totali COME SI VEDONO (troncati al decimo) */
+  const dec1 = (x) => Number(x.replace(/^~/, '').replace(',', '.'));
+  ok(es.slice(1).every(r => Math.abs(Number(r.gap.match(/[\d,]+/)[0].replace(',', '.')) - (dec1(es[0].tot) - dec1(r.tot))) < 0.05),
+     'e torna coi totali a video: ' + es.map(r => r.tot + (r.gap ? ' ' + r.gap : '')).join(' · '));
   ok(/Lascia le auto dove si sono fermate/.test(await T.txt('#mancheNote')), 'la riga dell\'intervallo: ' + (await T.txt('#mancheNote')).slice(0, 50) + '…');
   ok(/^Intervallo$/i.test(await T.txt('#targetLbl')) && /^0:2\d$/.test(await T.txt('#targetVal')) && /poi manche 2/.test(await T.txt('#toGo')),
      'la cella guida conta l\'intervallo: ' + (await T.txt('#guida')).replace(/\n/g, ' · '));
@@ -275,14 +280,14 @@ function strumenti(page) {
   await page.click('#connect'); await T.run(200);
   ok(/Intervallo/.test(await T.stato()) && await page.locator('#sys').isDisabled(), 'Disconnetti fra le manche: si resta all\'intervallo, e il menu dei sistemi resta spento');
   await T.run(30000);
-  ok(/^Pronti$/i.test(await T.txt('#targetLbl')) && /premi Via!/.test(await T.txt('#targetVal')) && (await page.getAttribute('#guida', 'class')).includes('ultimo'),
-     'finito l\'intervallo «Pronti · premi Via!», in ambra: la manche non parte da sola');
+  ok(/^Manche 2 di 2$/i.test(await T.txt('#targetLbl')) && /premi Via!/.test(await T.txt('#targetVal')) && (await page.getAttribute('#guida', 'class')).includes('ultimo'),
+     'finito l\'intervallo «Manche 2 di 2 · premi Via!», in ambra: la manche non parte da sola');
   await page.click('#connect'); await T.run(200);
   ok(/manche 2: il sistema si è ricollegato/.test(await T.txt('#mancheNote')), 'ricollegati fra le manche: da qui i totali sono una stima → ' + (await T.txt('#mancheNote')).slice(-90));
 
   console.log('\n== MANCHE 2 E FINE GARA ==');
   await page.click('#start'); await T.run(100);
-  ok(/Manche 2 di 2/i.test(await T.txt('#stateLbl')) && /In gara/.test(await T.stato()), 'manche 2: ' + await T.txt('#stateLbl'));
+  ok(/^Manche 2 di 2$/.test(await T.txt('#toGo')) && /In gara/.test(await T.stato()), 'manche 2: ' + await T.txt('#toGo'));
   ok((await T.detto()).includes('Via!, manche 2 di 2'), 'la voce: «Via!, manche 2 di 2»');
   h = await T.intestazione();
   ok(h.join('|') === 'Pos|Guidatore|Giri manche|Totale|Ultimo giro|A fine manche|Migliore|Benzina', 'dalla manche 2 il totale: ' + h.join('|'));
@@ -290,7 +295,7 @@ function strumenti(page) {
   t1 = await T.tabella();
   ok(t1.every(r => Number(r.tot) >= Number(r.laps)), 'il totale non è mai meno dei giri della manche: ' + t1.map(r => r.laps + '/' + r.tot).join(', '));
   await T.run(16300);
-  ok(/Finita/.test(await T.stato()) && /Manche 2 di 2/i.test(await T.txt('#stateLbl')), 'allo scadere dell\'ultima: ' + (await T.txt('#stateLbl')) + ' · ' + await T.stato());
+  ok(/Finita/.test(await T.stato()), 'allo scadere dell\'ultima: ' + await T.stato());
   ok(/Vince/i.test(await T.txt('#targetLbl')) && /🏁/.test(await T.txt('#targetVal')), 'nella striscia «Vince · 🏁 …»: ' + await T.txt('#targetVal'));
   h = await T.intestazione();
   ok(h.join('|') === 'Pos|Guidatore|Totale|Manche 2|Migliore|Benzina', 'l\'esito finale, senza «A fine gara»: ' + h.join('|'));
@@ -371,6 +376,7 @@ function strumenti(page) {
   ok(/Intervallo/.test(await T.stato()) && (await page.getAttribute('#race', 'data-vista')) === 'esito', 'fra le manche');
   await page.click('#start'); await T.run(300);
   ok(/Pronti/.test(await T.stato()) && await page.locator('#luci').isVisible(), 'le luci della manche 2 coprono l\'esito');
+  ok(/Manche 2 di 2/i.test(await T.txt('#semProg')), 'e la banda dice quale manche parte: ' + await T.txt('#semLbl'));
   await T.nascondi(true); await T.run(100);
   ok(/Intervallo/.test(await T.stato()) && /partenza annullata/.test(await T.logTxt()),
      'pagina nascosta durante le luci: la partenza è annullata e si torna all\'intervallo (la gara resta aperta) → ' + await T.stato());
@@ -380,8 +386,14 @@ function strumenti(page) {
   await page.click('#stop'); await T.run(300);
   ok(/Intervallo/.test(await T.stato()), 'Stop durante le luci della manche 2: si torna all\'intervallo');
   await T.run(1500);
+  let chiede = null;
+  page.once('dialog', d => { chiede = d.message(); d.dismiss(); });
   await page.click('#stop'); await T.run(300);
-  ok(/Finita/.test(await T.stato()), 'un secondo Stop, fra le manche, chiude la gara con le manche corse');
+  ok(/Chiudere la gara qui\? Le manche che restano \(1\)/.test(chiede || '') && /Intervallo/.test(await T.stato()),
+     'Stop fra le manche chiede conferma (le manche che restano non si corrono più); con «Annulla» si resta all\'intervallo: ' + chiede);
+  page.once('dialog', d => d.accept());
+  await page.click('#stop'); await T.run(300);
+  ok(/Finita/.test(await T.stato()), 'confermato, Stop fra le manche chiude la gara con le manche corse');
   await ctx.close();
 
   /* =====================================================================
@@ -444,14 +456,25 @@ function strumenti(page) {
   ok(a1 && a1.laps === '2' && a1.tot === '9', 'i giri da 1 del dongle rinumerati: auto 1, 2 giri della manche, 9 in tutto → ' + (a1 && a1.laps + '/' + a1.tot));
 
   console.log('\n== OXIGEN: LA PAGINA NASCOSTA METTE IN PAUSA ANCHE IL DONGLE ==');
+  /* Dentro il gestore, senza far passare tempo: anche se l'ultimo frame (quello
+     che si ripete ogni secondo) è partito da 10 ms. La pompa dei frame li tiene
+     a 50 ms l'uno dall'altro, e prima la PAUSA aspettava il suo timer, che a
+     pagina nascosta il browser rallenta. */
   prima = (await sent()).length;
-  await T.nascondi(true); await T.run(200);
+  for (let k = 0; k < 400 && (await sent()).length === prima; k++) await T.run(5);
+  await T.run(10);
+  prima = (await sent()).length;
+  await T.nascondi(true);
   ora = (await sent()).slice(prima);
-  ok(/In pausa/.test(await T.stato()) && ora.some(b => st(b) === PAUSE), 'PAUSA al dongle: le auto si fermano');
+  ok(/In pausa/.test(await T.stato()) && ora.some(b => st(b) === PAUSE),
+     'PAUSA al dongle dentro il gestore, anche 10 ms dopo un frame: le auto si fermano → ' + ora.map(b => hex(b.slice(0, 1))).join(' '));
   await T.run(5000);
+  await page.evaluate(() => { document.getElementById('raceNote').hidden = true; });
   await T.nascondi(false); await T.run(500);
   ora = (await sent()).slice(prima);
   ok(/In pausa/.test(await T.stato()) && !ora.some(b => st(b) === RUN), 'tornando alla pagina nessuna GARA: si resta in pausa');
+  ok(await T.vis('#raceNote') && /la pagina è andata in secondo piano/.test(await T.txt('#raceNote')),
+     'e lo dice anche in alto (sugli schermi bassi la riga sotto la classifica sta sotto i comandi)');
   prima = (await sent()).length;
   await page.click('#pause'); await T.run(300);
   ora = (await sent()).slice(prima);
@@ -483,6 +506,25 @@ function strumenti(page) {
   ok(/il collegamento col dongle si è perso/.test(await T.txt('#mancheNote')), 'e da lì i totali sono una stima: ' + (await T.txt('#mancheNote')).slice(0, 80));
   ok(/Manche 2 chiusa a 0:0\d: il collegamento si è interrotto/.test(await T.logTxt()), 'nel registro: la manche chiusa a metà');
   await ctx.close();
+
+  console.log('\n== LA VOCE: «UN MINUTO» ==');
+  for (const acceso of [true, false]) {
+    ({ ctx, page } = await nuovaPagina(Object.assign({}, CFG_SIM, { manche: { n: 2, durataMs: 90000, intervalloMs: 30000 },
+                                                                   voce: acceso ? {} : { minuto: false } })));
+    T = strumenti(page);
+    await page.click('#connect'); await T.run(100);
+    await page.click('#start'); await T.run(100);
+    const uno = async () => (await T.detto()).filter(x => x === 'Un minuto').length;
+    await T.run(25000);
+    const primaDelMinuto = await uno();
+    await T.run(10000);                            // 55 s restano
+    const alMinuto = await uno();
+    await page.click('#pause'); await T.run(2000); await page.click('#pause'); await T.run(5000);
+    const dopo = await uno();
+    if (acceso) ok(primaDelMinuto === 0 && alMinuto === 1 && dopo === 1, '«Un minuto» una volta sola, quando il tempo che resta passa sotto il minuto (anche dopo una pausa): ' + [primaDelMinuto, alMinuto, dopo].join('/'));
+    else ok(dopo === 0, 'con la casella «Un minuto alla fine» spenta, niente');
+    await ctx.close();
+  }
 
   console.log('\n== CFG.MODE CHE NON ESISTE ==');
   ({ ctx, page } = await nuovaPagina(Object.assign({}, CFG_SIM, { mode: 'pippo' })));

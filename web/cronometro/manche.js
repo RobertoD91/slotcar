@@ -64,8 +64,8 @@
        TETTO       la frazione resta sotto il giro intero: chi ha un giro in più
                    resta davanti
      Qui ci sono anche le funzioni pure (norma, ritmo, intervalli, frazione,
-     stima) e la Serie: RACE.MANCHE è tutto quello che questo file offre fuori
-     dalla modalità. */
+     stima): RACE.MANCHE è tutto quello che questo file offre fuori dalla
+     modalità (la Serie sta nella definizione, RACE.MODES.manche.Serie). */
   var MANCHE = {
     n: 4, durataMs: 4 * 60000, intervalloMs: 60000,
     maxN: 12, minMs: 30000, maxMs: 60 * 60000, maxIntervalloMs: 10 * 60000, passoMs: 30000,
@@ -659,7 +659,7 @@
     autoStart: false, target: "time", distacco: true, vincitore: true,
     /* Solo coi sistemi che comandano la gara: allo scadere le auto vanno fermate. */
     serve: "control",
-    vista: "manche", colonne: COLONNE_1.slice(),
+    /* nome della vista e colonne li dà `schermo.vista`: cambiano con la fase */
     opzioni: ["mancheN", "mancheMin", "intervalloMin"],
     Serie: Serie,
     schermo: { vista: vista, traguardo: traguardo, info: info }
@@ -669,7 +669,6 @@
   MANCHE.intervalli = intervalli;
   MANCHE.frazione = frazione;
   MANCHE.stima = stima;
-  MANCHE.Serie = Serie;
   RACE.MANCHE = MANCHE;
 
   if (typeof module !== "undefined" && module.exports) module.exports = RACE;

@@ -269,7 +269,7 @@
         this._fermoAt = this._pausedAt != null ? this._pausedAt : Date.now();
         this._pausedAt = null;
         this._fermo = true;
-        this._saltaScaduti();
+        this._consegnaScaduti();
         return true;
       case "pause":
         if (!this._plan || this._fermo || this._pausedAt != null) return false;
@@ -347,15 +347,28 @@
 
   /* All'alt, i giri che le auto finte hanno già fatto e che il timer non ha
      ancora mandato (un timer in ritardo, la pagina ferma a cavallo dello
-     scadere): sono fatti, e dopo l'alt non si mandano più. Contano come mandati,
-     così alla manche dopo i giri ripartono da 1 da dove le auto sono davvero.
-     Senza, al «Via!» dopo arrivavano tutti insieme, nello stesso istante. */
-  SimSistema.prototype._saltaScaduti = function () {
-    var ev = this._plan.events, ora = this._fermoAt;
-    while (this._i < ev.length && this._t0 + ev[this._i].at / this.speed <= ora) {
-      if (ev[this._i].ev.type === "lap") this._mandati[ev[this._i].ev.slot] = ev[this._i].ev.laps;
-      this._i++;
-    }
+     scadere): sono fatti, e si mandano SUBITO DOPO l'alt, come fa la pista vera
+     coi dati rimasti indietro (il dongle li consegna quando la pagina torna a
+     leggere). Il motore ne prende al più uno per auto nella tolleranza, o
+     nessuno se lo scadere l'ha visto tardi (e lì segna i totali come stima):
+     la regola è sua. Prima si buttavano in silenzio, anche quelli di prima
+     dello scadere, che la tolleranza esiste proprio per prendere: due giri in
+     meno a un'auto, senza «~». Dopo questi non si manda più niente fino al
+     «Via!», e alla manche dopo i giri ripartono da 1 da dove le auto sono
+     davvero (senza, al «Via!» arrivavano tutti insieme).
+     Con un timer a 0 ms, non dentro questa chiamata: l'alt arriva da chi
+     ascolta lo scadere, cioè da dentro il motore, che non si richiama da
+     dentro sé stesso (vedi la rientranza in `_schedule`). Stop, Azzera, un
+     piano nuovo o Disconnetti prima del timer lo spengono (`_stopTimer`). */
+  SimSistema.prototype._consegnaScaduti = function () {
+    var self = this, ev = this._plan.events, fino = this._fermoAt, da = this._i;
+    while (this._i < ev.length && this._t0 + ev[this._i].at / this.speed <= fino) this._i++;
+    var dovuti = ev.slice(da, this._i);
+    if (!dovuti.length) return;
+    var h = this._timer = setTimeout(function () {
+      if (self._timer === h) self._timer = null;
+      dovuti.forEach(function (x) { if (self._plan && self._fermo) self.send(self._evento(x.ev)); });
+    }, 0);
   };
 
   /* Il piano si allunga: un piano nuovo, col seme del pezzo e le stesse auto,

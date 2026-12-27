@@ -163,7 +163,8 @@
     /* I passaggi di ogni guidatore, per il distacco: guidatore → {t:[], ms:[]},
        per ogni giro l'istante in tempo di gara e il tempo sul giro (o null).
        Il distacco legge solo `t`; la gara a manche (manche.js) legge `t` per
-       l'ultimo passaggio e `ms` per il ritmo.
+       l'ultimo passaggio e per il ritmo (gli intervalli fra due passaggi), e
+       `ms` solo per saltare i passaggi senza tempo.
        ⚠️ In una WeakMap e NON sull'oggetto guidatore: quello viaggia negli
        eventi, e un campo in più lo cambierebbe (il GP deve restare identico:
        tools/test-motore-gp.js); e un guidatore tolto e rimesso è un oggetto
