@@ -19,6 +19,88 @@ L'utente è italiano: **rispondere in italiano**.
 > cancella); quando ne nasce una nuova, si **aggiunge qui subito**, nello stesso commit del
 > codice che l'ha resa necessaria.
 
+**Cronometro 0.9.0: la gara a manche** (27/12/2026, cronometro **0.9.0**, mai provato su
+hardware: solo con la simulazione e col dongle finto dei test. Le tue sei risposte del
+26-27/12 sono in «Fatto»)
+- [ ] ⭐ **La gara a manche**: in «⚙ Impostazioni» c'è la modalità «Gara a manche», solo coi
+      sistemi che fermano le auto (la simulazione e oXigen; col DS200/DS300 è spenta, col suo
+      perché). Si sceglie quante manche, quanto dura ognuna e l'intervallo (di serie 4 da
+      4 min, 1 min di intervallo; con una manche sola l'intervallo sparisce ed è la gara a
+      tempo). Allo scadere le auto si fermano **dove sono** (STOP al dongle, anche con «A fine
+      gara: Gara libera») e alla manche dopo ripartono da lì: il giro iniziato continua. La
+      manche dopo parte solo con «Via!» (il conto dell'intervallo è indicativo, poi «Pronti ·
+      premi Via!»). Vince chi fa più giri in tutto: alla fine conta anche il pezzo di giro
+      dell'ultima manche, stimato dal ritmo («48,6»). «Stop» chiude tutta la gara. Durante la
+      manche: il tempo che resta nella striscia (in ambra nell'ultimo minuto, rovesciato in
+      rosso negli ultimi dieci secondi, «Tempo!» allo scadere), «Manche 2 di 4», e in classifica
+      giri della manche, totale e «→26» (i giri che farà a fine manche). Fra le manche l'esito:
+      totale col decimale, giri della manche col posto («25 P1»), ▲▼ e «~97» (i giri a fine
+      gara, col ritmo medio fin qui).
+      1. ⭐ **oXigen in pista, l'auto ferma poco prima della linea** (è la prova da cui dipende
+         il conto): 2 manche da 1 minuto. Allo scadere fai fermare un'auto a un soffio dal
+         traguardo. Alla manche dopo la passa pochi decimi dopo il verde: deve contare come
+         giro 1 della manche (in classifica «1» nei giri della manche, e nel registro **non**
+         la riga «auto N: il primo dato dopo il via ha già K giri…»). Se compare quella riga
+         il giro è perso: dimmelo, il conto va ripensato prima di usarla in gara.
+      2. ⭐ **oXigen, il passaggio in frenata dopo lo scadere**: un'auto che taglia il traguardo
+         proprio mentre frena allo scadere deve avere il giro contato nella manche appena
+         finita (nel registro il giro, non «scartato: Stop»). Il dongle passa ancora per 0,6 s
+         dopo lo STOP il giro appena chiuso: se in frenata il dato arriva più tardi, il giro si
+         perde. Filma al rallentatore schermo e auto: quanto passa fra lo scadere e la
+         frenata di ogni auto?
+      3. **oXigen, il resto**: allo scadere tutte le auto si fermano e restano lì durante
+         l'intervallo; «Via!» rifà le luci e ripartono da dove sono; la voce «Un minuto», la
+         bandiera allo scadere (una sola anche all'ultima manche), «Fine manche 1, in testa
+         …» un secondo dopo, «Vince …» alla fine. A fine gara confronta a mano la frazione
+         («48,6») con dove sono davvero le auto. Prova «Stop» a metà manche (chiude tutta la
+         gara) e durante le luci della manche dopo (annulla solo quella partenza, si torna
+         all'intervallo). Stacca il dongle a metà manche: cosa fanno le auto senza dongle (si
+         fermano? continuano?). Se si fermano da sole, il «~» dopo un dongle perso si può
+         togliere.
+      4. ⭐ **La pausa automatica sull'iPad**: durante una manche blocca lo schermo (o passa a
+         un'altra app). La manche deve andare in pausa da sola e le auto fermarsi (PAUSA al
+         dongle); tornando alla pagina deve restare in pausa, con la riga «La manche è in
+         pausa: la pagina è andata in secondo piano…», e ripartire solo con «Riprendi».
+         Annota quanto passa fra il blocco e le auto ferme: se Safari ferma la pagina prima
+         che la pausa parta, le auto continuano, e da lì i totali devono avere «~» con la
+         ragione sotto la classifica. Prova anche durante le luci della manche dopo: la
+         partenza si annulla e si torna all'intervallo. Nel GP e in pratica non deve
+         cambiare niente (la pagina nascosta non mette in pausa).
+      5. **Leggibilità a 2 m**, iPad in orizzontale e in verticale, chiaro e scuro, con 4 e 10
+         auto: il tempo che resta, «Manche 2 di 4», giri della manche e ultimo giro, il totale,
+         «→26»; si notano l'ultimo minuto in ambra e gli ultimi dieci secondi in rosso? Fra le
+         manche: il totale col decimale (la cifra dopo la virgola è più piccola apposta: è una
+         stima), «25 P1», ▲▼, «~97», il conto dell'intervallo. La riga «Lascia le auto dove si
+         sono fermate…» sotto la classifica si legge?
+      6. **La simulazione, anche da iPhone o iPad dal sito**: 3 manche da 1 minuto. Alla manche
+         2 le auto finte ripartono da dove erano (il primo passaggio arriva prima di un giro
+         intero) e «→N» non cala durante il primo giro. Il CSV, aperto in un foglio di calcolo:
+         una colonna per manche, e i decimali con la virgola in italiano, col punto in inglese.
+      7. **Il telefono**: sul telefono in verticale le righe vanno su due linee (sopra nome,
+         distacco e totale; sotto giri della manche, ultimo giro, «→N», migliore). A 320 px
+         (iPhone SE della prima serie) con la simulazione i numeri scendono a 20 px invece di
+         24: cinque numeri in una riga non ci stanno (vedi «Il tabellone», «Minimi»). Si leggono?
+         Lì, con un'auto ai box, la targhetta «box», il distacco e il totale sulla riga del nome
+         lasciano al nome due o tre lettere («Lu…»): dimmi se ti serve, e si toglie qualcosa
+         da quella riga solo a quella larghezza.
+- [ ] **Dalla 0.9.0 cambiano due cose anche nel GP e in pratica** (prima era la voce «0.9.0,
+      in preparazione»):
+      1. **La simulazione non si ferma più**: il suo piano durava 200 giri (una ventina di
+         minuti per l'auto più veloce a 1×, quattro o cinque a 5×), poi la pista finta smetteva di
+         mandare giri; ora quando la prima auto arriva in fondo ne comincia un altro, con le
+         stesse auto, i giri e la benzina che continuano. Prova: una pratica con la
+         simulazione a 30× per un paio di minuti deve continuare a contare, e la benzina
+         deve calare fino al pit, senza tornare piena da sola; un GP a 250 giri ora arriva
+         alla bandiera.
+      2. **oXigen, una riga nuova nel registro** al «Via!»: «auto N: il primo dato dopo il via
+         ha già K giri, e diventa il punto di partenza…». Vuol dire che quel primo dato
+         aveva già dei giri: o un passaggio fatto subito dopo il via (che allora non conta:
+         con le manche succede con un'auto ferma a un soffio dalla linea, punto 1 qui sopra),
+         oppure il numero di giri di prima, se il controller non aveva ancora ricevuto GARA
+         (non sappiamo se succede: è un'ipotesi, e la riga serve a vederlo). Fai qualche
+         «Via!» in GP con le auto ferme in griglia e dimmi se la riga compare (a ogni via e per
+         ogni auto, oppure mai), e che numero dice.
+
 **Cronometro web — il semaforo** (nuovo, 25/12/2026, cronometro **0.7.0**, mai provato
 su hardware)
 - [ ] ⭐ **Il semaforo nuovo del cronometro**: al posto della riga «via fra N s» ora c'è una
@@ -136,11 +218,12 @@ dice più chi «vince», punto 7).
          mostrava). In **pratica**, dopo Stop, la cella dice «Pratica» come prima, senza
          vincitore (in pratica chi ha più giri è solo entrato prima), e dalla 0.8.2 anche la
          voce: dice «Gara finita», non più «Vince …» (l'ho deciso io: in pratica non c'è una
-         gara da vincere; se lo vuoi diverso, dimmelo). Nel GP la voce non cambia. ⚠️ **Da
-         confermare a parte**: col DS200/DS300 programmato **a tempo o in F1** (gare vere, che
-         il cronometro riporta ma non arbitra, quindi per lui sono «pratica») la voce ora dice
-         anche lì «Gara finita», come la cella, che mostra il programma; nella 0.8.1 diceva
-         «Vince» e il primo in classifica. Lì deve dire chi vince, o va bene così?
+         gara da vincere; se lo vuoi diverso, dimmelo). Nel GP la voce non cambia. Col
+         DS200/DS300 programmato **a tempo o in F1** la voce dice anche lì «Gara finita», come
+         la cella, che mostra il programma (nella 0.8.1 diceva «Vince» e il primo in
+         classifica): sono gare vere, ma il vincitore lo decide la centralina, che il cronometro
+         riporta e non arbitra. Deciso nella 0.9.0 (l'ho deciso io; se lo vuoi diverso,
+         dimmelo).
       8. **Telefono in orizzontale** (iPhone SE/8, Android sotto i 760 px): nella striscia stato
          e giro veloce hanno il valore sopra e il dato piccolo sotto (il tempo, chi ha fatto il
          giro), e «su 30» sta sotto «MANCANO». Si legge? Con una gara di più di un'ora il tempo
@@ -175,11 +258,15 @@ dice più chi «vince», punto 7).
          («SCHNELLSTE / RUNDE») prima di sparire. Guarda sull'iPad in orizzontale, sul telefono
          in orizzontale e dopo un'ora di gara: senza l'etichetta si capisce lo stesso cos'è (il
          giro veloce dal viola, lo stato dal colore)? Ti dà fastidio lo spazio vuoto dove stava?
-         ⚠️ Sull'iPad in orizzontale «GIRO VELOCE» sparisce quasi sempre: con un nome di più di
-         8-9 lettere, e col DS200 (quattro decimali), in tedesco e francese, anche con «Ugo».
-         Preferisci che lì vada a capo su due righe come sul telefono, o che resti su una riga
-         più piccola? (Due righe accanto a un valore su una riga sola cambiano l'allineamento
-         della striscia: va visto dal vivo.)
+         Dalla 0.9.0, sull'iPad in orizzontale (e sul computer) un'etichetta che su una riga
+         non ci sta va a capo su due righe accanto al valore («GIRO / VELOCE»), come sul
+         telefono, prima di sparire; sparisce solo se nemmeno su due righe ci sta, o se le due
+         righe sarebbero più alte del valore (la striscia non cresce). Le due righe stanno
+         centrate in altezza, non sulla riga delle altre etichette: allineate lì avrebbero fatto
+         crescere la striscia. In italiano «GIRO / VELOCE» resta quasi sempre (il nome lungo si
+         accorcia coi puntini); in tedesco e francese le parole sono più lunghe («SCHNELLSTE»,
+         «TOUR LE PLUS / RAPIDE») e accanto a un nome lungo sparisce ancora. Guarda se il
+         disallineamento delle due righe si nota da 2 m.
 - [ ] ⭐ **Cosa dice la voce e cosa suona**: in «⚙ Impostazioni» («Prima della gara»), in fondo,
       c'è il riquadro «Voce e suoni: cosa annunciare» (chiuso di serie). **Voce** (vale con 🔊
       accesa): giri da annunciare (tutti / solo i giri veloci), nome del guidatore, numero del
@@ -230,27 +317,6 @@ dice più chi «vince», punto 7).
       oppure lasciarla così, visto che in pratica la classifica conta poco. Dimmi tu: è un
       cambio delle regole della pratica, e il registratore (`tools/test-motore-gp.js`) la
       tiene ferma com'è.
-- [ ] **Cronometro 0.9.0, in preparazione (la gara a manche): due cose cambiano anche nel GP
-      e in pratica** (27/12/2026, nel motore, ancora senza schermo e mai provate su
-      hardware; la gara a manche avrà la sua voce quando esce lo schermo):
-      1. **La simulazione non si ferma più**: il suo piano durava 200 giri (una ventina di
-         minuti per l'auto più veloce a 1×, quattro o cinque a 5×), poi la pista finta smetteva di
-         mandare giri; ora quando la prima auto arriva in fondo ne comincia un altro, con le
-         stesse auto, i giri e la benzina che continuano. Prova: una pratica con la
-         simulazione a 30× per un paio di minuti deve continuare a contare, e la benzina
-         deve calare fino al pit, senza tornare piena da sola; un GP a 250 giri ora arriva
-         alla bandiera.
-      2. **oXigen, una riga nuova nel registro** al «Via!»: «auto N: il primo dato dopo il via
-         ha già K giri, e diventa il punto di partenza…». Vuol dire che quel primo dato
-         aveva già dei giri: o un passaggio fatto subito dopo il via (che allora non conta:
-         con le manche succede con un'auto ferma a un soffio dalla linea), oppure il numero
-         di giri di prima, se il controller non aveva ancora ricevuto GARA (non sappiamo se
-         succede: è un'ipotesi, e la riga serve a vederlo). Fai qualche «Via!» in
-         GP con le auto ferme in griglia e dimmi se la riga compare (a ogni via e per ogni
-         auto, oppure mai), e che numero dice; poi un via con un'auto ferma proprio prima
-         della linea, che la passa appena parte: compare, e il giro conta o no? Serve a
-         decidere come contare il primo passaggio di ogni manche.
-
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
 - [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
       **beta** dalla 0.6.3). *24/12/2026*: su **iPad**, con la pagina servita in http
@@ -764,8 +830,13 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
         con gli orari;
       - etichetta «Annulla il via» sul pulsante Stop durante le luci: costa testo in 5 lingue
         e larghezza a 320 px; per ora lo spiega la nota dei comandi.
-- [ ] **GP a tempo** e **qualifiche** — dopo il GP a giri. La regola vive tutta in
-      `MODES` dentro `race.js`.
+- ✅ **la gara a manche** (cronometro 0.9.0) — più manche a tempo, le auto che restano dove
+      si fermano, il totale col pezzo di giro stimato, l'esito fra le manche con la
+      proiezione a fine gara, la pausa quando la pagina va in secondo piano. Solo coi sistemi
+      che comanda l'app. Vedi «La gara a manche» in «Cronometro web — com'è fatto».
+- [ ] **qualifiche** — dopo la gara a manche. Il **GP a tempo** non serve più come modalità
+      a sé: è la gara a manche con una manche sola (il menu la chiama ancora «Gara a manche»;
+      la voce al via dice «Via!, gara a tempo»).
 - [ ] **guidatori con database, punti e classifica di campionato** — richiesta dell'utente,
       rinviata a un'evolutiva. Oggi i nomi stanno in `localStorage`.
 
@@ -787,6 +858,20 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       Per un sito 100% autonomo va incorporata: serve un bundler, è un modulo ES con
       dipendenze sue. Finché resta, quella pagina **non funziona offline** — ed è l'unica.
 ### Fatto (per non riaprirlo)
+- ✅ **Le sei domande sulla gara a manche** (26-27/12/2026, risposte dell'utente; il progetto
+  le aveva al §7). Per le prime tre «vai con le tue scelte»:
+  1. fra una manche e l'altra le auto **restano dove si sono fermate**: una corsa sola del
+     motore, con soste (il «conto A»);
+  2. «finali di gara a fine manche» = la **proiezione dei giri a fine gara**, mostrata a fine
+     di ogni manche (colonna «A fine gara», intera, «~97»);
+  3. la manche dopo parte con **«Via!»**, non da sola (il conto dell'intervallo è
+     indicativo);
+  4. **Stop a metà manche chiude tutta la gara**, come la bandiera anticipata del GP;
+  5. ⚠️ **cambia il progetto**: quando la pagina passa in secondo piano durante una manche
+     che corre, **la manche va in pausa da sola** (motore e auto), e si riprende solo con
+     «Riprendi»; solo nella gara a manche (il GP e la pratica restano come sono);
+  6. il difetto della classifica che si cancellava è già corretto nella 0.8.2.
+  Tutto nella 0.9.0, scritto in «Scelte già prese».
 - ✅ **La classifica finale che si cancella** (26/12/2026, decisione dell'utente: «correggi»;
   corretta nella 0.8.2): a gara finita o interrotta, quando la gara la comanda l'app
   (simulazione, oXigen), un passaggio col numero di giri più basso vale solo «il posto c'è», e
@@ -1120,7 +1205,8 @@ node tools/test-cronometro.js                 # una gara simulata dentro il cron
 node tools/test-cronometro-oxigen.js          # il cronometro con un dongle finto: semaforo, stati, giri, la classifica finale che resta dopo Disconnetti e Connetti, ?sistemi=, voce come su iPhone
 node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
 node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono, niente «Vince» in pratica, il registro della voce
-node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue; etichette intere o tolte, larghezza per larghezza), distacco, numeri che non si toccano, colore del posto
+node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue; etichette intere o tolte, larghezza per larghezza), distacco, numeri che non si toccano, colore del posto; e la gara a manche (classifica della manche ed esito)
+node tools/test-cronometro-manche.js          # la gara a manche nella pagina, con page.clock: impostazioni, scadere e tolleranza, esito, intervallo, pausa a pagina nascosta, luci della manche dopo, simulazione e dongle finto (STOP allo scadere, giri rinumerati), CSV, 5 lingue
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -1228,6 +1314,7 @@ questa repo si scrive così, senza nomi). Regole, in `SISTEMI.ammessi`:
 | modalità e traguardo | **suoi** | dell'app | dell'app | dell'app |
 | comandi | no | no | **sì** | sì |
 | il via | la centralina (le sue fasi accendono le luci) | il dito | **semaforo del sistema** (F1 o 2/3/5 s) | semaforo del sistema, o subito |
+| gara a manche | no (la gara è della centralina) | no (non ferma le auto) | **sì** (`halt` = STOP) | sì (`halt` sospende il piano) |
 
 ⇒ "Avvia gara" non può essere un bottone uguale per tutti: `comando()` in `app.js` manda
 sempre al motore, e al sistema **solo** se `caps.control`.
@@ -1355,7 +1442,10 @@ l'ha notato subito. Le regole:
   VELOCE», «STATO», «MANCANO») si vede intera o non si vede**, mai tagliata a poche lettere
   («G..» accanto a «Francesco Saverio», nella 0.8.1). Tolta, resta per il lettore di schermo
   (classe `muta` sull'etichetta, come `.sr`). L'ordine: nella guida la nota («su 30»); nel giro veloce il
-  nome, coi puntini, fino a circa 8 lettere (`8ch`); poi l'etichetta, tutta; poi il resto
+  nome, coi puntini, fino a circa 8 lettere (`8ch`); poi (0.9.0, in orizzontale oltre i 760
+  px) l'etichetta va a capo su due righe accanto al valore (classe `due`), se le due righe
+  stanno nell'altezza del valore, centrate in altezza (sulla riga delle altre etichette la
+  striscia crescerebbe); poi l'etichetta, tutta; poi il resto
   della nota (il nome, il tempo trascorso); il valore mai (si rimpicciolisce con `cqi` se la
   parola è più larga della cella). Il tempo trascorso cede solo dopo l'etichetta: un tempo coi
   puntini è un numero rotto. Come: le colonne della cella sono `auto 1fr auto` (etichetta,
@@ -1428,11 +1518,15 @@ l'ha notato subito. Le regole:
 - **`COLONNE` in `app.js`**: per ogni colonna intestazione, classe, larghezza per le misure e
   contenuto. `renderBoard` gira su `vista().colonne` (più `benzina` se il sistema ce l'ha),
   e sullo stesso elenco si costruiscono l'intestazione della tabella (`#boardHead`) e le
-  misure delle righe singole (`rigaLarga`). ⚠️ **Le righe doppie no**: hanno una griglia
-  loro con aree fisse (styles.css) e misure loro (`doppiaLarga`, `doppiaAlta`), perché lì il
-  migliore e la benzina stanno una sopra l'altra: una colonna nuova va scritta anche lì.
-  L'attributo `data-vista` su `#race` (da `vista().nome`) oggi il CSS non lo legge (c'è una
-  vista sola): servirà alla gara a manche. Nessun ramo su `race.mode` in `app.js`: lo vieta
+  misure delle righe singole (`rigaLarga`). Dalla 0.9.0 anche quelle delle righe doppie
+  (`doppiaLarga`, `doppiaAlta`) girano sullo stesso elenco: ogni colonna ha in `dp` quanto è
+  larga e alta lì, e se sta in fila (giri, ultimo giro, stima), in `pila` a destra (migliore
+  e benzina, una sopra l'altra) o in `testa`, sulla riga del nome (il totale dal vivo). Le
+  aree della griglia restano in styles.css, una per vista (`data-vista` su `#race`, da
+  `vista().nome`: «giri», «manche», «esito»): una colonna nuova si scrive in `COLONNE` e nella
+  sua area. Una colonna che cambia da una vista all'altra (il totale, piccolo e intero dal
+  vivo, a misura piena col decimale all'esito) ha in `viste` quello che cambia, e
+  un'intestazione che dipende dalla gara («Manche 2») un `titolo()`. Nessun ramo su `race.mode` in `app.js`: lo vieta
   una riga della CI (prende anche `"gp" === …`, `cfg.mode == …`, `case "gp":`, una tabella
   indicizzata con la modalità e `indexOf/includes/test(….mode)`; è un allarme, non una
   prova).
@@ -1467,14 +1561,23 @@ l'ha notato subito. Le regole:
   auto), e con le doppie a 320 px si tagliava coi nomi lunghi. Alla misura piena del nome
   toglieva troppe lettere ai nomi lunghi. `rigaLarga` tiene al nome almeno sette lettere,
   oppure cinque accanto al distacco più largo: coi nomi lunghi («Francesco Saverio») e
-  un distacco accanto il nome finisce coi puntini qualche lettera prima.
+  un distacco accanto il nome finisce coi puntini qualche lettera prima. All'esito della
+  gara a manche accanto al nome c'è anche la freccia delle posizioni («▲2»), e le misure le
+  tengono il posto (`largoVariazione`, righe singole e doppie) solo quando qualche riga ce
+  l'ha: senza, il nome cedeva le lettere proprio sulle righe con la freccia («Ch… ▲2»).
+  La targhetta «box» invece non ha un posto suo (entra e esce durante la gara, e la misura
+  non deve cambiare per questo): a 320 px con le righe doppie della manche il nome può
+  restare di due lettere.
 - **Minimi**: ultimo giro 24 px, nome 16 px (`max(16px,…)` nel CSS), migliore 14 px,
   distacco 16 px, benzina 12 px; cifre della striscia 20 px, guida 30 (il vincitore,
   adattato alla cella, fino a tre quarti di `--str`). Sotto i minimi la classifica
   **scorre**, non rimpicciolisce. Unica eccezione: quando nessuna delle due disposizioni
   entra in larghezza nemmeno al minimo (il DS200 coi suoi quattro decimali, in tedesco, a
   320 px) la misura scende quanto serve (lì 23 px): un pixel in meno è meglio di una
-  classifica che scorre di lato.
+  classifica che scorre di lato. Capita anche nella gara a manche, a 320 px dalla manche 2
+  con la simulazione (cinque numeri in fila: giri della manche, ultimo giro, stima, migliore
+  e benzina): lì 20 px. Il test del tabellone lo ammette solo se la riga riempie già la
+  larghezza della classifica, e mai sotto i 20 px.
 - **«Stop» sempre raggiungibile**: la barra dei comandi è `position:sticky; bottom:6px`
   dentro `#race`, e la classifica le scorre sotto. In verticale l'esportazione diventa
   «↓ CSV», sotto i 420 px voce e suoni solo 🔊 e 🔔, e lo stato del collegamento si
@@ -1538,6 +1641,87 @@ dell'utente del 26/12/2026, vedi «Scelte già prese». Le regole:
   90 ms + 25 + 90; record 1047→1319→1568, 90/90/180 ms con 20 ms fra le note; ultimo giro
   988 Hz due volte, 230 ms con 90 ms in mezzo; bandiera 784→1047→1319→1568, 110/110/110/420
   ms con 25 ms fra le note.
+
+⭐ **La gara a manche** (cronometro 0.9.0, `manche.js`). Più manche a tempo, e vince chi fa
+più giri in tutto. Esiste solo coi sistemi che comanda l'app (la simulazione e oXigen): allo
+scadere qualcuno deve fermare le auto, e col DS200 la gara è della centralina
+(`RACE.modalitaAmmessa`: `serve: "control"` nella definizione, e `race.mode` è sempre una
+modalità che il sistema regge, controllata a ogni cambio di caps; la preferenza salvata non
+si tocca). Senza `manche.js` la modalità non c'è, e il GP e la pratica restano quelli di
+sempre: `tools/test-motore-gp.js` gira con e senza. Le regole:
+- **Il modello: una corsa sola del motore, con soste** (lo stato BREAK fra le manche). I giri
+  di ogni guidatore sono cumulativi, il tempo del motore è il tempo corso, una manche è una
+  finestra di quel tempo. Fra le manche le auto **restano dove si sono fermate**, e alla
+  manche dopo il primo passaggio chiude il giro cominciato prima: giri della manche = i
+  passaggi della manche (interi); totale = giri totali + la **frazione** del giro in corso,
+  stimata dal tempo dall'ultimo passaggio e dal ritmo (mediana degli ultimi 3 intervalli fra
+  i passaggi, anche di manche prima). A fine gara conta solo la frazione dell'ultima manche:
+  fra le manche è un totale provvisorio, che il primo passaggio della manche dopo «chiude».
+  Con una corsa per manche e una frazione per manche il pezzo di giro si conterebbe due
+  volte (+1,4 giri in media su 4 manche, in simulazione). Giro veloce, record, distacco e «in
+  testa» sono della gara intera, e il primo passaggio di ogni manche non ha tempo (è un
+  pezzo di giro: un «migliore» di un secondo sarebbe falso).
+- **La serie** (`RACE.MANCHE.Serie`): nasce al via della prima manche, e le sue fasi
+  (`corre`, `scade`, `chiusa`, `finita`) le sa **solo** `manche.js`. In `race.js` ogni punto
+  d'aggancio è una chiamata a un metodo della serie, e senza serie non fa niente.
+- **Lo scadere, senza timer nel motore**: `race.tick()` guarda l'ora, `race.scadenza()` dice
+  quando guardare. L'interfaccia ha **un** `setTimeout` puntato lì (`armaScadenza`, riarmato a
+  ogni `state` e dopo ogni controllo), più `race.tick()` nel disegno e al ritorno della
+  pagina; e ogni dato della pista passa da `feed()`, che guarda l'ora per prima cosa. Lo
+  stato passa a BREAK all'istante dello scadere, non a quello in cui il motore se ne accorge.
+- **La tolleranza**: se il motore se n'è accorto entro un secondo, per un secondo ogni
+  guidatore può ancora chiudere **un** giro, che conta nella manche scaduta (con oXigen il
+  limite vero è il dongle, che passa ancora per 0,6 s dopo lo STOP il giro appena chiuso). Un
+  passaggio perso costa un giro intero, perché la manche dopo riparte da lì. Nel secondo di
+  tolleranza «Via!» è spento («Tempo!» nella striscia).
+- **Allo scadere** l'interfaccia manda `halt` al sistema (oXigen: STOP sempre, anche con «A
+  fine gara: Gara libera»; la simulazione sospende il piano, e il «Via!» dopo lo riprende) e
+  suona la bandiera, subito: è il momento in cui le auto si fermano. La voce parla un secondo
+  dopo, a manche definitiva («Fine manche 2, in testa …»), e all'ultima «Vince …» senza una
+  seconda bandiera (`end.scaduta`). Se l'`halt` non parte (dongle non agganciato), la riga
+  `ctrl.notSent` e da lì i totali segnati «~».
+- **Fra le manche** «Via!» è quello di sempre (STOP, luci, GARA), e `newrace` lì non azzera:
+  la serie è una gara sola. «Stop» chiude tutta la gara. Stop, o la pagina nascosta, durante
+  le luci della manche dopo annullano solo quella partenza: il sistema manda `aborted` e si
+  torna all'intervallo. Pausa e Riprendi sono spenti, e al sistema vanno solo se il motore li
+  ha presi. Disconnetti e Connetti fra le manche non interrompono niente, ma le auto nel
+  frattempo possono essersi mosse: «~» con la ragione, e un `halt` appena il sistema è
+  pronto.
+- ⭐ **La pagina in secondo piano** (decisione dell'utente del 27/12/2026): con una manche che
+  corre (`race.pausaSeNascosta()`) la manche va **in pausa da sola**, motore e sistema (con
+  oXigen PAUSA, le auto si fermano), subito, dentro il gestore di `visibilitychange`: a
+  pagina nascosta i timer rallentano, lo scadere arriverebbe tardi e le auto intanto
+  girerebbero. Si riprende solo con «Riprendi»: tornare alla pagina non basta. Sotto la
+  classifica la riga `note.autoPause` dice perché, finché si resta in pausa. Se la pausa non
+  parte (dongle non agganciato) i totali da lì sono «~». Nel GP e in pratica la pagina
+  nascosta non mette in pausa niente. Restano la nota «Blocco automatico: Mai» nelle
+  impostazioni e i «~» per i casi che la pausa non copre (Safari chiuso di colpo, dongle
+  staccato).
+- **Lo schermo**: le viste le dà il motore. In gara `vista().nome = "manche"` (giri della
+  manche e ultimo giro a misura piena, il totale dalla manche 2, la stima a fine manche
+  «→26», intera e troncata, il migliore); fra le manche e a fine gara `"esito"` (il totale
+  col decimale, la cifra dopo la virgola più piccola e smorzata e «~» se incerta; i giri
+  della manche col posto, «25 P1»; ▲▼ accanto al nome, a parole per il lettore di schermo;
+  «~97» finché restano manche; il distacco in giri decimali, «+0,9 giri»). La cella guida la
+  disegna il tipo di `race.traguardo()`: `tempo` («RESTANO · di 4:00 · 3:42», classe `minuto`
+  nell'ultimo minuto, `dieci` negli ultimi dieci secondi, cella rovesciata e fissa), `scaduta`
+  («MANCHE 2 DI 4 · Tempo!», rovesciata), `intervallo` (il conto, poi «Pronti · premi Via!» in ambra). Lo stato dice
+  «Manche 2 di 4». A serie aperta sono spenti il menu dei sistemi, quello delle modalità e i
+  campi delle manche; «Azzera» con almeno una manche corsa chiede conferma. Sotto la
+  classifica `#mancheNote`: la pausa a pagina nascosta, «Lascia le auto dove si sono
+  fermate…» durante l'intervallo, e da quale manche i totali sono una stima, e perché.
+- **Il CSV** viene dalla vista del motore (l'ordine della generale, non `standings()`, che
+  ordina a giri interi): una colonna per manche, il totale e la frazione finale coi decimali
+  della lingua («48,6» in italiano, «48.6» in inglese), perché il separatore delle colonne è
+  «;», quello dei fogli di calcolo europei.
+- **La voce**: «Via!, manche 2 di 4» a ogni manche («Via!, gara a tempo» con una manche
+  sola), «Un minuto» quando il tempo che resta passa sotto il minuto (casella «Un minuto
+  alla fine», accesa di serie; con manche da mezzo minuto non si dice), «Fine manche N, in
+  testa …», e «Vince …» alla fine. I giri si annunciano come nel GP.
+Lo tengono fermo `web/cronometro/manche.test.js` (le regole, la simulazione e il modulo del
+dongle coi timer finti, duemila gare a caso), `tools/test-cronometro-manche.js` (la pagina,
+con la simulazione e col dongle finto) e la parte «gara a manche» di
+`tools/test-cronometro-tabellone.js`.
 
 **Il DS200, quello che dice davvero** (cattura dell'utente, fatta a fixture del test E2E):
 - sequenza di **partenza**: `A1` → `A2` → `A3` → passaggi;
@@ -1657,9 +1841,35 @@ rumore.
   stessa cosa; nel GP il tipo è «vince» esattamente quando l'evento `end` ha un vincitore, e
   la voce del GP non cambia (il registro della voce è identico). Col DS200/DS300 programmato
   a tempo o in F1 (per il motore è la pratica) anche la voce tace il vincitore, come la cella,
-  che lì mostra il programma: questo va confermato a parte, perché lì sono gare vere (punto 7
-  della voce «Il tabellone da box»). L'evento `end` il vincitore lo porta lo stesso (il registratore
+  che lì mostra il programma: sono gare vere, ma il vincitore lo decide la centralina, che il
+  cronometro riporta e non arbitra, e dire un nome vorrebbe dire arbitrarle (deciso da
+  Claude nella 0.9.0). L'evento `end` il vincitore lo porta lo stesso (il registratore
   del GP lo tiene fermo).
+- **La gara a manche** (0.9.0; conto A, «Via!», Stop e pausa automatica sono risposte
+  dell'utente del 26-27/12/2026, vedi «Fatto»; `newrace` fra le manche, l'annullo durante le
+  luci, le proiezioni intere e la bandiera allo scadere le ha decise Claude):
+  - **conto A**: fra le manche le auto restano dove si sono fermate, il motore fa una corsa
+    sola con soste, e la frazione del giro entra solo nel totale (a fine gara solo quella
+    dell'ultima manche). Se un giorno un club riporta le auto al via fra le manche, il conto
+    giusto è un altro (una frazione per manche, e la somma): sarà un'opzione a parte;
+  - **`newrace` fra le manche non azzera**: non contraddice «Azzerare è un'azione
+    esplicita», perché la serie è una gara sola, e lì `newrace` vuol dire «il sistema sta per
+    dare il via alla manche dopo». Una serie finita non ha l'eccezione: `newrace` a gara
+    finita azzera e butta la serie;
+  - **la manche dopo parte con «Via!»**, mai da sola: auto che ripartono da sole con
+    qualcuno in pista sono un rischio;
+  - **Stop chiude tutta la gara**, a metà manche e fra le manche, come la bandiera
+    anticipata del GP; durante le luci della manche dopo invece annulla solo quella partenza
+    (anche la pagina nascosta, lì), e si torna all'intervallo; un secondo Stop chiude la gara.
+    Alla manche 1 è come nel GP (la serie nasce al via);
+  - **pausa automatica solo nella gara a manche**: con la pagina in secondo piano la manche
+    va in pausa (motore e auto) e riparte solo con «Riprendi». Nel GP e in pratica no: lì non
+    c'è uno scadere che arriva tardi, e il registratore li tiene identici;
+  - **le proiezioni sono intere** («→26» troncata, «~97» arrotondata): sbagliano di uno o più
+    giri, e un decimale prometterebbe una precisione che non c'è; frazione e totale invece
+    hanno un decimale (la frazione sbaglia meno di 0,1 giri nove volte su dieci);
+  - **la bandiera allo scadere**, non un secondo dopo a manche definitiva: è il momento in
+    cui le auto si fermano. All'ultima manche una sola.
 
 ## Trappole già pagate
 
@@ -1676,6 +1886,16 @@ rumore.
   simulazione e solo sopra 1×. Ora il ritmo si fa sugli intervalli fra i passaggi
   (`intervalli` in `manche.js`): una grandezza che ne divide un'altra si misura con lo stesso
   orologio. I test a 1× non potevano vederlo.
+- **Una riga nuova accanto alla classifica va contata nelle misure.** `misura()` toglie
+  dall'altezza della finestra quello che sta sotto la tabella (avvisi, barra dei comandi), da
+  un elenco scritto a mano, e il `ResizeObserver` guarda gli stessi pezzi: la riga della gara
+  a manche (`#mancheNote`) all'inizio non c'era, e con lei a video la classifica si misurava
+  come se lo spazio ci fosse ancora («Stop» restava raggiungibile solo perché la barra è
+  appiccicata). Un elemento nuovo fra la tabella e i comandi va in tutti e due gli elenchi.
+- **Uno spazio fisso cambia il testo che leggono i test.** «Manche 2 di\u00a03» (lo spazio
+  fisso fa andare a capo dopo il numero della manche, non fra «di» e il totale) arriva a
+  `innerText` come U+00A0, e una regex con lo spazio normale non lo trova più: il test della
+  gara a manche lo normalizza nel suo `txt`.
 
 - ⭐ **Dopo una lettura di 1 byte, la scrittura dopo riceve AB.** In boot su auto o
   controller l'eco di un comando ha la lunghezza dell'ultima risposta del dispositivo, e il

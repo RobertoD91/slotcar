@@ -135,6 +135,13 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
 .cella>span.muta~small{min-width:0}
 /* «Ultimo giro» in ambra. */
 .cella.guida.ultimo>b{color:var(--warn)}
+/* La gara a manche: il tempo che resta. Nell'ultimo minuto le cifre in ambra
+   (`minuto`); negli ultimi dieci secondi, e nel secondo di tolleranza dopo lo
+   scadere («Tempo!»), la cella rovesciata (`dieci`), FISSA: niente lampeggi,
+   uguale col movimento ridotto (coi colori forzati un bordo spesso, più sotto). */
+.cella.guida.minuto>b{color:var(--warn)}
+.cella.guida.dieci{background:var(--err);border-color:var(--err)}
+.cella.guida.dieci>b,.cella.guida.dieci>span,.cella.guida.dieci>small{color:var(--errfg)}
 /* Il vincitore: il nome ha la lunghezza che ha, e la misura la sceglie la
    larghezza della cella, fra quella della guida e quella delle altre celle
    (`--vince-k`, quanto è largo il nome per ogni pixel di misura, con un 4% di
@@ -197,6 +204,17 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
 .banda.ann .lamp{background:var(--sem-amber);box-shadow:0 0 calc(var(--sem)*.22) var(--sem-amber);
                  animation:lampeggio .4s steps(1,end) 3}
 @keyframes lampeggio{0%{opacity:1}50%{opacity:.15}}
+/* Un'etichetta della striscia che su una riga non ci sta va a capo su due,
+   accanto al valore (`due`, la mette app.js: «GIRO / VELOCE»), prima di
+   sparire. Solo dove la cella è su una riga sola: sul telefono in orizzontale
+   l'etichetta è già alta due righe, in verticale sta sopra il valore. Centrata
+   in altezza e non sulla linea del valore: due righe allineate alla prima
+   avrebbero fatto crescere la striscia (app.js la toglie se, così, è più alta
+   del valore). */
+@media (min-width:761px) and (min-aspect-ratio:1/1){
+  .cella>span.due{white-space:normal;line-height:1.2;max-height:2.4em;align-self:center;text-overflow:clip}
+}
+
 /* Per il lettore di schermo: c'è, ma non si vede. */
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
     clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -324,6 +342,29 @@ table.board{border-collapse:separate;border-spacing:0 calc(var(--fs)*.08);margin
 .board td.last{width:1%}
 .board td.bst{width:1%;font-size:max(14px,.5em)}
 .board td.fuelCol{width:1%;font-size:max(12px,.42em)}
+/* La gara a manche. Dal vivo: i giri della manche (`laps`) e l'ultimo giro a
+   misura piena, il totale della gara a 0,7, la stima a fine manche («→26») a
+   0,6 e smorzata, il migliore a metà. All'esito: il totale con la frazione a
+   misura piena (la cifra dopo la virgola più piccola e smorzata: è una stima,
+   e «~» quando è incerta), i giri della manche col posto nella manche («25
+   P1») a 0,7, la proiezione a fine gara («~97») a 0,6. Le proporzioni sono
+   quelle di COLONNE in app.js: se ne cambi una, cambia anche là. */
+.board td.tot{width:1%;font-size:.7em;font-weight:800}
+.tabellone[data-vista="esito"] .board td.tot{font-size:1em}
+.board td.stima,.board td.fin{width:1%;font-size:max(14px,.6em);font-weight:700;color:var(--mut)}
+.board td.mch{width:1%;font-size:.7em;font-weight:800}
+.board td .dd{font-size:.62em;opacity:.55}
+.board td .circa{color:var(--mut);margin-right:.05em}
+/* Il posto nella manche: una targhetta col contorno (`outline`, come `.tag`:
+   non cambia l'altezza della riga); P1, chi ha vinto la manche, in verde. */
+.mpos{display:inline-block;font-size:.6em;line-height:1;padding:.18em .4em;border-radius:20px;vertical-align:.2em;
+      outline:2px solid var(--bd);outline-offset:-2px;color:var(--mut);margin-left:.15em;font-weight:800}
+.mpos.p1{color:var(--ok);outline-color:var(--ok)}
+/* Le posizioni guadagnate o perse all'esito, accanto al nome: freccia e numero,
+   verde e rosso (a parole per il lettore di schermo). */
+.board td.who .var{flex:none;font-size:max(14px,.7em);margin-left:.35em;font-weight:800;white-space:nowrap}
+.board td.who .var.su{color:var(--ok)}
+.board td.who .var.giu{color:var(--err)}
 
 /* ---- «doppia»: ogni riga su due linee ----------------------------------------
        [pos]  Nome  +2.3  Auto 3
@@ -410,11 +451,45 @@ body.has-fuel .tabellone[data-righe="doppia"] .board tr{grid-template-areas:"pos
    quando arriva un record. */
 .tabellone[data-righe="doppia"][data-acapo="1"] .board td.last[data-l]::before,
 .tabellone[data-righe="doppia"][data-acapo="1"] .board td.laps[data-l]::before{min-height:2.5em}
+/* Nella gara a manche le etichette sopra i numeri sono di due parole («GIRI
+   MANCHE», «A FINE MANCHE», «A FINE GARA»): dove app.js le manda a capo vanno
+   a capo tutte, fra le parole (le misura così, `parolaLunga`). */
+.tabellone[data-righe="doppia"][data-acapo="1"] .board td.laps[data-l]::before,
+.tabellone[data-righe="doppia"][data-acapo="1"] .board td.stima[data-l]::before,
+.tabellone[data-righe="doppia"][data-acapo="1"] .board td.mch[data-l]::before,
+.tabellone[data-righe="doppia"][data-acapo="1"] .board td.fin[data-l]::before,
+.tabellone[data-righe="doppia"][data-acapo="1"][data-vista="esito"] .board td.tot[data-l]::before{white-space:normal;overflow-wrap:break-word;min-height:2.5em}
 .tabellone[data-righe="doppia"] .board td.last.ob[data-l]::before{color:var(--best)}
 .tabellone[data-righe="doppia"] .board td.last.pb[data-l]::before{color:var(--ok)}
 /* Nella cella accesa l'etichetta prende il colore del testo rovesciato. */
 .tabellone[data-righe="doppia"] .board tr.nuovo td.last[data-l]::before{color:inherit;opacity:.75}
 .tabellone[data-righe="doppia"] .board tr.lead{border-top-color:var(--fg);border-right-color:var(--fg);border-bottom-color:var(--fg)}
+/* La gara a manche, dal vivo:
+       [pos]  Nome  +2.3  Auto 3                     TOTALE 48
+       [   ]  GIRI MANCHE  ULTIMO GIRO  A FINE MANCHE   MIGLIORE
+       [   ]  24           0:07.23      →26             0:06.98
+   Il totale sta sulla riga del nome, a destra, con l'etichetta accanto (nella
+   manche 1 non c'è: è uguale ai giri). La stima ha una colonna sua: sopra il
+   migliore l'avrebbe fatta crescere in altezza. */
+.tabellone[data-righe="doppia"][data-vista="manche"] .board tr{grid-template-columns:auto auto auto auto 1fr;
+          grid-template-areas:"pos who who who tot" "pos laps last proj bst"}
+.tabellone[data-righe="doppia"][data-vista="manche"] .board tr:not(:has(td.tot)){grid-template-areas:"pos who who who who" "pos laps last proj bst"}
+/* con la benzina (la simulazione), sopra il migliore, come nel GP */
+body.has-fuel .tabellone[data-righe="doppia"][data-vista="manche"] .board tr{grid-template-areas:"pos who who who tot" "pos laps last proj fuel" "pos laps last proj bst"}
+body.has-fuel .tabellone[data-righe="doppia"][data-vista="manche"] .board tr:not(:has(td.tot)){grid-template-areas:"pos who who who who" "pos laps last proj fuel" "pos laps last proj bst"}
+.tabellone[data-righe="doppia"][data-vista="manche"] .board td.tot{grid-area:tot;align-self:end;justify-self:end;font-size:max(16px,.5em)}
+.tabellone[data-righe="doppia"][data-vista="manche"] .board td.tot[data-l]::before{display:inline;margin-right:.5em;vertical-align:.15em}
+.tabellone[data-righe="doppia"][data-vista="manche"] .board td.stima{grid-area:proj;text-align:left}
+/* All'esito:
+       [pos]  Nome ▲1  +0,9 giri  Auto 3
+       [   ]  TOTALE   MANCHE 2   A FINE GARA   MIGLIORE
+       [   ]  48,6     25 P1      ~97           0:06.98 */
+.tabellone[data-righe="doppia"][data-vista="esito"] .board tr{grid-template-columns:auto auto auto auto 1fr;
+          grid-template-areas:"pos who who who who" "pos tot mch fin bst"}
+body.has-fuel .tabellone[data-righe="doppia"][data-vista="esito"] .board tr{grid-template-areas:"pos who who who who" "pos tot mch fin fuel" "pos tot mch fin bst"}
+.tabellone[data-righe="doppia"][data-vista="esito"] .board td.tot{grid-area:tot;text-align:left}
+.tabellone[data-righe="doppia"][data-vista="esito"] .board td.mch{grid-area:mch;text-align:left}
+.tabellone[data-righe="doppia"][data-vista="esito"] .board td.fin{grid-area:fin;text-align:left}
 
 /* ---- i comandi: una barra che non esce mai dallo schermo ------------------
    `position:sticky` in fondo: se la classifica è più lunga dello schermo (venti
@@ -707,6 +782,7 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
    loro posto ci sono dei bordi, che i colori forzati lasciano. Le targhette a
    parole («giro veloce», «record personale») restano. */
 @media (forced-colors:active){
+  .cella.guida.dieci{outline:3px solid CanvasText;outline-offset:-3px}
   .board tr.lead td.pos{outline:3px solid CanvasText;outline-offset:-4px}
   .board tr.nuovo td.last{outline:3px solid Highlight;outline-offset:-3px}
   .board td.bst.ob{box-shadow:none;outline:3px solid CanvasText;outline-offset:-3px}

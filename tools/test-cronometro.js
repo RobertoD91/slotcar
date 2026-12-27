@@ -31,7 +31,9 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
      'nessuna chiave i18n grezza a video');
   ok(body.includes('Slot Car Web Tools'), 'link di ritorno presente');
   ok(await page.locator('#sys option').count() >= 1, 'elenco sistemi popolato');
-  ok(await page.locator('#mode option').count() === 2, 'due modalità');
+  /* Dalla 0.9.0 anche la gara a manche (manche.js), con la simulazione scelta. */
+  ok((await page.evaluate(() => [...document.querySelectorAll('#mode option')].map(o => o.value + (o.disabled ? '-' : '')).join())) === 'pratica,gp,manche',
+     'tre modalità, tutte sceglibili con la simulazione: pratica, GP a giri, gara a manche');
   ok(await page.locator('.slotrow').count() === 4, 'roster predefinito: ' + await page.locator('.slotrow').count());
 
   console.log('\n== GUIDATORI MODIFICABILI ==');

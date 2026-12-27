@@ -48,7 +48,10 @@
  *     «🏁 Giovan…»), nessun pezzo che esce dalla sua cella;
  *   - la striscia larghezza per larghezza (telefono e computer in orizzontale,
  *     prima del via e in gara, cinque lingue): nessuna etichetta a video coi
- *     puntini, il tempo trascorso e i valori interi, al centesimo di pixel.
+ *     puntini, il tempo trascorso e i valori interi, al centesimo di pixel;
+ *   - (0.9.0) la gara a manche sugli stessi schermi: la classifica della manche
+ *     e l'esito fra le manche, con le stesse regole (Stop, minimi, celle che non
+ *     si toccano, niente scorrimento di lato).
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
@@ -61,7 +64,7 @@ const QUANTI = [2, 4, 10, 20];
 const NOMI = ['Anna', 'Luca', 'Marta', 'Paolo', 'Elena', 'Davide', 'Chiara', 'Franco', 'Irene', 'Nicola',
               'Sara', 'Marco', 'Giulia', 'Pietro', 'Laura', 'Andrea', 'Silvia', 'Matteo', 'Elisa', 'Tommaso'];
 
-function prepara({ n, nomi, lang }) {
+function prepara({ n, nomi, lang, manche }) {
   if (sessionStorage.getItem('__pulito')) return;
   sessionStorage.setItem('__pulito', '1');
   localStorage.clear();
@@ -69,10 +72,53 @@ function prepara({ n, nomi, lang }) {
   const nn = {}; for (let i = 1; i <= n; i++) nn[i] = nomi[i - 1];
   localStorage.setItem('cronometro.nomi', JSON.stringify(nn));
   localStorage.setItem('cronometro.cfg', JSON.stringify({
-    sys: 'sim', mode: 'gp', laps: 50, tts: false, suoni: false,
+    sys: 'sim', mode: manche ? 'manche' : 'gp', laps: 50, tts: false, suoni: false,
     slots: Array.from({ length: n }, (_, i) => i + 1),
-    opts: { sim: { speed: 12, semaforo: '0', seed: 20260728 } }
+    manche: { n: 2, durataMs: 30000, intervalloMs: 0 },
+    opts: { sim: { speed: manche ? 1 : 12, semaforo: '0', seed: 20260728 } }
   }));
+}
+
+/* La gara a manche: le misure della classifica della manche e dell'esito. Va
+   nella pagina da sola. */
+function rilevaManche() {
+  const px = (el) => el ? parseFloat(getComputedStyle(el).fontSize) : null;
+  const r = (el) => el.getBoundingClientRect();
+  const righe = [...document.querySelectorAll('#board > tr')];
+  const tocca = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+                          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+  const stop = r(document.getElementById('stop'));
+  const wrap = document.getElementById('tbwrap');
+  const minimi = [], stretti = [];
+  /* L'eccezione del tabellone (CLAUDE.md, «Il tabellone»): quando nessuna delle
+     due disposizioni entra in larghezza nemmeno al minimo, la misura scende
+     quanto serve. Vale solo se la riga riempie già la larghezza della
+     classifica (cioè se a 24 px non ci starebbe), e mai sotto i 20 px. Capita a
+     320 px dalla manche 2 con la simulazione: cinque numeri (giri della
+     manche, ultimo giro, stima, migliore e benzina) e il totale sopra. */
+  righe.forEach(tr => {
+    const grande = tr.querySelector('td.last') || tr.querySelector('td.tot');
+    const piena = r(tr).width >= wrap.clientWidth - 8;
+    if (px(grande) < 24 && piena && px(grande) >= 20) stretti.push(px(grande));
+    else if (px(grande) < 24) minimi.push('numero ' + px(grande));
+    if (px(tr.querySelector('td.who')) < 16) minimi.push('nome ' + px(tr.querySelector('td.who')));
+    ['td.bst', 'td.stima', 'td.fin'].forEach(s => { const c = tr.querySelector(s); if (c && px(c) < 14) minimi.push(s + ' ' + px(c)); });
+  });
+  return {
+    vista: document.getElementById('race').dataset.vista,
+    righe: document.getElementById('race').dataset.righe,
+    colonne: righe.length ? [...righe[0].querySelectorAll('td.num')].map(td => td.classList[0]) : [],
+    stop: stop.width > 0 && stop.top >= 0 && stop.bottom <= innerHeight,
+    minimi: [...new Set(minimi)],
+    stretti: [...new Set(stretti)],
+    pari: righe.every(tr => { const a = tr.querySelector('td.laps'), b = tr.querySelector('td.last'); return !a || !b || Math.abs(px(a) - px(b)) <= 1; }),
+    sovrapposte: righe.filter(tr => {
+      const c = [...tr.children].filter(td => getComputedStyle(td).display !== 'none').map(r);
+      for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (tocca(c[i], c[j])) return true;
+      return false;
+    }).length,
+    largo: document.documentElement.scrollWidth <= document.documentElement.clientWidth && wrap.scrollWidth <= wrap.clientWidth + 1
+  };
 }
 
 /* La striscia a una larghezza: cosa è coi puntini e non dovrebbe (un'etichetta
@@ -628,6 +674,42 @@ function targhette() {
     ok(tel.stop.bottom <= tel.vh && Math.min(...tel.ultimo) >= 24 && tel.sw <= tel.cw,
        `e su un telefono: «Stop» nella finestra, ultimo giro ${Math.min(...tel.ultimo)} px`);
     await ctx.close();
+  }
+
+  /* La gara a manche (0.9.0): la classifica della manche (giri della manche e
+     ultimo giro a misura piena, il totale, la stima a fine manche) e l'esito
+     fra le manche (il totale col decimale, i giri della manche col posto, la
+     proiezione a fine gara), sugli stessi cinque schermi, con le stesse regole:
+     «Stop» nella finestra, i minimi, nessuna cella sopra un'altra, niente
+     scorrimento di lato. Col tempo finto: le manche durano mezzo minuto. */
+  console.log('\n== LA GARA A MANCHE: LA CLASSIFICA DELLA MANCHE E L\'ESITO ==');
+  for (const [w, h] of SCHERMI) {
+    for (const n of [2, 4, 10, 20]) {
+      const nome = `manche, ${w}×${h}, ${n} guidatori`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+      const p = await ctx.newPage();
+      p.on('pageerror', e => errors.push(nome + ': ' + e));
+      p.on('console', m => { if (m.type() === 'error') errors.push(nome + ': ' + m.text()); });
+      await p.addInitScript(prepara, { n, nomi: NOMI, manche: true });
+      await p.clock.install();
+      await p.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
+      await p.clock.runFor(300);
+      await p.click('#start');
+      await p.clock.runFor(31500);                     // la manche 1 scade: l'esito
+      await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await p.clock.runFor(300);
+      const e = await p.evaluate(rilevaManche);
+      ok(e.vista === 'esito' && e.stop && e.minimi.length === 0 && e.sovrapposte === 0 && e.largo,
+         `${nome}, esito: «Stop» nella finestra, minimi (totale ≥ 24, nome ≥ 16, piccoli ≥ 14) ${e.minimi.join(', ') || 'rispettati'}${e.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + e.stretti.join(', ') + ' px)' : ''}, celle che si toccano ${e.sovrapposte}, niente scorrimento di lato (${e.vista}, ${e.righe})`);
+      await p.click('#start');
+      await p.clock.runFor(16000);                     // a metà della manche 2
+      await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await p.clock.runFor(300);
+      const m = await p.evaluate(rilevaManche);
+      ok(m.vista === 'manche' && m.colonne.includes('tot') && m.stop && m.minimi.length === 0 && m.sovrapposte === 0 && m.largo && m.pari,
+         `${nome}, manche 2: «Stop» nella finestra, minimi ${m.minimi.join(', ') || 'rispettati'}${m.stretti.length ? ' (sotto i 24 px solo per la larghezza: ' + m.stretti.join(', ') + ' px, la riga riempie la classifica)' : ''}, giri della manche e ultimo giro della stessa misura (${m.pari}), celle che si toccano ${m.sovrapposte}, niente scorrimento di lato (${m.righe}, ${m.colonne.join(' ')})`);
+      await ctx.close();
+    }
   }
 
   ok(errors.length === 0, 'nessun errore JS' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));

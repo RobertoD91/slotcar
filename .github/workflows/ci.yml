@@ -160,8 +160,10 @@ jobs:
         run: node tools/test-cronometro-semaforo.js
       - name: Voce e suoni di gara del cronometro (parti della voce, quale suono, la voce dopo il suono, il registro della voce)
         run: node tools/test-cronometro-annunci.js
-      - name: Il tabellone del cronometro (Stop sempre raggiungibile, minimi, striscia, distacco, numeri che non si toccano, colore del posto)
+      - name: Il tabellone del cronometro (Stop sempre raggiungibile, minimi, striscia, distacco, numeri che non si toccano, colore del posto, gara a manche)
         run: node tools/test-cronometro-tabellone.js
+      - name: La gara a manche del cronometro (impostazioni, scadere e tolleranza, esito, pausa a pagina nascosta, simulazione e dongle finto, CSV, 5 lingue)
+        run: node tools/test-cronometro-manche.js
       - name: Contagiri DS200/DS300 (il numero non avanza da solo)
         run: node tools/test-ds200-ui.js
       - name: Contagiri Ninco

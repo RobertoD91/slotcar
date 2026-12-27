@@ -601,6 +601,9 @@
         return {
           g: g, pos: i + 1, arrivato: false, distacco: race.distacco(g, primo),
           giriManche: giri, totale: g.laps,
+          /* i giri di ogni manche, quelle chiuse e questa (il CSV, anche a
+             metà manche: come nell'esito) */
+          giriPerManche: (s ? s.chiuse.map(function (x) { return x.giri.get(g) || 0; }) : []).concat([giri]),
           /* il millesimo di giro in più copre gli arrotondamenti della somma:
              (fine − ultimo) / ritmo = 1 non deve diventare 0,999… */
           stima: st == null ? null : Math.floor(st + 1e-9),

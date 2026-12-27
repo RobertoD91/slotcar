@@ -259,6 +259,7 @@ eq(M.frazione(60000, 53000, 7000).incerta, false, "al confine esatto (un ritmo) 
   x.r.feed({ type: "lap", slot: 2, laps: 1, lapMs: 7000 });
   const v = x.r.vista();
   eq(v.righe.map((r) => [r.g.slot, r.giriManche, r.totale]), [[1, 2, 10], [2, 1, 9]], "giri della manche e totale");
+  eq(v.righe.map((r) => r.giriPerManche), [[8, 2], [8, 1]], "i giri di ogni manche, quella in corso compresa (per il CSV a metà manche)");
   eq(v.righe[1].distacco, { giri: 1 }, "il distacco continua da una manche all'altra (e conta solo il tempo corso)");
   eq(x.di("riallineo"), [], "i giri da 1 della manche 2 sono la rinumerazione, non un riallineo");
   /* la stima a fine manche, intera: l'auto 1 ha 2 giri della manche, l'ultimo a

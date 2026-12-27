@@ -44,7 +44,7 @@ La pagina iniziale (`web/index.html`) è un **indice** che porta a tutte le app.
 
 | App | Cosa fa | Serve |
 |---|---|---|
-| [`cronometro/`](web/cronometro/) | **Cronometro web**: gestione gara su qualsiasi sistema — modalità *pratica* e *GP a giri*, guidatori con nome, un tabellone da box coi tempi grandi (colore per ogni auto, giro veloce e record personale anche a parole), distacchi, voce configurabile e suoni di gara, 5 lingue. Sistemi: **pista simulata** (niente hardware), **DS200/DS300** e **oXigen** col dongle USB (*beta: provato poco su hardware, funziona*). PWA, funziona offline | Web Serial (WebUSB su Android per oXigen; o niente) |
+| [`cronometro/`](web/cronometro/) | **Cronometro web**: gestione gara su qualsiasi sistema — modalità *pratica*, *GP a giri* e *gara a manche* (manche a tempo, solo coi sistemi che fermano le auto), guidatori con nome, un tabellone da box coi tempi grandi (colore per ogni auto, giro veloce e record personale anche a parole), distacchi, voce configurabile e suoni di gara, 5 lingue. Sistemi: **pista simulata** (niente hardware), **DS200/DS300** e **oXigen** col dongle USB (*beta: provato poco su hardware, funziona*). PWA, funziona offline | Web Serial (WebUSB su Android per oXigen; o niente) |
 | [`car-config/`](web/car-config/) | Configuratore del **chip auto** oXigen: nome, ID, modalità, velocità, freno, limiti, clone MAC, test motore/luci/sensore hall. Legge tutto da solo appena connesso, e accanto a ogni scrittura dice com'è andata (rilegge il registro). *Provato su hardware* | Web Bluetooth |
 | [`remote-config/`](web/remote-config/) | Configuratore del **controller SCP-3**: nome, modo freno, ID, MAC O2; legge firmware e attivazione da solo appena connesso, e rilegge ogni scrittura. *Provato su hardware*. Col **modulo Power Amplifier** (`SCP3A-…`) mostra la sua scheda: versione, MAC del chip, attivazione, nome (*nuova, mai provata*) | Web Bluetooth |
 | [`lane-config/`](web/lane-config/) | Configuratore dello **scambio** oXigen (lane changer XXLC): nome, quando aprire ciascun flipper in base alle frecce del controller, modo e tempo di apertura, anticollisione, tempo di riabilitazione; legge firmware, MAC del chip e data di attivazione appena connesso, con l'avanzamento a video. Spiega come mettere lo scambio in configurazione: il pulsante si preme da fuori, senza smontarlo. *Beta: provato su uno scambio vero, sembra andare* | Web Bluetooth |
@@ -66,7 +66,8 @@ strumenti di servizio e diagnostica: i contagiri per singolo sistema restano, ma
 
 - `race.js` — **il motore**: modalità, giri, tempi, classifica. Non tocca il DOM, non apre
   porte, non usa timer: l'orologio glielo passi tu. Per questo si prova da riga di comando
-  (`race.test.js`) senza browser e senza pista.
+  (`race.test.js`) senza browser e senza pista. La gara a manche sta in `manche.js`, che si
+  carica dopo e registra la sua modalità (`manche.test.js`).
 - `sistemi/` — **gli adattatori**, uno per pista. Traducono quello che dice l'hardware in
   eventi normalizzati, gli stessi per tutti. Ognuno **dichiara cosa sa fare** (`caps`) e
   l'interfaccia si adatta: la colonna della benzina compare solo se qualcuno la manda, i
@@ -87,8 +88,10 @@ I tre sistemi veri **non sono simmetrici**, e le `caps` esistono per questo:
 Quindi "Avvia gara" non può essere un bottone uguale per tutti: con il DS200 il via lo dà la
 centralina, con la Ninco lo dà il dito dell'utente, con oXigen lo dà davvero l'app.
 
-**Cosa funziona oggi**: motore, modalità *pratica* e *GP a giri*, guidatori modificabili,
-voce e traduzioni, PWA. Tre sistemi: la **pista simulata** (che non serve solo a giocare —
+**Cosa funziona oggi**: motore, modalità *pratica*, *GP a giri* e *gara a manche* (dalla 0.9.0, con la
+simulazione e con oXigen: allo scadere il sistema ferma le auto, e il motore sta in `manche.js`),
+guidatori modificabili, voce e
+traduzioni, PWA. Tre sistemi: la **pista simulata** (che non serve solo a giocare —
 è ciò che rende il motore verificabile in CI), il **DS200/DS300**, che riusa il decoder già
 collaudato di `web/ds200-ds300/ds200.js` invece di duplicarlo, e **oXigen** col dongle USB,
 che riusa allo stesso modo il protocollo del dongle di `web/oxigen/dongle.js` (lo stesso di
