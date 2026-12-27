@@ -96,7 +96,9 @@
     var events = [];
 
     cars.forEach(function (car) {
-      var at = 0, laps = 0, fuel = cfg.fuelStart;
+      /* `car.fuel`: la benzina con cui parte (solo quando il piano si allunga:
+         l'auto ha quella che le resta, non il pieno). */
+      var at = 0, laps = 0, fuel = car.fuel != null ? car.fuel : cfg.fuelStart;
       while (laps < cfg.maxLaps && at < cfg.maxMs) {
         var lap = car.lapMs * (1 + (rnd() - 0.5) * 2 * cfg.lapJitter);
         var spin = rnd() < cfg.spinChance;
@@ -134,12 +136,16 @@
      ogni pezzo, sempre lo stesso per lo stesso seme. */
   function semeDerivato(seed, k) { return ((seed ^ Math.imul(k, 0x9E3779B1)) >>> 0) || 1; }
 
-  /* Dove è arrivata ogni auto di un piano: posto → {at, laps} dell'ultimo giro;
-     e quando la prima auto finisce i suoi giri (`primaFine`). */
+  /* Dove è arrivata ogni auto di un piano: posto → {at, laps, fuel}
+     dell'ultimo giro (la benzina dall'ultima telemetria, se c'è); e quando la
+     prima auto finisce i suoi giri (`primaFine`). */
   function fondo(events) {
-    var fine = Object.create(null), prima = Infinity, s;
-    events.forEach(function (x) { if (x.ev.type === "lap") fine[x.ev.slot] = { at: x.at, laps: x.ev.laps }; });
-    for (s in fine) prima = Math.min(prima, fine[s].at);
+    var fine = Object.create(null), benzina = Object.create(null), prima = Infinity, s;
+    events.forEach(function (x) {
+      if (x.ev.type === "lap") fine[x.ev.slot] = { at: x.at, laps: x.ev.laps };
+      else if (x.ev.type === "telemetry" && x.ev.fuel != null) benzina[x.ev.slot] = x.ev.fuel;
+    });
+    for (s in fine) { fine[s].fuel = s in benzina ? benzina[s] : null; prima = Math.min(prima, fine[s].at); }
     return { fine: fine, primaFine: prima };
   }
 
@@ -263,6 +269,7 @@
         this._fermoAt = this._pausedAt != null ? this._pausedAt : Date.now();
         this._pausedAt = null;
         this._fermo = true;
+        this._saltaScaduti();
         return true;
       case "pause":
         if (!this._plan || this._fermo || this._pausedAt != null) return false;
@@ -315,9 +322,9 @@
          `self._plan` (e `_fermo`) va ricontrollato ad ogni giro e non solo
          all'ingresso: un evento puo' far finire la gara, o scadere la manche, e
          chi ascolta reagisce fermando il simulatore — Stop toglie il piano,
-         `halt` lo sospende — mentre siamo ancora qui dentro. Per questo l'indice
-         avanza PRIMA di mandare: dopo un `halt` la ripresa non rimanda lo stesso
-         evento. */
+         `halt` lo sospende — mentre siamo ancora qui dentro. L'indice avanza
+         PRIMA di mandare: chi ascolta può anche far partire un piano nuovo, che
+         riparte da 0, e un avanzamento dopo ne salterebbe il primo evento. */
       var ora = Date.now();
       while (self._plan && !self._fermo && self._i < self._plan.events.length &&
              self._t0 + self._plan.events[self._i].at / self.speed <= ora) {
@@ -338,6 +345,19 @@
     return meno ? Object.assign({}, ev, { laps: ev.laps - meno }) : ev;
   };
 
+  /* All'alt, i giri che le auto finte hanno già fatto e che il timer non ha
+     ancora mandato (un timer in ritardo, la pagina ferma a cavallo dello
+     scadere): sono fatti, e dopo l'alt non si mandano più. Contano come mandati,
+     così alla manche dopo i giri ripartono da 1 da dove le auto sono davvero.
+     Senza, al «Via!» dopo arrivavano tutti insieme, nello stesso istante. */
+  SimSistema.prototype._saltaScaduti = function () {
+    var ev = this._plan.events, ora = this._fermoAt;
+    while (this._i < ev.length && this._t0 + ev[this._i].at / this.speed <= ora) {
+      if (ev[this._i].ev.type === "lap") this._mandati[ev[this._i].ev.slot] = ev[this._i].ev.laps;
+      this._i++;
+    }
+  };
+
   /* Il piano si allunga: un piano nuovo, col seme del pezzo e le stesse auto,
      attaccato in coda a ognuna, coi giri che continuano. Ogni auto riparte dal
      suo ultimo passaggio, o da adesso se la simulazione è in ritardo (un timer
@@ -346,8 +366,14 @@
   SimSistema.prototype._allunga = function () {
     var p = this._plan;
     this._pezzi++;
+    /* le stesse auto, ognuna con la benzina che le resta: senza, al cambio di
+       pezzo la benzina tornava piena senza un pit */
+    var auto = p.cars.map(function (c) {
+      var f = p.fine[c.slot];
+      return Object.assign({}, c, { fuel: f && f.fuel != null ? f.fuel : null });
+    });
     var altro = plan(Object.assign({}, this.settings, {
-      seed: semeDerivato(this.settings.seed, this._pezzi), carList: p.cars
+      seed: semeDerivato(this.settings.seed, this._pezzi), carList: auto
     }));
     var adesso = (Date.now() - this._t0) * this.speed;
     var da = Object.create(null), s;

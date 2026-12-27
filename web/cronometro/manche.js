@@ -27,16 +27,22 @@
  *   - Giro veloce, record, migliore personale, distacco e «in testa» sono della
  *     gara intera: vengono da soli, dalla corsa sola.
  *
+ * Due orologi, e i nomi lo dicono: `inizio` e `fine` sono in TEMPO DI GARA
+ * (race._tempoGara: pause e intervalli esclusi), i campi che finiscono in `At`
+ * sono sull'OROLOGIO DEL MOTORE (race.now: `fineAt`, `_scadeAt`, come
+ * `startedAt` e `lastCrossAt` in race.js).
+ *
  * Le fasi della serie, e lo stato del motore che va con ognuna:
  *     corre   la manche corre (RUNNING, o PAUSED: in pausa non scade)
  *     scade   è scaduta, e per un secondo (GRAZIA_MS) ogni guidatore può ancora
  *             chiudere UN giro, arrivato in ritardo (BREAK)
  *     chiusa  fra una manche e l'altra (BREAK, o COUNTDOWN durante le luci
  *             della manche dopo)
- *     finita  la gara è finita (FINISHED)
+ *     finita  la gara è finita (FINISHED; ABORTED se dopo arriva un'interruzione)
  * Le fasi le sa SOLO questo file: race.js chiama i metodi della serie dai suoi
  * punti d'aggancio, e la serie usa le primitive del motore (_setState,
- * _finish, _tempoGara, i passaggi), senza rifarle.
+ * _finish, _tempoGara, i passaggi), senza rifarle. La serie non si toglie da
+ * sola: la toglie il motore, a una gara nuova o ad Azzera.
  *
  * Esiste solo quando la gara la comanda l'app (oXigen, la simulazione): allo
  * scadere qualcuno deve fermare le auto (il comando `halt` dei sistemi, vedi
@@ -52,11 +58,14 @@
   /* I valori di serie (quelli dei club: 4 manche da 4 minuti, un minuto per
      cambiare corsia) e i limiti dei campi. Con una manche sola è la «gara a
      tempo». L'intervallo è solo indicativo: la manche dopo parte con «Via!».
-       GRAZIA_MS   la tolleranza dopo lo scadere (vedi `giro`)
+       GRAZIA_MS   la tolleranza dopo lo scadere (vedi `rinumera`)
        RITMO_GIRI  su quanti giri si fa la mediana del ritmo
        RITMO_MIN   quanti tempi servono per avere un ritmo
        TETTO       la frazione resta sotto il giro intero: chi ha un giro in più
-                   resta davanti */
+                   resta davanti
+     Qui ci sono anche le funzioni pure (norma, ritmo, intervalli, frazione,
+     stima) e la Serie: RACE.MANCHE è tutto quello che questo file offre fuori
+     dalla modalità. */
   var MANCHE = {
     n: 4, durataMs: 4 * 60000, intervalloMs: 60000,
     maxN: 12, minMs: 30000, maxMs: 60 * 60000, maxIntervalloMs: 10 * 60000, passoMs: 30000,
@@ -81,12 +90,11 @@
 
   /* ---- funzioni pure (si provano da sole in manche.test.js) ------------------ */
 
-  /* Il ritmo di un guidatore: la mediana degli ultimi tre tempi sul giro, anche
-     delle manche prima. I tempi nulli si saltano: sono i primi passaggi di ogni
-     manche, che non hanno tempo (sono pezzi di giro). Con meno di due tempi
-     niente ritmo; con due, la media. La mediana lascia fuori le uscite di pista:
-     sul lungo periodo il ritmo è un po' ottimista, e va bene così (le
-     proiezioni si mostrano intere). */
+  /* Il ritmo: la mediana degli ultimi tre tempi sul giro `ms` (anche delle manche
+     prima). I tempi nulli o zero si saltano. Con meno di due tempi niente ritmo;
+     con due, la media. La mediana lascia fuori le uscite di pista: sul lungo
+     periodo il ritmo è un po' ottimista, e va bene così (le proiezioni si
+     mostrano intere). */
   function ritmo(ms) {
     var v = [];
     for (var i = (ms || []).length - 1; i >= 0 && v.length < MANCHE.RITMO_GIRI; i--) {
@@ -95,6 +103,25 @@
     if (v.length < MANCHE.RITMO_MIN) return null;
     v.sort(function (a, b) { return a - b; });
     return v.length === 2 ? (v[0] + v[1]) / 2 : v[Math.floor(v.length / 2)];
+  }
+
+  /* I tempi sul giro su cui si fa il ritmo: gli INTERVALLI fra due passaggi, in
+     tempo di gara, e non i tempi che manda il sistema. ⭐ Così ritmo e frazione
+     usano lo stesso orologio: la simulazione a 5× (la velocità di serie) manda
+     i tempi del suo piano, cinque volte più lunghi del tempo che passa davvero
+     fra due passaggi, e col tempo del sistema frazione, stima e proiezioni
+     uscivano divise per cinque. Si saltano i passaggi senza tempo (il primo di
+     ogni manche è un pezzo di giro; i giri saltati, da 5 a 7, hanno il 6 senza
+     tempo e il 7 allo stesso istante). Con oXigen l'istante è quello in cui
+     arriva il dato (fino a 0,3 s dopo il passaggio) e il giro chiuso nella
+     tolleranza sta allo scadere (lì il tempo di gara è fermo): sono errori di
+     qualche decimo, e la mediana li assorbe come assorbe un'uscita di pista. */
+  function intervalli(p) {
+    var out = [];
+    for (var i = 1; i < p.t.length; i++) {
+      if (p.ms[i] != null) out.push(p.t[i] - p.t[i - 1]);
+    }
+    return out;
   }
 
   /* La frazione del giro in corso all'istante `adesso`, con l'ultimo passaggio a
@@ -106,10 +133,15 @@
        - in ritardo (un'uscita, un'auto ferma): TETTO × ritmo / tempo passato,
          incerta. Al confine vale TETTO, quindi non salta, e cala quanto più
          l'auto è in ritardo: con il tetto fisso un'auto ferma da un minuto
-         prendeva quasi un giro intero, e decideva un podio. */
+         prendeva quasi un giro intero, e decideva un podio;
+       - con l'ultimo passaggio DOPO `adesso` (il giro chiuso nella tolleranza,
+         dopo lo scadere): negativa, il pezzo di giro che allo scadere mancava
+         ancora (−tempo in più / ritmo, mai sotto −TETTO). Il giro conta, ma chi
+         l'ha chiuso a +0,2 s era più avanti di chi l'ha chiuso a +0,8 s. */
   function frazione(adesso, ultimo, r) {
     if (r == null || !(r > 0)) return { f: 0, incerta: true };
-    var e = Math.max(0, adesso - ultimo);
+    var e = adesso - ultimo;
+    if (e < 0) return { f: Math.max(e / r, -MANCHE.TETTO), incerta: false };
     if (e <= r) return { f: Math.min(e / r, MANCHE.TETTO), incerta: false };
     return { f: MANCHE.TETTO * r / e, incerta: true };
   }
@@ -130,55 +162,59 @@
 
   /* Per gli ordinamenti: -1, 0, 1 anche con Infinity da tutte e due le parti. */
   function cmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+  /* L'ultimo passaggio sull'orologio del motore, per gli spareggi: a parità vince
+     chi ci è arrivato prima. Sull'orologio del motore e non in tempo di gara:
+     nella tolleranza il tempo di gara è fermo allo scadere, e due giri chiusi a
+     +0,2 e a +0,8 s risultavano allo stesso istante. Mai passato: in fondo. */
+  function arrivo(g) { return g.lastCrossAt != null ? g.lastCrossAt : Infinity; }
 
   /* I passaggi di un guidatore (li tiene il motore: race._passaggi). */
   function passaggi(race, g) { return race._passaggi.get(g) || { t: [], ms: [] }; }
-  function ultimoPassaggio(race, g) { var p = passaggi(race, g); return p.t.length ? p.t[p.t.length - 1] : 0; }
+  function ultimoPassaggio(p) { return p.t.length ? p.t[p.t.length - 1] : 0; }
 
   /* ---- la serie ---------------------------------------------------------------- */
 
   /* Nasce alla partenza vera (race._nuovaSerie, dentro _setState, prima di dire
      'state'): la configurazione si congela qui, e la classifica parte da zero. */
   function Serie(race, def) {
-    var c = norma(race.manche);
+    var cfg = norma(race.manche);
     this.def = def;
-    this.di = c.n;
-    this.durataMs = c.durataMs;
-    this.intervalloMs = c.intervalloMs;
+    this.di = cfg.n;
+    this.durataMs = cfg.durataMs;
+    this.intervalloMs = cfg.intervalloMs;
     this.indice = 1;
     this.fase = "corre";
     this.inizio = 0;              // tempo di gara all'inizio della manche
-    this.fineTG = null;           // tempo di gara della fine della manche (scadere, Stop, interruzione)
+    this.fine = null;             // tempo di gara della fine della manche (scadere, Stop, interruzione)
     this.chiuse = [];             // le manche chiuse (vedi `_chiudi`)
     this.incerta = null;          // {motivo, indice}: da quella manche in poi i totali sono una stima
     this._giri0 = new WeakMap();  // guidatore → giri a inizio manche
     this._base = new WeakMap();   // guidatore → quanto aggiungere ai giri del sistema
-    this._allo = null;            // guidatore → giri allo scadere (per la tolleranza)
+    this._alloScadere = null;     // guidatore → giri allo scadere (per la tolleranza)
     this._grazia = false;         // la tolleranza c'è (lo scadere si è visto in tempo)
     this._fineGrazia = null;
-    this._scadeAt = null;         // l'istante dello scadere, sull'orologio del motore
+    this._scadeAt = null;         // l'istante dello scadere
     this._ritardo = 0;            // di quanto il motore si è accorto in ritardo dello scadere
     this._annuncia = true;        // la prossima 'running' porta {manche}
-    this._scaduta = false;        // la prossima 'break' porta {scaduta:true}
     this._perScadere = false;     // la gara finisce perché è scaduta l'ultima manche
     this._daDire = null;          // il mancheEnd dell'ultima manche, da dire dopo lo stato
     /* Una serie è una gara nuova: si parte da zero anche se si arriva «In
-       gara» senza un «Via!» (un sistema che manda 'running' da fermo). */
+       gara» senza un «Via!» (un sistema che manda 'running' a gara finita). */
     race._resetScores();
   }
 
   /* Le basi della manche che comincia: i giri di adesso di ogni guidatore (chi
      compare dopo ha 0). Per guidatore e non per posto: un guidatore tolto e
-     rimesso è un oggetto nuovo, con 0 giri, e il suo primo giro non deve
-     diventare «1 + giri di quello di prima». */
+     rimesso è un oggetto nuovo, con 0 giri, e prende i giri del sistema così
+     come arrivano (come nel GP), non quelli + i giri di quello di prima. */
   Serie.prototype._nuovaManche = function (race, t) {
     var giri0 = this._giri0 = new WeakMap(), base = this._base = new WeakMap();
     race.guidatori.forEach(function (g) { giri0.set(g, g.laps); base.set(g, g.laps); });
     this.indice++;
     this.fase = "corre";
     this.inizio = race._tempoGara(t);
-    this.fineTG = null;
-    this._allo = null;
+    this.fine = null;
+    this._alloScadere = null;
     this._annuncia = true;
   };
 
@@ -192,18 +228,17 @@
       this._annuncia = false;
       ev.manche = { indice: this.indice, di: this.di, durataMs: this.durataMs };
     }
-    if (ev.state === S.BREAK && this._scaduta) { this._scaduta = false; ev.scaduta = true; }
+    /* in BREAK nella fase «scade» ci porta solo lo scadere (`_scade`) */
+    if (ev.state === S.BREAK && this.fase === "scade") ev.scaduta = true;
   };
 
   /* Il prossimo istante da guardare, sull'orologio del motore: lo scadere della
-     manche che corre (startedAt + pause + inizio + durata: in pausa vale null,
-     e la ripresa lo sposta di quanto è durata la pausa), la fine della
-     tolleranza, altrimenti null. Solo quando la gara la comanda l'app. */
+     manche che corre (in pausa null: la ripresa lo sposta di quanto è durata la
+     pausa), la fine della tolleranza, altrimenti null. Solo quando la gara la
+     comanda l'app. */
   Serie.prototype.scadenza = function (race) {
     if (race.authority !== "app") return null;
-    if (this.fase === "corre" && race.state === S.RUNNING) {
-      return race.startedAt + race._pausedMs + this.inizio + this.durataMs;
-    }
+    if (this.fase === "corre" && race.state === S.RUNNING) return race._quandoTempoGara(this.inizio + this.durataMs);
     return this.fase === "scade" ? this._fineGrazia : null;
   };
 
@@ -215,30 +250,30 @@
     return true;
   };
 
-  /* Lo scadere, all'istante `fine`, visto a `t`. Lo stato va in BREAK
+  /* Lo scadere, all'istante `fineAt`, visto a `t`. Lo stato va in BREAK
      all'istante dello scadere, non a quello in cui il motore se ne accorge:
      l'orologio si ferma esattamente alla fine della manche.
      La tolleranza: con le auto che ripartono da dove sono, un passaggio perso è
      un giro perso per sempre, e i passaggi arrivano in ritardo (il dongle
      aggiorna ogni auto ogni ~300 ms, e consegna ancora per 0,6 s il giro chiuso
      in frenata dopo lo STOP). Quindi per GRAZIA_MS dopo che il motore se n'è
-     accorto ogni guidatore può chiudere ancora UN giro, che conta nella manche
-     appena scaduta come passato allo scadere (frazione 0). Solo se il motore se
-     n'è accorto in tempo: se è arrivato tardi (timer in ritardo, pagina ferma)
-     le auto hanno continuato a girare, la manche si chiude subito, i giri dopo
-     non contano, e da qui i totali sono una stima. */
-  Serie.prototype._scade = function (race, fine, t) {
-    var allo = this._allo = new WeakMap();
+     accorto (è lì che parte l'alt alle auto) ogni guidatore può chiudere ancora
+     UN giro, che conta nella manche appena scaduta (con la frazione negativa:
+     vedi `frazione`). Solo se il motore se n'è accorto in tempo: se è arrivato
+     tardi (timer in ritardo, pagina ferma) le auto hanno continuato a girare,
+     la manche si chiude subito, i giri dopo non contano, e da qui i totali sono
+     una stima. */
+  Serie.prototype._scade = function (race, fineAt, t) {
+    var allo = this._alloScadere = new WeakMap();
     race.guidatori.forEach(function (g) { allo.set(g, g.laps); });
-    this._scadeAt = fine;
-    this._ritardo = t - fine;
+    this._scadeAt = fineAt;
+    this._ritardo = t - fineAt;
     this._grazia = this._ritardo <= MANCHE.GRAZIA_MS;
     this._fineGrazia = this._grazia ? t + MANCHE.GRAZIA_MS : t;
-    this.fineTG = this.inizio + this.durataMs;
+    this.fine = this.inizio + this.durataMs;
     if (!this._grazia) this._segna("ritardo");
     this.fase = "scade";
-    this._scaduta = true;
-    race._setState(S.BREAK, fine);
+    race._setState(S.BREAK, fineAt);
     /* Chi ascolta 'state' può aver già chiuso tutto (uno Stop): si riguarda. */
     if (this.fase === "scade" && !this._grazia) this._definitiva(race, t);
   };
@@ -247,7 +282,7 @@
      frazioni e classifiche, poi 'mancheEnd'; l'ultima chiude la gara. */
   Serie.prototype._definitiva = function (race, t) {
     if (this.fase !== "scade") return;
-    var m = this._chiudi(race, this._scadeAt, { fineTG: this.fineTG, ritardoMs: this._ritardo });
+    var m = this._chiudi(race, this._scadeAt, { scaduta: true, ritardoMs: this._ritardo });
     this._grazia = false;
     if (m.ultima) { this._daDire = m; this._perScadere = true; race._finish(t, null); return; }
     race.emit("mancheEnd", m);
@@ -268,54 +303,55 @@
     race.emit("mancheEnd", m);
   };
 
-  /* Da qui (la manche in corso, o l'ultima chiusa) i totali sono una stima.
-     Resta il primo motivo: è da lì che il conto non regge più. */
+  /* Da qui i totali sono una stima: dalla manche in corso (o nella sua
+     tolleranza), oppure, fra una manche e l'altra, dalla manche dopo (quella
+     chiusa è a posto: le auto si sono mosse dopo). Resta il primo motivo: è da
+     lì che il conto non regge più. */
   Serie.prototype._segna = function (motivo) {
-    if (!this.incerta) this.incerta = { motivo: motivo, indice: this.indice };
+    if (!this.incerta) this.incerta = { motivo: motivo, indice: this.fase === "chiusa" ? this.indice + 1 : this.indice };
   };
   Serie.prototype._incertaDa = function (k) { return !!this.incerta && this.incerta.indice <= k; };
 
-  /* Chiude la manche in corso all'istante `tFine` (orologio del motore). Il
-     tempo di gara della fine è quello dello scadere (o.fineTG), oppure quello
-     di adesso (Stop, interruzione: in pausa, quello della pausa), mai oltre la
-     durata. Calcola la classifica della manche (giri della manche; a parità,
-     chi ha chiuso prima l'ultimo, poi il posto) e quella generale, archivia, e
-     torna il contenuto di 'mancheEnd' SENZA emetterlo: lo emette chi chiama,
-     dopo il cambio di stato, così chi ascolta trova il motore a posto. */
-  Serie.prototype._chiudi = function (race, tFine, o) {
-    var k = this.indice;
-    var fineTG = o.fineTG != null ? o.fineTG : Math.min(race._tempoGara(tFine), this.inizio + this.durataMs);
-    this.fineTG = fineTG;
-    var self = this, giri = new WeakMap(), pos = new WeakMap();
-    var lista = race.guidatori.map(function (g) {
-      return { g: g, n: g.laps - (self._giri0.get(g) || 0), u: ultimoPassaggio(race, g) };
-    });
+  /* Chiude la manche in corso all'istante `fineAt` (orologio del motore). Il
+     tempo di gara della fine è quello dello scadere (o.scaduta), oppure quello
+     di `fineAt` (Stop, interruzione; in pausa, quello della pausa): chi chiama
+     ha già guardato l'ora (feed e command fanno tick prima di tutto), quindi
+     non è mai oltre lo scadere. Calcola la classifica della manche (giri della
+     manche; a parità, chi ha chiuso prima l'ultimo, poi il posto) e quella
+     generale, archivia, e torna il contenuto di 'mancheEnd' SENZA emetterlo: lo
+     emette chi chiama, dopo il cambio di stato, così chi ascolta trova il
+     motore a posto. */
+  Serie.prototype._chiudi = function (race, fineAt, o) {
+    var k = this.indice, self = this;
+    this.fine = o.scaduta ? this.inizio + this.durataMs : race._tempoGara(fineAt);
+    var giri = new WeakMap(), pos = new WeakMap();
+    var lista = race.guidatori.map(function (g) { return { g: g, n: g.laps - (self._giri0.get(g) || 0) }; });
     lista.sort(function (a, b) {
-      return b.n - a.n || cmp(a.n ? a.u : Infinity, b.n ? b.u : Infinity) || a.g.slot - b.g.slot;
+      return b.n - a.n || cmp(a.n ? arrivo(a.g) : Infinity, b.n ? arrivo(b.g) : Infinity) || a.g.slot - b.g.slot;
     });
     lista.forEach(function (x, i) { giri.set(x.g, x.n); pos.set(x.g, i + 1); });
-    var c = {
-      indice: k, inizio: this.inizio, fineTG: fineTG, durataMs: fineTG - this.inizio,
-      anticipata: !!o.anticipata, interrotta: !!o.interrotta, fineAt: tFine,
+    var chiusa = {
+      indice: k, inizio: this.inizio, fine: this.fine, durataMs: this.fine - this.inizio,
+      scaduta: !!o.scaduta, anticipata: !!o.anticipata, interrotta: !!o.interrotta, fineAt: fineAt,
       ritardoMs: o.ritardoMs || 0, ultima: k >= this.di || !!o.ultima,
       giri: giri, pos: pos, generale: new WeakMap()
     };
-    this.chiuse.push(c);
+    this.chiuse.push(chiusa);
     this.fase = "chiusa";
-    var righe = this._esito(race, c);
-    righe.forEach(function (r) { c.generale.set(r.g, r.pos); });
+    var righe = this._esito(race, chiusa);
+    righe.forEach(function (r) { chiusa.generale.set(r.g, r.pos); });
     return {
-      indice: k, di: this.di, ultima: c.ultima, t: tFine, ritardoMs: c.ritardoMs,
-      durataMs: c.durataMs, anticipata: c.anticipata, interrotta: c.interrotta,
-      incerta: this.incerta && this.incerta.indice <= k ? this.incerta.motivo : null,
+      indice: k, di: this.di, ultima: chiusa.ultima, t: fineAt, ritardoMs: chiusa.ritardoMs,
+      durataMs: chiusa.durataMs, anticipata: chiusa.anticipata, interrotta: chiusa.interrotta,
+      incerta: this._incertaDa(k) ? this.incerta.motivo : null,
       righe: righe
     };
   };
 
-  /* La classifica generale all'esito della manche chiusa `c` (l'ultima chiusa:
+  /* La classifica generale all'esito della manche `chiusa` (l'ultima chiusa:
      fra le manche e a fine gara i giri non cambiano). Per guidatore:
-       totale       giri totali + frazione allo scadere di `c`
-       manche       {giri, pos} di `c` (chi è comparso dopo: 0 giri, pos null)
+       totale       giri totali + frazione allo scadere di `chiusa`
+       manche       {giri, pos} di `chiusa` (chi è comparso dopo: 0 giri, pos null)
        giriPerManche i giri di ogni manche chiusa fin qui
        variazione   posizioni guadagnate (+) o perse (−) dall'esito di prima,
                     null alla prima
@@ -331,23 +367,30 @@
                     una manche di prima il conto non regge più
      Ordine: totale; a parità chi ha raggiunto quei giri per primo, poi il giro
      migliore, poi il posto. I guidatori sono quelli di adesso: chi è stato tolto
-     sparisce, chi è entrato dopo ha 0. */
-  Serie.prototype._esito = function (race, c) {
-    var self = this, i = this.chiuse.indexOf(c), prima = i > 0 ? this.chiuse[i - 1] : null;
+     sparisce, chi è entrato dopo ha 0.
+     Il giro chiuso nella tolleranza: nel tempo di gara sta allo scadere (lì è
+     fermo), ma l'auto l'ha chiuso `oltre` ms dopo lo scadere (orologio del
+     motore): per la frazione il passaggio è a scadere + oltre, cioè la frazione
+     è negativa. Lo si riconosce perché l'ultimo passaggio viene dopo lo scadere
+     di questa manche: fra le manche i giri non contano, e dopo uno Stop o
+     un'interruzione nemmeno. */
+  Serie.prototype._esito = function (race, chiusa) {
+    var self = this, i = this.chiuse.indexOf(chiusa), prima = i > 0 ? this.chiuse[i - 1] : null;
     var archivio = this.chiuse.slice(0, i + 1);
-    var resta = c.ultima || this.fase === "finita" ? 0 : this.di - c.indice;
+    var resta = chiusa.ultima || this.fase === "finita" ? 0 : this.di - chiusa.indice;
     var righe = race.guidatori.map(function (g) {
-      var p = passaggi(race, g), u = p.t.length ? p.t[p.t.length - 1] : 0;
-      var r = ritmo(p.ms), fr = frazione(c.fineTG, u, r);
+      var p = passaggi(race, g), u = ultimoPassaggio(p), r = ritmo(intervalli(p));
+      var oltre = chiusa.scaduta && g.lastCrossAt != null ? g.lastCrossAt - chiusa.fineAt : 0;
+      var fr = frazione(chiusa.fine, oltre > 0 ? u + oltre : u, r);
       return {
         g: g, slot: g.slot, giri: g.laps, frazione: fr.f, totale: g.laps + fr.f, ultimo: u, ritmoMs: r,
-        incerta: fr.incerta || self._incertaDa(c.indice),
-        manche: { giri: c.giri.get(g) || 0, pos: c.pos.has(g) ? c.pos.get(g) : null },
+        incerta: fr.incerta || self._incertaDa(chiusa.indice),
+        manche: { giri: chiusa.giri.get(g) || 0, pos: chiusa.pos.has(g) ? chiusa.pos.get(g) : null },
         giriPerManche: archivio.map(function (x) { return x.giri.get(g) || 0; })
       };
     });
     righe.sort(function (a, b) {
-      return b.totale - a.totale || a.ultimo - b.ultimo ||
+      return b.totale - a.totale || cmp(arrivo(a.g), arrivo(b.g)) ||
              cmp(a.g.bestLapMs == null ? Infinity : a.g.bestLapMs, b.g.bestLapMs == null ? Infinity : b.g.bestLapMs) ||
              a.slot - b.slot;
     });
@@ -358,7 +401,7 @@
       r.distacco = j ? { giri: primo.totale - r.totale, stimato: true } : null;
       var pp = prima ? prima.generale.get(r.g) : undefined;
       r.variazione = pp != null ? pp - r.pos : null;
-      r.finale = resta && c.fineTG > 0 ? Math.round(r.totale * (c.fineTG + resta * self.durataMs) / c.fineTG) : null;
+      r.finale = resta && chiusa.fine > 0 ? Math.round(r.totale * (chiusa.fine + resta * self.durataMs) / chiusa.fine) : null;
     });
     return righe;
   };
@@ -368,12 +411,12 @@
      la classifica generale dà l'ordine e il vincitore (il primo, se ha almeno
      un giro). `end` porta in più le righe della generale, e `scaduta` quando la
      gara finisce perché è scaduta l'ultima manche (la bandiera è già suonata
-     allo scadere). */
+     allo scadere). Nella tolleranza qui non si arriva: comando e statoSistema
+     la chiudono prima (_definitiva), e l'ultima manche chiude da sé la gara. */
   Serie.prototype.chiudiGara = function (race, t) {
     var m = this._daDire;
     this._daDire = null;
     if (this.fase === "corre") m = this._chiudi(race, t, { anticipata: true, ultima: true });
-    else if (this.fase === "scade") m = this._chiudi(race, this._scadeAt, { fineTG: this.fineTG, ritardoMs: this._ritardo, ultima: true });
     this.fase = "finita";
     var righe = this.chiuse.length ? this._esito(race, this.chiuse[this.chiuse.length - 1]) : [];
     var end = { totale: righe };
@@ -386,17 +429,26 @@
   };
 
   /* I comandi, da command(). Torna la risposta, oppure undefined: il comando va
-     avanti come sempre (nel GP). Prima di tutto la tolleranza finisce. */
+     avanti come nel GP (Azzera e una gara nuova lì tolgono anche la serie). */
   Serie.prototype.comando = function (race, cmd, t) {
-    this._definitiva(race, t);
+    /* Azzera butta tutto subito, anche nella tolleranza: niente manche
+       definitiva, niente «Vince» per un Azzera. Pausa e Riprendi valgono solo in
+       una manche che corre, e lì sono quelli di sempre; fuori (nella
+       tolleranza, fra le manche, durante le luci) le regole del GP li rifiutano
+       già, e qui non devono chiudere la tolleranza: una Pausa premuta 0,4 s dopo
+       lo scadere faceva perdere il giro arrivato a 0,7 s. */
+    if (cmd === "reset" || cmd === "pause" || cmd === "resume") return undefined;
+    if (this.fase === "scade") {
+      /* Gli altri chiudono prima la tolleranza: Stop, e «Via!» o le luci della
+         manche dopo (che fa partire). Se era l'ultima, la gara è finita qui:
+         «Via!» buttava la classifica finale e apriva una gara nuova. */
+      this._definitiva(race, t);
+      if (this.fase === "finita") return cmd === "stop";
+    }
     if (this.fase === "corre") {
-      /* Stop, Pausa e Riprendi come sempre: Stop chiude la manche e la gara
-         (in _finish, «anticipata»), come la bandiera anticipata del GP. */
+      /* Stop come sempre: chiude la manche e la gara (in _finish,
+         «anticipata»), come la bandiera anticipata del GP. */
       if (cmd === "abort") { this._interrompi(race, t, false); return true; }
-      if (cmd === "newrace" || cmd === "reset") { race.serie = null; return undefined; }
-      /* «In gara» da un semaforo che un sistema ha acceso a metà manche: è una
-         ripresa, non una gara nuova (il «Via!» di sempre azzererebbe). */
-      if (cmd === "start" && race.state === S.COUNTDOWN) { race._setState(S.RUNNING, t); return true; }
       return undefined;
     }
     if (this.fase === "chiusa") {
@@ -411,33 +463,47 @@
            partenza, e lo fa il sistema (manda 'aborted', vedi statoSistema). */
         case "stop": if (race.state === S.BREAK) { race._finish(t, null); return true; } return false;
         case "abort": if (race.state === S.COUNTDOWN) { race._setState(S.BREAK, t); return true; } return false;
-        case "pause": case "resume": return false;
-        case "reset": race.serie = null; return undefined;
       }
-      return undefined;
     }
-    /* finita: come nel GP; una gara nuova o Azzera la buttano. */
-    if (cmd === "newrace" || cmd === "reset") race.serie = null;
+    /* finita: come nel GP (una gara nuova, o Azzera, la tolgono). */
     return undefined;
   };
 
   /* Gli stati annunciati dal sistema, da _stateEvent. Torna lo stato, oppure
-     undefined: l'evento va avanti come sempre. */
+     undefined: l'evento va avanti come nel GP. */
   Serie.prototype.statoSistema = function (race, ev, t) {
-    this._definitiva(race, t);
     var st = ev.state;
+    var pausa = st === "paused" || st === "pause" || st === "resumed";
+    /* Pausa e ripresa: fuori da una manche che corre (nella tolleranza, fra le
+       manche) non c'è niente da mettere in pausa, e non chiudono la
+       tolleranza (vedi `comando`). */
+    if (pausa && (this.fase === "scade" || this.fase === "chiusa")) return race.state;
+    var eraScade = this.fase === "scade";
+    this._definitiva(race, t);
+    /* L'ultima manche è appena diventata definitiva: la gara è finita qui, e il
+       sistema che riparte (le luci, «In gara») non apre una gara nuova sopra la
+       classifica finale. */
+    if (eraScade && this.fase === "finita") return race.state;
+    /* A gara finita una gara nuova la apre il motore («Via!», o le luci del
+       sistema, che mandano prima 'newrace'): un «In gara» del sistema da solo, a
+       gara finita, vuol dire che il motore il via l'ha rifiutato, e non apre
+       niente. */
+    if (this.fase === "finita" && race.state === S.FINISHED && (st === "running" || st === "go")) return race.state;
     if (st === "aborted" || st === "abort") {
       /* A metà manche: la manche si chiude lì (col collegamento perso, `perso`,
          da qui i totali sono una stima). Durante le luci della manche dopo: la
          partenza è annullata, e si torna all'intervallo (la serie è intatta,
          «Via!» rifà le luci; un secondo Stop chiude la gara). Fra le manche
-         niente: Disconnetti lì non interrompe niente. */
+         niente: Disconnetti lì non interrompe niente. Col collegamento perso,
+         nelle luci o fra le manche, le auto possono essersi mosse: la stima
+         comincia dalla manche dopo. */
       if (this.fase === "corre") { this._interrompi(race, t, !!ev.perso); return race.state; }
-      if (this.fase === "chiusa") { if (race.state === S.COUNTDOWN) race._setState(S.BREAK, t); return race.state; }
-      return undefined;
+      if (this.fase === "chiusa") {
+        if (ev.perso) { this._segna("perso"); race.emit("change", race); }
+        if (race.state === S.COUNTDOWN) race._setState(S.BREAK, t);
+        return race.state;
+      }
     }
-    /* Fra le manche non c'è niente da mettere in pausa o da riprendere. */
-    if (this.fase === "chiusa" && (st === "paused" || st === "pause" || st === "resumed")) return race.state;
     return undefined;
   };
 
@@ -454,16 +520,16 @@
        - Nella tolleranza conta solo il giro dopo quelli allo scadere, uno per
          guidatore: «al più un giro» limita il danno di un'ondata di dati
          arrivati tutti insieme dopo una pagina ferma. */
-  Serie.prototype.giro = function (race, ev) {
+  Serie.prototype.rinumera = function (race, ev) {
     if (ev.type !== "lap" || this.fase === "finita") return ev;
-    var c = { type: "presence", slot: ev.slot, present: true };
-    if (this.fase === "chiusa") return c;
+    var posto = { type: "presence", slot: ev.slot, present: true };
+    if (this.fase === "chiusa") return posto;
     var g = race.bySlot[ev.slot], laps = ev.laps;
     if (laps != null) {
       var b = (g && this._base.get(g)) || 0;
       laps += b;
       if (g && laps < g.laps) {
-        if (this.fase !== "corre") return c;
+        if (this.fase !== "corre") return posto;
         b = g.laps + 1 - ev.laps;
         this._base.set(g, b);
         laps = g.laps + 1;
@@ -471,15 +537,15 @@
       }
     }
     if (this.fase === "scade") {
-      var a = (g && this._allo.get(g)) || 0;
+      var allo = (g && this._alloScadere.get(g)) || 0;
       var dopo = laps != null ? laps : (g ? g.laps : 0) + 1;
-      if (!this._grazia || dopo !== a + 1) return c;
+      if (!this._grazia || dopo !== allo + 1) return posto;
     }
     return laps === ev.laps ? ev : Object.assign({}, ev, { laps: laps });
   };
 
-  /* Da _lap: nella tolleranza un giro (già scelto da `giro`) conta anche fuori
-     da «In gara». */
+  /* Da _lap: nella tolleranza un giro (già scelto da `rinumera`) conta anche
+     fuori da «In gara». */
   Serie.prototype.inTolleranza = function () { return this.fase === "scade" && this._grazia; };
 
   /* Da _lap: il primo passaggio di ogni guidatore in ogni manche, prima manche
@@ -522,16 +588,16 @@
       col.push("migliore");
       return { nome: "esito", colonne: col, righe: s._esito(race, s.chiuse[s.chiuse.length - 1]) };
     }
-    var st = race.standings(opts), primo = st[0] || null;
+    var classifica = race.standings(opts), primo = classifica[0] || null;
     var ora = race.elapsedMs();
-    var fine = s ? (s.fase === "corre" ? s.inizio + s.durataMs : s.fineTG) : 0;
+    var fine = s ? (s.fase === "corre" ? s.inizio + s.durataMs : s.fine) : 0;
     return {
       nome: "manche",
       colonne: (s ? s.indice : 1) === 1 ? COLONNE_1.slice() : COLONNE.slice(),
-      righe: st.map(function (g, i) {
+      righe: classifica.map(function (g, i) {
         var giri = s ? g.laps - (s._giri0.get(g) || 0) : g.laps;
         var p = passaggi(race, g);
-        var st = s ? stima({ giri: giri, ultimo: p.t.length ? p.t[p.t.length - 1] : 0, ritmo: ritmo(p.ms), fine: fine, ora: ora }) : null;
+        var st = s ? stima({ giri: giri, ultimo: ultimoPassaggio(p), ritmo: ritmo(intervalli(p)), fine: fine, ora: ora }) : null;
         return {
           g: g, pos: i + 1, arrivato: false, distacco: race.distacco(g, primo),
           giriManche: giri, totale: g.laps,
@@ -553,7 +619,7 @@
        {tipo:'finita'}               chiusa in altro modo */
   function traguardo(race) {
     var s = race.serie;
-    if (!s) { var c = norma(race.manche); return { tipo: "tempo", restaMs: c.durataMs, durataMs: c.durataMs, indice: 1, di: c.n }; }
+    if (!s) { var cfg = norma(race.manche); return { tipo: "tempo", restaMs: cfg.durataMs, durataMs: cfg.durataMs, indice: 1, di: cfg.n }; }
     if (s.fase === "finita") return { tipo: "finita" };
     if (s.fase === "scade") return { tipo: "scaduta", indice: s.indice, di: s.di };
     if (s.fase === "chiusa") {
@@ -571,8 +637,8 @@
     var s = race.serie;
     if (!s) {
       if (race.authority !== "app") return null;
-      var c = norma(race.manche);
-      return { indice: 1, di: c.n, fase: "pronta", prossima: null, durataMs: c.durataMs, intervalloMs: c.intervalloMs, chiuse: [], incerta: null };
+      var cfg = norma(race.manche);
+      return { indice: 1, di: cfg.n, fase: "pronta", prossima: null, durataMs: cfg.durataMs, intervalloMs: cfg.intervalloMs, chiuse: [], incerta: null };
     }
     return {
       indice: s.indice, di: s.di, fase: s.fase, prossima: s.fase === "chiusa" ? s.indice + 1 : null,
@@ -595,12 +661,13 @@
     Serie: Serie,
     schermo: { vista: vista, traguardo: traguardo, info: info }
   };
+  MANCHE.norma = norma;
   MANCHE.ritmo = ritmo;
+  MANCHE.intervalli = intervalli;
   MANCHE.frazione = frazione;
   MANCHE.stima = stima;
+  MANCHE.Serie = Serie;
   RACE.MANCHE = MANCHE;
-  RACE.normaManche = norma;
-  RACE.Serie = Serie;
 
   if (typeof module !== "undefined" && module.exports) module.exports = RACE;
 })(typeof window !== "undefined" ? window : globalThis);

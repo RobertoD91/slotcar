@@ -745,7 +745,7 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     fine();
     const pianoT = SIM.plan(s.settings).events;
     eq(evs[0].ev, { type: 'state', state: 'running' });
-    comeIlPiano(evs.slice(1), pianoT, '«Subito»: running, poi ESATTAMENTE gli eventi di SIM.plan()');
+    comeIlPiano(evs.slice(1), pianoT, '«Subito»: running, poi gli eventi di SIM.plan(), identici fino alla prima auto in fondo al piano');
     {
       const giri = evs.filter((x) => x.ev.type === 'lap' && x.ev.slot === 1).map((x) => x.ev.laps);
       eq(giri.length > 3 && giri.every((l, i) => l === i + 1), true,
@@ -776,6 +776,20 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     eq(v1 >= 4500 && v1 <= 6500, true);
     eq(JSON.stringify(SIM.plan({ seed: 11, cars: 2, maxLaps: 3 }).events),
        JSON.stringify(SIM.plan({ seed: 11, cars: 2, maxLaps: 3 }).events), 'e plan() non cambia');
+
+    /* ⭐ Un GP più lungo del piano finisce (dalla 0.9.0: il piano si allunga).
+       Prima la pista finta si fermava in fondo al piano, e un GP a 250 giri con
+       la simulazione di serie non arrivava mai alla bandiera. */
+    {
+      const g = SISTEMI.create('sim', { values: { seed: 11, speed: 1, semaforo: 0 }, cars: 2, settings: { maxLaps: 3 } });
+      const r = new RACE.Race({ now: () => Date.now(), mode: 'gp', targetLaps: 10 });
+      g.on('event', (ev) => r.feed(ev));
+      g.connect();
+      r.command('start'); g.command('start');
+      fine();
+      eq([r.state, r.standings()[0].laps], ['finished', 10], 'un GP a 10 giri con un piano da 3 arriva alla bandiera');
+      g.command('stop');
+    }
 
     /* Stop durante le luci: interrotta, e niente via. */
     ({ s, evs } = crea('f1'));

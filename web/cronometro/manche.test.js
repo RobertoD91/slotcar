@@ -40,15 +40,15 @@ const riga = (righe, slot) => righe.find((x) => x.g.slot === slot);
    posto c'è» il guidatore; di un giro scartato null. */
 const contato = (ret) => !!ret && "prevLaps" in ret;
 
-/* ---------- 11. normaManche ---------- */
-eq(RACE.normaManche(), { n: 4, durataMs: 240000, intervalloMs: 60000 }, "di serie: 4 manche da 4 minuti, un minuto fra l'una e l'altra");
-eq(RACE.normaManche({ n: 0, durataMs: 1000, intervalloMs: -5 }), { n: 4, durataMs: 240000, intervalloMs: 60000 }, "fuori dai limiti: i valori di serie");
-eq(RACE.normaManche({ n: 13, durataMs: 61 * 60000, intervalloMs: 11 * 60000 }), { n: 4, durataMs: 240000, intervalloMs: 60000 });
-eq(RACE.normaManche({ n: "1", durataMs: "90000", intervalloMs: "0" }), { n: 1, durataMs: 90000, intervalloMs: 0 },
+/* ---------- 11. norma ---------- */
+eq(M.norma(), { n: 4, durataMs: 240000, intervalloMs: 60000 }, "di serie: 4 manche da 4 minuti, un minuto fra l'una e l'altra");
+eq(M.norma({ n: 0, durataMs: 1000, intervalloMs: -5 }), { n: 4, durataMs: 240000, intervalloMs: 60000 }, "fuori dai limiti: i valori di serie");
+eq(M.norma({ n: 13, durataMs: 61 * 60000, intervalloMs: 11 * 60000 }), { n: 4, durataMs: 240000, intervalloMs: 60000 });
+eq(M.norma({ n: "1", durataMs: "90000", intervalloMs: "0" }), { n: 1, durataMs: 90000, intervalloMs: 0 },
    "numeri scritti come testo; una manche sola (la gara a tempo); intervallo 0");
-eq(RACE.normaManche({ n: 12, durataMs: 3600000, intervalloMs: 600000 }), { n: 12, durataMs: 3600000, intervalloMs: 600000 }, "i limiti valgono");
-eq(RACE.normaManche({ n: 3, durataMs: 45000, intervalloMs: 40000 }), { n: 3, durataMs: 45000, intervalloMs: 40000 }, "nei limiti un valore resta com'è (il passo è dei campi)");
-eq(RACE.normaManche({ n: 2.5, durataMs: "x" }).n, 4, "un numero di manche non intero non vale");
+eq(M.norma({ n: 12, durataMs: 3600000, intervalloMs: 600000 }), { n: 12, durataMs: 3600000, intervalloMs: 600000 }, "i limiti valgono");
+eq(M.norma({ n: 3, durataMs: 45000, intervalloMs: 40000 }), { n: 3, durataMs: 45000, intervalloMs: 40000 }, "nei limiti un valore resta com'è (il passo è dei campi)");
+eq(M.norma({ n: 2.5, durataMs: "x" }).n, 4, "un numero di manche non intero non vale");
 
 /* ---------- modalità e sistemi ---------- */
 eq(RACE.MODES.manche.serve, "control");
@@ -67,6 +67,12 @@ eq(M.ritmo([null, 7000]), null, "con un tempo solo, niente ritmo");
 eq(M.ritmo([]), null);
 eq(M.ritmo([6000, 9000]), 7500, "con due tempi, la media");
 eq(M.ritmo([6000, 6100, 9000, 6200, 30000]), 9000, "gli ultimi tre: 9000, 6200, 30000");
+/* il ritmo si fa sugli intervalli fra i passaggi (lo stesso orologio della
+   frazione), saltando i passaggi senza tempo */
+eq(M.intervalli({ t: [5000, 12000, 19000, 19000, 30000], ms: [null, 7000, null, 7000, 11000] }), [7000, 0, 11000],
+   "il primo (senza tempo) e il giro saltato (senza tempo) si saltano; quello dopo il salto ha 0, e il ritmo lo salta");
+eq(M.ritmo(M.intervalli({ t: [5000, 12000, 19000, 19000, 30000], ms: [null, 7000, null, 7000, 11000] })), 9000);
+eq(M.intervalli({ t: [], ms: [] }), []);
 
 /* ---------- 13. frazione ---------- */
 vicino(M.frazione(60000, 56500, 7000).f, 0.5, "passato 3,5 s prima dello scadere, ritmo 7 s: mezzo giro");
@@ -77,6 +83,11 @@ eq(M.frazione(60000, 20000, 7000).incerta, true, "in ritardo: incerta");
 vicino(M.frazione(60000, 53000 - 1e-6, 7000).f, 0.99, "al confine non salta");
 eq(M.frazione(60000, 50000, null), { f: 0, incerta: true }, "senza ritmo: 0, incerta");
 eq(M.frazione(60000, 60000, 7000), { f: 0, incerta: false }, "passato allo scadere: 0");
+vicino(M.frazione(60000, 60500, 7000).f, -500 / 7000, "passato DOPO (nella tolleranza): negativa, il pezzo che mancava");
+eq(M.frazione(60000, 60500, 7000).incerta, false);
+vicino(M.frazione(0, 10000, 1000).f, -0.99, "mai sotto −TETTO");
+eq(M.frazione(60000, 60500, null), { f: 0, incerta: true }, "senza ritmo: 0, incerta, anche dopo");
+eq(M.frazione(60000, 53000, 7000).incerta, false, "al confine esatto (un ritmo) non è ancora in ritardo");
 
 /* ---------- 14. stima ---------- */
 {
@@ -153,13 +164,15 @@ eq(M.frazione(60000, 60000, 7000), { f: 0, incerta: false }, "passato allo scade
   eq([m.indice, m.di, m.ultima, m.t, m.ritardoMs, m.durataMs, m.anticipata, m.interrotta, m.incerta],
      [1, 2, false, 61000, 0, 60000, false, false, null], "mancheEnd dopo la tolleranza");
   eq(m.righe.map((r) => [r.g.slot, r.pos, r.manche]), [[2, 1, { giri: 9, pos: 1 }], [1, 2, { giri: 8, pos: 2 }]]);
-  vicino(riga(m.righe, 2).frazione, 0, "il giro della tolleranza vale come passato allo scadere: frazione 0");
+  vicino(riga(m.righe, 2).frazione, -500 / 7000,
+         "il giro della tolleranza conta, ma chiuso 0,5 s dopo lo scadere: allo scadere mancava mezzo secondo di giro (frazione negativa)");
+  vicino(riga(m.righe, 2).totale, 9 - 500 / 7000);
   vicino(riga(m.righe, 1).totale, 8 + 4 / 7, "il totale: giri + frazione");
-  vicino(riga(m.righe, 1).distacco.giri, 1 - 4 / 7);
+  vicino(riga(m.righe, 1).distacco.giri, 9 - 500 / 7000 - (8 + 4 / 7));
   eq(riga(m.righe, 1).distacco.stimato, true);
   eq(m.righe.every((r) => r.incerta === false && r.variazione === null), true, "alla prima manche niente ▲▼");
-  eq(riga(m.righe, 2).finale, 18, "la proiezione a fine gara: intera");
-  eq(riga(m.righe, 1).finale, Math.round((8 + 4 / 7) * 2), "arrotondata (17,1 → 17)");
+  eq(riga(m.righe, 2).finale, 18, "la proiezione a fine gara: intera, arrotondata (17,86 → 18, non 17)");
+  eq(riga(m.righe, 1).finale, 17, "arrotondata (17,14 → 17)");
   eq(x.nomi().filter((n) => n !== "lap" && n !== "lead"), ["state:running", "state:break", "mancheEnd"]);
   eq(x.r.traguardo(), { tipo: "intervallo", restaMs: 61000 + 60000 - 62100, prossima: 2, di: 2 }, "il conto dell'intervallo");
   x.c.t = 61000 + 70000;
@@ -492,8 +505,8 @@ eq(M.frazione(60000, 60000, 7000), { f: 0, incerta: false }, "passato allo scade
   x.r.command("start");
   for (let l = 1; l <= 5; l++) a(x, 7000 * l, 2, l, 7000);
   x.r.removeGuidatore(2);
-  a(x, 40000, 2, 1, 7000);
-  eq(x.r.guidatore(2).laps, 1, "tolto e rimesso a metà manche: il rimesso conta da 1, non da 1 + i giri di prima");
+  a(x, 42000, 2, 6, 7000);                       // il sistema continua a contare dal suo numero
+  eq(x.r.guidatore(2).laps, 6, "tolto e rimesso alla manche 1: prende i giri del sistema così come arrivano, come nel GP");
   x.c.t = 61000; x.r.tick(); x.c.t = 62001; x.r.tick();
   x.c.t = 70000; x.r.command("start"); x.c.t = 130000; x.r.tick(); x.c.t = 131001; x.r.tick();
   x.c.t = 140000; x.r.command("start");
@@ -536,6 +549,223 @@ for (const dove of ["state", "mancheEnd"]) {
     eq([x.r.state, x.di("end").length, x.di("mancheEnd").length], [S.FINISHED, 1, 1],
        "Stop dentro '" + dove + "' (" + n + " manche): gara finita, un end, una manche");
   }
+}
+
+/* ---------- 38. la tolleranza: chi ha chiuso prima, comandi, ritardi ---------- */
+{
+  /* Due auto chiudono il giro nella tolleranza, a +0,2 e a +0,8 s: era avanti
+     chi l'ha chiuso prima, anche se l'altra ha il giro migliore più veloce. */
+  const x = nuova();
+  x.r.command("start");
+  for (let l = 1; l <= 8; l++) { a(x, 7000 * l - 200, 1, l, 7000); a(x, 6900 * l - 200, 2, l, 6900); }
+  x.c.t = 61000; x.r.tick();
+  x.c.t = 61200; x.r.feed({ type: "lap", slot: 1, laps: 9, lapMs: 7000 });
+  x.c.t = 61800; x.r.feed({ type: "lap", slot: 2, laps: 9, lapMs: 6900 });
+  x.c.t = 62500; x.r.tick();
+  const m = x.di("mancheEnd")[0];
+  eq(m.righe.map((r) => r.g.slot), [1, 2], "la generale: avanti chi ha chiuso prima (non chi ha il migliore)");
+  vicino(riga(m.righe, 1).frazione, -200 / 7000, "auto 1: 0,2 s dopo lo scadere");
+  vicino(riga(m.righe, 2).frazione, -800 / 6900, "auto 2: 0,8 s dopo");
+  eq(m.righe.map((r) => [r.g.slot, r.manche.pos]), [[1, 1], [2, 2]], "anche nella manche: P1 a chi ha chiuso prima");
+}
+{
+  /* Lo stesso, senza un ritmo (un giro solo a testa: la frazione è 0 per tutti
+     e due, e i totali sono pari): decide chi ha chiuso prima sull'orologio del
+     motore, non il tempo di gara (lì fermo allo scadere) e nemmeno il posto. */
+  const x = nuova();
+  x.r.command("start");
+  x.c.t = 61000; x.r.tick();
+  x.c.t = 61300; x.r.feed({ type: "lap", slot: 2, laps: 1, lapMs: null });
+  x.c.t = 61700; x.r.feed({ type: "lap", slot: 1, laps: 1, lapMs: null });
+  x.c.t = 62400; x.r.tick();
+  const m = x.di("mancheEnd")[0];
+  eq(m.righe.map((r) => [r.g.slot, r.totale, r.pos, r.manche.pos]), [[2, 1, 1, 1], [1, 1, 2, 2]],
+     "a pari totale, nella generale e nella manche: avanti chi ha chiuso prima (l'auto 2, a +0,3 s)");
+}
+{
+  /* Pausa e Riprendi nella tolleranza: rifiutati, e la tolleranza resta. */
+  const x = nuova();
+  x.r.command("start");
+  for (let l = 1; l <= 8; l++) a(x, 7000 * l, 1, l, 7000);
+  x.c.t = 61000; x.r.tick();
+  x.c.t = 61400;
+  eq([x.r.command("pause"), x.r.command("resume")], [false, false], "Pausa e Riprendi nella tolleranza: no");
+  eq(x.r.serie.fase, "scade", "e non la chiudono");
+  x.r.feed({ type: "state", state: "paused" });
+  eq([x.r.state, x.r.serie.fase], [S.BREAK, "scade"], "nemmeno la pausa del sistema");
+  x.c.t = 61700;
+  eq(contato(x.r.feed({ type: "lap", slot: 1, laps: 9, lapMs: 7000 })), true, "il giro a +0,7 s conta ancora");
+}
+{
+  /* Azzera nella tolleranza dell'ultima manche: niente manche definitiva, niente «Vince». */
+  const x = nuova({ manche: { n: 1, durataMs: 60000 } });
+  x.r.command("start");
+  a(x, 7000, 1, 1, 7000);
+  x.c.t = 61000; x.r.tick();
+  x.c.t = 61300;
+  eq(x.r.command("reset"), true);
+  eq([x.r.state, x.r.serie, x.di("end").length, x.di("mancheEnd").length], [S.IDLE, null, 0, 0], "Azzera butta tutto, senza finire la gara");
+}
+for (const via of ["comando", "sistema"]) {
+  /* «Via!» nella tolleranza dell'ultima manche: la gara finisce lì, e il via
+     non ne apre una nuova sopra la classifica finale. */
+  const x = nuova({ manche: { n: 1, durataMs: 60000 } });
+  x.r.command("start");
+  for (let l = 1; l <= 8; l++) a(x, 7000 * l, 1, l, 7000);
+  x.c.t = 61000; x.r.tick();
+  x.c.t = 61300;
+  if (via === "comando") eq(x.r.command("start"), false, "start nella tolleranza dell'ultima manche: rifiutato");
+  else x.r.feed({ type: "state", state: "newrace" });
+  eq([x.r.state, x.r.guidatore(1).laps, x.di("end").length, x.r.traguardo().tipo], [S.FINISHED, 8, 1, "vince"],
+     via + ": la gara è finita, con la sua classifica");
+  x.c.t = 64000;
+  x.r.feed({ type: "state", state: "running" });
+  eq([x.r.state, x.r.guidatore(1).laps], [S.FINISHED, 8], via + ": un «In gara» del sistema dopo non apre niente");
+  x.c.t = 70000;
+  eq(x.r.command("start"), true, "il «Via!» dopo invece sì");
+  eq([x.r.state, x.r.guidatore(1).laps, x.r.infoManche().indice, x.r.serie.chiuse.length], [S.RUNNING, 0, 1, 0], "una gara nuova");
+}
+{
+  /* «Via!» nella tolleranza di una manche che non è l'ultima: la chiude e fa
+     partire la manche dopo (con «Subito»). */
+  const x = nuova();
+  x.r.command("start");
+  a(x, 7000, 1, 1, 7000); a(x, 14000, 1, 2, 7000);
+  x.c.t = 61000; x.r.tick();
+  x.c.t = 61300;
+  eq(x.r.command("start"), true);
+  eq([x.r.state, x.r.infoManche().indice, x.di("mancheEnd").length, x.r.guidatore(1).laps], [S.RUNNING, 2, 1, 2]);
+}
+{
+  /* Lo scadere visto in ritardo, ma entro un secondo: la tolleranza dura un
+     secondo da quando il motore se n'è accorto (è lì che parte l'alt). */
+  const x = nuova();
+  x.r.command("start");
+  for (let l = 1; l <= 8; l++) { a(x, 7000 * l, 1, l, 7000); a(x, 7000 * l + 100, 2, l, 7000); }
+  x.c.t = 61500; x.r.tick();
+  eq([x.r.serie.fase, x.r.scadenza()], ["scade", 62500], "visto a +0,5 s: tolleranza fino a +1,5 s");
+  x.c.t = 62400;
+  eq(contato(x.r.feed({ type: "lap", slot: 1, laps: 9, lapMs: 7000 })), true, "un giro a +1,4 s conta");
+  x.c.t = 62600;
+  eq(contato(x.r.feed({ type: "lap", slot: 2, laps: 9, lapMs: 7000 })), false, "uno a +1,6 s no");
+}
+for (const [ritardo, grazia] of [[1000, true], [1001, false]]) {
+  const x = nuova();
+  x.r.command("start");
+  a(x, 7000, 1, 1, 7000);
+  x.c.t = 61000 + ritardo; x.r.tick();
+  eq([x.r.serie.fase === "scade", x.di("mancheEnd").length ? x.di("mancheEnd")[0].incerta : null],
+     [grazia, grazia ? null : "ritardo"], "scadere visto con " + ritardo + " ms di ritardo: " + (grazia ? "la tolleranza c'è" : "niente tolleranza, e una stima"));
+}
+{
+  /* La pagina nascosta subito dopo lo scadere, prima del timer: la manche si
+     chiude lì, e niente pausa. */
+  const x = nuova();
+  x.r.command("start");
+  x.c.t = 61010;
+  eq([x.r.pausaSeNascosta(), x.r.state, x.r.serie.fase], [false, S.BREAK, "scade"]);
+}
+{
+  /* Stop dopo lo scadere, prima che il motore se ne accorga: vale lo scadere
+     (la manche intera), non uno Stop a metà. */
+  const x = nuova();
+  x.r.command("start");
+  a(x, 7000, 1, 1, 7000);
+  x.c.t = 61300;
+  eq(x.r.command("stop"), true);
+  const m = x.di("mancheEnd")[0];
+  eq([m.anticipata, m.durataMs, m.ritardoMs, x.r.state, x.r.elapsedMs()], [false, 60000, 300, S.FINISHED, 60000]);
+}
+
+/* ---------- 39. fra le manche: pause del sistema, ▲▼, chi vince, una gara nuova ---------- */
+{
+  /* Una pausa del sistema fra le manche non sposta l'orologio. */
+  const x = nuova();
+  x.r.command("start");
+  a(x, 7000, 1, 1, 7000);
+  x.c.t = 61000; x.r.tick(); x.c.t = 62001; x.r.tick();
+  x.c.t = 63000; x.r.feed({ type: "state", state: "paused" });
+  x.c.t = 90000; x.r.feed({ type: "state", state: "resumed" });
+  eq([x.r.state, x.r.elapsedMs()], [S.BREAK, 60000], "fra le manche «paused» e «resumed» non contano");
+  x.c.t = 100000; x.r.command("start");
+  eq([x.r.elapsedMs(), x.r.scadenza()], [60000, 160000], "la manche 2 dura la sua durata intera");
+}
+{
+  /* ▲▼: l'auto 2 sorpassa l'auto 1 fra la manche 1 e la 2. */
+  const x = nuova({ manche: { n: 3, durataMs: 60000, intervalloMs: 0 } });
+  x.r.command("start");
+  for (let l = 1; l <= 8; l++) { a(x, 7000 * l, 1, l, 7000); a(x, 7300 * l, 2, l, 7300); }
+  x.c.t = 61000; x.r.tick(); x.c.t = 62001; x.r.tick();
+  eq(x.di("mancheEnd")[0].righe.map((r) => r.g.slot), [1, 2]);
+  x.c.t = 70000; x.r.command("start");
+  for (let l = 1; l <= 9; l++) { x.c.t = 70000 + 6500 * l; x.r.feed({ type: "lap", slot: 2, laps: l, lapMs: 6500 }); }
+  for (let l = 1; l <= 7; l++) { x.c.t = 70000 + 8000 * l; x.r.feed({ type: "lap", slot: 1, laps: l, lapMs: 8000 }); }
+  x.c.t = 130000; x.r.tick(); x.c.t = 131001; x.r.tick();
+  const m = x.di("mancheEnd")[1];
+  eq(m.righe.map((r) => [r.g.slot, r.variazione]), [[2, 1], [1, -1]], "chi guadagna una posizione ha +1, chi la perde −1");
+}
+{
+  /* Stop subito dopo il via, senza un giro: nessun vincitore. */
+  const x = nuova();
+  x.r.command("start");
+  x.c.t = 3000;
+  x.r.command("stop");
+  eq([x.di("end")[0].winner, x.r.traguardo()], [null, { tipo: "finita" }], "senza giri non vince nessuno");
+}
+{
+  /* Una serie è una gara nuova anche se si arriva «In gara» senza un «Via!»
+     (dopo un'interruzione): la classifica di prima non resta. */
+  const x = nuova({ mode: "gp", targetLaps: 50 });
+  x.r.command("start");
+  for (let l = 1; l <= 5; l++) a(x, 7000 * l, 1, l, 7000);
+  x.r.feed({ type: "state", state: "aborted" });
+  x.r.mode = "manche";
+  x.c.t = 60000;
+  x.r.feed({ type: "state", state: "running" });
+  eq([x.r.state, !!x.r.serie, x.r.guidatore(1).laps], [S.RUNNING, true, 0], "la serie nasce con la classifica a zero");
+}
+{
+  /* Tolto e rimesso alla manche 2: il sistema conta dal suo numero (3 → 4), e
+     il rimesso prende quello, non quello + i giri del guidatore di prima. */
+  const x = nuova({ manche: { n: 3, durataMs: 60000, intervalloMs: 0 } });
+  x.r.command("start");
+  for (let l = 1; l <= 8; l++) a(x, 7000 * l, 2, l, 7000);
+  x.c.t = 61000; x.r.tick(); x.c.t = 62001; x.r.tick();
+  x.c.t = 70000; x.r.command("start");
+  for (let l = 1; l <= 3; l++) { x.c.t = 70000 + 7000 * l; x.r.feed({ type: "lap", slot: 2, laps: l, lapMs: 7000 }); }
+  eq(x.r.guidatore(2).laps, 11);
+  x.r.removeGuidatore(2);
+  x.c.t = 98000; x.r.feed({ type: "lap", slot: 2, laps: 4, lapMs: 7000 });
+  eq(x.r.guidatore(2).laps, 4, "il rimesso: 4, non 12");
+}
+
+/* ---------- 40. le auto mosse fra una manche e l'altra: la stima comincia dalla manche dopo ---------- */
+for (const come of ["segnaIncerta", "perso nelle luci"]) {
+  const x = nuova({ manche: { n: 3, durataMs: 60000, intervalloMs: 0 } });
+  x.r.command("start");
+  for (let l = 1; l <= 8; l++) a(x, 7000 * l, 1, l, 7000);
+  x.c.t = 61000; x.r.tick(); x.c.t = 62001; x.r.tick();
+  if (come === "segnaIncerta") eq(x.r.segnaIncerta("perso"), true);
+  else { x.r.feed({ type: "state", state: "newrace" }); x.r.feed({ type: "state", state: "aborted", perso: true }); }
+  eq([x.r.state, x.r.infoManche().incerta], [S.BREAK, { motivo: "perso", indice: 2 }], come + ": da qui una stima, dalla manche 2");
+  eq(riga(x.r.vista().righe, 1).incerta, false, come + ": l'esito della manche 1 resta a posto");
+  x.c.t = 70000; x.r.command("start");
+  eq(x.r.vista().righe.every((r) => r.incerta), true, come + ": la manche 2 è una stima");
+  x.c.t = 130000; x.r.tick(); x.c.t = 131001; x.r.tick();
+  eq(x.di("mancheEnd").map((m) => m.incerta), [null, "perso"], come + ": nella manche 1 no, nella 2 sì");
+}
+
+/* ---------- 41. il ritmo segue l'orologio dei passaggi, non i tempi del sistema ---------- */
+{
+  /* La simulazione a 5× manda tempi cinque volte più lunghi del tempo che passa
+     fra due passaggi: frazione e stima seguono i passaggi. */
+  const x = nuova();
+  x.r.command("start");
+  for (let l = 1; l <= 11; l++) a(x, 1000 + 2000 * (l - 1), 1, l, 10000);   // l'11° a 21 s
+  eq(riga(x.r.vista().righe, 1).stima, 30, "stima a 21 s: 11 giri + 39 s / 2 s = 30,5 → 30 (col tempo del sistema: 14)");
+  for (let l = 12; l <= 30; l++) a(x, 1000 + 2000 * (l - 1), 1, l, 10000);  // il 30° a 59 s
+  x.c.t = 61000; x.r.tick(); x.c.t = 62001; x.r.tick();
+  vicino(riga(x.di("mancheEnd")[0].righe, 1).frazione, 0.5, "allo scadere a metà del giro di 2 s");
 }
 
 /* ---------- la pagina nascosta: la pausa automatica la chiede l'interfaccia ---------- */
@@ -672,6 +902,35 @@ function colla(race, sistema, o) {
   } finally { T.ripristina(); }
 }
 
+/* ---------- la simulazione ferma a cavallo dello scadere ---------- */
+{
+  /* La pagina ferma 20 s a cavallo dello scadere: all'alt i giri che le auto
+     finte hanno fatto intanto sono fatti, e al «Via!» dopo non arrivano tutti
+     insieme. */
+  const T = timerGlobaliFinti(7e8);
+  try {
+    const s = SISTEMI.create("sim", { values: { seed: 3, speed: 1, semaforo: 0 }, cars: 3, settings: {} });
+    const race = new RACE.Race({ now: () => Date.now(), mode: "manche", manche: { n: 2, durataMs: 60000, intervalloMs: 0 } });
+    colla(race, s, { timer: true });
+    const evs = [];
+    s.on("event", (ev) => evs.push({ t: Date.now(), ev }));
+    s.connect();
+    race.command("start"); s.command("start");
+    T.avanza(50000);
+    T.salta(20000);                                // la pagina ferma da 50 a 70 s
+    T.avanza(1000);
+    eq([race.state, race.infoManche().incerta && race.infoManche().incerta.motivo], [S.BREAK, "ritardo"]);
+    T.avanza(10000);
+    race.command("start"); s.command("start");
+    const t0 = Date.now();
+    T.avanza(50);
+    eq(evs.filter((x) => x.ev.type === "lap" && x.t >= t0).length, 0, "al via della manche 2 niente ondata di giri vecchi");
+    T.avanza(9000);
+    const primi = evs.filter((x) => x.ev.type === "lap" && x.t >= t0);
+    eq([1, 2, 3].every((k) => primi.find((x) => x.ev.slot === k).ev.laps === 1), true, "e i giri ripartono da 1");
+  } finally { T.ripristina(); }
+}
+
 /* ---------- il piano della simulazione che si allunga ---------- */
 {
   const T = timerGlobaliFinti(5e8);
@@ -708,6 +967,17 @@ function colla(race, sistema, o) {
     eq(nell, 8, "il ritardo consegna il piano rimasto (4 giri per auto), non un'ora di giri");
     T.avanza(60000);
     eq(e2.filter((x) => x.ev.type === "lap" && x.t > salta).length > 8, true, "e poi le auto finte continuano da adesso");
+    /* la benzina continua da un pezzo all'altro: cala di 6 a giro, e torna piena
+       solo con un pit */
+    const s3 = SISTEMI.create("sim", { values: { seed: 5, speed: 1, semaforo: 0 }, cars: 2, settings: { maxLaps: 4 } });
+    const e3 = [];
+    s3.on("event", (ev) => { if (ev.type === "telemetry" && ev.slot === 1) e3.push(ev); });
+    s3.command("start");
+    T.avanza(5 * 60000);
+    eq(e3.length > 12, true);
+    eq(e3.every((x, i) => i === 0 || x.pit || x.fuel === e3[i - 1].fuel - 6), true,
+       "la benzina non torna piena al cambio di pezzo: " + e3.slice(0, 12).map((x) => x.fuel + (x.pit ? "P" : "")).join(" "));
+    s3.command("stop");
   } finally { T.ripristina(); }
 }
 
@@ -740,7 +1010,7 @@ function colla(race, sistema, o) {
 
   const T = timerGlobaliFinti(Date.now());
   try {
-    const race = new RACE.Race({ now: () => Date.now(), mode: "manche", manche: { n: 3, durataMs: 30000 } });
+    const race = new RACE.Race({ now: () => Date.now(), mode: "manche", manche: { n: 4, durataMs: 30000 } });
     colla(race, s, { timer: true });
     s.command("start");                         // STOP, luci, GARA allo spegnimento
     T.avanza(2000);
@@ -755,6 +1025,8 @@ function colla(race, sistema, o) {
     race.on("riallineo", () => { riallinei++; });
     T.avanza(30000 - 4 * 7200 + 10);            // scade (il timer arriva 5 ms dopo)
     eq([race.state, s.sess.st, s.inGara], [S.BREAK, OX.ST.STOP, false], "allo scadere STOP, anche con «A fine gara: Gara libera»");
+    eq([s.command("pause"), s.command("resume"), s.sess.st], [false, false, OX.ST.STOP],
+       "fra le manche Pausa e Riprendi non partono: Riprendi rimetterebbe le auto in GARA");
     T.avanza(490);
     await arriva(rec({ id: 1, laps: 5, cnt: 695 }));
     eq(race.guidatore(1).laps, 5, "un giro consegnato 0,5 s dopo l'alt arriva al motore e conta (la tolleranza)");
@@ -769,12 +1041,26 @@ function colla(race, sistema, o) {
     s.command("start");
     T.avanza(2000);
     eq([race.state, race.infoManche().indice, s.sess.st], [S.RUNNING, 2, OX.ST.RUN]);
+    const n0 = raw.length;
     await arriva([...rec({ id: 1, laps: 0 }), ...rec({ id: 2, laps: 0 })]);   // il dongle ha azzerato
+    eq(raw.slice(n0).some((x) => /rifDopoVia/.test(x)), false, "il primo dato dopo il verde con 0 giri: niente da dire");
     T.avanza(3000); await arriva(rec({ id: 1, laps: 1, cnt: 695 }));
     eq([race.guidatore(1).laps, riallinei], [6, 0], "il primo giro della manche 2 è il 6°, senza riallineo");
     T.avanza(30000);
     T.avanza(2000);
     eq([race.state, race.infoManche().fase, race.infoManche().indice], [S.BREAK, "chiusa", 2], "la manche 2 chiusa");
+    /* la manche 3: l'auto 1 era ferma a un soffio dalla linea, e il primo dato
+       dopo GARA ha già il passaggio. Diventa il punto di partenza (quel giro si
+       perde: non si distingue da un dato vecchio), ma il registro lo dice. */
+    s.command("start");
+    T.avanza(2000);
+    const n1 = raw.length;
+    await arriva([...rec({ id: 1, laps: 1, cnt: 695 }), ...rec({ id: 2, laps: 0 })]);
+    eq(raw.slice(n1).filter((x) => /rifDopoVia/.test(x)).length, 1, "il primo dato dopo il verde con già un giro: una riga nel registro, per quell'auto");
+    await arriva(rec({ id: 1, laps: 1, cnt: 695 }));
+    eq(raw.slice(n1).filter((x) => /rifDopoVia/.test(x)).length, 1, "una volta sola");
+    T.avanza(30000 + 2000);
+    eq([race.state, race.infoManche().indice], [S.BREAK, 3]);
     /* Disconnetti fra le manche: nessun aborted */
     const stati = [];
     s.on("event", (ev) => { if (ev.type === "state") stati.push(ev.state); });
@@ -788,7 +1074,8 @@ function colla(race, sistema, o) {
     const x = OXS.def.create({ values: { semaforo: 2 } });
     const k = [];
     x.sess = { fase: "version", stato(q) { k.push(q); return true; } };
-    eq(x.command("halt"), false, "col dongle non agganciato l'alt non parte (l'interfaccia lo dice, e segna la stima)");
+    x.inGara = true;
+    eq([x.command("halt"), x.inGara], [false, false], "col dongle non agganciato l'alt non parte (l'interfaccia lo dice, e segna la stima), ma la gara per il sistema non è più in corso");
     x.sess = { fase: "synced", st: OX.ST.RUN, stato(q) { k.push(q); return true; } };
     x.inGara = true;
     eq([x.command("halt"), k, x.inGara], [true, ["stop"], false], "agganciato: STOP, e la gara non è più in corso per il sistema");
@@ -840,7 +1127,7 @@ function fuzz(N) {
       if (n === "lap" && r.serie) {
         const s = r.serie, tg = r.elapsedMs();
         if (s.fase === "corre" && (tg < s.inizio - 1e-9 || tg > s.inizio + s.durataMs + 1e-9)) ko("un giro fuori dalla manche: " + tg);
-        if (s.fase === "scade" && Math.abs(tg - s.fineTG) > 1e-9) ko("un giro della tolleranza non allo scadere");
+        if (s.fase === "scade" && Math.abs(tg - s.fine) > 1e-9) ko("un giro della tolleranza non allo scadere");
         if (s.fase !== "corre" && s.fase !== "scade") ko("un giro contato in fase " + s.fase);
       }
       if (n === "lap" && r.serie && r.serie.fase === "scade") visti.tolleranza++;
@@ -855,7 +1142,9 @@ function fuzz(N) {
         if (d.incerta === "perso") visti.perso++;
         if (d.durataMs > D + 1e-9) ko("una manche più lunga della durata");
         d.righe.forEach((x) => {
-          if (x.frazione < 0 || x.frazione > M.TETTO + 1e-12) ko("frazione " + x.frazione);
+          /* negativa solo per chi ha chiuso il giro nella tolleranza, cioè dopo lo scadere */
+          if (x.frazione < -M.TETTO - 1e-12 || x.frazione > M.TETTO + 1e-12) ko("frazione " + x.frazione);
+          if (x.frazione < 0 && !(x.g.lastCrossAt > d.t)) ko("frazione negativa senza un giro dopo lo scadere");
           const somma = x.giriPerManche.reduce((q, k) => q + k, 0);
           if (Math.abs(x.totale - somma - x.frazione) > 1e-9) ko("totale " + x.totale + " ≠ " + somma + " + " + x.frazione);
           if (r.serie.incerta && r.serie.incerta.indice <= d.indice && !x.incerta) ko("una riga non incerta dopo una chiusura incerta");

@@ -27,8 +27,16 @@
  *                  dove sono, senza annunciare niente al motore (lo scadere l'ha
  *                  visto lui) e senza azzerare; chi non lo sa fare torna false.
  *                  Dopo un 'halt' non c'è una gara da interrompere: Disconnetti
- *                  fra una manche e l'altra non manda 'aborted'. Il 'start' dopo
- *                  un 'halt' riparte da dove le auto sono.
+ *                  fra una manche e l'altra non manda 'aborted', e 'pause' e
+ *                  'resume' tornano false fino al 'start' dopo (un Riprendi
+ *                  farebbe ripartire le auto fra due manche). Il 'start' dopo
+ *                  un 'halt' riparte da dove le auto sono, se nel frattempo non
+ *                  ci si è scollegati: dopo Disconnetti e Connetti la
+ *                  simulazione è un'istanza nuova (le auto finte ripartono
+ *                  dalla griglia), e oXigen riparte in gara libera (le auto si
+ *                  possono guidare finché non arriva un comando). Lì il conto
+ *                  della manche dopo non regge più: l'interfaccia lo segna
+ *                  (race.segnaIncerta).
  *                  ⭐ A ogni partenza ('start', dopo il verde se c'è il semaforo)
  *                  il sistema riconta i giri da 1: la gara a manche li rinumera
  *                  sulla sua serie (oXigen azzera la base a ogni «Via!», e il

@@ -19,10 +19,11 @@
  *   gp         gara a numero di giri: vince chi arriva per primo a targetLaps.
  *   manche     la gara a manche: sta in manche.js, che la registra in MODES
  *              quando è caricato dopo questo file. Qui ci sono solo i punti
- *              d'aggancio, e ognuno chiama un metodo della serie (`this.serie`):
- *              senza una serie non fanno niente, e il GP e la pratica restano
- *              quelli di prima (lo prova tools/test-motore-gp.js, con e senza
- *              manche.js caricato).
+ *              d'aggancio, e ognuno chiama un metodo della serie (`this.serie`,
+ *              che nasce al via) o, prima del via, le risposte della modalità
+ *              (`schermo`). Nel GP e in pratica non c'è né l'una né l'altra, e
+ *              restano quelli di prima (lo prova tools/test-motore-gp.js, con e
+ *              senza manche.js caricato).
  *
  * Il motore accetta lo stato gara da DUE parti, e le tratta allo stesso modo:
  *   - dall'interfaccia (command), per i sistemi che non dicono niente (Ninco)
@@ -64,13 +65,20 @@
           vista: "giri", colonne: ["giri", "ultimo", "migliore"], opzioni: ["laps"] }
   };
 
-  /* La modalità da usare con un sistema: `id` se c'è e se il sistema ha quello
-     che serve (la gara a manche vuole `caps.control`: allo scadere qualcuno deve
-     fermare le auto), altrimenti il GP. Così `race.mode` non vale mai una
-     modalità che il sistema collegato non regge, e nemmeno un id che non esiste
-     (una preferenza salvata con manche.js che poi non si carica). */
+  /* La definizione di una modalità, o null se `id` non è una modalità (anche
+     «toString» e gli altri nomi che ogni oggetto ha). */
+  function defDi(id) {
+    return Object.prototype.hasOwnProperty.call(MODES, id) ? MODES[id] : null;
+  }
+
+  /* La modalità da scegliere nel menu con un sistema: `id` se c'è e se il
+     sistema ha quello che serve (la gara a manche vuole `caps.control`: allo
+     scadere qualcuno deve fermare le auto), altrimenti il GP, la modalità di
+     serie del menu. Così `race.mode` non vale mai una modalità che il sistema
+     collegato non regge, e nemmeno un id che non esiste (una preferenza salvata
+     con manche.js che poi non si carica). */
   function modalitaAmmessa(id, caps) {
-    var def = Object.prototype.hasOwnProperty.call(MODES, id) ? MODES[id] : null;
+    var def = defDi(id);
     if (!def) return "gp";
     return !def.serve || (caps && caps[def.serve]) ? id : "gp";
   }
@@ -128,7 +136,7 @@
     opts = opts || {};
     this.now = opts.now || function () { return Date.now(); };
     this.minLapMs = opts.minLapMs != null ? opts.minLapMs : MIN_LAP_MS;
-    this.mode = MODES[opts.mode] ? opts.mode : "pratica";
+    this.mode = defDi(opts.mode) ? opts.mode : "pratica";
     this.targetLaps = opts.targetLaps != null ? opts.targetLaps : 20;
     /* In GP la gara finisce quando il primo taglia il traguardo. Con finishAll
        resta aperta finche' non arrivano tutti (per ora non usata: la lascio
@@ -255,6 +263,14 @@
              : (this._pausedAt != null ? this._pausedAt : t);
     return fine - inizio - this._pausedMs;
   };
+  /* Il contrario: l'istante, sull'orologio del motore, in cui il tempo di gara
+     arriverà a `tg`, se l'orologio corre adesso (null se è in sosta o la gara è
+     chiusa: lì il tempo di gara non avanza). Lo usa la gara a manche per lo
+     scadere. */
+  Race.prototype._quandoTempoGara = function (tg) {
+    if (this._pausedAt != null || this.endedAt != null) return null;
+    return (this.startedAt != null ? this.startedAt : 0) + this._pausedMs + tg;
+  };
 
   /* Un giro contato: si ricorda quando (in tempo di gara) e in quanto. Se il
      sistema salta dei giri (da 5 a 7) quelli che mancano prendono lo stesso
@@ -345,17 +361,18 @@
      partenze la serie di prima, se c'era, se ne va. Quando comanda il sistema
      (il DS200) la gara è sua, e una serie non nasce mai. */
   Race.prototype._nuovaSerie = function () {
-    var def = MODES[this.mode];
+    var def = defDi(this.mode);
     this.serie = def && def.Serie && this.authority === "app" ? new def.Serie(this, def) : null;
   };
 
   /* La modalità di cui parla lo schermo e con le cui regole si conta: quella
      della serie, se ce n'è una (una serie partita va avanti con le sue regole
      finché non si azzera, anche se cambia `race.mode`), altrimenti quella
-     scelta. Un id che non esiste vale la pratica, invece di far cadere ogni
-     giro. */
+     scelta. Un id che non esiste vale la pratica (nessun traguardo, nessun giro
+     perso), invece di far cadere ogni giro: non è la scelta del menu (quella è
+     modalitaAmmessa), è la rete sotto un `race.mode` scritto male. */
   Race.prototype._def = function () {
-    return (this.serie && this.serie.def) || MODES[this.mode] || MODES.pratica;
+    return (this.serie && this.serie.def) || defDi(this.mode) || MODES.pratica;
   };
 
   Race.prototype._resetTiming = function (t) {
@@ -400,6 +417,7 @@
     switch (cmd) {
       case "newrace":                   // gara nuova: azzera e aspetta il via
         this._resetScores();
+        this.serie = null;              // la gara a manche, se c'era, finisce qui
         this.startedAt = null;
         this.endedAt = null;
         this._pausedAt = null;
@@ -432,6 +450,7 @@
         return true;
       case "reset":
         this._resetScores();
+        this.serie = null;              // la gara a manche, se c'era, finisce qui
         this.startedAt = null;
         this.endedAt = null;
         this._pausedAt = null;
@@ -493,7 +512,7 @@
        rallentano), poi i giri del sistema rinumerati sulla serie (a ogni
        partenza il sistema riconta da 1). Senza serie, niente. */
     this.tick(t);
-    if (this.serie) ev = this.serie.giro(this, ev);
+    if (this.serie) ev = this.serie.rinumera(this, ev);
     switch (ev.type) {
       case "lap": return this._lap(ev, t);
       case "state": return this._stateEvent(ev, t);
@@ -840,9 +859,12 @@
   };
   /* Se la pagina che va in secondo piano deve mettere in pausa la gara: sì solo
      durante una manche che corre (a pagina nascosta i timer rallentano, e la
-     manche potrebbe scadere senza che nessuno fermi le auto). Lo decide il
-     motore, la pausa la manda l'interfaccia (anche al sistema). */
+     manche potrebbe scadere senza che nessuno fermi le auto). Prima guarda
+     l'ora: se la manche è appena scaduta (il timer non è ancora arrivato) la
+     chiude, e allora la pausa non serve. Lo decide il motore, la pausa la manda
+     l'interfaccia (anche al sistema). */
   Race.prototype.pausaSeNascosta = function () {
+    this.tick();
     return !!this.serie && this.serie.pausaSeNascosta(this);
   };
   /* L'interfaccia dice al motore che le auto possono essersi mosse senza che

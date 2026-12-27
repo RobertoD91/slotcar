@@ -52,8 +52,10 @@
  *             «A fine gara: Gara libera» (quello vale solo a fine gara), perché fra
  *             una manche e l'altra le auto devono restare dove sono. Da lì la gara
  *             non è più «in corso» per il sistema: Disconnetti fra le manche non
- *             interrompe niente. Il «Via!» della manche dopo è quello di sempre
- *             (STOP, luci, GARA): il dongle azzera i suoi giri, e si riconta da 1.
+ *             interrompe niente, e Pausa e Riprendi non partono (Riprendi
+ *             rimetterebbe le auto in GARA fra due manche). Il «Via!» della manche
+ *             dopo è quello di sempre (STOP, luci, GARA): il dongle azzera i suoi
+ *             giri, e si riconta da 1.
  *
  * I giri che non contano (arrivati in Stop o in Pausa, o fatti in pausa e
  * consegnati alla ripresa) li scarta il modulo, con le stesse regole di chron02;
@@ -92,6 +94,8 @@
     this.sess = null;
     this._sem = null;           // il semaforo (SEM.parti): acceso fino al via o all'annullo
     this.inGara = false;        // dal verde alla fine: la gara l'abbiamo fatta partire noi
+    this._alt = false;          // dopo un `halt` (fra due manche), fino al «Via!» dopo
+    this._rif = null;           // dopo il verde: le auto di cui è arrivato il primo dato
     this._ripresa = "run";      // dove si torna dopo la pausa
     this._base = Object.create(null);    // id -> giri del modulo quando il motore ha cominciato a guardare
     this._contati = Object.create(null); // id -> ultimi giri del modulo
@@ -153,6 +157,16 @@
     /* Il primo dato di un controller, o il primo dopo che il dongle ha azzerato,
        fa da punto di partenza: non è un giro. */
     if (nuovo || e.nuovoRif) this._base[id] = e.contati;
+    /* Il primo dato dopo il verde che ha già dei giri: diventa il punto di
+       partenza, quindi un passaggio fatto subito dopo il via (un'auto ferma a
+       un soffio dalla linea, come fra due manche) non conta, e senza questa
+       riga non lo diceva nessuno. Può essere anche un dato di prima che il
+       controller avesse ricevuto GARA (il numero di giri vecchio): la riga dice
+       quanti giri aveva, e la prova in pista dirà quale dei due casi succede. */
+    if (e.nuovoRif && this._rif && !this._rif[id]) {
+      this._rif[id] = true;
+      if (e.contati > 0) this.raw(tr("sys.oxigen.rifDopoVia", { id: id, n: e.contati }));
+    }
     this._contati[id] = e.contati;
     if (nuovo) this.send({ type: "presence", slot: id, present: true });
 
@@ -214,6 +228,7 @@
       alVerde: function () {
         if (!self.sess || !self.sess.stato("run")) { self.raw(tr("sys.oxigen.goFailed")); return false; }
         self.inGara = true;
+        self._rif = Object.create(null);
         return true;
       }
     });
@@ -239,11 +254,21 @@
     /* Azzera durante le luci: si spengono in silenzio, e sotto si va in gara
        libera come sempre. */
     if (cmd === "reset") this._annullaSem();
+    /* Lo scadere di una manche: auto ferme dove sono (vedi in cima). Al motore
+       non si dice niente: lo scadere l'ha visto lui. La gara per il sistema non
+       è più in corso anche se lo STOP non parte (il dongle non agganciato: lo
+       dice il false, e l'interfaccia segna i totali come stima). */
+    if (cmd === "halt") {
+      this.inGara = false;
+      this._alt = true;
+      return !!s && s.fase === "synced" && s.stato("stop");
+    }
     if (!s || s.fase !== "synced") return false;
     switch (cmd) {
       case "start":
         if (this._semAcceso()) return false;
         this.inGara = false;
+        this._alt = false;
         s.stato("stop");
         /* 'newrace' azzera la classifica e mette il motore in «Pronti…». Da qui
            il motore conta da zero; il dongle lo farà al verde. */
@@ -252,21 +277,21 @@
         this._semaforo();
         return true;
       case "pause":
-        if (s.st === OX.ST.PAUSE) return false;
+        /* Fra due manche (dopo un `halt`) non c'è niente da mettere in pausa, e
+           Riprendi rimetterebbe le auto in GARA: tutte e due no. */
+        if (this._alt || s.st === OX.ST.PAUSE) return false;
         this._ripresa = s.st === OX.ST.FREE ? "free" : "run";
         return s.stato("pause");
       case "resume":
+        if (this._alt) return false;
         return s.stato(this._ripresa);
       case "stop":
         this.inGara = false;
+        this._alt = false;
         return s.stato(this.fine);
-      case "halt":
-        /* Lo scadere di una manche: auto ferme dove sono (vedi in cima). Al
-           motore non si dice niente: lo scadere l'ha visto lui. */
-        this.inGara = false;
-        return s.stato("stop");
       case "reset":
         this.inGara = false;
+        this._alt = false;
         /* Il motore riparte da zero, il dongle no (in gara libera non azzera):
            da qui i giri si contano dal valore di adesso. */
         for (var id in this._contati) this._base[id] = this._contati[id];

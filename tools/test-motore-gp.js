@@ -51,7 +51,12 @@
  *   - 6 con la SIMULAZIONE VERA (sistemi/registry.js, semaforo.js, sim.js) a
  *     timer finti: semaforo «Subito», 3 s e F1, in GP e in pratica, con pausa,
  *     Stop durante le luci, azzera e disconnessione. Così le impronte coprono
- *     anche i sistemi: un cambio della simulazione che tocca il GP si vede;
+ *     anche i sistemi: un cambio della simulazione che tocca il GP si vede,
+ *     finché succede dentro il piano. ⚠️ Gli scenari non ci arrivano, in fondo
+ *     al piano (a 3× un piano di serie dura ~830 s, uno scenario molto meno):
+ *     quello che la pista finta fa dopo (dalla 0.9.0 il piano si allunga, e un
+ *     GP più lungo del piano finisce) qui non si vede, e lo provano race.test.js
+ *     e manche.test.js;
  *   - 400 a caso, a seme fisso: giri doppi, saltati, all'indietro, senza numero;
  *     comandi e stati in qualunque ordine; modalità (GP e pratica), traguardo e
  *     chi comanda cambiati a metà; e gli istanti di confine (0, 1, 299, 300,

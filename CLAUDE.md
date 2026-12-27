@@ -230,6 +230,26 @@ dice più chi «vince», punto 7).
       oppure lasciarla così, visto che in pratica la classifica conta poco. Dimmi tu: è un
       cambio delle regole della pratica, e il registratore (`tools/test-motore-gp.js`) la
       tiene ferma com'è.
+- [ ] **Cronometro 0.9.0, in preparazione (la gara a manche): due cose cambiano anche nel GP
+      e in pratica** (27/12/2026, nel motore, ancora senza schermo e mai provate su
+      hardware; la gara a manche avrà la sua voce quando esce lo schermo):
+      1. **La simulazione non si ferma più**: il suo piano durava 200 giri (una ventina di
+         minuti per l'auto più veloce a 1×, quattro o cinque a 5×), poi la pista finta smetteva di
+         mandare giri; ora quando la prima auto arriva in fondo ne comincia un altro, con le
+         stesse auto, i giri e la benzina che continuano. Prova: una pratica con la
+         simulazione a 30× per un paio di minuti deve continuare a contare, e la benzina
+         deve calare fino al pit, senza tornare piena da sola; un GP a 250 giri ora arriva
+         alla bandiera.
+      2. **oXigen, una riga nuova nel registro** al «Via!»: «auto N: il primo dato dopo il via
+         ha già K giri, e diventa il punto di partenza…». Vuol dire che quel primo dato
+         aveva già dei giri: o un passaggio fatto subito dopo il via (che allora non conta:
+         con le manche succede con un'auto ferma a un soffio dalla linea), oppure il numero
+         di giri di prima, se il controller non aveva ancora ricevuto GARA (non sappiamo se
+         succede: è un'ipotesi, e la riga serve a vederlo). Fai qualche «Via!» in
+         GP con le auto ferme in griglia e dimmi se la riga compare (a ogni via e per ogni
+         auto, oppure mai), e che numero dice; poi un via con un'auto ferma proprio prima
+         della linea, che la passa appena parte: compare, e il giro conta o no? Serve a
+         decidere come contare il primo passaggio di ogni manche.
 
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
 - [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
@@ -1088,6 +1108,7 @@ g++ -std=c++17 -I esp32/test_host -I esp32/src esp32/test_host/test_ds200.cpp -o
 node web/ninco/ninco.test.js                  # parser Ninco
 node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti)
 node web/cronometro/race.test.js              # motore di gara, semaforo e simulatore, senza browser
+node web/cronometro/manche.test.js            # la gara a manche: conti, scadere e tolleranza, sistemi veri coi timer finti, 2000 gare a caso
 node tools/test-motore-gp.js                  # il GP e la pratica restano identici: 414 gare contro le impronte (della 0.8.0, cambiate apposta nella 0.8.2)
 # niente rami sulla modalità in web/cronometro/app.js: la riga di grep sta in ci.yml («Il cronometro non ha rami sulla modalità»)
 cd esp32 && pio run && pio run -t buildfs      # firmware + immagine LittleFS
@@ -1613,6 +1634,14 @@ rumore.
   a manche, quando arriverà) gira anche con quello caricato, e deve dare le stesse impronte.
   Il registro della voce (frasi e suoni di un GP simulato, tutto acceso) sta in
   `test-cronometro-annunci.js`, con l'atteso in `test-cronometro-annunci.registro.json`.
+  ⚠️ Il registratore non arriva in fondo al piano della simulazione (vedi le trappole):
+  quello che la pista finta fa dopo lo provano `race.test.js` e `manche.test.js`.
+- **La pista finta non finisce** (0.9.0, `sim.js`, «Il piano non finisce»): quando la prima
+  auto arriva in fondo al suo piano (200 giri o 30 minuti) ne comincia un altro, col seme
+  derivato e le stesse auto, coi giri e la benzina che continuano; `plan()` resta identico.
+  Serve alle gare a manche lunghe, e cambia anche il GP e la pratica dopo una ventina di
+  minuti (a 1×): prima la pista finta smetteva di mandare giri, e un GP più lungo del piano
+  non arrivava mai alla bandiera.
 - **Voce e suoni di serie** (26/12/2026, decisione dell'utente): «Ultimo giro» a voce acceso
   (succede una volta per gara, e i due rintocchi da soli non dicono di chi è); il suono del
   migliore personale acceso; la voce aspetta la fine della bandiera (~0,8 s) prima di dire
@@ -1633,6 +1662,20 @@ rumore.
   del GP lo tiene fermo).
 
 ## Trappole già pagate
+
+- ⭐ **Un registratore che non arriva dove cambia il codice.** Il piano della simulazione
+  che si allunga (0.9.0) cambia il GP e la pratica dopo una ventina di minuti, e i 414
+  scenari di `test-motore-gp.js` restavano identici: nessuno arriva in fondo al piano (a 3×
+  ne dura ~830 s). Un «identico» vale solo per la parte di comportamento che gli scenari
+  attraversano: un cambio fuori da lì va provato con un test suo (qui, un GP più lungo del
+  piano in `race.test.js`), e detto all'utente.
+- ⭐ **Due misure su due orologi diversi.** La simulazione manda i tempi sul giro del suo
+  piano, ma i passaggi arrivano sull'orologio vero: a 5× (la velocità di serie) un giro «di
+  7 s» passa in 1,4 s. La gara a manche faceva il ritmo coi tempi del sistema e la frazione
+  coi passaggi, e frazione, stima e proiezione uscivano divise per cinque, solo in
+  simulazione e solo sopra 1×. Ora il ritmo si fa sugli intervalli fra i passaggi
+  (`intervalli` in `manche.js`): una grandezza che ne divide un'altra si misura con lo stesso
+  orologio. I test a 1× non potevano vederlo.
 
 - ⭐ **Dopo una lettura di 1 byte, la scrittura dopo riceve AB.** In boot su auto o
   controller l'eco di un comando ha la lunghezza dell'ultima risposta del dispositivo, e il
