@@ -19,6 +19,64 @@ L'utente è italiano: **rispondere in italiano**.
 > cancella); quando ne nasce una nuova, si **aggiunge qui subito**, nello stesso commit del
 > codice che l'ha resa necessaria.
 
+**Cronometro 0.10.0: la serie a manche con la centralina DS200/DS300** (30/12/2026, cronometro
+**0.10.0**, mai provata su hardware: solo coi test, con frame costruiti sul formato della
+cattura vera, ogni frame tre volte. È quella del club del tuo amico; «se ci riusciamo bene, ma
+non rompere il cronometro»: spenta, il cronometro è identico a prima, e lo provano i test)
+- [ ] ⭐ **La serie al club, col DS300 a 6 corsie**, passo per passo:
+      1. **Accenderla**: scegli DS300 (o il ponte ESP32, se lo usi), metti i sei guidatori nei
+         posti 1..6 (il posto è la corsia di PARTENZA: «Corsia 3» è chi parte in 3), poi in «⚙
+         Impostazioni» il riquadro «Serie a manche»: spunta la casella. Corsie e manche di serie
+         sono 6 e 6 (le dice il segnaposto dei due campi); il foglio sotto è il piano, la corsia
+         di ognuno in ogni manche (chi parte in 1: C1, C3, C5, C6, C4, C2; chi parte in 4: C4,
+         C2, C1, C3, C5, C6). È la rotazione del club?
+      2. **Una manche a tempo** (il programma dei club): fai partire la gara dalla centralina.
+         Alle luci, sotto la classifica, la riga «Manche 1: C1 … · C2 … · …», e sulla banda del
+         semaforo «Manche 1 di 6». Durante la manche il tabellone è quello di sempre, con
+         «Manche 1 di 6» accanto al programma nella striscia. A fine gara la voce dice «Gara
+         finita» e poi «Fine manche 1 di 6: in testa alla serie …», e il tabellone passa alla
+         classifica della serie: totale, i giri della manche con la sua corsia («31 C3»), «A fine
+         serie» (la proiezione) e la **prossima corsia**, grande, con la striscia della riga del
+         colore di quella corsia. Si legge a 2 m dove deve andare ognuno?
+      3. **Manche 2, i nomi per corsia**: sul tabellone la corsia 3 deve avere il nome di chi
+         partiva in 1, la 1 di chi partiva in 2; lo stesso a voce sui giri e nel giro veloce
+         della striscia. Confronta i totali con la centralina e con le righe «finale corsia N»
+         del registro, e guarda se la seconda gara **riconta da 1**: se la centralina non
+         riconta a ogni gara, il conto non regge, dimmelo.
+      4. **A7, gara annullata**: annulla una manche dalla centralina; in alto «Manche N
+         annullata: si rifà con le stesse corsie», e alla partenza dopo la riga delle corsie dev'essere
+         la stessa. Poi rifai una partenza **senza** annullare: cosa manda la centralina (un A7,
+         o solo un'altra fase 1)? Se nessuno aveva girato la manche resta quella; se qualcuno
+         aveva già girato si chiude «da controllare», e si rimedia con «Scarta l'ultima manche».
+      5. **Start & stop** dentro una manche: deve restare la stessa manche (nel riquadro «Manche
+         N di 6 in corso»), coi giri che continuano.
+      6. **Fine serie e settori**: dopo l'ultima manche la voce dice «Serie finita: in testa …»
+         (a pari giri «… decidono i settori») e la classifica finale ha la colonna «Settore».
+         Scrivi i settori nel foglio (colonna «Settore», 0–99): il totale diventa «152,47», a
+         pari giri vince il settore più alto, e nella striscia «VINCE · 🏁 …» (a pari totale solo
+         «🏁»). Se il club spareggia in un altro modo, dimmelo.
+      7. **CSV**: «↓ CSV della serie» (o il pulsante CSV del tabellone) in un foglio di calcolo:
+         una coppia giri/corsia per manche, il totale coi decimali della lingua, il settore, e in
+         fondo le note («M2 da controllare», «M1 corretta a mano»).
+      8. **Le correzioni**: un giro sbagliato si corregge nel foglio (✎); «Scarta l'ultima manche»
+         e «Aggiungi una manche a mano» per una gara finita per sbaglio nella serie o una che la
+         serie non ha visto. Stacca il cavo a metà manche e riattaccalo dopo la sua fine: la
+         manche si chiude «da controllare» («~», con la ragione sotto la classifica). Dopo A4 la
+         centralina manda ancora giri? Se compare a ogni manche «Giri dopo la fine della manche…»,
+         dimmelo.
+      9. **La ricarica** a metà manche: la serie continua (i giri della centralina sono assoluti);
+         il tabellone dal vivo resta a zero fino alla gara dopo, com'è sempre stato col DS a gara
+         iniziata.
+      10. **Telefono (320-360 px) e iPad col ponte**: la classifica della serie si legge (a 320 px
+         la proiezione può sparire), il foglio scorre da solo di lato. ⚠️ Il sito e la pagina
+         servita dal ponte hanno due memorie diverse: una serie cominciata su uno non si vede
+         sull'altro. Spegnere la casella sospende la serie (non la cancella; riaccesa a serie in
+         corso il riquadro chiede di controllare il numero della manche), «Nuova serie» la
+         cancella.
+      11. Le **scelte da confermare** sono in «Scelte già prese» («La serie della centralina»):
+         i nomi letti dalla rosa, niente totale durante la manche, una manche senza giri che non
+         esiste, l'ex aequo, le correzioni a mano, la voce.
+
 **Cronometro 0.9.1: la voce in italiano e le opzioni che valgono subito** (30/12/2026,
 cronometro **0.9.1**, contagiri DS200/DS300 1.7.5; provato solo coi test, con una sintesi
 vocale finta e col dongle finto. Sono i due difetti che hai trovato sulla 0.9.0)
@@ -898,6 +956,14 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       si fermano, il totale col pezzo di giro stimato, l'esito fra le manche con la
       proiezione a fine gara, la pausa quando la pagina va in secondo piano. Solo coi sistemi
       che comanda l'app. Vedi «La gara a manche» in «Cronometro web — com'è fatto».
+- ✅ **la serie a manche con la centralina DS200/DS300** (cronometro 0.10.0, **mai provata su
+      hardware**) — ogni gara della centralina è una manche, le corsie che ruotano (dispari su,
+      pari giù), il totale coi giri della centralina, il settore scritto a mano come
+      spareggio, il foglio e il CSV. Un modulo accanto al motore (`serie-ds.js`), che col
+      motore e coi sistemi non ha toccato niente. Vedi «Le manche col DS200/DS300» in
+      «Cronometro web — com'è fatto». Dopo la prova al club: la proiezione dentro la manche
+      coi programmi a tempo, se la durata del programma si conferma leggibile; due schede
+      aperte sulla stessa serie (oggi vince l'ultima che salva).
 - [ ] **qualifiche** — dopo la gara a manche. Il **GP a tempo** non serve più come modalità
       a sé: è la gara a manche con una manche sola (il menu la chiama ancora «Gara a manche»;
       la voce al via dice «Via!, gara a tempo»).
@@ -905,6 +971,11 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       rinviata a un'evolutiva. Oggi i nomi stanno in `localStorage`.
 
 ### Da fare nel codice
+- [ ] **«Connetti» dopo un cambio di lingua a sistema collegato** (trovato nella 0.10.0, c'era già
+      prima, non corretto: non è della serie): `I18N.applyDom()` riscrive il pulsante da
+      `data-i18n="btn.connect"`, e collegati il pulsante torna a dire «Connetti»; premerlo
+      scollega. Nel gestore di `els.lang` va rimesso il testo giusto (`btn.disconnect` se c'è un
+      sistema).
 - [ ] **Il ponte ESP32 apra il cronometro col suo sistema già scelto**: `rottaRadice` in
       `esp32/src/web.cpp` rimandi a `/cronometro/?sistemi=esp32,ble` (o solo `esp32`)
       invece che a `/cronometro/`. Il cronometro sa farlo dalla 0.6.3 (`?sistemi=`); serve
@@ -1265,7 +1336,8 @@ node web/ninco/ninco.test.js                  # parser Ninco
 node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti; anche `subito()`)
 node web/cronometro/race.test.js              # motore di gara, semaforo e simulatore, senza browser
 node web/cronometro/manche.test.js            # la gara a manche: conti, scadere e tolleranza, sistemi veri coi timer finti, 2000 gare a caso
-node tools/test-motore-gp.js                  # il GP e la pratica restano identici: 414 gare contro le impronte (della 0.8.0, cambiate apposta nella 0.8.2)
+node web/cronometro/serie-ds.test.js          # la serie della centralina DS: rotazione, conto, partenze perse, settori, ricarica, frame veri, 2000 sessioni a caso, il motore che non se ne accorge
+node tools/test-motore-gp.js                  # il GP e la pratica restano identici: 414 gare contro le impronte (della 0.8.0, cambiate apposta nella 0.8.2), senza e con manche.js, e con serie-ds.js e una serie accesa su ogni motore
 # niente rami sulla modalità in web/cronometro/app.js: la riga di grep sta in ci.yml («Il cronometro non ha rami sulla modalità»)
 cd esp32 && pio run && pio run -t buildfs      # firmware + immagine LittleFS
 
@@ -1279,6 +1351,7 @@ node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle 
 node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue; etichette intere o tolte, larghezza per larghezza), distacco, numeri che non si toccano, colore del posto; e la gara a manche (classifica della manche ed esito dopo la prima e la seconda, all'esito nomi di almeno quattro lettere, e a 320 px in cinque lingue, con le proiezioni che cedono)
 node tools/test-cronometro-manche.js          # la gara a manche nella pagina, con page.clock: impostazioni, scadere e tolleranza, esito, intervallo, pausa a pagina nascosta, luci della manche dopo, simulazione e dongle finto (STOP allo scadere, giri rinumerati), CSV, 5 lingue
 node tools/test-cronometro-voce.js            # la lingua della voce: voci pronte subito senza evento, dopo, cambiate a pagina aperta, nessuna voce della lingua (e la riga nel registro), la regione della pagina, la frase in coda al cambio di lingua; anche il contagiri DS200
+node tools/test-cronometro-serie.js           # la serie della centralina nella pagina: frame tripli, rotazione, nomi per corsia, A7, ricarica, settori, CSV, spenta = identica (cattura vera), la guardia, misure con 2, 6 e 8 persone
 node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, la riga del seme, seme, velocità e guidatori aggiunti della simulazione dalla gara dopo (non fra le manche), chi si toglie esce subito (anche fra le manche)
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
@@ -1339,6 +1412,9 @@ Tre pezzi, e la separazione è il punto:
   normalizzati: `lap`, `state`, `presence`, `telemetry`. Contratto e classe base in
   `sistemi/registry.js`; `sistemi/sim.js` è la pista finta.
 - **`app.js` = solo interfaccia.** Una regola di gara scritta lì è nel posto sbagliato.
+- (0.10.0) **`serie-ds.js` = la serie della centralina**, un modulo ACCANTO al motore: ascolta gli
+  eventi del sistema DS e risponde a poche domande dell'interfaccia; il motore non sa che esiste.
+  Vedi «Le manche col DS200/DS300».
 
 **Vocabolario** (vale in tutto il codice, richiesta dell'utente):
 - **guidatore** = la persona. Nome modificabile, salvato in `localStorage`.
@@ -1387,7 +1463,7 @@ questa repo si scrive così, senza nomi). Regole, in `SISTEMI.ammessi`:
 | modalità e traguardo | **suoi** | dell'app | dell'app | dell'app |
 | comandi | no | no | **sì** | sì |
 | il via | la centralina (le sue fasi accendono le luci) | il dito | **semaforo del sistema** (F1 o 2/3/5 s) | semaforo del sistema, o subito |
-| gara a manche | no (la gara è della centralina) | no (non ferma le auto) | **sì** (`halt` = STOP) | sì (`halt` sospende il piano) |
+| gara a manche | la **serie della centralina** (`serie-ds.js`): ogni sua gara è una manche, con la rotazione delle corsie | no (non ferma le auto) | **sì** (`halt` = STOP) | sì (`halt` sospende il piano) |
 
 ⇒ "Avvia gara" non può essere un bottone uguale per tutti: `comando()` in `app.js` manda
 sempre al motore, e al sistema **solo** se `caps.control`.
@@ -1828,6 +1904,118 @@ dongle coi timer finti, duemila gare a caso), `tools/test-cronometro-manche.js` 
 con la simulazione e col dongle finto) e la parte «gara a manche» di
 `tools/test-cronometro-tabellone.js`.
 
+⭐ **Le manche col DS200/DS300** (cronometro 0.10.0, `serie-ds.js`). La serie a manche come la
+fanno nei club con l'analogico e il DS300 (richiesta dell'utente del 30/12/2026, dal racconto di
+un amico): una gara della centralina per corsia, e a ogni gara ognuno cambia corsia; il totale
+è la somma dei giri che la centralina gli dà, e a fine serie il settore (0–99) dove si è
+fermata l'auto, scritto a mano, fa da spareggio. «Best effort»: se ci riusciamo bene, ma non
+deve rompere il cronometro. Le regole, e il perché:
+- **Comanda la centralina**: ogni sua gara è una manche, qualunque programma (giri, tempo, F1).
+  A1 (la partenza vera) apre la manche, A4 la chiude, A7 la fa rifare con le stesse corsie (la
+  rotazione non avanza); pausa e ripresa (A5, A6, A2, A3) restano dentro la stessa manche. Così
+  non importa se la centralina conta il primo passaggio, né se il programma è a giri o a tempo:
+  è il conto dei club.
+- **Un modulo accanto al motore, non dentro.** `serie-ds.js` (niente DOM, niente timer, come
+  `manche.js`) ascolta gli **eventi del sistema** (`newrace`, `countdown`, `running`, `paused`,
+  `finished`, `aborted`, `lap` coi giri della centralina per corsia, `programme`), cioè le
+  funzioni della centralina una per una, senza toccarli. Non quelli del **motore**: col DS il
+  motore è in «pratica» coi programmi a tempo (un primo passaggio dopo Azzera farebbe una
+  partenza finta), la sua rete di sicurezza azzera la classifica prima che la serie l'abbia letta,
+  e A4 durante le luci dà un `end` senza manche: sarebbero servite euristiche sul motore. Dentro
+  il motore, come `manche.js`, avrebbe voluto dire aprire una seconda strada per «comanda il
+  sistema» proprio nelle parti che il registratore tiene ferme. Risultato: `race.js`,
+  `manche.js` e i sistemi a **zero righe**; dal motore la serie legge solo `race.authority` e
+  `race.state`, e non scrive mai né lì né sui guidatori (viaggiano negli eventi: le righe della
+  sua classifica sono oggetti suoi). Lo prova la terza passata del registratore (sotto).
+- **Gli agganci in `app.js`**, tutti neutri a funzione spenta o senza il file (`window.SERIEDS`,
+  non il nome nudo: senza il file la pagina non partirebbe): la chiave `LS.serieDs`,
+  `cfg.serieDs`, l'istanza `serieDs`, il nome (`nomeProprio(g)` in `nomeDi` e sotto il nome),
+  la vista (`sds("vista") || race.vista()`), le cifre (`v.cifre`), le righe sotto la classifica
+  (`renderNotaManche`), la cella guida (`renderTesta`, e `progSerie` sulla banda del semaforo),
+  il riquadro (`renderSerieDs` in fondo a `renderTraguardo`), l'ascoltatore degli eventi in
+  `connetti()` (DOPO quello del motore) e il CSV. Il resto è codice nuovo in una sezione sua
+  («la serie della centralina»), con colonne e tipi di `GUIDA` aggiunti agli oggetti che già si
+  estendono così.
+- ⭐ **La guardia** (`sds`/`sicura`): ogni chiamata alla serie passa di lì, e un'eccezione del
+  modulo spegne la serie per il resto della visita (una riga nel registro, una nel riquadro) e
+  dà il valore neutro. Senza, un'eccezione nell'ascoltatore degli eventi risaliva fino al `try`
+  di `_loop` in `sistemi/ds200.js`, che la prendeva per un guasto della porta e **chiudeva il
+  collegamento con la centralina**. Nel registratore la guardia non c'è, apposta.
+- **Le persone**: una per corsia da 1 a n, `id` = la corsia di partenza (il posto della rosa),
+  così un giro su una corsia della serie ha sempre qualcuno. In classifica, nel foglio e nel CSV
+  compaiono gli iscritti (la rosa ≤ n, letta UNA volta, al primo A1) e chi ha fatto almeno un
+  giro (l'auto messa su una corsia «libera» conta lo stesso). Il **nome è quello della rosa** per
+  quel posto, letto a ogni domanda (`nomeDi`), o «Guidatore N»: la serie la rosa la legge e non
+  la scrive mai (niente `race.rename`, niente `salvaSlots`). A serie cominciata, sopra i
+  guidatori, `#serieRosa` dice che lì ci sono i posti di PARTENZA.
+- **La rotazione**: `rotazione(n)` = dispari crescenti poi pari decrescenti (6 → 1,3,5,6,4,2);
+  `corsiaDi(id, k, n) = C[(C.indexOf(id) + k − 1) mod n]`, `chiDi` il contrario. Ogni manche è
+  una biiezione, in n manche ognuno fa ogni corsia una volta, con più manche delle corsie il
+  giro ricomincia. Manche di serie = corsie, fino a 16.
+- **La nascita**: solo da un A1 con la casella accesa, e lì si fissano corsie (quelle scritte, o
+  la corsia più alta della rosa, mai più di `caps.slots`: col ponte senza fili `caps.slots`
+  vale 8 finché il primo frame non dice DS200, e il frame di A1 ha già corretto le caps quando
+  arrivano i suoi eventi), manche e iscritti. Un valore scritto più alto delle corsie della
+  centralina si abbassa, e lo si dice.
+- **Le partenze e le fini perse** (ogni frame arriva tre volte: ogni regola è idempotente): A2,
+  A3 o il primo giro aprono una manche se non ce n'è una («inizio non visto»); A1 con una manche
+  che corre la chiude «incompleta» se qualcuno ha girato, altrimenti è una partenza rifatta e
+  vale come A7; A4 durante le luci, o senza nessun giro, non fa una manche (una manche di zero
+  giri non esiste). Un giro **più basso** di quelli che la corsia aveva vuol dire che la
+  centralina ha ricominciato a contare, cioè una gara che non si è vista partire: a manche aperta
+  la chiude «incompleta» e ne apre un'altra «contaminata»; fra le manche (Disconnetti e Connetti,
+  pagina riaperta) apre la manche dopo. Uno più alto dopo A4 non conta, con un avviso una volta
+  per manche; lo stesso numero, in silenzio. Un `aborted` con `perso` (il collegamento) non è
+  A7. Dopo l'ultima manche la serie è finita, e la prima partenza dopo è «fuori dalla serie»: il
+  tabellone torna quello della centralina coi nomi della rosa, foglio e CSV restano.
+- **«~» solo dove il conto può sbagliare**: una manche incompleta, contaminata o aggiunta a mano,
+  finché non la si corregge; «inizio non visto» da solo no, perché i giri della centralina sono
+  assoluti.
+- **I conti**: totale = somma delle manche chiuse; a fine serie + settore/100, sempre in
+  **centesimi interi** (`giri × 100 + settore`: 152 + 47/100 in virgola mobile può non essere
+  un altro 152,47); a pari totale ex aequo, in ordine di corsia di partenza; distacco in giri
+  interi; proiezione a fine serie = media per manche × manche, intera; niente proiezione dentro
+  la manche (la durata del programma a tempo non è confermata).
+- **Spenta = sorda**: con la casella spenta, un altro sistema o una centralina con meno corsie
+  della serie (un DS200 al posto del DS300) la serie non guarda gli eventi, ogni domanda dà il
+  neutro, e il riquadro dice perché; spegnere **sospende**, non cancella («Nuova serie» sì).
+- **Lo schermo**: durante una manche il tabellone è quello del motore, identico (lo prova il
+  test), coi soli nomi della rotazione; la cella guida è quella del DS con «Manche 3 di 6»
+  accanto, intera (tipo `serieManche`), e sotto la classifica, alle luci, la riga intera delle
+  corsie («Manche 2: C1 Bruno · …»: il motore mostra solo le corsie che conosce). Fra le manche,
+  col motore fermo, la classifica della serie (vista `serieDs`: totale a misura piena, i giri
+  dell'ultima manche con la sua corsia nella targhetta col contorno del colore di quella corsia,
+  «A fine serie», la **prossima corsia** a misura piena, e la striscia della riga del colore
+  della corsia dopo), cella «PROSSIMA · Manche 3 di 6» (`serieTra`). Fra le manche col motore in
+  gara (una gara non vista partire) il tabellone del motore coi nomi della manche dopo, e una
+  riga che lo dice. A serie finita la vista `serieFine` (il totale coi centesimi, più piccoli,
+  la manche, il settore) e «VINCE · 🏁 …» (`serieFine`, «🏁» a pari totale). Il riferimento dei
+  nomi: la manche che corre; fra le manche l'ultima chiusa (la prossima col motore in gara); a
+  serie finita l'ultima.
+- **Il riquadro** in «Prima della gara», solo quando comanda la centralina, con la targhetta
+  «mai provato»: la casella, corsie e manche (spenti a serie cominciata), lo stato, gli avvisi, il
+  **foglio** (persone × manche: corsia e giri, correggibili ✎; il settore a serie finita; prima
+  della prima manche è il piano) e i pulsanti «Nuova serie», «Scarta l'ultima manche», «Aggiungi
+  una manche a mano», CSV. Il foglio non mostra i giri della manche in corso, quindi non si
+  riscrive mentre arrivano, e quando si riscrive ricorda il campo col cursore e quello che c'era
+  scritto (la trappola dell'elenco ridisegnato sotto le dita).
+- **La memoria**: `localStorage["cronometro.serieDs"]` (`v:1`), salvata a ogni cambio, la manche
+  in corso compresa: una ricarica non perde niente. Un JSON rotto o di un'altra versione si
+  butta, e il registro lo dice. Il sito e la pagina servita dal ponte sono due origini, con due
+  memorie.
+- **La voce**: a ogni manche chiusa «Fine manche 2 di 6: in testa alla serie …», alla fine «Serie
+  finita: in testa …» (a pari giri «… decidono i settori»), DOPO la frase del motore («Vince …»
+  o «Gara finita»: l'ascoltatore della serie viene dopo). Il via resta quello della centralina.
+- **Il CSV** (`csvSerieDs`, dal tabellone con la serie attiva e dal riquadro): una coppia
+  giri/corsia per manche, totale coi decimali della lingua, settore, giri, e le note in fondo
+  (niente «*» accanto ai numeri: in un foglio di calcolo non sarebbero più numeri).
+Lo tengono fermo `web/cronometro/serie-ds.test.js` (rotazione, conto, partenze perse, annulli,
+settori, ricarica tagliata in ogni punto, nomi senza scritture sul motore, correzioni, i frame
+veri per il decoder del DS200 e del DS300, duemila sessioni a caso, e il motore con e senza la
+serie attaccata), `tools/test-motore-gp.js` (la terza passata) e
+`tools/test-cronometro-serie.js` (la pagina; spenta = identica sulla cattura vera, col modulo
+bloccato e col modulo spento; la guardia; le misure con 2, 6 e 8 persone).
+
 **Il DS200, quello che dice davvero** (cattura dell'utente, fatta a fixture del test E2E):
 - sequenza di **partenza**: `A1` → `A2` → `A3` → passaggi;
 - sequenza di **ripresa dalla pausa**: `A5` → `A6` → **`A2` → `A3`** → passaggi. La
@@ -1986,8 +2174,48 @@ rumore.
     hanno un decimale (la frazione sbaglia meno di 0,1 giri nove volte su dieci);
   - **la bandiera allo scadere**, non un secondo dopo a manche definitiva: è il momento in
     cui le auto si fermano. All'ultima manche una sola.
+- **La serie della centralina** (0.10.0; comanda la centralina, totale = somma dei giri che dà,
+  settore scritto a mano come spareggio, rotazione dispari su / pari giù, una manche per corsia
+  di serie e i nomi per corsia senza toccare la rosa sono dell'utente, 30/12/2026; tutto il
+  resto l'ha deciso Claude, **da confermare con l'utente**):
+  - le manche si riconoscono dagli eventi del **sistema**, non del motore (vedi «Le manche col
+    DS200/DS300»);
+  - A1 con una manche che corre la chiude «incompleta» (coi giri visti fin lì, «~») invece di
+    buttarla: buttarla sfaserebbe la rotazione per tutte le manche dopo; se nessuno ha girato è
+    una partenza rifatta e vale come A7. Una manche senza nessun giro non esiste (A4 o A1 la
+    fanno rifare con le stesse corsie);
+  - i **nomi** sono quelli della rosa, letti a ogni domanda (una copia nella serie sarebbe stata
+    un secondo elenco di nomi da tenere allineato); chi compare si fissa alla prima partenza
+    (gli iscritti, più chi gira);
+  - **durante la manche** il tabellone della centralina com'è sempre stato, coi soli nomi della
+    rotazione; il dettaglio delle manche sta nel foglio e nel CSV;
+  - niente proiezione dentro la manche; fra le manche «→N» = media per manche × manche, intera;
+  - a pari totale **ex aequo**, senza altri spareggi: lo spareggio è il settore;
+  - la serie nasce solo da un A1 con la casella accesa; finita, le gare dopo non sono manche
+    finché non si preme «Nuova serie»; spegnere la casella sospende (la serie resta anche da un
+    giorno all'altro: il riquadro dice quando è cominciata);
+  - le **correzioni a mano** (giri delle manche chiuse ✎, «Scarta», «Aggiungi»): sono il rimedio
+    ai frame persi; la versione più stretta, se l'utente le vuole fuori, è solo «Scarta»;
+  - la **voce**: una frase della serie per manche chiusa, e alla fine; niente corsie a voce;
+    niente frase per una manche chiusa «incompleta» (succede alla partenza della dopo: lo dicono
+    registro e riga in alto);
+  - la striscia della riga fra le manche ha il colore della corsia DOPO; a serie finita quello
+    della corsia di partenza;
+  - «~» solo per fine non vista, manche aperta da un giro più basso o aggiunta a mano;
+  - con la casella spenta, un altro sistema o meno corsie la serie è sorda;
+  - a fine serie il totale ha sempre i due decimali («36,00» anche senza settore: la colonna resta
+    allineata); l'intestazione della proiezione è «A fine serie», non «A fine gara»; l'avviso
+    «programma a giri» una volta per visita (nel riquadro resta finché il programma è a giri).
 
 ## Trappole già pagate
+
+- **`page.route` non vede quello che serve il service worker.** Nel test «spenta = identica» la
+  pagina col modulo della serie bloccato (`page.route(…).abort()`) aveva il modulo lo stesso: il
+  service worker del cronometro, registrato da una pagina di prima nello stesso contesto, lo
+  serviva dalla sua cache, e la richiesta non passava dalla rotta. Il confronto passava, ma fra
+  due pagine uguali. Rimedio: quella coppia di pagine in un contesto con
+  `serviceWorkers: 'block'`, e un controllo che dice se `window.SERIEDS` c'è davvero. Un test che
+  confronta due casi deve prima provare che i due casi sono diversi.
 
 - ⭐ **Una scelta fatta prima che la lingua sia decisa.** La voce del cronometro (e del
   contagiri DS200) si sceglieva appena caricato il file, quando `I18N.current` valeva ancora

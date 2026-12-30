@@ -43,6 +43,22 @@
  * (tick, scadenza, infoManche, pausaSeNascosta), che la pagina fa in tutte le
  * modalità, si fanno anche qui, e anche lì la risposta si butta.
  *
+ * ⭐ Se accanto c'è anche serie-ds.js (la serie a manche con la centralina DS,
+ * dalla 0.10.0), c'è una terza passata: manche.js e serie-ds.js caricati, e a
+ * OGNI motore (anche quello della simulazione vera) si attacca una serie ACCESA,
+ * a 8 corsie, con la rosa dello scenario, come la attacca la pagina: dopo ogni
+ * `feed` del motore la serie riceve lo stesso evento, e poi le si fanno tutte le
+ * sue domande (vista, nome di ogni guidatore, traguardo, note, foglio, JSON),
+ * buttando la risposta. Negli scenari in cui comanda il sistema (il DS200 scritto
+ * a mano, e i fuzz con `authority` «sistema») la serie lavora davvero; negli altri
+ * è sorda. Le impronte devono restare le stesse: è la prova che la serie non
+ * scrive nel motore né negli eventi. Qui la guardia della pagina (che spegne la
+ * serie a un'eccezione) NON c'è, apposta: un'eccezione della serie finisce nel
+ * passo come «ECCEZIONE …», cambia l'impronta e fa fallire la prova. ⚠️ Gli
+ * scenari a caso col DS mandano gli stati del motore, non i frame: programma,
+ * semaforo e copie triple ci sono solo in `ds200Ripresa`. Le regole della serie
+ * le prova serie-ds.test.js; qui si prova soltanto che non toccano il motore.
+ *
  * Gli scenari (414):
  *   - 8 scritti a mano: GP simulato; GP con pausa, stop, gara nuova e azzera;
  *     pratica che parte da sola; doppioni e giri senza numero; DS200 con la
@@ -85,16 +101,27 @@ const N_FUZZ = 400;
 /* Ogni motore si carica da zero, coi sistemi dopo di lui: registry.js prende
    l'emettitore da `globalThis.RACE`, cioè da questo motore. */
 function dimentica(p) { delete require.cache[path.resolve(p)]; }
-function carica(motore, conManche) {
+/* La serie della centralina da attaccare a ogni motore della passata (vedi
+   `attacca`), o null. */
+let SERIE = null;
+/* `passata`: false (solo race.js), true (con manche.js), "serie" (con manche.js e
+   serie-ds.js). */
+function carica(motore, passata) {
   const abs = path.resolve(motore);
   dimentica(abs);
-  delete globalThis.RACE; delete globalThis.SISTEMI; delete globalThis.SIM;
+  delete globalThis.RACE; delete globalThis.SISTEMI; delete globalThis.SIM; delete globalThis.SERIEDS;
   const RACE = require(abs);
   globalThis.RACE = RACE;
-  if (conManche) {
+  if (passata) {
     const m = path.join(path.dirname(abs), "manche.js");
     dimentica(m);
     require(m);
+  }
+  SERIE = null;
+  if (passata === "serie") {
+    const sd = path.join(path.dirname(abs), "serie-ds.js");
+    dimentica(sd);
+    SERIE = require(sd);
   }
   ["registry.js", "semaforo.js", "sim.js"].forEach((f) => dimentica(path.join(SISTEMI_DIR, f)));
   require(path.join(SISTEMI_DIR, "registry.js"));
@@ -103,6 +130,28 @@ function carica(motore, conManche) {
   return { RACE, SISTEMI: globalThis.SISTEMI };
 }
 function haManche(motore) { return fs.existsSync(path.join(path.dirname(path.resolve(motore)), "manche.js")); }
+function haSerie(motore) { return fs.existsSync(path.join(path.dirname(path.resolve(motore)), "serie-ds.js")); }
+
+/* Nella terza passata: una serie ACCESA attaccata al motore, come nella pagina
+   (il suo ascoltatore viene dopo quello del motore: prima race.feed, poi la
+   serie, con lo stesso evento), e dopo ogni evento tutte le sue domande, con la
+   risposta buttata. `feed` avvolto sull'istanza: digest non lo vede. */
+function attacca(r, ora) {
+  if (!SERIE) return;
+  const s = new SERIE.Serie({
+    race: r, cfg: { on: true, corsie: null, manche: null }, dati: null,
+    iscritti: () => r.guidatori.map((g) => g.slot), nomeDi: (id) => (id % 2 ? "N" + id : null),
+    maxCorsie: () => 8, segnaposto: (id) => "G" + id, corsia: (c) => "C" + c, now: ora
+  });
+  const feed = r.feed;
+  r.feed = function (ev) {
+    const out = feed.call(r, ev);
+    s.evento(ev);
+    s.vista(); r.guidatori.forEach((g) => s.nome(g)); s.traguardo(r.traguardo());
+    s.note(); s.foglio(); s.info(); s.vistaAttiva(); s.toJSON();
+    return out;
+  };
+}
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -186,6 +235,7 @@ function digest(r) {
 function Registro(RACE, opts) {
   const clock = { t: opts.t0 != null ? opts.t0 : 1000 };
   const r = new RACE.Race(Object.assign({ now: () => clock.t }, opts.race));
+  attacca(r, () => clock.t);
   const log = [];
   r.on("*", (name, data) => { log.push(["ev", name, ser(data, r)]); domande(r); });
   return {
@@ -346,6 +396,7 @@ function conTimerFinti(f) {
 function scenarioSim({ RACE, SISTEMI }, semaforo, mode) {
   return conTimerFinti((avanza) => {
     const r = new RACE.Race({ now: () => Date.now(), mode, targetLaps: 6, guidatori: [1, 2, 3] });
+    attacca(r, () => Date.now());
     const log = [];
     r.on("*", (name, data) => { log.push(["ev", name, ser(data, r)]); domande(r); });
     const s = SISTEMI.create("sim", { values: { seed: 4242, speed: 3, semaforo }, cars: 3, settings: {} });
@@ -407,10 +458,11 @@ function fuzz({ RACE }, seme, passi) {
 /* ---- registrare, riassumere, confrontare ------------------------------------- */
 /* Ogni scenario si prende da un motore caricato da capo: uno scenario non deve
    poter cambiare il successivo. */
-function registraTutto(motore, conManche) {
+function registraTutto(motore, passata) {
   const out = {};
-  for (const k of Object.keys(SCENARI)) out[k] = SCENARI[k](carica(motore, conManche));
-  for (let s = 1; s <= N_FUZZ; s++) out["fuzz" + s] = fuzz(carica(motore, conManche), s, 250);
+  for (const k of Object.keys(SCENARI)) out[k] = SCENARI[k](carica(motore, passata));
+  for (let s = 1; s <= N_FUZZ; s++) out["fuzz" + s] = fuzz(carica(motore, passata), s, 250);
+  SERIE = null;
   return out;
 }
 function impronta(log) { return crypto.createHash("sha256").update(JSON.stringify(log)).digest("hex").slice(0, 16); }
@@ -421,9 +473,13 @@ function sintesi(reg) {
 }
 function righe(reg) { return Object.values(reg).reduce((n, l) => n + l.length, 0); }
 
-/* Le passate da fare su un motore: senza manche.js, e con, se c'è. */
-function passate(motore) { return haManche(motore) ? [false, true] : [false]; }
-const nomePassata = (con) => (con ? "con manche.js" : "senza manche.js");
+/* Le passate da fare su un motore: senza manche.js, con, se c'è, e con manche.js
+   e serie-ds.js (una serie accesa attaccata a ogni motore), se ci sono tutti e due. */
+function passate(motore) {
+  if (!haManche(motore)) return [false];
+  return haSerie(motore) ? [false, true, "serie"] : [false, true];
+}
+const nomePassata = (con) => (con === "serie" ? "con manche.js e serie-ds.js (serie accesa)" : con ? "con manche.js" : "senza manche.js");
 
 function controllaImpronte(motore) {
   if (!fs.existsSync(IMPRONTE)) { console.log("❌ mancano le impronte: " + path.relative(RADICE, IMPRONTE)); return 1; }
@@ -477,8 +533,8 @@ function confronta(a, b) {
 
 function aggiorna(motore, esplicito) {
   const passi = passate(motore).map((con) => sintesi(registraTutto(motore, con)));
-  if (passi.length === 2 && JSON.stringify(passi[0]) !== JSON.stringify(passi[1])) {
-    console.log("❌ con e senza manche.js le impronte non sono uguali: non si aggiornano");
+  if (passi.some((p) => JSON.stringify(p) !== JSON.stringify(passi[0]))) {
+    console.log("❌ le passate (senza e con manche.js, con serie-ds.js) non danno le stesse impronte: non si aggiornano");
     return 1;
   }
   let commit = "?";

@@ -7,8 +7,8 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.9.1";
-  var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
+  var APP_VERSION = "0.10.0";
+  var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg", serieDs: "cronometro.serieDs" };
 
   var $ = function (id) { return document.getElementById(id); };
   var t = function (k, p) { return I18N.t(k, p); };
@@ -57,6 +57,10 @@
      l'intervallo, passati per le regole del motore (valori fuori dai limiti →
      quelli di serie). Senza manche.js la modalità non c'è, e nemmeno questo. */
   cfg.manche = RACE.MANCHE ? RACE.MANCHE.norma(cfg.manche) : null;
+  /* La serie a manche con la centralina DS (serie-ds.js): accesa o no, corsie e
+     manche (null = predefinito). ⚠️ `window.SERIEDS`, non il nome nudo: senza il
+     file un nome globale mai dichiarato fermerebbe la pagina. */
+  cfg.serieDs = window.SERIEDS ? SERIEDS.norma(cfg.serieDs) : null;
 
   /* ⭐ Cosa dice la voce e cosa suona, parte per parte (il riquadro «Voce e
      suoni» in «Prima della gara»). I predefiniti della voce sono gli annunci di
@@ -78,6 +82,20 @@
   var race = new RACE.Race({ mode: cfg.mode, targetLaps: cfg.laps, manche: cfg.manche });
   var sistema = null;
   var caps = SISTEMI.CAPS_DEFAULT;
+  /* La serie della centralina (serie-ds.js; null senza il file): accanto al
+     motore, ascolta gli stessi eventi del sistema DS e non tocca né il motore né
+     la rosa. Il nome `serieDs` e non `serie`: qui «serie» è già la gara a manche
+     del motore (serieAperta, race.serie). Ogni chiamata passa da `sds` (la
+     guardia, nella sezione «la serie della centralina»). */
+  var serieDs = window.SERIEDS ? new SERIEDS.Serie({
+    race: race, cfg: cfg.serieDs, dati: caricaSerie(),
+    iscritti: function () { return cfg.slots || []; },
+    nomeDi: function (id) { return (nomi[id] || "").trim() || null; },
+    maxCorsie: function () { return caps.slots; },
+    segnaposto: function (id) { return t("serie.persona", { n: id }); },
+    corsia: function (c) { return t("tbl.lane", { n: c }); },
+    now: Date.now
+  }) : null;
 
   /* ---- voce ---------------------------------------------------------------- */
   var ttsOk = "speechSynthesis" in window;
@@ -250,9 +268,14 @@
   /* Come si chiama un guidatore a voce e a video: il nome se c'e', altrimenti
      "Corsia 3" o "Auto 3" a seconda del sistema collegato. */
   function nomeDi(g) {
-    if (g.name) return g.name;
+    var n = nomeProprio(g);
+    if (n) return n;
     return t("slot." + (caps.slotLabel || "car")) + " " + g.slot;
   }
+  /* Il nome scritto, se c'è: con la serie della centralina quello della persona
+     che in questa manche sta in quella corsia (la rosa non cambia), altrimenti
+     g.name. */
+  function nomeProprio(g) { return sds("nome", g, g.name); }
 
   /* ---- registro ------------------------------------------------------------ */
   var logLines = [];
@@ -722,6 +745,7 @@
 
   /* Quante cifre hanno i giri: a 100 la colonna si allarga. */
   function cifreGiri(v) {
+    if (v.cifre) return v.cifre;          // la serie della centralina: le cifre del totale
     var max = 0;
     v.righe.forEach(function (r) { if (r.g.laps > max) max = r.g.laps; });
     return Math.max(2, String(max).length);
@@ -738,7 +762,7 @@
 
   function renderBoard() {
     var opts = preferenza();
-    var v = race.vista(opts);
+    var v = sds("vista", opts, null) || race.vista(opts);
     var colonne = colonneDi(v);
     var cols = colonne.map(function (k) { return colonna(k, v.nome); });
     var migliore = race.bestLap();
@@ -806,7 +830,7 @@
       var etq = ob ? '<b class="etq ob">' + esc(t("tbl.fast")) + "</b>"
               : pb ? '<b class="etq pb">' + esc(t("tbl.pb")) + "</b>" : "";
       var gap = testoDistacco(riga.distacco, riga, v.righe[0]);
-      var posto = g.name ? t("slot." + (caps.slotLabel || "car")) + " " + g.slot : "";
+      var posto = nomeProprio(g) ? t("slot." + (caps.slotLabel || "car")) + " " + g.slot : "";
       /* Il box sta accanto al nome, con tutti i sistemi. I puntini li prende il
          nome, non la riga: targhetta e distacco restano interi anche con un
          nome lungo. */
@@ -856,10 +880,12 @@
          esito invece la classifica sta ferma per tutto l'intervallo (le auto
          rimaste in corsia box ci restano), e senza il suo posto il nome di chi
          è ai box restava senza lettere. */
-      box: v.nome === "esito" && v.righe.some(function (r) { return !!r.g.pit; })
+      box: v.nome === "esito" && v.righe.some(function (r) { return !!r.g.pit; }),
+      /* la serie della centralina a fine serie: il totale coi centesimi del settore */
+      centesimi: !!v.centesimi
     };
     var chiave = [v.righe.length, dec(), v.nome, colonne.join(), daMisurare.cifre, daMisurare.varia,
-                  daMisurare.circa, daMisurare.posCifre, daMisurare.gapDec, daMisurare.box].join("|");
+                  daMisurare.circa, daMisurare.posCifre, daMisurare.gapDec, daMisurare.box, daMisurare.centesimi].join("|");
     if (chiave !== chiaveMisure) { chiaveMisure = chiave; chiediMisura(); }
   }
 
@@ -875,6 +901,7 @@
   function renderNotaManche(v) {
     if (v) ultimaVista = v;
     var im = race.infoManche(), righe = [];
+    sds("note", null, []).forEach(function (n) { righe.push(t(n.k, n.p)); });
     if (im) {
       if (race.state === "paused" && pausaDaNascosta) righe.push(t("note.autoPause"));
       if (race.traguardo().tipo === "intervallo") righe.push(t("hint.mancheFerme"));
@@ -962,6 +989,10 @@
   var chiaveGuida = null, guidaViva = false;
   function renderTesta(opts) {
     var trg = race.traguardo(opts || preferenza());
+    /* La serie della centralina: «Manche 3 di 6» accanto alla cella del DS, o
+       la sua cella fra le manche e a fine serie (i tipi serie* di GUIDA). */
+    var ts = sds("traguardo", trg, null);
+    if (ts) trg = ts;
     /* Col DS la cella riporta il programma DELLA CENTRALINA, non il nostro
        numero: prima che lei parli non sappiamo se sta correndo a giri, a tempo
        o in F1, e scriverci «Pratica» sarebbe un dato inventato. È l'unico ramo,
@@ -972,10 +1003,10 @@
     var c = (GUIDA[trg.tipo] || guidaIgnota)(trg, ds);
     guidaViva = !!c.vivo;
     var etichetta = t(c.lbl, c.lblArgs);
-    var chiave = [etichetta, c.val, c.sub || "", c.cls || "", c.intera ? 1 : 0, c.adatta ? 1 : 0, c.prog || "", ds && programma ? ds.testo : "", I18N.current].join("|");
+    var chiave = [etichetta, c.val, c.sub || "", c.cls || "", c.intera ? 1 : 0, c.adatta ? 1 : 0, c.prog || "", ds && programma ? ds.testo : "", I18N.current, c.progSerie || ""].join("|");
     if (chiave === chiaveGuida) return trg;
     chiaveGuida = chiave;
-    els.semProg.textContent = ds && programma ? ds.testo : (c.prog || "");
+    els.semProg.textContent = c.progSerie || (ds && programma ? ds.testo : (c.prog || ""));
     /* Il nome del vincitore ha la lunghezza che ha («Giovanni Battista»), e
        così «premi Via!» nelle cinque lingue (`adatta`): la misura la fa il CSS
        sulla larghezza della cella (`cqi`), e qui gli si dice solo quanto è largo
@@ -995,6 +1026,391 @@
     els.guida.className = "cella guida" + (c.cls ? " " + c.cls : "") + (c.intera ? " intera" : "") + (c.adatta ? " adatta" : "");
     etichetteIntere();
     return trg;
+  }
+
+  /* ---- la serie della centralina (serie-ds.js) -------------------------------
+     ⭐ La serie a manche col DS200/DS300, come la fanno nei club: ogni gara della
+     centralina è una manche, e a ogni manche ognuno cambia corsia. Le regole
+     stanno in serie-ds.js, un modulo ACCANTO al motore che ascolta gli stessi
+     eventi del sistema e non scrive né nel motore né nella rosa; qui ci sono solo
+     gli agganci, tutti neutri a funzione spenta o senza il file (il nome a video,
+     la vista fra le manche, la cella guida, le righe sotto la classifica, il CSV),
+     il riquadro in «Prima della gara» col foglio della serie, e la voce a fine
+     manche. Durante una manche il tabellone è quello di sempre, coi nomi della
+     rotazione.
+     ⭐ La guardia: ogni chiamata alla serie passa di qui, e un difetto del modulo
+     spegne la serie per il resto della visita (una riga nel registro, una nota
+     nel riquadro) e dà il valore neutro. Non arriva mai al tabellone, alla voce o
+     al sistema: un'eccezione nell'ascoltatore degli eventi risalirebbe fino al
+     ciclo di lettura della centralina, che la prenderebbe per un guasto della
+     porta e chiuderebbe il collegamento. La funzione è «se ci riusciamo, bene»:
+     non deve poter rompere il cronometro. */
+  var serieRotta = false;
+  function sicura(fn, neutro) {
+    if (!serieDs || serieRotta) return neutro;
+    try { return fn(); }
+    catch (e) {
+      serieRotta = true;
+      logga(t("log.serieGuasta", { e: String((e && e.message) || e) }));
+      try { renderSerieDs(); } catch (e2) {}
+      return neutro;
+    }
+  }
+  function sds(metodo, arg, neutro) { return sicura(function () { return serieDs[metodo](arg); }, neutro); }
+  /* La serie salvata: un JSON che non si legge arriva al modulo come "rotto"
+     (lo butta, e lo dice). */
+  function caricaSerie() {
+    var x = null;
+    try { x = localStorage.getItem(LS.serieDs); } catch (e) { return null; }
+    if (x == null) return null;
+    try { return JSON.parse(x); } catch (e) { return "rotto"; }
+  }
+  function salvaSerie() {
+    var j = sicura(function () { return serieDs.toJSON(); }, undefined);
+    if (j === undefined) return;
+    try { if (j) localStorage.setItem(LS.serieDs, JSON.stringify(j)); else localStorage.removeItem(LS.serieDs); } catch (e) {}
+  }
+  function colorePosto(c) { return String(((c - 1) % 8 + 8) % 8 + 1); }
+
+  /* La cella guida della serie (i tipi di serieDs.traguardo):
+       serieManche  durante una manche la cella del DS (il programma, «Mancano 23
+                    giri su 25»), con «Manche 3 di 6» accanto, intera; e sulla
+                    banda del semaforo «Manche 3 di 6 · 25 giri (individuali)»;
+       serieTra     fra le manche «PROSSIMA · Manche 3 di 6»;
+       serieFine    a serie finita «VINCE · 🏁 Anna», o «🏁» a pari totale. */
+  GUIDA.serieManche = function (trg, ds) {
+    var base = trg.base || { tipo: null };
+    var c = (GUIDA[base.tipo] || guidaIgnota)(base, ds);
+    var man = t("info.manche", { i: trg.indice, n: trg.di });
+    return Object.assign({}, c, { sub: man + (c.sub ? " · " + c.sub : ""), intera: true,
+                                  progSerie: man + (ds && programma ? " · " + ds.testo : "") });
+  };
+  GUIDA.serieTra = function (trg) {
+    return { lbl: "info.serieNext", val: t("info.manche", { i: trg.prossima, n: trg.di }), adatta: true };
+  };
+  GUIDA.serieFine = function (trg) {
+    return trg.guidatore ? { lbl: "info.winner", val: "🏁 " + nomeDi(trg.guidatore), cls: "vince", adatta: true }
+                         : { lbl: "info.target", val: "🏁" };
+  };
+
+  /* Le colonne della classifica della serie (vista «serieDs» fra le manche,
+     «serieFine» a serie finita). Il totale a misura piena (intero; a fine serie
+     coi centesimi del settore, più piccoli, «152,47»); i giri dell'ultima manche
+     con la sua corsia («31 C3», la targhetta col contorno del colore di quella
+     corsia); la proiezione («→186», cede come le altre); la prossima corsia, a
+     misura piena; il settore. */
+  function targaCorsia(px) {
+    var p = px * 0.6;
+    return largoTesto(" ", px, 800) + px * 0.15 + largoTesto(t("tbl.lane", { n: 8 }), p, 800) + p * 0.8;
+  }
+  function codaSerie(fs, m) {
+    return (m.circa ? largoTesto("~", fs, 800) + fs * 0.05 : 0) +
+           (m.centesimi ? largoTesto(numero(0.88, 2).slice(-3), fs * 0.62, 800) : 0);
+  }
+  function totaleSerieHtml(r) {
+    var circa = r.incerta ? '<span class="circa" title="' + esc(t("serie.controlla")) + '">~</span>' : "";
+    if (r.centesimi == null) return circa + esc(String(r.totale));
+    var s = numero(r.centesimi / 100, 2), m = /^(-?\d+)(\D\d+)$/.exec(s);
+    return circa + (m ? esc(m[1]) + '<span class="dd">' + esc(m[2]) + "</span>" : esc(s));
+  }
+  var totaleSerie = {
+    larga: function (fs, m) { return fs * (m.cifre * CIFRA + RIGA.pad) + codaSerie(fs, m); },
+    dp: { larga: function (fs, m, lab) { return Math.max(fs * m.cifre * CIFRA + codaSerie(fs, m), lab); }, alta: altaPiena },
+    cella: function (g, colori, r) { return { html: totaleSerieHtml(r) }; }
+  };
+  COLONNE.totale.viste.serieDs = totaleSerie;
+  COLONNE.totale.viste.serieFine = totaleSerie;
+  /* la proiezione è la stessa colonna dell'esito della gara a manche, ma qui
+     arriva a fine SERIE: «A fine gara» farebbe pensare alla gara della centralina */
+  COLONNE.finale.viste = { serieDs: { h: "hdr.serieFinal" } };
+  COLONNE.serieManche = { cls: "mch",
+    titolo: function () { var i = sds("info", null, null); return t("hdr.mancheN", { i: i && i.chiuse ? i.chiuse : 1 }); },
+    larga: function (fs, m) { return fs * (0.7 * m.cifre * CIFRA + RIGA.pad) + targaCorsia(fs * 0.7); },
+    dp: { larga: function (fs, m, lab) { return Math.max(fs * 0.7 * m.cifre * CIFRA + targaCorsia(fs * 0.7), lab); },
+          alta: altaPiccola(function (fs) { return fs * 0.7; }) },
+    cella: function (g, colori, r) {
+      var c = r.serieManche.corsia;
+      return { html: String(r.serieManche.giri) + ' <span class="mpos corsia" data-c="' + colorePosto(c) + '" aria-hidden="true">' +
+        esc(t("tbl.lane", { n: c })) + '</span><span class="sr">' + esc(t("tbl.laneSr", { n: c })) + "</span>" };
+    } };
+  COLONNE.prossima = { h: "hdr.nextLane", cls: "prox",
+    larga: function (fs) { return fs * (CIFRA + RIGA.pad); },
+    dp: { larga: function (fs, m, lab) { return Math.max(fs * CIFRA, lab); }, alta: altaPiena },
+    cella: function (g, colori, r) { return { html: String(r.prossima) }; } };
+  COLONNE.settore = { h: "hdr.sector", cls: "sett",
+    larga: function (fs) { return fs * (2 * CIFRA + RIGA.pad); },
+    dp: { larga: function (fs, m, lab) { return Math.max(fs * 2 * CIFRA, lab); }, alta: altaPiena },
+    cella: function (g, colori, r) { return { html: r.settore == null ? "—" : String(r.settore) }; } };
+
+  /* Il riquadro in «Prima della gara» (solo quando comanda la centralina): la
+     casella, corsie e manche (spenti a serie cominciata: la serie va avanti con
+     le regole con cui è nata), lo stato, gli avvisi, il foglio e i pulsanti. */
+  var sb = {
+    box: $("serieBox"), on: $("serieOn"), corsie: $("serieCorsie"), manche: $("serieManche"), sum: $("serieSum"),
+    stato: $("serieStato"), avvisi: $("serieAvvisi"), foglio: $("serieFoglio"), nuova: $("serieNuova"),
+    scarta: $("serieScarta"), aggiungi: $("serieAggiungi"), csv: $("serieCsv"), rosa: $("serieRosa")
+  };
+  var suoSerie = false;            // comanda la centralina (l'ultimo renderTraguardo)
+  var serieRiaccesa = false;       // riaccesa a serie in corso: può aver perso delle gare
+  var chiaveFoglio = null;
+  function quando(ms) {
+    var d = new Date(ms);
+    return { d: d.toLocaleDateString(I18N.bcp47(), { day: "2-digit", month: "2-digit" }),
+             h: d.toLocaleTimeString(I18N.bcp47(), { hour: "2-digit", minute: "2-digit" }) };
+  }
+  function renderSerieDs(suo) {
+    if (suo !== undefined) suoSerie = !!suo;
+    var visibile = !!serieDs && suoSerie;
+    sb.box.hidden = !visibile;
+    var info = sds("info", null, null);
+    var rosa = visibile && !!info && info.fase !== "fuori" && sds("attiva", null, false);
+    sb.rosa.hidden = !rosa;
+    if (rosa && sb.rosa.textContent !== t("serie.rosa")) sb.rosa.textContent = t("serie.rosa");
+    if (!visibile) return;
+    var a = sicura(function () { return serieDs.anteprima(); }, null);
+    var n = info ? info.n : a ? a.n : 2;
+    sb.on.checked = !!(cfg.serieDs && cfg.serieDs.on);
+    sb.on.disabled = serieRotta;
+    var attivo = document.activeElement;
+    sb.corsie.disabled = sb.manche.disabled = !!info || serieRotta;
+    if (attivo !== sb.corsie) sb.corsie.value = info ? info.n : cfg.serieDs.corsie != null ? cfg.serieDs.corsie : "";
+    if (attivo !== sb.manche) sb.manche.value = info ? info.m : cfg.serieDs.manche != null ? cfg.serieDs.manche : "";
+    sb.corsie.placeholder = a ? a.n : "";
+    sb.manche.placeholder = a ? a.m : "";
+    sb.sum.textContent = t("serie.sum", { rot: SERIEDS.rotazione(n).join(" → ") });
+    /* lo stato */
+    var st = "";
+    if (!serieRotta) {
+      if (!info) st = cfg.serieDs.on ? t("serie.statoNessuna", { n: a ? a.n : n, m: a ? a.m : n }) : t("serie.statoSpenta");
+      else {
+        st = info.fase === "pronta" ? t("serie.statoPronta", { i: info.k, n: info.m })
+           : info.fase === "corre" ? t("serie.statoCorre", { i: info.k, n: info.m })
+           : info.fase === "attesa" ? (info.chiuse ? t("serie.statoTra", { i: info.chiuse, n: info.m }) : t("serie.statoPrima", { n: info.m }))
+           : info.fase === "finita" ? t("serie.statoFinita", { n: info.m })
+           : t("serie.statoFuori");
+        if (!cfg.serieDs.on) st = t("serie.statoSospesa") + " " + st;
+        st += " · " + t("serie.since", quando(info.creata));
+      }
+    }
+    sb.stato.textContent = st;
+    sb.stato.hidden = !st;
+    /* il foglio, e gli avvisi che ne vengono */
+    var f = sicura(function () { return serieDs.foglio(); }, null);
+    var av = [];
+    if (serieRotta) av.push(t("serie.rotta"));
+    if (f && f.abbassata) av.push(t("serie.abbassata", { a: f.abbassata, n: f.n }));
+    if (f && f.fuoriRosa && f.fuoriRosa.length) av.push(t("serie.fuoriRosa", { v: f.fuoriRosa.join(", "), n: f.n }));
+    if (info && caps.slots > 0 && info.n > caps.slots) av.push(t("serie.pocheCorsie", { max: caps.slots, n: info.n }));
+    if (f && f.progGiri) av.push(t("serie.progGiri"));
+    if (serieRiaccesa && info && (info.fase === "pronta" || info.fase === "corre" || info.fase === "attesa")) av.push(t("serie.sorda"));
+    var avTesto = av.join("\n");
+    if (sb.avvisi.textContent !== avTesto) sb.avvisi.textContent = avTesto;
+    sb.avvisi.hidden = !av.length;
+    renderFoglio(f);
+    var chiuse = info ? info.chiuse : 0;
+    sb.nuova.disabled = !info || serieRotta;
+    sb.scarta.disabled = !chiuse || serieRotta;
+    sb.aggiungi.disabled = !info || serieRotta || chiuse + (info.k ? 1 : 0) >= info.m;
+    sb.csv.disabled = !info || serieRotta;
+  }
+
+  /* Il foglio: una riga per persona (in ordine di corsia di partenza), una
+     colonna per manche con la corsia e, per le manche chiuse, i giri, da
+     correggere a mano (✎); il settore a serie finita; il totale. Prima della
+     prima manche è il PIANO (le corsie di ognuno in ogni manche). Si riscrive
+     solo se cambia (i giri della manche in corso non ci sono: arrivano e il
+     foglio non si muove), e quando si riscrive si ricorda il campo col cursore
+     e quello che c'era scritto (la trappola dell'elenco ridisegnato sotto le
+     dita). */
+  function renderFoglio(f) {
+    var chiave = JSON.stringify(f) + "|" + I18N.current;
+    if (chiave === chiaveFoglio) return;
+    chiaveFoglio = chiave;
+    var att = document.activeElement, fuoco = null;
+    if (att && att.tagName === "INPUT" && sb.foglio.contains(att)) {
+      fuoco = { k: att.getAttribute("data-k") || "", id: att.getAttribute("data-id"), val: att.value, sel: att.selectionStart };
+    }
+    var tab = sb.foglio;
+    tab.innerHTML = "";
+    if (!f) return;
+    var finita = f.fase === "finita" || f.fase === "fuori";
+    var thead = document.createElement("thead"), hr = document.createElement("tr");
+    var th = function (testo, cls) {
+      var c = document.createElement("th");
+      c.textContent = testo;
+      if (cls) c.className = cls;
+      hr.appendChild(c);
+    };
+    th(t("hdr.pos"), "pos"); th(t("hdr.driver"), "chi"); th(t("serie.start"));
+    f.manche.forEach(function (m) { th(t("hdr.mancheN", { i: m.indice }), m.stato === "corrente" ? "ora" : ""); });
+    th(t("hdr.sector")); th(t("hdr.total"));
+    thead.appendChild(hr);
+    tab.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    var campo = function (cls, k, p, valore, etichetta) {
+      return '<input type="text" inputmode="numeric" autocomplete="off" class="' + cls + '" data-id="' + p.id + '"' +
+        (k ? ' data-k="' + k + '"' : "") + ' data-v="' + esc(valore) + '" value="' + esc(valore) + '" aria-label="' + esc(etichetta) + '">';
+    };
+    f.persone.forEach(function (p) {
+      var tr = document.createElement("tr");
+      var celle = ["<td class=\"pos\">" + (p.pos == null ? "—" : p.pos) + "</td>",
+                   "<td class=\"chi\"><i class=\"pallino\" data-c=\"" + colorePosto(p.id) + "\" aria-hidden=\"true\"></i>" + esc(p.nome) + "</td>",
+                   "<td>" + esc(t("tbl.lane", { n: p.id })) + "</td>"];
+      p.celle.forEach(function (c) {
+        var corsia = '<span class="c">' + esc(t("tbl.lane", { n: c.corsia })) + "</span>";
+        if (c.stato === "chiusa") {
+          celle.push("<td>" + campo("sgiri", c.k, p, String(c.giri), p.nome + " · " + t("hdr.mancheN", { i: c.k })) + corsia +
+            (c.amano ? '<span class="amano" title="' + esc(t("serie.amano")) + '">✎</span>' : "") +
+            (c.incerta ? '<span class="circa" title="' + esc(t("serie.controlla")) + '">~</span>' : "") + "</td>");
+        } else if (c.stato === "corrente") {
+          celle.push('<td class="ora">' + corsia + ' <span class="mut">' + esc(t("serie.inCorso")) + "</span></td>");
+        } else celle.push('<td class="futura">' + corsia + "</td>");
+      });
+      celle.push("<td>" + (finita ? campo("ssett", null, p, p.settore == null ? "" : String(p.settore), p.nome + " · " + t("hdr.sector")) : "—") + "</td>");
+      celle.push('<td class="tot">' + (p.incerta ? '<span class="circa">~</span>' : "") +
+        esc(p.centesimi != null ? numero(p.centesimi / 100, 2) : String(p.totale)) + "</td>");
+      tr.innerHTML = celle.join("");
+      tbody.appendChild(tr);
+    });
+    tab.appendChild(tbody);
+    if (fuoco) {
+      var sel = 'input[data-id="' + fuoco.id + '"]' + (fuoco.k ? '[data-k="' + fuoco.k + '"]' : ":not([data-k])");
+      var torna = tab.querySelector(sel);
+      if (torna) {
+        torna.value = fuoco.val;
+        torna.focus();
+        try { torna.setSelectionRange(fuoco.sel, fuoco.sel); } catch (e) {}
+      }
+    }
+  }
+  /* Una correzione nel foglio: i giri di una manche chiusa, o il settore. Un
+     valore che non va si rifiuta, e nel campo torna quello di prima. */
+  sb.foglio.addEventListener("change", function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== "INPUT") return;
+    var id = Number(el.getAttribute("data-id")), ok;
+    if (el.classList.contains("sgiri")) {
+      var k = Number(el.getAttribute("data-k"));
+      ok = sicura(function () { return serieDs.correggi(k, id, el.value); }, false);
+    } else ok = sicura(function () { return serieDs.settore(id, el.value); }, false);
+    if (!ok) el.value = el.getAttribute("data-v");
+  });
+  sb.on.addEventListener("change", function () {
+    var era = !!cfg.serieDs.on;
+    cfg.serieDs = SERIEDS.norma(Object.assign({}, cfg.serieDs, { on: sb.on.checked }));
+    if (serieDs) serieDs.cfg = cfg.serieDs;
+    save(LS.cfg, cfg);
+    var i = sds("info", null, null);
+    if (!era && cfg.serieDs.on && i && (i.fase === "pronta" || i.fase === "corre" || i.fase === "attesa")) serieRiaccesa = true;
+    renderSerieDs(); renderBoard(); renderState();
+  });
+  [["corsie", sb.corsie], ["manche", sb.manche]].forEach(function (x) {
+    x[1].addEventListener("change", function () {
+      var o = Object.assign({}, cfg.serieDs);
+      o[x[0]] = x[1].value.trim() === "" ? null : x[1].value.trim();
+      cfg.serieDs = SERIEDS.norma(o);
+      if (serieDs) serieDs.cfg = cfg.serieDs;
+      save(LS.cfg, cfg);
+      x[1].value = cfg.serieDs[x[0]] == null ? "" : cfg.serieDs[x[0]];
+      renderSerieDs();
+    });
+  });
+  sb.nuova.addEventListener("click", function () {
+    var i = sds("info", null, null);
+    if (i && i.chiuse && !window.confirm(t("serie.confirmNuova", { n: i.chiuse }))) return;
+    serieRiaccesa = false;
+    sicura(function () { return serieDs.nuova(); }, false);
+  });
+  sb.scarta.addEventListener("click", function () {
+    var i = sds("info", null, null);
+    if (!i || !i.chiuse || !window.confirm(t("serie.confirmScarta", { i: i.chiuse }))) return;
+    serieRiaccesa = false;
+    sicura(function () { return serieDs.scarta(); }, false);
+  });
+  sb.aggiungi.addEventListener("click", function () {
+    var i = sds("info", null, null);
+    if (!i || !window.confirm(t("serie.confirmAggiungi", { i: i.chiuse + 1, j: i.chiuse + 2 }))) return;
+    serieRiaccesa = false;
+    sicura(function () { return serieDs.aggiungi(); }, false);
+  });
+  sb.csv.addEventListener("click", function () { scaricaCsv(csvSerieDs(), "serie"); });
+
+  /* Quello che dice la serie: nel registro, in alto (`nota`) e, a fine manche, a
+     voce (dopo la frase del motore, «Vince Marta» o «Gara finita»: l'ascoltatore
+     della serie viene dopo quello del motore). Il ridisegno a raffica come quello
+     del motore. */
+  var attesaSerie = null;
+  if (serieDs) {
+    serieDs.on("change", function () {
+      salvaSerie();
+      renderState();
+      if (attesaSerie) return;
+      attesaSerie = setTimeout(function () { attesaSerie = null; renderBoard(); renderSerieDs(); }, 80);
+    });
+    serieDs.on("nata", function (e) {
+      logga(t("log.serieNata", { n: e.n, m: e.m }));
+      if (e.abbassata) { logga(t("serie.abbassata", { a: e.abbassata, n: e.n })); nota(t("serie.abbassata", { a: e.abbassata, n: e.n })); }
+    });
+    serieDs.on("aperta", function (e) {
+      serieRiaccesa = false;
+      logga(t(e.inizioVisto ? "log.serieAperta" : "log.serieApertaNonVista", { i: e.k, n: e.di }));
+    });
+    serieDs.on("chiusa", function (e) {
+      serieRiaccesa = false;
+      var testo = t(e.incompleta ? "log.serieIncompleta" : "log.serieChiusa", { i: e.k, n: e.di });
+      logga(testo);
+      if (e.incompleta) { nota(testo); return; }
+      if (!cfg.voce.gara) return;
+      var f = sicura(function () { return serieDs.foglio(); }, null);
+      var primi = f ? f.persone.filter(function (p) { return p.pos === 1; }).map(function (p) { return p.nome; }) : [];
+      if (!primi.length) return;
+      var chi = primi.join(", ");
+      annuncia(null, !e.ultima ? t("tts.serieManche", { i: e.k, n: e.di, who: chi })
+                    : t(primi.length === 1 ? "tts.serieFine" : "tts.serieFinePari", { who: chi }), true);
+    });
+    serieDs.on("annullata", function (e) {
+      serieRiaccesa = false;
+      logga(t("log.serieAnnullata", { i: e.k }));
+      nota(t("note.serieAnnullata", { i: e.k }));
+    });
+    serieDs.on("fuori", function () { logga(t("log.serieFuori")); nota(t("log.serieFuori")); });
+    serieDs.on("avviso", function (e) { var s = t(e.k, e.p); logga(s); nota(s); });
+  }
+
+  /* Il CSV della serie: una riga per persona, nell'ordine della classifica, una
+     coppia giri/corsia per manche (vuota per quelle non corse), il totale coi
+     decimali della lingua (il separatore è «;»), il settore, i giri senza
+     settore, e in fondo le note («M2 da controllare»): niente segni accanto ai
+     numeri, che in un foglio di calcolo non sarebbero più numeri. */
+  function csvSerieDs() {
+    var f = sicura(function () { return serieDs.foglio(); }, null);
+    if (!f) return csvGiri();
+    var cols = [];
+    for (var i = 1; i <= f.m; i++) cols.push(t("csv.serieM", { i: i }));
+    var righe = [t("csv.headSerie", { manche: cols.join(";") })];
+    f.persone.slice().sort(function (a, b) {
+      return (a.pos == null ? 99 : a.pos) - (b.pos == null ? 99 : b.pos) || a.id - b.id;
+    }).forEach(function (p) {
+      var celle = [], note = [];
+      p.celle.forEach(function (c) {
+        var chiusa = c.stato === "chiusa";
+        celle.push(chiusa ? c.giri : "", chiusa ? c.corsia : "");
+        if (c.incerta) note.push(t("csv.serieIncompleta", { i: c.k }));
+        else if (c.amano) note.push(t("csv.serieAmano", { i: c.k }));
+      });
+      righe.push([p.pos == null ? "" : p.pos, String(p.nome).replace(/;/g, ","), p.id,
+                  p.centesimi != null ? numero(p.centesimi / 100, 2) : p.totale]
+        .concat(celle, [p.settore == null ? "" : p.settore, p.totale, note.join(", ")]).join(";"));
+    });
+    return righe;
+  }
+  function scaricaCsv(righe, prefisso) {
+    var blob = new Blob([righe.join("\n")], { type: "text/csv" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = prefisso + "-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".csv";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
   /* ---- la striscia: le etichette, intere o niente ---------------------------
@@ -1167,7 +1583,8 @@
   function largoBox(nf) { return daMisurare.box ? largoTag(t("tbl.pit"), Math.max(MIN_TAG, nf * 0.5)) : 0; }
   /* quello che le larghezze delle colonne sanno della vista di adesso */
   function metro(d) {
-    return { dd: Math.max(0, d - 2), cifre: daMisurare.cifre, circa: daMisurare.circa, posCifre: daMisurare.posCifre };
+    return { dd: Math.max(0, d - 2), cifre: daMisurare.cifre, circa: daMisurare.circa, posCifre: daMisurare.posCifre,
+             centesimi: daMisurare.centesimi };
   }
 
   /* Altezza di una riga e larghezza minima, in px, per una misura `fs`. Le
@@ -1546,6 +1963,7 @@
     els.modeDesc.hidden = suo;
     els.modeDesc.textContent = suo ? "" : t("mode." + race.mode + ".desc");
     renderCampiManche();
+    renderSerieDs(suo);
   }
 
   /* I campi della gara a manche, dalla configurazione del motore (race.manche,
@@ -2019,6 +2437,11 @@
       if (ev.type === "semaforo") return luci(ev);
       race.feed(ev);
     });
+    /* La serie della centralina: lo stesso evento, dopo il motore, dentro la
+       guardia (un'eccezione qui risalirebbe fino al ciclo di lettura del
+       sistema, che la prenderebbe per un guasto della porta e chiuderebbe il
+       collegamento). */
+    if (serieDs) sistema.on("event", function (ev) { sds("evento", ev, null); });
     sistema.on("raw", function (s) { logga(s); });
     sistema.on("caps", function (c) {
       applicaCaps(c);
@@ -2623,7 +3046,7 @@
     /* L'intestazione e «riserva» nella lingua scelta, come il resto della
        pagina: il file lo apre una persona, in un foglio di calcolo. */
     var im = race.infoManche();
-    var righe = im ? csvManche(im) : csvGiri();
+    var righe = sds("vistaAttiva", null, false) ? csvSerieDs() : im ? csvManche(im) : csvGiri();
     var blob = new Blob([righe.join("\n")], { type: "text/csv" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -2707,6 +3130,8 @@
     renderState();
     renderClock();
     misura();                    // la prima volta subito: i valori del CSS sono solo un ripiego
+    /* la serie salvata che il modulo ha buttato (JSON rotto, un'altra versione) */
+    if (serieDs && serieDs.scartata) logga(t("log.serieScartata", { p: serieDs.scartata }));
   }
 
   /* i18n.js costruisce il dizionario subito, ma il DOM potrebbe non esserci

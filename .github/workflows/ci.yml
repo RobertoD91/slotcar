@@ -117,13 +117,21 @@ jobs:
       - name: Gara a manche (web/cronometro/manche.js)
         run: node web/cronometro/manche.test.js
 
+      # La serie a manche con la centralina DS (serie-ds.js, 0.10.0): rotazione,
+      # conto, partenze perse, annulli, settori, ricarica, nomi, correzioni, i
+      # frame veri per il decoder, duemila sessioni a caso, e il motore che non
+      # se ne accorge.
+      - name: Serie a manche con la centralina DS (web/cronometro/serie-ds.js)
+        run: node web/cronometro/serie-ds.test.js
+
       # Il GP a giri e la pratica restano identici: 414 gare a seme fisso, ogni
       # evento del motore col suo contenuto e quello che gli si può chiedere dopo
       # ogni passo, contro le impronte prese dalla 0.8.0 (cambiate apposta una
       # volta, nella 0.8.2: la classifica finale che non si cancella). Un cambio
       # di regole del GP si vede qui anche quando nessun test di race.test.js lo
-      # guarda. Gira due volte, senza e con manche.js caricato: la gara a manche
-      # non deve toccare il GP.
+      # guarda. Gira tre volte: senza e con manche.js caricato (la gara a manche
+      # non deve toccare il GP), e con manche.js e serie-ds.js e una serie della
+      # centralina accesa attaccata a ogni motore (non deve toccarlo nemmeno lei).
       - name: Il GP e la pratica restano identici (tools/test-motore-gp.js)
         run: node tools/test-motore-gp.js
 
@@ -164,6 +172,11 @@ jobs:
         run: node tools/test-cronometro-tabellone.js
       - name: La gara a manche del cronometro (impostazioni, scadere e tolleranza, esito, pausa a pagina nascosta, simulazione e dongle finto, CSV, 5 lingue)
         run: node tools/test-cronometro-manche.js
+      # 0.10.0: la serie a manche con la centralina DS200/DS300 (frame tripli,
+      # rotazione, nomi per corsia, A7, ricarica, settori, CSV), spenta = identica
+      # sulla cattura vera, la guardia, le misure con 2, 6 e 8 persone.
+      - name: La serie a manche con la centralina DS (riquadro, foglio, tabellone, voce, CSV, spenta identica, guardia, misure)
+        run: node tools/test-cronometro-serie.js
       # 0.9.1: la voce nella lingua della pagina anche con le voci già pronte al
       # caricamento (tornando sulla pagina era inglese), e nel contagiri DS200.
       - name: La lingua della voce (cronometro e contagiri DS200, voci pronte subito o dopo, lista che cambia)

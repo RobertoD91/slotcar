@@ -376,6 +376,29 @@ table.board{border-collapse:separate;border-spacing:0 calc(var(--fs)*.08);margin
 .board td.who .var.su{color:var(--ok)}
 .board td.who .var.giu{color:var(--err)}
 
+/* ---- la serie della centralina (serie-ds.js) ---------------------------------
+   Fra le manche (vista «serieDs») e a serie finita («serieFine») la classifica
+   della serie: il totale a misura piena (a fine serie coi centesimi del settore,
+   più piccoli e smorzati come le cifre stimate: «152,47»), i giri dell'ultima
+   manche con la sua corsia («31 C3», a 0,7), la proiezione a fine serie («→186»,
+   a 0,6 come le altre, e cede), la prossima corsia e il settore a misura piena.
+   Durante una manche il tabellone è quello di sempre. Le proporzioni sono
+   quelle di COLONNE in app.js: se ne cambi una, cambia anche là. */
+.tabellone[data-vista="serieDs"] .board td.tot,.tabellone[data-vista="serieFine"] .board td.tot{font-size:1em}
+.board td.prox,.board td.sett{width:1%;font-weight:800}
+/* La corsia di quella manche, nella targhetta: il contorno del colore di quella
+   corsia, mai il fondo (un fondo ocra o azzurro col testo sopra non si legge in
+   tutti e due i temi); il colore non è mai il solo segno: c'è scritto «C3». */
+.mpos.corsia{color:var(--fg)}
+.mpos.corsia[data-c="1"]{outline-color:var(--posto1)}
+.mpos.corsia[data-c="2"]{outline-color:var(--posto2)}
+.mpos.corsia[data-c="3"]{outline-color:var(--posto3)}
+.mpos.corsia[data-c="4"]{outline-color:var(--posto4)}
+.mpos.corsia[data-c="5"]{outline-color:var(--posto5)}
+.mpos.corsia[data-c="6"]{outline-color:var(--posto6)}
+.mpos.corsia[data-c="7"]{outline-color:var(--posto7)}
+.mpos.corsia[data-c="8"]{outline-color:var(--posto8)}
+
 /* ---- «doppia»: ogni riga su due linee ----------------------------------------
        [pos]  Nome  +2.3  Auto 3
        [   ]  GIRI   ULTIMO GIRO                 [BENZINA 39]
@@ -501,6 +524,26 @@ body.has-fuel .tabellone[data-righe="doppia"][data-vista="esito"] .board tr{grid
 .tabellone[data-righe="doppia"][data-vista="esito"] .board td.mch{grid-area:mch;text-align:left}
 .tabellone[data-righe="doppia"][data-vista="esito"] .board td.fin{grid-area:fin;text-align:left}
 
+/* La serie della centralina:
+       [pos]  Nome ▲1  +3 giri  Corsia 5
+       [   ]  TOTALE   MANCHE 2   A FINE GARA   PROSSIMA CORSIA
+       [   ]  61       30 C3      →183                        5
+   a serie finita il settore al posto della proiezione e della prossima corsia. */
+.tabellone[data-righe="doppia"][data-vista="serieDs"] .board tr{grid-template-columns:auto auto auto auto 1fr;
+          grid-template-areas:"pos who who who who" "pos tot mch fin prox"}
+.tabellone[data-righe="doppia"][data-vista="serieFine"] .board tr{grid-template-columns:auto auto auto 1fr;
+          grid-template-areas:"pos who who who" "pos tot mch sett"}
+.tabellone[data-righe="doppia"][data-vista^="serie"] .board td.tot{grid-area:tot;text-align:left}
+.tabellone[data-righe="doppia"][data-vista^="serie"] .board td.mch{grid-area:mch;text-align:left}
+.tabellone[data-righe="doppia"][data-vista^="serie"] .board td.fin{grid-area:fin;text-align:left}
+.tabellone[data-righe="doppia"][data-vista^="serie"] .board td.prox{grid-area:prox;justify-self:end;text-align:right}
+.tabellone[data-righe="doppia"][data-vista^="serie"] .board td.sett{grid-area:sett;justify-self:end;text-align:right}
+.tabellone[data-righe="doppia"][data-vista^="serie"] .board td.prox[data-l]::before,
+.tabellone[data-righe="doppia"][data-vista^="serie"] .board td.sett[data-l]::before{text-align:right}
+.tabellone[data-righe="doppia"][data-acapo="1"][data-vista^="serie"] .board td.tot[data-l]::before,
+.tabellone[data-righe="doppia"][data-acapo="1"][data-vista^="serie"] .board td.prox[data-l]::before,
+.tabellone[data-righe="doppia"][data-acapo="1"][data-vista^="serie"] .board td.sett[data-l]::before{white-space:normal;overflow-wrap:break-word;min-height:2.5em}
+
 /* ---- i comandi: una barra che non esce mai dallo schermo ------------------
    `position:sticky` in fondo: se la classifica è più lunga dello schermo (venti
    auto, un telefono), la barra resta attaccata in basso e la classifica le
@@ -620,6 +663,30 @@ details.annunci .fld{display:flex;margin:0 0 6px}
 .chkrow .chk{flex:1}
 button.prova{padding:5px 11px;font-weight:500;flex:none}
 #voceProva{margin-top:6px}
+
+/* ---- la serie della centralina: il riquadro e il foglio --------------------
+   ⚠️ `min-width:0` sul riquadro e il foglio in un contenitore che scorre da
+   solo: un fieldset è largo almeno quanto il suo contenuto, e una tabella con
+   sedici manche, a 320 px, faceva scorrere di lato tutta la pagina. */
+.serieBox{border:1px solid var(--bd);border-radius:10px;padding:6px 12px 12px;margin:16px 0 0;min-width:0;background:var(--bg)}
+.serieBox legend{font-size:13px;font-weight:600;color:var(--fg);padding:0 4px}
+.serieBox > .row{margin-top:8px}
+.serieAvvisi{white-space:pre-line}
+.foglioWrap{min-width:0;max-width:100%;overflow-x:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
+table.foglio{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
+table.foglio th,table.foglio td{padding:4px 7px;border-bottom:1px solid var(--bd);white-space:nowrap;text-align:right}
+table.foglio th{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.05em;vertical-align:bottom}
+table.foglio th.ora{color:var(--acc)}
+table.foglio .chi{text-align:left;font-weight:700}
+table.foglio .chi .pallino{margin-right:6px;vertical-align:-1px}
+table.foglio .pos{text-align:center}
+table.foglio input{width:3.6em;min-width:0;padding:3px 5px;font-size:13px;text-align:right}
+table.foglio .c{color:var(--mut);font-size:11px;margin-left:.35em}
+table.foglio td.futura .c,table.foglio td.ora .c{margin-left:0}
+table.foglio .mut{color:var(--mut)}
+table.foglio .amano{color:var(--acc);margin-left:.25em}
+table.foglio .circa{color:var(--warn);margin-left:.2em;font-weight:800}
+table.foglio td.tot{font-weight:800}
 
 /* ---- guidatori ---------------------------------------------------------- */
 .roster{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
