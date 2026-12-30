@@ -164,6 +164,15 @@ jobs:
         run: node tools/test-cronometro-tabellone.js
       - name: La gara a manche del cronometro (impostazioni, scadere e tolleranza, esito, pausa a pagina nascosta, simulazione e dongle finto, CSV, 5 lingue)
         run: node tools/test-cronometro-manche.js
+      # 0.9.1: la voce nella lingua della pagina anche con le voci già pronte al
+      # caricamento (tornando sulla pagina era inglese), e nel contagiri DS200.
+      - name: La lingua della voce (cronometro e contagiri DS200, voci pronte subito o dopo, lista che cambia)
+        run: node tools/test-cronometro-voce.js
+      # 0.9.1: le opzioni cambiate a sistema collegato valgono da quando dice la
+      # loro definizione, e accanto c'è scritto (il semaforo ha i suoi casi nei
+      # test del semaforo e di oXigen).
+      - name: Le opzioni dei sistemi a sistema collegato (seme, velocità, guidatori, note in 5 lingue)
+        run: node tools/test-cronometro-opzioni.js
       - name: Contagiri DS200/DS300 (il numero non avanza da solo)
         run: node tools/test-ds200-ui.js
       - name: Contagiri Ninco

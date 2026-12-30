@@ -5,7 +5,7 @@
   // Bump on every release. Shown in the footer so you can tell at a glance
   // whether the browser/PWA cache served a stale version. Keep in sync with the
   // ?v= query strings in index.html and the cache name in sw.js.
-  const APP_VERSION = '1.7.4';
+  const APP_VERSION = '1.7.5';
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -69,27 +69,31 @@
 
   // ---- Text-to-speech (Web Speech API) -------------------------------------
   const ttsSupported = 'speechSynthesis' in window;
-  let ttsVoice = null;
   const announcedLaps = new Set();   // "lane:laps" already spoken (frames repeat 3x)
   let lastSpokenRace = null;
 
-  function pickVoice() {
-    if (!ttsSupported) return;
-    const lang = I18N.current;       // 2-letter
-    const vs = speechSynthesis.getVoices();
-    ttsVoice = vs.find((v) => new RegExp('^' + lang + '[-_]', 'i').test(v.lang)) ||
-               vs.find((v) => (v.lang || '').toLowerCase().startsWith(lang)) || null;
+  /* La voce si sceglie a OGNI FRASE, per la lingua di adesso e dalla lista di
+     voci di adesso (come nel cronometro, dalla 0.9.1). Prima si sceglieva una
+     volta, appena caricato il file, quando la lingua della pagina era ancora
+     quella di partenza del dizionario (l'inglese: I18N.init() viene dopo): con
+     le voci già pronte usciva una voce inglese, e la correggeva solo un tocco su
+     🔊 o il cambio di lingua. Tornando sulla pagina col «indietro» il browser
+     può rimettere la spunta su 🔊 senza nessun tocco, e la partenza si sentiva
+     in inglese. Senza voci della lingua, nessuna voce: resta `lang`. */
+  function voceDi(lang) {
+    const vs = speechSynthesis.getVoices() || [];
+    return vs.find((v) => new RegExp('^' + lang + '[-_]', 'i').test(v.lang)) ||
+           vs.find((v) => (v.lang || '').toLowerCase().startsWith(lang)) || null;
   }
-  if (ttsSupported) {
-    pickVoice();
-    speechSynthesis.onvoiceschanged = pickVoice;
-  }
+  // Chrome comincia a caricare le voci alla prima domanda: si chiede subito.
+  if (ttsSupported) speechSynthesis.getVoices();
 
   function speak(text) {
     if (!ttsSupported || !els.tts || !els.tts.checked) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = I18N.bcp47();
-    if (ttsVoice) u.voice = ttsVoice;
+    const v = voceDi(I18N.current);
+    if (v) u.voice = v;
     u.rate = 1.05;
     speechSynthesis.speak(u);
   }
@@ -617,7 +621,7 @@
     if (lbl) lbl.style.display = 'none';
   } else if (els.tts) {
     els.tts.addEventListener('change', () => {
-      if (els.tts.checked) { pickVoice(); speak(t('tts.on')); }
+      if (els.tts.checked) speak(t('tts.on'));
       else speechSynthesis.cancel();
     });
   }
@@ -638,7 +642,6 @@
     els.lang.addEventListener('change', () => {
       I18N.setLang(els.lang.value);
       I18N.applyDom();
-      pickVoice();
       refreshDynamic();
     });
   }

@@ -417,8 +417,11 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
    * ---------------------------------------------------------------------- */
   await page.selectOption('#mode', 'gp');
   const garaPartita = async () => { await page.click('#start'); await wait(200); };
-  /* Le opzioni valgono dal collegamento: si scollega e si ricollega (la porta
-     finta si riapre, e il dongle risponde di nuovo alla versione). */
+  /* Si scollega e si ricollega (la porta finta si riapre, e il dongle risponde
+     di nuovo alla versione). Fino alla 0.9.0 serviva anche alle opzioni, che
+     valevano solo dal collegamento dopo; dalla 0.9.1 valgono subito (lo prova
+     «Semaforo e «A fine gara» valgono dalla gara subito dopo», più sotto), e
+     qui serve a ripartire da un dongle appena agganciato. */
   const ricollega = async () => {
     await page.click('#connect');                       // Disconnetti
     await wait(300);
@@ -444,7 +447,7 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(!(await page.locator('#start').isDisabled()), '«Via!» di nuovo acceso');
   ok(/partenza annullata con Stop/.test(await logTxt()), 'il registro: «partenza annullata con Stop»');
   ok(/Partenza annullata/.test(await txt('#raceNote')), 'e la riga: ' + await txt('#raceNote'));
-  await page.selectOption('#opt-oxigen-fine', 'stop');   // vale dal prossimo collegamento
+  await page.selectOption('#opt-oxigen-fine', 'stop');   // vale subito, dal prossimo Stop
 
   console.log('\n== AZZERA DURANTE LE LUCI: GARA LIBERA, IN SILENZIO ==');
   m = await count();
@@ -488,6 +491,59 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(iRunF1 > 0 && atF1[iRunF1] - tF1 >= 4500, 'GARA a ' + (iRunF1 > 0 ? atF1[iRunF1] - tF1 : '—') + ' ms dal click (almeno 4500)');
   ok(iRunF1 > 0 && nuovi.slice(0, iRunF1).every(b => st(b) === STOP), 'e fino a lì solo STOP');
   await page.click('#stop');
+  await wait(200);
+
+  console.log('\n== SEMAFORO E «A FINE GARA» VALGONO DALLA GARA SUBITO DOPO, SENZA RICOLLEGARSI (0.9.1) ==');
+  /* Il difetto della 0.9.0 (l'utente, 30/12/2026: «è attiva non subito, ma alla
+     seconda gara»): il sistema leggeva le opzioni solo quando nasceva, cioè a
+     «Connetti». Cambiate a dongle collegato, valevano solo dal collegamento dopo
+     (Disconnetti e Connetti, il dongle perso e ripreso, la pagina riaperta).
+     Qui si resta collegati: F1 → 3 s, e la gara subito dopo ha tre luci. */
+  ok(/agganciato/.test(await txt('#sysState')), 'collegato, col semaforo F1: ' + await txt('#sysState'));
+  await page.selectOption('#opt-oxigen-semaforo', '3');
+  m = await count();
+  const t3 = await page.evaluate(() => Date.now());
+  await page.click('#start');
+  await wait(150);
+  ok(await page.locator('#luci .lamp').count() === 3, 'scelto «3 s» a dongle collegato: la gara subito dopo ha TRE luci (' +
+     await page.locator('#luci .lamp').count() + ')');
+  await wait(3200);
+  nuovi = await since(m);
+  let atZ = (await page.evaluate(() => window.__at)).slice(m);
+  let iZ = nuovi.findIndex(b => st(b) === RUN);
+  ok(iZ > 0 && atZ[iZ] - t3 >= 2900 && atZ[iZ] - t3 < 3400, 'GARA a ' + (iZ > 0 ? atZ[iZ] - t3 : '—') + ' ms dal click (3 s, non i 4,5 s e più della F1)');
+  /* «A fine gara» cambiato a gara in corso: vale per lo Stop di questa gara. */
+  await page.locator('#sysOpts details').evaluate(d => { d.open = true; });
+  await page.selectOption('#opt-oxigen-fine', 'free');
+  m = await count();
+  await page.click('#stop');
+  await wait(900);
+  nuovi = await since(m);
+  ok(nuovi.length > 0 && st(nuovi[nuovi.length - 1]) === FREE && !nuovi.some(b => st(b) === STOP),
+     '«A fine gara: Gara libera» scelto a gara in corso: lo Stop di questa gara manda la gara libera, non STOP: ' +
+     nuovi.map(b => hex(b.slice(0, 1))).join(' '));
+  await page.selectOption('#opt-oxigen-fine', 'stop');
+  /* Cambiato DURANTE le luci: quella partenza resta com'è. */
+  await page.selectOption('#opt-oxigen-semaforo', '2');
+  m = await count();
+  const t2 = await page.evaluate(() => Date.now());
+  await page.click('#start');
+  await wait(150);
+  await page.selectOption('#opt-oxigen-semaforo', '5');
+  ok(await page.locator('#luci .lamp').count() === 2, 'cambiato in «5 s» durante le luci da 2 s: le luci restano due');
+  await wait(2200);
+  nuovi = await since(m);
+  atZ = (await page.evaluate(() => window.__at)).slice(m);
+  iZ = nuovi.findIndex(b => st(b) === RUN);
+  ok(iZ > 0 && atZ[iZ] - t2 >= 1900 && atZ[iZ] - t2 < 2500, 'e la GARA arriva a 2 s: ' + (iZ > 0 ? atZ[iZ] - t2 : '—') + ' ms');
+  m = await count();
+  await page.click('#stop');
+  await wait(300);
+  ok((await since(m)).some(b => st(b) === STOP), 'Stop di nuovo con STOP («A fine gara: Stop», rimesso a gara collegata)');
+  await page.click('#start');
+  await wait(150);
+  ok(await page.locator('#luci .lamp').count() === 5, 'la gara dopo ha le CINQUE luci scelte durante quella di prima');
+  await page.click('#stop');                     // annulla la partenza
   await wait(200);
   await page.selectOption('#opt-oxigen-semaforo', '2');
 

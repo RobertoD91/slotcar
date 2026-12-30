@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.9.0";
+  var APP_VERSION = "0.9.1";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -23,7 +23,7 @@
     modeFld: $("modeFld"), progVal: $("progVal"), modeHint: $("modeHint"), modeDesc: $("modeDesc"),
     mancheN: $("mancheN"), mancheMin: $("mancheMin"), intervalloMin: $("intervalloMin"),
     intervalloFld: $("intervalloFld"), mancheSum: $("mancheSum"), mancheNote: $("mancheNote"),
-    roster: $("roster"), addDriver: $("addDriver"), slotNote: $("slotNote"),
+    roster: $("roster"), addDriver: $("addDriver"), slotNote: $("slotNote"), postiNota: $("postiNota"),
     ctrlNote: $("ctrlNote"), raceNote: $("raceNote"),
     clock: $("clock"), stateVal: $("stateVal"), bestVal: $("bestVal"), targetVal: $("targetVal"),
     targetLbl: $("targetLbl"), guida: $("guida"), stateBox: $("stateBox"), bestBox: $("bestBox"),
@@ -81,15 +81,27 @@
 
   /* ---- voce ---------------------------------------------------------------- */
   var ttsOk = "speechSynthesis" in window;
-  var voce = null;
-  function pickVoice() {
-    if (!ttsOk) return;
-    var lang = I18N.current;
-    var vs = speechSynthesis.getVoices();
-    voce = vs.find(function (v) { return new RegExp("^" + lang + "[-_]", "i").test(v.lang); }) ||
+  /* ⭐ La voce si sceglie a OGNI FRASE: quella della lingua di adesso, presa
+     dalla lista di voci di adesso. Fino alla 0.9.0 si sceglieva una volta,
+     appena caricato questo file, quando la lingua della pagina non era ancora
+     decisa (I18N.current vale «en» finché I18N.init(), in avvio(), non legge
+     quella salvata). Se il browser aveva già le voci pronte (Safari quasi
+     sempre; Chrome quando le ha già caricate, per esempio tornando sulla pagina
+     nella stessa scheda) usciva una voce inglese, l'evento «voci cambiate» non
+     arrivava più a correggerla, e la frase italiana la diceva lei: l'utente lo
+     sentiva «a volte», tornando sulla pagina (30/12/2026). Scegliendo al
+     momento di parlare non c'è più un prima e un dopo: niente lingua non ancora
+     decisa, niente voce rimasta da una lista vecchia (i browser rifanno la
+     lista, con oggetti nuovi, anche senza dirlo). Se la lingua non ha voci,
+     nessuna voce: resta `lang`, e sceglie il browser. */
+  function voceDi(lang) {
+    var vs = speechSynthesis.getVoices() || [];
+    return vs.find(function (v) { return new RegExp("^" + lang + "[-_]", "i").test(v.lang); }) ||
            vs.find(function (v) { return (v.lang || "").toLowerCase().indexOf(lang) === 0; }) || null;
   }
-  if (ttsOk) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  /* Chrome comincia a caricare le voci alla prima domanda: si chiede subito, e
+     alla prima frase saranno pronte. La risposta non serve. */
+  if (ttsOk) speechSynthesis.getVoices();
 
   /* ⭐ Safari su iPhone e iPad (ipotesi da confermare sull'iPad, vedi CLAUDE.md):
      la sintesi vocale si accende solo con una frase pronunciata DENTRO un tocco,
@@ -183,7 +195,8 @@
     if (!urgente && speechSynthesis.pending) return;
     var u = new SpeechSynthesisUtterance(text);
     u.lang = I18N.bcp47();
-    if (voce) u.voice = voce;
+    var v = voceDi(I18N.current);
+    if (v) u.voice = v;
     u.rate = 1.05;
     u.onstart = u.onend = segnoDiVita;
     u.onerror = function (e) {
@@ -392,6 +405,7 @@
       del.addEventListener("click", function () {
         race.removeGuidatore(g.slot);
         salvaSlots();
+        aggiornaSistema();
       });
 
       row.appendChild(num); row.appendChild(inp); row.appendChild(del);
@@ -417,6 +431,7 @@
     race.guidatore(n);
     applicaNomiSalvati();
     salvaSlots();
+    aggiornaSistema();
     renderRoster();
     renderBoard();
   });
@@ -1602,6 +1617,25 @@
     return v;
   }
 
+  /* Le opzioni per il sistema, alla nascita (create) e quando cambiano
+     (aggiorna): i valori, quanti guidatori e quali posti. */
+  function opzioniSistema(def) {
+    return {
+      values: valoriOpzioni(def),
+      cars: race.guidatori.length || 4,
+      posti: race.guidatori.map(function (g) { return g.slot; })
+    };
+  }
+  /* ⭐ Un'opzione cambiata (o un guidatore aggiunto o tolto) a sistema
+     collegato arriva SUBITO al sistema, che la prende da quando vale (`vale`
+     nella definizione dell'opzione: vedi registry.js). Fino alla 0.9.0 la
+     pagina la salvava e basta, e il sistema, che le opzioni le legge nascendo,
+     la vedeva solo dal collegamento dopo: il semaforo scelto a dongle collegato
+     arrivava «alla seconda gara» (l'utente, 30/12/2026). */
+  function aggiornaSistema() {
+    if (sistema && sistema.aggiorna && sistema.def) sistema.aggiorna(opzioniSistema(sistema.def));
+  }
+
   function renderOpzioni() {
     var def = SISTEMI.get(els.sys.value);
     els.sysOpts.innerHTML = "";
@@ -1615,6 +1649,10 @@
       els.sysBadge.textContent = t("badge." + def.fiducia);
     }
     renderAiuto(def);
+    /* Una riga accanto ai guidatori, se il sistema ne ha una (la simulazione:
+       chi aggiungi o togli corre dalla gara dopo). */
+    els.postiNota.hidden = !(def && def.postiNotaKey);
+    els.postiNota.textContent = def && def.postiNotaKey ? t(def.postiNotaKey) : "";
     if (!def || !def.options || !def.options.length) { els.sysOpts.hidden = true; return; }
     els.sysOpts.hidden = false;
 
@@ -1625,6 +1663,15 @@
       lab.className = "fld";
       var sp = document.createElement("span");
       sp.textContent = t(o.labelKey);
+      /* Da quando vale, se non vale subito: nell'etichetta, non sotto il campo
+         (una riga in più sotto un campo sfalsa la fila: i campi si allineano in
+         fondo), come «la decide la centralina» accanto alla modalità. */
+      if (o.vale) {
+        var vale = document.createElement("i");
+        vale.className = "vale";
+        vale.textContent = " — " + t("opt.vale." + o.vale);
+        sp.appendChild(vale);
+      }
       lab.appendChild(sp);
 
       var ctl;
@@ -1668,11 +1715,12 @@
              andava bene, nella casella torna quello di prima. */
           var tenuto = o.salva(val);
           if (tenuto != null && String(tenuto) !== ctl.value) ctl.value = tenuto;
-          return;
+        } else {
+          if (!cfg.opts[def.id]) cfg.opts[def.id] = {};
+          cfg.opts[def.id][o.id] = val;
+          save(LS.cfg, cfg);
         }
-        if (!cfg.opts[def.id]) cfg.opts[def.id] = {};
-        cfg.opts[def.id][o.id] = val;
-        save(LS.cfg, cfg);
+        if (sistema && sistema.id === def.id) aggiornaSistema();
       });
       lab.appendChild(ctl);
       (o.advanced ? avanzate() : els.sysOpts).appendChild(lab);
@@ -1936,10 +1984,7 @@
     var d = SISTEMI.get(id);
     if (!d || !SISTEMI.available(d)) return;
 
-    sistema = SISTEMI.create(id, {
-      values: valoriOpzioni(d),
-      cars: race.guidatori.length || 4
-    });
+    sistema = SISTEMI.create(id, opzioniSistema(d));
     /* Chi comanda: col DS200 la gara la fa partire la centralina, e il motore
        non deve nemmeno chiudere la gara per conto suo. Vedi registry.authority. */
     applicaCaps(sistema.caps);
@@ -2127,7 +2172,7 @@
 
   els.tts.addEventListener("change", function () {
     cfg.tts = els.tts.checked; save(LS.cfg, cfg);
-    if (els.tts.checked) { pickVoice(); speak(t("tts.on"), true); }
+    if (els.tts.checked) speak(t("tts.on"), true);
     else { svuotaVoce(); if (ttsOk) speechSynthesis.cancel(); }
     renderAnnunci();
   });
@@ -2278,7 +2323,6 @@
     I18N.setLang(els.lang.value);
     I18N.applyDom();
     renderAnnunci();
-    pickVoice();
     fillSystems(); fillModes();
     renderOpzioni(); renderTraguardo(); renderStatoSistema();
     renderRoster(); renderBoard(); renderState();

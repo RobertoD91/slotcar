@@ -124,6 +124,14 @@ le luci, la partenza si annulla (e se è già in secondo piano quando le luci pa
 non partono): il browser rallenta i timer, e un via in un istante qualunque è peggio di
 una partenza da rifare. Coi temi a contrasto elevato le luci tengono i loro colori.
 
+**Le opzioni del sistema** cambiate a sistema collegato valgono da quando servono, senza
+ricollegarsi (dalla 0.9.1): il semaforo dal «Via!» dopo (le luci già accese restano quelle),
+«A fine gara» di oXigen dallo Stop dopo; seme, velocità e guidatori della simulazione dalla
+gara dopo (quella in corso resta com'è); baud del DS200/DS300 e indirizzo del ponte ESP32 dal
+collegamento dopo, perché aprono la porta. Quando un'opzione non vale subito, accanto c'è
+scritto da quando. **La voce** parla nella lingua della pagina: la voce del sistema si sceglie
+a ogni frase, per la lingua di adesso.
+
 Col DS200/DS300 l'app **segue la centralina invece di comandarla**: legge dal frame di
 partenza com'è programmata la gara (a giri, e quanti) e si configura da sola; i pulsanti
 Via/Pausa/Stop restano spenti perché quei comandi si danno dai tasti della centralina; e il

@@ -866,6 +866,78 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     s.command('pause');
     s.disconnect();
     eq(evs[evs.length - 1].ev, { type: 'state', state: 'aborted' }, 'Disconnetti in pausa: aborted');
+
+    /* ⭐ (0.9.1) Le opzioni cambiate a simulazione collegata: `aggiorna`. Fino
+       alla 0.9.0 valevano solo per una simulazione nuova (l'utente: «il
+       semaforo è attivo non subito, ma alla seconda gara»). */
+    {
+      const luciDi = (evs) => evs.filter((x) => x.ev.type === 'semaforo').map((x) => x.ev.luci)[0];
+      ({ s, evs } = crea('f1'));
+      const capsEv = [];
+      s.on('caps', (c) => capsEv.push(c.startSequence));
+      const opz = (v, extra) => Object.assign({ values: Object.assign({ seed: 11, speed: 1, semaforo: 'f1' }, v), cars: 2 }, extra);
+      s.aggiorna(opz({ semaforo: 2 }));
+      s.command('start');
+      eq(luciDi(evs), 2, 'semaforo cambiato a simulazione collegata: il via subito dopo ha due luci');
+      T.avanza(10000);
+      s.command('stop');
+      /* durante le luci: la partenza resta com'è, la scelta vale dopo */
+      evs.length = 0;
+      s.command('start');
+      s.aggiorna(opz({ semaforo: 5 }));
+      eq(s.tipoSem, 2, 'cambiato durante le luci: la partenza in corso resta da 2 s');
+      T.avanza(2000);
+      eq(evs.filter((x) => x.ev.type === 'state').map((x) => x.ev.state), ['newrace', 'running'], 'via a 2 s');
+      eq(s.tipoSem, 5, 'spente le luci, vale il semaforo nuovo');
+      s.command('stop');
+      /* «Subito»: cambia chi dà il via, e l'interfaccia lo sa subito (evento caps) */
+      s.aggiorna(opz({ semaforo: 0 }));
+      eq([s.caps.startSequence, capsEv[capsEv.length - 1]], [false, false], '«Subito»: startSequence falso, detto con l\'evento caps');
+      /* … ma durante le luci no: si aspetta che si spengano (con l'annullo) */
+      s.aggiorna(opz({ semaforo: 3 }));
+      evs.length = 0;
+      s.command('start');
+      s.aggiorna(opz({ semaforo: 0 }));
+      eq(s.caps.startSequence, true, 'scelto «Subito» durante le luci: la partenza in corso resta del sistema');
+      s.command('stop');
+      eq([evs[evs.length - 1].ev.state, s.caps.startSequence], ['aborted', false], 'annullata la partenza, vale «Subito»');
+      /* seme, velocità e posti: dalla prossima gara, non a metà */
+      ({ s, evs } = crea(0, 11));
+      s.command('start');
+      s.aggiorna(opz({ seed: 99, speed: 2, semaforo: 0 }, { cars: 3, posti: [1, 2, 4] }));
+      eq([s.settings.seed, s.speed, s._posti().join()], [11, 1, '1,2'], 'a gara in corso seme, velocità e posti restano');
+      s.command('stop');
+      const raw = [];
+      s.on('raw', (r) => raw.push(r));
+      evs.length = 0;
+      const t1 = Date.now();
+      s.command('start');
+      eq([s.settings.seed, s.speed, s._posti().join()], [99, 2, '1,2,4'], 'alla gara dopo li prende tutti');
+      eq(raw.some((r) => /seme 99/.test(r) && /velocità 2×/.test(r) && /3 guidatori/.test(r)), true, 'e il registro lo dice: ' + raw.join(' | '));
+      T.avanza(60000);
+      const atteso = SIM.plan({ seed: 99, cars: 3, posti: [1, 2, 4], maxLaps: 3 }).events.filter((e) => e.ev.type === 'lap');
+      const visti = evs.filter((x) => x.ev.type === 'lap');
+      eq(visti.slice(0, 3).map((x) => [x.ev.slot, x.ev.lapMs, x.t - t1]),
+         atteso.slice(0, 3).map((e) => [e.ev.slot, e.ev.lapMs, e.at / 2]),
+         'la gara del seme 99, a 2×, coi posti 1, 2 e 4');
+      s.command('stop');
+      /* fra le manche (dopo un halt) non cambia niente: è la stessa gara */
+      ({ s, evs } = crea(0, 11));
+      s.command('start');
+      T.avanza(20000);
+      s.command('halt');
+      s.aggiorna(opz({ seed: 99, speed: 2, semaforo: 0 }));
+      s.command('start');
+      eq([s.settings.seed, s.speed], [11, 1], 'dopo un halt (la manche dopo) seme e velocità restano');
+      s.command('stop');
+      s.command('start');
+      eq([s.settings.seed, s.speed], [99, 2], 'e valgono dalla gara dopo la serie');
+      s.command('stop');
+      /* con i posti 1..n la gara è identica a quella di sempre */
+      eq(JSON.stringify(SIM.plan({ seed: 7, cars: 3 }).events), JSON.stringify(SIM.plan({ seed: 7, cars: 3, posti: [1, 2, 3] }).events),
+         'plan() coi posti 1..n: identico a prima');
+      eq(SISTEMI.create('sim', { values: {}, cars: 2 }).caps.slots, 8, 'collegata, la simulazione regge sempre 8 posti (non si stringe su quelli di adesso)');
+    }
   } finally { T.ripristina(); }
 }
 
@@ -892,6 +964,26 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
     eq(crea({ semaforo: 3 }).s.tipoSem, 3, 'un 3 salvato con le versioni di prima resta 3');
     eq(crea({ semaforo: 0 }).s.tipoSem, 'f1', '«Subito» non vale per oXigen: F1');
     eq(OXS.def.options.find((o) => o.id === 'semaforo').dflt, 'f1');
+
+    /* ⭐ (0.9.1) Le opzioni cambiate a dongle collegato valgono subito: il
+       semaforo dal «Via!» dopo (le luci accese restano quelle), «A fine gara»
+       dallo Stop dopo, anche della gara in corso. */
+    {
+      const y = crea({ semaforo: 'f1', fine: 'stop' });
+      y.s.aggiorna({ values: { semaforo: 3, fine: 'free' } });
+      y.s.command('start');
+      eq(y.evs.filter((e) => e.type === 'semaforo')[0].luci, 3, 'semaforo cambiato a dongle collegato: il via subito dopo ha tre luci');
+      y.s.aggiorna({ values: { semaforo: 5, fine: 'free' } });
+      T.avanza(3000);
+      eq(y.statiGara(), ['newrace', 'running'], 'cambiato durante le luci: la partenza in corso resta da 3 s');
+      y.s.command('stop');
+      eq(y.stati.slice(-1), ['free'], '«A fine gara: Gara libera» scelto a gara collegata: lo Stop manda la gara libera');
+      y.evs.length = 0;
+      y.s.command('start');
+      eq(y.evs.filter((e) => e.type === 'semaforo')[0].luci, 5, 'e il via dopo ha le cinque luci scelte durante le luci di prima');
+      y.s.command('stop');
+      eq(OXS.def.options.every((o) => !o.vale), true, 'con oXigen nessuna opzione aspetta il collegamento dopo');
+    }
 
     let x = crea({ semaforo: 2 });
     x.s.command('start');

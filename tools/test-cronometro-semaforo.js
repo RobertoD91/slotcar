@@ -421,6 +421,71 @@ function finti(cfg) {
   ok(await pf.evaluate(() => document.getElementById('clockFace').classList.contains('go')) ||
      /In gara/.test(await pf.locator('#stateVal').innerText()), 'e il via arriva come sempre');
   await pf.close();
+
+  console.log('\n== LA SCELTA DEL SEMAFORO VALE DALLA GARA SUBITO DOPO (0.9.1) ==');
+  /* Il difetto della 0.9.0, provato dall'utente il 30/12/2026: cambiata la
+     tendina «Semaforo» a simulazione collegata, la gara dopo partiva ancora col
+     semaforo di prima; il nuovo arrivava solo con una simulazione nuova
+     (Disconnetti e Connetti, o la pagina riaperta). Il sistema leggeva la scelta
+     una volta sola, quando nasceva. Qui ci si collega con F1 e si cambia la
+     scelta a simulazione collegata, gara dopo gara, senza mai ricollegarsi. */
+  const pz = await nuovaPagina(ctx, CFG);
+  const luciZ = () => pz.locator('#luci .lamp').count();
+  const statoZ = () => pz.locator('#stateVal').innerText();
+  const stopZ = async () => { if (!(await pz.locator('#stop').isDisabled())) await pz.click('#stop'); };
+  const fermaZ = async () => { await pz.clock.pauseAt((await pz.evaluate(() => Date.now())) + 500); };
+  await pz.click('#connect');
+  await pz.clock.runFor(200);
+  await fermaZ();
+  ok(/Disconnetti/.test(await pz.locator('#connect').innerText()), 'simulazione collegata, semaforo F1');
+  /* Una gara con F1, per essere sicuri che quella di prima ci fosse. */
+  await pz.click('#start');
+  ok((await luciZ()) === 5, 'F1: cinque luci');
+  await stopZ();                           // annulla la partenza
+  await pz.clock.runFor(2000);
+  await pz.selectOption('#opt-sim-semaforo', '2');
+  await pz.click('#start');
+  ok((await luciZ()) === 2, 'scelto «2 s» a simulazione collegata: la gara subito dopo ha DUE luci (' + (await luciZ()) + ')');
+  await pz.clock.runFor(1999);
+  ok(/Pronti/.test(await statoZ()), 'a 1,999 s ancora «Pronti…»');
+  await pz.clock.runFor(1);
+  ok(/In gara/.test(await statoZ()), 'e il via a 2 s esatti: ' + await statoZ());
+  await stopZ();
+  await pz.clock.runFor(300);
+  await pz.selectOption('#opt-sim-semaforo', '5');
+  await pz.click('#start');
+  ok((await luciZ()) === 5, '«5 s»: cinque luci');
+  /* Cambiata DURANTE le luci: quella partenza resta com'è, la scelta nuova vale
+     dalla prossima. */
+  await pz.selectOption('#opt-sim-semaforo', '3');
+  await pz.clock.runFor(4999);
+  ok((await luciZ()) === 5 && /Pronti/.test(await statoZ()), 'cambiata in «3 s» durante le luci: la partenza in corso resta quella da 5 s');
+  await pz.clock.runFor(1);
+  ok(/In gara/.test(await statoZ()), 'via a 5 s: ' + await statoZ());
+  await stopZ();
+  await pz.clock.runFor(300);
+  await pz.click('#start');
+  ok((await luciZ()) === 3, 'e la gara dopo ha le TRE luci scelte durante quella di prima');
+  await stopZ();
+  await pz.clock.runFor(2000);
+  /* «Subito»: il via lo dà il motore, senza luci (caps.startSequence cambia). */
+  await pz.selectOption('#opt-sim-semaforo', '0');
+  await pz.evaluate(() => { window.__osc = []; });
+  await pz.click('#start');
+  ok(/In gara/.test(await statoZ()) && await pz.locator('#luci').isHidden(),
+     '«Subito» a simulazione collegata: in gara al tocco, senza luci: ' + await statoZ());
+  ok((await pz.evaluate(() => window.__osc.length)) === 0, 'e senza bip');
+  await pz.clock.runFor(30000);
+  ok((await pz.evaluate(() => [...document.querySelectorAll('#board tr')].map(tr => +tr.children[2].textContent))).some(x => x > 0),
+     'e la gara corre: arrivano i giri');
+  await stopZ();
+  await pz.clock.runFor(300);
+  /* E da «Subito» di nuovo alle luci, sempre senza ricollegarsi. */
+  await pz.selectOption('#opt-sim-semaforo', 'f1');
+  await pz.click('#start');
+  ok(/Pronti/.test(await statoZ()) && (await luciZ()) === 5, 'da «Subito» a F1: di nuovo «Pronti…» e cinque luci');
+  await stopZ();
+  await pz.close();
   await ctx.close();
 
   console.log('\n== ERRORI JS ==');

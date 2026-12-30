@@ -279,8 +279,9 @@
       fiducia: "ok",           // provato su una centralina vera (la cattura del test)
       optionsHintKey: "sys.ds.baudHint",
       options: [
+        /* Il baud apre la porta: vale dal prossimo collegamento (`vale`). */
         { id: "baud", labelKey: "sys.ds.baud", type: "select", dflt: baudDflt,
-          advanced: true, values: BAUD }
+          advanced: true, values: BAUD, vale: "collegamento" }
       ],
       caps: Object.assign({}, CAPS_DS, { slots: corsie }),
       create: function (opts) { return new Ds200Sistema(d, opts); }

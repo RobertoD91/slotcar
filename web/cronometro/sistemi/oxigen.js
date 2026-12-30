@@ -85,12 +85,7 @@
 
   function OxigenSistema(def, opts) {
     SISTEMI.Sistema.call(this, def, opts);
-    var v = (opts && opts.values) || {};
-    /* Un 2, 3 o 5 salvato con le versioni di prima resta valido: l'opzione si
-       chiama ancora `semaforo`. Senza una scelta salvata, la partenza «F1». */
-    this.tipoSem = SEM.norma(v.semaforo, false);
-    if (this.tipoSem === null) this.tipoSem = SEM.DFLT;
-    this.fine = v.fine === "free" ? "free" : "stop";
+    this._opzioni(opts);
     this.sess = null;
     this._sem = null;           // il semaforo (SEM.parti): acceso fino al via o all'annullo
     this.inGara = false;        // dal verde alla fine: la gara l'abbiamo fatta partire noi
@@ -104,6 +99,24 @@
   }
   OxigenSistema.prototype = Object.create(SISTEMI.Sistema.prototype);
   OxigenSistema.prototype.constructor = OxigenSistema;
+
+  /* Le opzioni, alla nascita e quando cambiano a dongle collegato (`aggiorna`,
+     il contratto in registry.js). Valgono tutte subito, ognuna nel momento in
+     cui serve: il semaforo al prossimo «Via!» (le luci accese restano quelle
+     della partenza in corso: il loro piano è già fatto), «A fine gara» al
+     prossimo Stop o traguardo, anche della gara in corso; il fattore lo legge
+     il modulo a ogni giro. Fino alla 0.9.0 si leggevano solo nascendo, cioè a
+     «Connetti», e una scelta fatta dopo valeva dal collegamento dopo: l'utente
+     l'ha visto col semaforo («è attiva non subito, ma alla seconda gara»).
+     Un 2, 3 o 5 salvato con le versioni di prima resta valido: l'opzione si
+     chiama ancora `semaforo`. Senza una scelta salvata, la partenza «F1». */
+  OxigenSistema.prototype._opzioni = function (opts) {
+    var v = (opts && opts.values) || {};
+    this.tipoSem = SEM.norma(v.semaforo, false);
+    if (this.tipoSem === null) this.tipoSem = SEM.DFLT;
+    this.fine = v.fine === "free" ? "free" : "stop";
+  };
+  OxigenSistema.prototype.aggiorna = function (opts) { this._opzioni(opts); };
 
   OxigenSistema.prototype.connect = async function () {
     var self = this, S = SISTEMI.STATUS;

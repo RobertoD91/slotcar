@@ -106,7 +106,8 @@
     fiducia: "untested",         // il ponte non è ancora stato provato su hardware
     optionsHintKey: "sys.esp32.urlHint",
     options: [
-      { id: "url", labelKey: "sys.esp32.url", type: "text", dflt: "", advanced: true }
+      /* L'indirizzo apre il WebSocket: vale dal prossimo collegamento (`vale`). */
+      { id: "url", labelKey: "sys.esp32.url", type: "text", dflt: "", advanced: true, vale: "collegamento" }
     ],
     /* Le stesse del DS200 — perché è un DS200. Le corsie (2 o 8) le corregge il
        primo frame valido, che porta il modello nel byte 4, esattamente come via
