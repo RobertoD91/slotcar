@@ -24,6 +24,8 @@
  * contagiri DS200; il suggerimento del selettore della lingua. Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* il dongle simulato del configuratore dongle, per il boot sul dongle */
+const { dongleStub } = require('./test-o2bootloader.js');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
@@ -123,14 +125,17 @@ function spia() {
 
 /* una porta seriale finta (DS200/DS300 e dongle oXigen): a ogni apertura un
    flusso nuovo; quello che la pagina scrive va in __scritto */
-function porta() {
+function porta(info) {
   let ctrl = null;
   window.__scritto = [];
+  /* l'identificativo USB: di serie quello del dongle; {} = una porta senza
+     identificativo USB, o il VID/PID di un adattatore seriale in mezzo */
+  const id = info === undefined ? { usbVendorId: 0x1fee, usbProductId: 0x0002 } : info;
   const p = {
     _rs: null, opened: null,
     async open(o) { p.opened = o; p._rs = new ReadableStream({ start(c) { ctrl = c; } }); },
     async close() {}, async setSignals() {},
-    getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
+    getInfo() { return id; },
     get writable() { return { getWriter: () => ({ async write(b) { window.__scritto.push([...b]); }, releaseLock() {} }) }; },
     get readable() { return p._rs; }
   };
@@ -158,14 +163,14 @@ function giroDs(dev, lane, laps, ms) {
 
 const LINGUE = ['en', 'es', 'fr', 'de', 'it'];
 const errori = [];
-async function apri(browser, percorso, extra) {
+async function apri(browser, percorso, extra, arg) {
   const ctx = await browser.newContext({ serviceWorkers: 'block' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errori.push(percorso + ': ' + String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errori.push(percorso + ': ' + m.text()); });
   page.on('dialog', (d) => d.accept());
   await page.addInitScript(spia);
-  if (extra) await page.addInitScript(extra);
+  if (extra) await page.addInitScript(extra, arg);
   await page.goto(BASE + percorso, { waitUntil: 'networkidle' });
   return { ctx, page };
 }
@@ -321,11 +326,19 @@ async function giroLingue(page, cosa, dopo) {
     await page.waitForTimeout(200);
     await page.evaluate((f) => window.__push(f), frameDs(0x02, 0xA1, 0x3C, 25));
     await page.waitForTimeout(150);
+    /* le fasi 2 e 3 sono frame di funzione: entrano nella lista «Eventi», che
+       fino alla 1.7.5 restava nella lingua in cui erano arrivati */
+    await page.evaluate((l) => { for (const f of l) window.__push(f); }, [frameDs(0x02, 0xA2), frameDs(0x02, 0xA3)]);
+    await page.waitForTimeout(150);
+    /* due giri, il secondo più veloce: il giro veloce entra anche lui negli eventi */
+    await page.evaluate((l) => { for (const f of l) window.__push(f); }, [giroDs(0x02, 1, 1, 7000), giroDs(0x02, 1, 2, 6900)]);
+    await page.waitForTimeout(150);
+    ok((await page.locator('#events li').count()) >= 3, 'la lista «Eventi» ha le fasi del via e il giro veloce: ' + (await page.locator('#events').innerText()).replace(/\n/g, ' | '));
     await controlla(page, 'contagiri collegato');
     for (const l of LINGUE) {
       /* un frame appena arrivato, poi la lingua: il collegamento deve dire che
          i frame arrivano (prima, per mezzo secondo, «nessun frame ricevuto») */
-      await page.evaluate((f) => window.__push(f), giroDs(0x02, 1, 1, 7000));
+      await page.evaluate((f) => window.__push(f), giroDs(0x02, 1, 2, 6900));
       await page.waitForTimeout(40);
       const prima = await page.evaluate(() => document.documentElement.lang);
       await page.selectOption('#lang', l);
@@ -338,6 +351,8 @@ async function giroLingue(page, cosa, dopo) {
       const prog = (await page.locator('#prog').innerText()).trim();
       const tipo = await page.evaluate(() => I18N.t('dtype.programmed_by_laps_individual'));
       ok(prog.endsWith(tipo), '   il programma nella lingua nuova: «' + prog + '»');
+      const ev = await page.evaluate(() => [document.getElementById('events').innerText, I18N.t('func.start_race_phase_2'), I18N.t('tag.fastlap')]);
+      ok(ev[0].includes(ev[1]) && ev[0].includes(ev[2]), '   la lista «Eventi» nella lingua nuova (' + ev[1] + ', ' + ev[2] + '): ' + ev[0].replace(/\n/g, ' | ').slice(0, 120));
     }
     /* a gara finita la casella dello stato dice il vincitore, anche dopo un
        cambio di lingua (fino alla 1.7.5 ci tornava «Fine gara») */
@@ -346,11 +361,119 @@ async function giroLingue(page, cosa, dopo) {
     const vince = (await page.locator('#race-state').innerText()).trim();
     ok(/^🏆/.test(vince), 'a gara finita: ' + vince);
     for (const l of ['de', 'it']) {
+      const prima = await page.evaluate(() => document.documentElement.lang);
       await page.selectOption('#lang', l);
       const v = (await page.locator('#race-state').innerText()).trim();
       const corsia = await page.evaluate(() => I18N.t('lane'));
       ok(v === '🏆 ' + corsia + ' 1', '   in ' + l + ' il vincitore resta: «' + v + '»');
+      await page.waitForTimeout(60);
+      await controlla(page, 'contagiri a gara finita ' + prima + '→' + l, prima);
     }
+    await ctx.close();
+  }
+
+  /* ================================================================ */
+  console.log('\n== CHRON02 AGGANCIATO: L\'ESITO DEI COMANDI AI CONTROLLER ==');
+  {
+    const { ctx, page } = await apri(browser, '/chron02/', porta);
+    await page.click('#btnConn');
+    await page.waitForTimeout(250);
+    await page.evaluate(() => window.__push([0x04, 0x0f, 0x00, 0x00, 0x00]));
+    await page.waitForTimeout(300);
+    ok(/agganciato/.test(await page.locator('#hs').innerText()), 'agganciato: ' + await page.locator('#hs').innerText());
+    await page.evaluate(() => window.__push([0x80, 3, 0, 0, 0, 0, 0, 0x80 | 40, 0x12, 0, 0, 0, 0]));
+    await page.waitForTimeout(250);
+    ok((await page.locator('#devname').innerText()).includes('1fee'), 'la porta: ' + await page.locator('#devname').innerText());
+    /* «Invia»: l'esito dice il comando, con le parole del dizionario */
+    await page.click('#ccSend');
+    await page.waitForTimeout(150);
+    ok(/Inviato/.test(await page.locator('#ccMsg').innerText()), 'l\'esito di «Invia»: ' + await page.locator('#ccMsg').innerText());
+    const esito = (atteso) => async () => {
+      const [m, a] = await page.evaluate((k) => [document.getElementById('ccMsg').innerText.trim(), eval(k)], atteso);
+      ok(m === a, '   l\'esito nella lingua nuova: «' + m + '»' + (m === a ? '' : ' invece di «' + a + '»'));
+    };
+    await giroLingue(page, 'chron02, dopo «Invia»', esito('I18N.t("msgQueued",{what:I18N.t("cmd1")+" ("+I18N.t("limAll")+") = 34"})'));
+    /* «togli»: l'esito dice il valore neutro rimandato */
+    await page.click('#limRows button');
+    await page.waitForTimeout(150);
+    ok((await page.locator('#ccMsg').innerText()).trim().length > 0, 'l\'esito di «togli»: ' + await page.locator('#ccMsg').innerText());
+    await giroLingue(page, 'chron02, dopo «togli»');
+    /* un errore: un ID fuori da 1..24 */
+    await page.selectOption('#ccTo', 'one');
+    await page.fill('#ccId', '99');
+    await page.click('#ccSend');
+    await page.waitForTimeout(150);
+    await giroLingue(page, 'chron02, ID sbagliato', esito('I18N.t("errId",{id:"99"})'));
+    /* cambiare comando cancella l'esito: al cambio di lingua non torna */
+    await page.selectOption('#ccCmd', '2');
+    await page.waitForTimeout(80);
+    await cambia(page, 'de');
+    ok((await page.locator('#ccMsg').innerText()).trim() === '', 'cambiato il comando, l\'esito resta vuoto anche dopo il cambio di lingua');
+    await cambia(page, 'it');
+    await ctx.close();
+  }
+  console.log('\n== CHRON02, UNA PORTA SENZA IDENTIFICATIVO USB ==');
+  {
+    const { ctx, page } = await apri(browser, '/chron02/', porta, {});
+    await page.click('#btnConn');
+    await page.waitForTimeout(250);
+    await giroLingue(page, 'chron02, porta senza ID', async () => {
+      const [d, a] = await page.evaluate(() => [document.getElementById('devname').innerText.trim(), I18N.t('portNoId')]);
+      ok(d === a, '   la porta: «' + d + '»');
+    });
+    await page.click('#btnDisc');
+    await page.waitForTimeout(150);
+    await cambia(page, 'en');
+    ok((await page.locator('#devname').innerText()).trim() === '', 'scollegato, la porta resta vuota anche dopo il cambio di lingua');
+    await cambia(page, 'it');
+    await ctx.close();
+  }
+
+  console.log('\n== O2-BOOTLOADER, UN ADATTATORE SERIALE IN MEZZO E UNA PORTA SENZA ID ==');
+  for (const [nome, info] of [['VID/PID diverso', { usbVendorId: 0x2341, usbProductId: 0x8036 }], ['porta senza ID', {}]]) {
+    const { ctx, page } = await apri(browser, '/o2-bootloader/', porta, info);
+    await page.click('#btnConn');
+    await page.waitForFunction(() => document.body.dataset.busy === 'false', null, { timeout: 5000 });
+    await page.waitForTimeout(100);
+    ok(await page.locator('#portWarn').isVisible(), nome + ': l\'avviso sulla porta: ' + await page.locator('#portWarn').innerText());
+    await giroLingue(page, 'o2-bootloader, ' + nome, async () => {
+      const [w, d, a] = await page.evaluate((info) => {
+        const id = info.usbVendorId != null ? 'VID 2341/PID 8036' : I18N.t('portNoId');
+        return [document.getElementById('portWarn').innerText.trim(), document.getElementById('devname').innerText.trim(), I18N.t('portOther', { id })];
+      }, info);
+      ok(w === a.trim() && (info.usbVendorId != null ? d.startsWith('VID 2341/PID 8036') : d.startsWith(await page.evaluate(() => I18N.t('portNoId')))),
+         '   avviso e porta nella lingua nuova: «' + w.slice(0, 50) + '…» · «' + d + '»');
+    });
+    await page.click('#btnDisc');
+    await page.waitForTimeout(150);
+    await cambia(page, 'en');
+    ok(!(await page.locator('#portWarn').isVisible()) && (await page.locator('#devname').innerText()).trim() === '',
+       nome + ': scollegato, avviso e porta restano spenti anche dopo il cambio di lingua');
+    await cambia(page, 'it');
+    await ctx.close();
+  }
+
+  console.log('\n== O2-BOOTLOADER IN BOOT SUL DONGLE, CON LE LETTURE ==');
+  {
+    const { ctx, page } = await apri(browser, '/o2-bootloader/', dongleStub, {});
+    const idle = () => page.waitForFunction(() => document.body.dataset.busy === 'false', null, { timeout: 20000 });
+    const premi = async (sel) => { await page.click(sel); await page.waitForTimeout(40); await idle(); };
+    await premi('#btnConn');
+    await page.selectOption('#tgt', 'dongle');
+    await premi('#btnBoot');
+    ok((await page.locator('#infoOut').innerText()).includes('v4.15'), 'in boot sul dongle: ' + await page.locator('#infoOut').innerText());
+    await giroLingue(page, 'o2-bootloader in boot sul dongle');
+    /* READMACVL che tace (dongle fino alla 4.10a): una frase a parole */
+    await page.evaluate(() => Object.assign(window.__sim, { noMacvl: true }));
+    await premi('#btnMac');
+    await premi('#btnReadAll');
+    await giroLingue(page, 'o2-bootloader, MAC che tace');
+    /* una lettura dalla console */
+    await page.evaluate(() => Object.assign(window.__sim, { noMacvl: false }));
+    await page.fill('#regA', '00'); await page.selectOption('#regOp', '11'); await page.fill('#regL', '2');
+    await premi('#btnRead');
+    ok((await page.locator('#regOut').innerText()).trim().length > 0, 'la lettura dalla console: ' + await page.locator('#regOut').innerText());
+    await giroLingue(page, 'o2-bootloader, lettura dalla console');
     await ctx.close();
   }
 

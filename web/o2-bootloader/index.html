@@ -1798,7 +1798,7 @@ async function reopenAfterReset(){
   log(I18N.t("logWaitBack"));
   const ok=await waitForDongle(BACK_WAIT);
   if(ok){fresh=true;log(I18N.t("logBack"));}
-  else if(connState){setConn(false);$("devname").textContent="";log(I18N.t("logNotBack"));}
+  else if(connState){setConn(false);porta=null;renderPorta();log(I18N.t("logNotBack"));}
   return ok;
 }
 /* Dopo un riavvio il permesso sulla porta resta (il dongle ha un numero di serie),
@@ -1906,21 +1906,30 @@ async function connect(){
     wantIds=i.usbVendorId!=null?{vid:i.usbVendorId,pid:i.usbProductId}:null;
     activation="unknown";actMsg=null;inBoot=false;bootTarget=null;bootStale=null;
     await openPort(p);
+    porta={vid:i.usbVendorId,pid:i.usbProductId};
     const atteso=(i.usbVendorId===VID&&i.usbProductId===PID);
-    const idtxt=i.usbVendorId!=null
-      ?("VID "+i.usbVendorId.toString(16).padStart(4,"0")+"/PID "+i.usbProductId.toString(16).padStart(4,"0"))
-      :I18N.t("portNoId");
-    $("devname").textContent=idtxt+" · "+BAUD+" 8N1 · DTR";
+    const idtxt=idPorta();
+    renderPorta();
     setConn(true);log(I18N.t("logConnected"));
     if(Seriale.via==="usb")log(I18N.t("logViaUsb"));
     log(atteso?I18N.t("portOk",{id:idtxt}):I18N.t("portOther",{id:idtxt}));
-    $("portWarn").hidden=atteso;if(!atteso)$("portWarn").textContent=I18N.t("portOther",{id:idtxt});
     await sleep(400);   // un dongle non attivato si presenta da solo con ACTIVENOT
     renderAct();
   });
 }
+/* La porta aperta ({vid, pid}, o null): nome e avviso si riscrivono al cambio di
+   lingua (renderAll), perché «porta senza identificativo USB» e l'avviso sono a
+   parole. Fino alla 2.0.1 restavano nella lingua in cui erano stati scritti. */
+let porta=null;
+function idPorta(){return porta&&porta.vid!=null
+  ?"VID "+porta.vid.toString(16).padStart(4,"0")+"/PID "+porta.pid.toString(16).padStart(4,"0")
+  :I18N.t("portNoId");}
+function renderPorta(){
+  const atteso=!!porta&&porta.vid===VID&&porta.pid===PID;
+  $("devname").textContent=porta?idPorta()+" · "+BAUD+" 8N1 · DTR":"";
+  $("portWarn").hidden=!porta||atteso;$("portWarn").textContent=porta&&!atteso?I18N.t("portOther",{id:idPorta()}):"";}
 async function disconnect(){
-  await closePort();setConn(false);$("devname").textContent="";$("portWarn").hidden=true;
+  await closePort();setConn(false);porta=null;renderPorta();
   log(I18N.t("logDisconnected"));
 }
 function setConn(on){
@@ -2886,7 +2895,7 @@ $("btnSave").onclick=()=>{
   a.click();URL.revokeObjectURL(a.href);};
 
 /* ri-render del dinamico al cambio lingua (e a dizionario pronto) */
-function renderAll(){renderInfo();renderValori();renderDb();renderPreview();renderFields();renderRegTable();syncUi();Object.keys(USCITE).forEach(scriviUscita);}
+function renderAll(){renderInfo();renderValori();renderDb();renderPreview();renderFields();renderRegTable();renderPorta();syncUi();Object.keys(USCITE).forEach(scriviUscita);}
 document.addEventListener("i18n:changed",renderAll);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",renderAll);
 renderAll();

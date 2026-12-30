@@ -986,8 +986,11 @@ const fns={
 document.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>fns[b.dataset.fn]&&fns[b.dataset.fn]());
 /* Tabella dei registri del dispositivo collegato. Il pulsante "leggi" c'è solo
    dove leggere è lecito. Si rifà quando cambia il dispositivo: i testi si
-   mettono subito, e data-i18n li ritraduce al cambio lingua. */
-function costruisciTabella(){const tb=$("regtab").querySelector("tbody");tb.textContent="";
+   mettono subito, e data-i18n li ritraduce al cambio lingua. Le celle ripartono
+   vuote, e con loro i valori ricordati per il cambio di lingua: fino alla 1.9.0
+   una lettura a versione muta (che rifà la tabella per provare l'altro byte)
+   lasciava in memoria quelli di prima, e il cambio di lingua li rimetteva. */
+function costruisciTabella(){const tb=$("regtab").querySelector("tbody");tb.textContent="";letti.clear();
   for(const d of REGS){if(d.hide)continue;const r=d.reg;
     const tr=document.createElement("tr");
     tr.innerHTML=`<td><code>${h2(r)}</code></td><td data-i18n="${d.k}"></td><td class="val" id="v${r}"></td><td></td>`;

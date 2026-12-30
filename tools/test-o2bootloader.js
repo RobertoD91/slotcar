@@ -369,7 +369,10 @@ const soloBoot = ev => ev.filter(e => /^w:(STOP)?BOOT/.test(e));
 const CICLO_CTRL = ['09 11 00 80 02', '09 12 00 02 02', '09 12 00 20 05', '09 12 00 10 05', '09 12 00 70 03'];
 const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 02', '0a 12 00 20 05', '0a 12 00 16 02'];
 
-(async () => {
+/* Il dongle simulato serve anche a test-cambio-lingua.js (il cambio di lingua in
+   boot sul dongle): lo prende da qui, e il test parte solo se il file si lancia. */
+module.exports = { dongleStub };
+if (require.main === module) (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ acceptDownloads: true });
   const errors = [];

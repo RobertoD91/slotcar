@@ -483,7 +483,7 @@ for (const k in window.OXIGEN_TESTI) if (!(k in window.I18N_STRINGS)) window.I18
 <script src="../seriale.js"></script>
 <script src="../oxigen/dongle.js"></script>
 <script>
-const APP="chron02",APP_VERSION="1.9.0";
+const APP="chron02",APP_VERSION="1.9.1";
 
 /* ===== Il protocollo sta in ../oxigen/dongle.js =====
  *
@@ -558,11 +558,16 @@ async function connect(){
     await sess.apri(p);
   }catch(e){log(I18N.t("logErr",{e:String(e)}));}
 }
+/* La porta aperta: null = nessuna; "" = una porta senza identificativo USB, che si
+   dice a parole e quindi si riscrive al cambio di lingua (renderPorta, da
+   renderAll). Fino alla 1.9.0 restava nella lingua in cui era stata scritta. */
+let portaId=null;
+function renderPorta(){$("devname").textContent=portaId==null?"":(portaId||I18N.t("portNoId"));}
 /* Porta aperta: si riparte da zero, perché ogni avvio riuscito vuol dire un
    dongle appena acceso (gara libera, code vuote). */
 sess.on("aperta",a=>{
   const idtxt=a.id||I18N.t("portNoId");
-  $("devname").textContent=idtxt;
+  portaId=a.id||"";renderPorta();
   $("txHex").textContent="–";
   lastRxAt=0;
   setConn(true);log(I18N.t("logConnected"));
@@ -576,7 +581,7 @@ async function disconnect(){
   await sess.chiudi();
   log(I18N.t("logDisconnected"));
 }
-sess.on("chiusa",()=>{stopTimers();setConn(false);$("devname").textContent="";renderLink();});
+sess.on("chiusa",()=>{stopTimers();setConn(false);portaId=null;renderPorta();renderLink();});
 
 /* ---------- timer: classifica e collegamento (i frame li manda il modulo) ----------
  * ⭐ Niente cronometro di gara: c'era, e scorreva da solo mentre lo stato era GARA
@@ -627,38 +632,48 @@ function describe(it){
   const who=it.scope==="g"?I18N.t("limAll"):I18N.t("limCar",{id:it.id});
   return I18N.t("cmd"+it.code)+" ("+who+") = "+it.arg;
 }
+/* Gli errori dei campi sono funzioni che danno il testo: finiscono nell'esito
+   (say), che si riscrive al cambio di lingua. */
 function readTarget(){
   if($("ccTo").value==="all")return{scope:"g",id:0};
   const s=$("ccId").value.trim(),n=Number(s);
-  if(!/^\d+$/.test(s)||n<ID_MIN||n>ID_MAX)return{err:I18N.t("errId",{id:s||"?"})};
+  if(!/^\d+$/.test(s)||n<ID_MIN||n>ID_MAX)return{err:()=>I18N.t("errId",{id:s||"?"})};
   return{scope:"i",id:n};
 }
 function readArg(code){
   const s=$("ccArg").value.trim(),n=Number(s);
-  if(!/^\d+$/.test(s)||n>CMD[code].max)return{err:I18N.t("errArg",{max:CMD[code].max})};
+  if(!/^\d+$/.test(s)||n>CMD[code].max)return{err:()=>I18N.t("errArg",{max:CMD[code].max})};
   return{arg:n};
 }
-function say(s,bad){const m=$("ccMsg");m.textContent=s;m.className=bad?"warnbox":"hint";}
+/* L'esito di «Invia» e di «togli»: si ricorda come scriverlo (una funzione, perché
+   anche il comando descritto è tradotto), non il testo, così al cambio di lingua
+   si riscrive (renderSay, da renderAll). Fino alla 1.9.0 restava nella lingua in
+   cui era stato scritto. */
+let ultimoSay=null;
+function say(testo,bad){ultimoSay={testo,bad};renderSay();}
+function renderSay(){const m=$("ccMsg");
+  if(!ultimoSay){m.textContent="";return;}
+  m.textContent=ultimoSay.testo();m.className=ultimoSay.bad?"warnbox":"hint";}
 function sendCmd(){
   if(sess.fase!=="synced")return;
   const code=+$("ccCmd").value,t=readTarget();
   if(t.err)return say(t.err,true);
   const a=readArg(code);
   if(a.err)return say(a.err,true);
-  if(CMD[code].globalOnly&&t.scope!=="g")return say(I18N.t("errPwrInd"),true);
-  if(t.scope==="i"&&dongleOld()==="v400")return say(I18N.t("errOld400"),true);
+  if(CMD[code].globalOnly&&t.scope!=="g")return say(()=>I18N.t("errPwrInd"),true);
+  if(t.scope==="i"&&dongleOld()==="v400")return say(()=>I18N.t("errOld400"),true);
   const it={scope:t.scope,id:t.id,code,arg:a.arg,neutral:a.arg===CMD[code].neutral};
   /* Il dongle tiene 5 codici diversi per destinatario e il sesto lo butterebbe
      senza dirlo: il modulo lo rifiuta prima. */
-  if(sess.invia(it))return say(I18N.t("errFull"),true);
-  say(I18N.t("msgQueued",{what:describe(it)}),false);
+  if(sess.invia(it))return say(()=>I18N.t("errFull"),true);
+  say(()=>I18N.t("msgQueued",{what:describe(it)}),false);
   renderQueue();renderLimits();sess.pump();
 }
 function dropLimit(k){
   const r=sess.togli(k);if(!r)return;
-  if(r.errore)return say(I18N.t("errFull"),true);
-  if(r.pit){say(I18N.t("msgDroppedPit",{what:describe(r.L)}),false);renderLimits();return;}
-  say(I18N.t("msgDropped",{what:describe(r.L),v:r.v}),false);
+  if(r.errore)return say(()=>I18N.t("errFull"),true);
+  if(r.pit){say(()=>I18N.t("msgDroppedPit",{what:describe(r.L)}),false);renderLimits();return;}
+  say(()=>I18N.t("msgDropped",{what:describe(r.L),v:r.v}),false);
   renderQueue();renderLimits();sess.pump();
 }
 function renderLimits(){
@@ -816,7 +831,7 @@ $("b7").onchange=()=>{sess.aggiorna();};
 $("ccTo").onchange=renderCmdUI;
 $("ccId").oninput=renderCmdUI;
 $("ccArg").oninput=renderCmdUI;
-$("ccCmd").onchange=()=>{$("ccArg").value=String(CMD[+$("ccCmd").value].sug);$("ccMsg").textContent="";renderCmdUI();};
+$("ccCmd").onchange=()=>{$("ccArg").value=String(CMD[+$("ccCmd").value].sug);ultimoSay=null;renderSay();renderCmdUI();};
 $("ccSend").onclick=sendCmd;
 $("btnReset").onclick=resetData;
 $("lapK").value=String(lapK);
@@ -829,7 +844,7 @@ $("lapK").onchange=()=>{const v=parseFloat($("lapK").value);
    gestisce il modulo, per tutte le pagine che lo usano. */
 
 /* ri-render del dinamico al cambio lingua */
-function renderAll(){renderStatus();renderPhase();renderBoard();renderLapLog();renderLink();}
+function renderAll(){renderStatus();renderPhase();renderBoard();renderLapLog();renderLink();renderPorta();renderSay();}
 document.addEventListener("i18n:changed",renderAll);
 function boot(){renderAll();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();

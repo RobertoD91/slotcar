@@ -652,8 +652,25 @@ function aggiornaPulsanti(){
   $("btnConn").disabled=_conn||!navigator.bluetooth;$("btnDisc").disabled=!_conn;
   document.querySelectorAll(".cfg,#btnReadAll").forEach(b=>b.disabled=!_conn||busy);}
 function setConn(on){_conn=on;renderStatus();aggiornaPulsanti();}
+/* Ogni connessione ha il suo numero: una sequenza (lettura o scrittura) partita
+   con la connessione di prima si ferma al passo dopo, anche se nel frattempo ci
+   si è ricollegati (fino alla 1.1.0 guardava solo «connesso sì/no», e dopo
+   Disconnetti e Connetti continuava sullo scambio nuovo da dove era rimasta). */
+let gen=0;
+const vivo=()=>{const g=gen;return()=>_conn&&g===gen;};
 async function esclusivo(fn){if(busy||!_conn)return;busy=true;aggiornaPulsanti();
   try{return await fn();}finally{busy=false;aggiornaPulsanti();}}
+/* La connessione nuova parte da vuoto: tabella, nome, opzioni e informazioni
+   dello scambio di prima via (fino alla 1.1.0 restavano, e con uno scambio che
+   non risponde a qualche registro «Scrivi nome e opzioni» li avrebbe scritti su
+   quello nuovo). Come nei configuratori di auto e controller. */
+function svuota(){
+  info.fw=info.mac=info.act=null;renderInfo();$("fBle").textContent="—";$("notLc").hidden=true;
+  $("cName").value="";lastName=null;
+  for(const o of OPZ){$(o.id).value="";if(o.cur)$(o.cur).value=$(o.cur).defaultValue;marca(o);}
+  document.querySelectorAll("#regtab td.val").forEach(c=>c.textContent="");letti.clear();
+  setWrMsg(null);setRawMsg(null);
+}
 
 async function connect(){
   if(!navigator.bluetooth){log(I18N.t("logNoBt"));return;}
@@ -667,7 +684,11 @@ async function connect(){
     const g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
     rxc=await s.getCharacteristic(RX);txc=await s.getCharacteristic(TX);
     await txc.startNotifications();txc.addEventListener("characteristicvaluechanged",onNotify);
-    setConn(true);const nome=dev.name||dev.id;$("devname").textContent=nome;$("fBle").textContent=dev.name||"—";
+    gen++;setConn(true);
+    /* se gira ancora la sequenza della connessione di prima, la si lascia fermare */
+    while(busy)await pausa(50);
+    svuota();
+    const nome=dev.name||dev.id;$("devname").textContent=nome;$("fBle").textContent=dev.name||"—";
     log("["+I18N.t("logConnectedTo")+" "+nome+"]");
     if(dev.name&&!/^LnChg-/i.test(dev.name))log(I18N.t("logNotLnChg",{n:dev.name}));
   }catch(e){log("["+I18N.t("logError")+": "+e+"]");return;}
@@ -764,12 +785,12 @@ function mostra(r,v){
   const o=OPZ.find(x=>x.reg===r);if(o&&v.length===1)aCampo(o,v[0]);
   renderInfo();
 }
-async function readAll(){return esclusivo(async()=>{
+async function readAll(){const c=vivo();return esclusivo(async()=>{
   await OxBle.leggiTutto({
     versione:async()=>{const v0=await readReg(0x00);info.fw=v0;renderInfo();
       $("notLc").hidden=!!v0;if(!v0)log(I18N.t("logNotLc"));return v0;},
     regs:REGS.filter(d=>d.reg!==0x00&&d.r&&!d.noR).map(d=>d.reg),
-    leggi:readReg,mostra,connesso:()=>_conn,el:$("rdStato"),prog:$("rdProg"),log});
+    leggi:readReg,mostra,connesso:c,el:$("rdStato"),prog:$("rdProg"),log});
   });}
 
 /* Riga sotto «Scrivi»: chiave e parametri, per ridisegnarla al cambio lingua. */
@@ -790,11 +811,14 @@ async function writeAll(){
   const nb=byteNome($("cName").value);
   if(nb&&!stessiByte(nb,lastName))piano.push({reg:0x83,val:nb});
   for(const o of OPZ){const x=daCampo(o);if(x.err)return setWrMsg({k:x.err[0],p:x.err[1],cls:"bad"});piano.push({reg:o.reg,val:x.val});}
+  const c=vivo();
   return esclusivo(async()=>{
     setWrMsg(null);
     if(!piano.some(p=>p.reg===0x83))log(I18N.t("logNameSame"));
     let n=0;
     for(const p of piano){
+      /* le opzioni sono di questo scambio: dopo una riconnessione non si va avanti */
+      if(!c())return;
       if(!await passo(p.reg,p.val))return;
       if(p.reg===0x83)lastName=p.val;
       n++;await pausa(150);

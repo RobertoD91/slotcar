@@ -67,10 +67,18 @@ function stub(mac) {
     addEventListener(t, cb) { if (t === 'characteristicvaluechanged') notify = cb; },
   };
   const service = { async getCharacteristic(u) { return u.startsWith('6e400002') ? rx : tx; } };
+  /* «Disconnetti» manda gattserverdisconnected, come il browser; il nome si
+     legge a ogni connessione (window.__nome), così il test si ricollega a un
+     altro scambio */
+  const ascolta = [];
   const device = {
-    name: window.__nome || 'LnChg-prova', id: 'stub',
-    addEventListener() {},
-    gatt: { connected: true, async connect() { return { async getPrimaryService() { return service; } }; }, disconnect() {} },
+    get name() { return window.__nome || 'LnChg-prova'; }, id: 'stub',
+    addEventListener(t, f) { if (t === 'gattserverdisconnected') ascolta.push(f); },
+    gatt: {
+      connected: true,
+      async connect() { device.gatt.connected = true; return { async getPrimaryService() { return service; } }; },
+      disconnect() { device.gatt.connected = false; setTimeout(() => ascolta.forEach((f) => f({ target: device })), 0); },
+    },
   };
   Object.defineProperty(navigator, 'bluetooth', {
     configurable: true,
@@ -383,6 +391,84 @@ function stub(mac) {
      'avviso: non è uno scambio, con i rimandi agli altri configuratori');
   ok(/versione non ha risposto/.test(await p.locator('#rdStato').innerText()), 'e lo stato della lettura dice dove si è fermata: ' + await p.locator('#rdStato').innerText());
   ok(/LnChg-/.test(await p.locator('#log').textContent()), 'il registro nota che il nome non comincia con LnChg-');
+  await p.close();
+
+  /* ====================== RICONNESSIONE A UN ALTRO SCAMBIO ====================== */
+  /* Fino alla 1.1.0 la connessione nuova non svuotava niente: con uno scambio che
+     non risponde (o non risponde a qualche registro) tabella, nome e opzioni
+     restavano quelli di prima, e «Scrivi nome e opzioni» li avrebbe scritti sullo
+     scambio nuovo. Come nei configuratori di auto e controller. */
+  console.log('\n== RICONNESSIONE: UNO SCAMBIO CHE NON RISPONDE ==');
+  p = await apri();
+  await p.click('#btnConn');
+  await p.waitForFunction(() => document.getElementById('rdStato').dataset.fase === 'fatta', null, { timeout: 8000 });
+  ok((await p.locator('#v129').textContent()) !== '' && (await p.locator('#fAct').innerText()).includes('attivato') && (await p.inputValue('#cName')) === 'Scambio prova' && (await p.inputValue('#cLeft')) === '3',
+     'prima connessione: tabella, nome e opzioni pieni');
+  await p.click('#btnDisc');
+  await p.waitForTimeout(100);
+  await p.evaluate(() => { window.__muto = true; window.__nome = 'LnChg-altro'; });
+  await p.click('#btnConn');
+  await p.waitForFunction(() => { const e = document.getElementById('rdStato'); return e.dataset.fase === 'fatta' && /versione non ha risposto/.test(e.textContent); }, null, { timeout: 8000 })
+    .catch(() => {});
+  ok(/versione non ha risposto/.test(await p.locator('#rdStato').innerText()), 'la seconda lettura si ferma alla versione: ' + await p.locator('#rdStato').innerText());
+  const resti = await p.evaluate(() => ({
+    v129: document.getElementById('v129').textContent, v132: document.getElementById('v132').textContent,
+    nome: document.getElementById('cName').value, sx: document.getElementById('cLeft').value,
+    apertura: document.getElementById('cOpenN').value, fw: document.getElementById('fFw').textContent, act: document.getElementById('fAct').textContent,
+  }));
+  ok(!resti.v129 && !resti.v132 && !resti.nome && !resti.sx && !resti.apertura && resti.fw === '—' && resti.act === '—',
+     'tabella, nome, opzioni e informazioni dello scambio di prima svuotati: ' + JSON.stringify(resti));
+  await p.selectOption('#__langsel', 'en');
+  await p.waitForTimeout(150);
+  ok(!(await p.locator('#v129').textContent()), 'e il cambio di lingua non rimette i valori di prima');
+  await p.selectOption('#__langsel', 'it');
+  await clear(p);
+  await p.click('#btnWriteAll');
+  await p.waitForTimeout(300);
+  ok(!(await sent(p)).some((f) => f.startsWith('0c 02')), '«Scrivi nome e opzioni» non scrive le opzioni di prima: ' + (await sent(p)).join(' | '));
+  await p.close();
+
+  console.log('\n== RICONNESSIONE A LETTURA IN CORSO ==');
+  /* Disconnetti e Connetti mentre la lettura automatica gira: la sequenza vecchia
+     si ferma, e quella nuova riparte da capo (prima la vecchia continuava sullo
+     scambio nuovo da dove era rimasta, e la nuova, a coda occupata, non partiva) */
+  p = await apri();
+  await p.click('#btnConn');
+  await p.waitForFunction(() => window.__sent.length >= 3, null, { timeout: 5000 });
+  await p.click('#btnDisc');
+  await p.evaluate(() => { window.__nome = 'LnChg-altro'; });
+  await p.waitForTimeout(20);
+  await clear(p);
+  await p.click('#btnConn');
+  await p.waitForFunction(() => { const e = document.getElementById('rdStato'); return e.dataset.fase === 'fatta' && /letti 10 registri/.test(e.textContent); }, null, { timeout: 10000 })
+    .catch(() => {});
+  s = await sent(p);
+  ok(/✓ letti 10 registri/.test(await p.locator('#rdStato').innerText()), 'la lettura nuova finisce: ' + await p.locator('#rdStato').innerText());
+  ok(s.length === 10 && s[0] === '0c 12 00 00 02' && new Set(s).size === 10,
+     'dopo la riconnessione una lettura sola, dalla versione, ogni registro una volta: ' + s.join(' | '));
+  await p.close();
+
+  console.log('\n== RICONNESSIONE A SCRITTURA IN CORSO ==');
+  /* «Scrivi nome e opzioni», poi Disconnetti e Connetti a metà: le opzioni dello
+     scambio di prima non devono finire su quello nuovo */
+  p = await apri();
+  await p.click('#btnConn');
+  await p.waitForFunction(() => document.getElementById('rdStato').dataset.fase === 'fatta', null, { timeout: 8000 });
+  await p.selectOption('#cLeft', '1');
+  await clear(p);
+  await p.click('#btnWriteAll');
+  await p.waitForFunction(() => window.__sent.filter((f) => f[1] === 0x02).length >= 2, null, { timeout: 5000 });
+  await p.click('#btnDisc');
+  await p.evaluate(() => { window.__nome = 'LnChg-altro'; });
+  await p.waitForTimeout(20);
+  await clear(p);
+  await p.click('#btnConn');
+  await p.waitForFunction(() => { const e = document.getElementById('rdStato'); return e.dataset.fase === 'fatta' && /letti 10 registri/.test(e.textContent); }, null, { timeout: 10000 })
+    .catch(() => {});
+  await p.waitForTimeout(500);
+  s = await sent(p);
+  ok(!s.some((f) => f.startsWith('0c 02')) && s[0] === '0c 12 00 00 02',
+     'dopo la riconnessione nessuna scrittura della sequenza di prima, e la lettura riparte dalla versione: ' + s.join(' | '));
   await p.close();
 
   /* ========================== SENZA WEB BLUETOOTH ========================== */

@@ -269,7 +269,7 @@
     if (f.dataType === 'function' && funcLabel(f)) {
       raceFn = f.function;
       if (!winner) els.raceState.textContent = funcLabel(f);
-      addEvent(f, funcLabel(f) + (f.programHi !== null
+      addEvent(f, () => funcLabel(f) + (f.programHi !== null
         ? ' · prog 0x' + DS200.hex2(f.programHi) + DS200.hex2(f.programLo) : ''));
     }
 
@@ -281,7 +281,7 @@
     // Fast-lap event only when a lane sets a NEW personal best (not every frame
     // of the record-holding lane, which is what the 0xA9 flag would give).
     if (f._fastLap && f.lane && f.timeText) {
-      addEvent(f, t('tag.fastlap') + ' — ' + t('lane') + ' ' + f.lane + ' · ' + f.timeText);
+      addEvent(f, () => t('tag.fastlap') + ' — ' + t('lane') + ' ' + f.lane + ' · ' + f.timeText);
     }
 
     // Voice announcements (Web Speech API).
@@ -325,7 +325,8 @@
       const txt = testoVincitore();
       els.raceState.textContent = txt;
       els.raceState.classList.add('winner');
-      addEvent({ ts: Date.now() / 1000 }, txt);
+      const corsia = w.lane;
+      addEvent({ ts: Date.now() / 1000 }, () => '🏆 ' + t('lane') + ' ' + corsia);
       if (ttsSupported && els.tts && els.tts.checked) {
         speak(t('tts.winner', { lane: t('lane'), n: w.lane }));
       }
@@ -503,11 +504,25 @@
     }).join('');
   }
 
-  function addEvent(f, text) {
+  /* La lista «Eventi»: ogni voce ricorda come scriversi (una funzione), non il
+     testo, così al cambio di lingua si riscrive (renderEvents, da
+     refreshDynamic). Fino alla 1.7.5 restava nella lingua in cui era arrivata. */
+  const eventi = [];   // la più recente per prima, al massimo 80
+  function rigaEvento(e) {
     const li = document.createElement('li');
-    li.innerHTML = '<span class="t mono">' + clock(f.ts) + '</span> ' + escapeHtml(text);
-    els.events.prepend(li);
+    li.innerHTML = '<span class="t mono">' + clock(e.ts) + '</span> ' + escapeHtml(e.testo());
+    return li;
+  }
+  function addEvent(f, testo) {
+    const e = { ts: f.ts, testo: testo };
+    eventi.unshift(e);
+    if (eventi.length > 80) eventi.length = 80;
+    els.events.prepend(rigaEvento(e));
     while (els.events.children.length > 80) els.events.lastChild.remove();
+  }
+  function renderEvents() {
+    els.events.textContent = '';
+    for (const e of eventi) els.events.appendChild(rigaEvento(e));
   }
 
   function appendLog(f) {
@@ -607,7 +622,8 @@
     ultimoFrame = null;
     renderFields(null);
     els.lanes.innerHTML = '';
-    els.events.innerHTML = '';
+    eventi.length = 0;
+    renderEvents();
   }
 
   // ---- Wiring ---------------------------------------------------------------
@@ -661,6 +677,7 @@
        ridisegnava (mezzo secondo dopo). Ora lo scrive solo renderLink. */
     renderLink();
     renderLanes();
+    renderEvents();
     if (els.version) els.version.textContent = 'v' + APP_VERSION;
     if (installHintShown) showInstallHint();
   }

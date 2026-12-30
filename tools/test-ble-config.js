@@ -799,6 +799,25 @@ function stub() {
   ok((await p.inputValue('#cName')) === '' && (await p.inputValue('#cId')) === '', 'e i campi del controller di prima sono vuoti');
   await p.close();
 
+  console.log('\n== CONTROLLER: UNA SECONDA LETTURA A VERSIONE MUTA, POI LA LINGUA ==');
+  /* La seconda «Leggi configurazione» con la versione che tace con tutti e due i
+     byte rifà la tabella vuota (cambia il dispositivo per provare l'altro byte):
+     fino alla 1.9.0 i valori della lettura di prima restavano in memoria, e il
+     cambio di lingua li rimetteva nella tabella. */
+  p = await apri('remote-config/');
+  ok((await p.locator('#v129').textContent()).includes('attivato il'), 'prima lettura: la data di attivazione in tabella: ' + await p.locator('#v129').textContent());
+  await p.evaluate(() => { window.__muti = { 0x00: true }; });
+  await p.click('#btnReadAll');
+  ok(await attendiLettura(p, /versione non ha risposto/, 10000), 'la seconda lettura si ferma: «' + await testoDi(p, '#rdStato') + '»');
+  ok((await p.locator('#v129').textContent()) === '' && (await p.locator('#v0').textContent()) !== '',
+     'la tabella è vuota, tranne la versione: 0x81 «' + await p.locator('#v129').textContent() + '», 0x00 «' + await p.locator('#v0').textContent() + '»');
+  await p.selectOption('#__langsel', 'en');
+  await p.waitForTimeout(150);
+  ok((await p.locator('#v129').textContent()) === '', 'dopo il cambio di lingua 0x81 resta vuota: «' + await p.locator('#v129').textContent() + '»');
+  ok(/no response/i.test(await p.locator('#v0').textContent()), 'e la versione dice «nessuna risposta» in inglese: «' + await p.locator('#v0').textContent() + '»');
+  await p.selectOption('#__langsel', 'it');
+  await p.close();
+
   console.log('\n== CONTROLLER CON UN NOME CHE SEMBRA DEL MODULO ==');
   p = await apri('remote-config/', 'SCP3A-strano', { __tipo: 0x0a });
   s = await sent(p);

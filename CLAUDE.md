@@ -21,8 +21,8 @@ L'utente è italiano: **rispondere in italiano**.
 
 **Cronometro 0.10.1 e sito 2.48.0: le preferenze storte e il cambio di lingua** (30/12/2026,
 cronometro **0.10.1**, contagiri DS200/DS300 1.7.6, configuratori auto 1.8.1, controller 1.9.1,
-scambio 1.1.1, `o2-bootloader` 2.0.2; provati solo coi test. Sono i due difetti trovati nella
-revisione della 0.10.0, e quelli della stessa famiglia nelle altre pagine)
+scambio 1.1.1, `o2-bootloader` 2.0.2, `chron02` 1.9.1; provati solo coi test. Sono i due difetti
+trovati nella revisione della 0.10.0, e quelli della stessa famiglia nelle altre pagine)
 - [ ] ⭐ **Cambia lingua a sistema collegato**: nel cronometro, col dongle oXigen agganciato e
       poi col DS200/DS300 collegato, cambia lingua dal selettore. Il pulsante in fondo deve dire
       «Disconnect», «Trennen»… (prima tornava «Connetti», e premerlo scollegava); premilo: deve
@@ -33,10 +33,20 @@ revisione della 0.10.0, e quelli della stessa famiglia nelle altre pagine)
       arrivano, il collegamento deve dire subito «arrivano i frame» nella lingua nuova (prima,
       per mezzo secondo, «nessun frame ricevuto»), il programma («gara a giri individuali») e la
       tabella dei campi si traducono, e a gara finita lo stato resta «🏆 Corsia N» (prima
-      tornava «Fine gara»). Nei configuratori Bluetooth la tabella dei registri (la data di
-      attivazione a parole, «nessuna risposta») si traduce; in `o2-bootloader` l'esito della
-      console. Su ogni pagina col selettore di `i18n.js` il suo suggerimento è nella lingua
-      nuova.
+      tornava «Fine gara»); anche la lista «Eventi» (le fasi del via, il giro veloce, il
+      vincitore) si riscrive nella lingua nuova. Nei configuratori Bluetooth la tabella dei
+      registri (la data di attivazione a parole, «nessuna risposta») si traduce; in
+      `o2-bootloader` l'esito della console e, con un adattatore seriale in mezzo, l'avviso
+      sulla porta («non è il VID/PID del dongle»); nel debug del dongle (`chron02`) l'esito di
+      «Invia» e di «togli» sotto i comandi ai controller. Su ogni pagina col selettore di
+      `i18n.js` il suo suggerimento è nella lingua nuova.
+- [ ] **Configuratore scambio, ricollegandosi a un altro scambio** (1.1.1): «Disconnetti», poi
+      «Connetti» su un secondo scambio (o sullo stesso dopo averlo spento). Tabella, nome,
+      opzioni e informazioni devono ripartire vuoti e riempirsi con quelli dello scambio nuovo;
+      prima restavano quelli del primo, e con uno scambio che non risponde a qualche registro
+      «Scrivi nome e opzioni» li avrebbe scritti sul secondo. Prova anche Disconnetti e
+      Connetti subito, mentre la lettura (o «Scrivi nome e opzioni») è ancora in corso: la
+      sequenza di prima si ferma, e la lettura dello scambio nuovo riparte dalla versione.
 - [ ] Se una tua preferenza del cronometro non c'è più, guarda il registro: una preferenza
       salvata storta (un campo che non ha la forma che la pagina ci scrive) ora vale come quella
       di serie, e il registro dice quale («preferenze salvate non valide (…)»), una volta sola.
@@ -1397,12 +1407,12 @@ node tools/test-cronometro-voce.js            # la lingua della voce: voci pront
 node tools/test-cronometro-serie.js           # la serie della centralina nella pagina: frame tripli, rotazione, nomi per corsia, A7 (e i passaggi dopo), ricarica, settori, CSV, spenta = identica (cattura vera), la guardia (anche con risposte storte e un modulo rotto alla nascita), la cella guida in 5 lingue su 5 schermi, le corsie di nessuno, il piano che segue la rosa, misure con 2, 6 e 8 persone
 node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, la riga del seme, seme, velocità e guidatori aggiunti della simulazione dalla gara dopo (non fra le manche), chi si toglie esce subito (anche fra le manche)
 node tools/test-cronometro-preferenze.js     # le preferenze salvate storte, campo per campo: la pagina parte, una gara corre, il registro dice quale campo (una volta); quelle buone restano
-node tools/test-cambio-lingua.js             # il cambio di lingua a pagina aperta: ogni data-i18n dice la sua chiave, niente di visibile nella lingua di prima; «Disconnetti» con simulazione, DS300 e oXigen, la riga di avviso, il contagiri DS200, le pagine di i18n.js
+node tools/test-cambio-lingua.js             # il cambio di lingua a pagina aperta: ogni data-i18n dice la sua chiave, niente di visibile nella lingua di prima; «Disconnetti» con simulazione, DS300 e oXigen, la riga di avviso, il contagiri DS200 (anche gli eventi), chron02 agganciato (l'esito dei comandi, la porta), o2-bootloader (l'avviso sulla porta, in boot sul dongle), le pagine di i18n.js
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
 node tools/test-ble-config.js                 # configuratori BLE auto, controller e modulo PA: frame, blocchi, lettura automatica, riscontri
-node tools/test-lane-config.js                # configuratore scambio: frame, ms ↔ registro, limiti, blocchi
+node tools/test-lane-config.js                # configuratore scambio: frame, ms ↔ registro, limiti, blocchi, riconnessione (anche a lettura o scrittura in corso)
 node tools/test-ds200-ui.js                   # contagiri DS200: il numero NON avanza da solo
 node tools/test-seriale-usb.js                # dongle via WebUSB (Android): driver CDC, DTR, riavvio
 ```
@@ -2302,10 +2312,18 @@ rumore.
   insieme), e uno coi segnaposto non ha `data-i18n` e lo riscrive il gestore della lingua. Lo
   stesso per i testi senza chiave scritti una volta (la riga di avviso, il programma, la tabella
   dei registri, l'esito della console): si tiene come riscriverli (la chiave coi segnaposto, o
-  una funzione), non il testo. `tools/test-cambio-lingua.js` lo controlla dappertutto, dopo ogni
-  passo: ogni `data-i18n` dice la sua chiave, e dopo il cambio nessun testo visibile resta nella
-  lingua di prima. Le frasi corte contano solo se sono tutto il testo: «nombre» è spagnolo e
-  francese, «System» inglese e tedesco.
+  una funzione), non il testo. `tools/test-cambio-lingua.js` fa due controlli, dopo ogni passo
+  che prova: ogni `data-i18n` dice la sua chiave, e dopo il cambio nessun testo visibile resta
+  nella lingua di prima. ⚠️ Vedono solo gli stati in cui il test porta la pagina: nella prima
+  versione le pagine di `i18n.js` si provavano appena aperte, scollegate, e l'esito dei comandi
+  di `chron02`, l'avviso sulla porta di `o2-bootloader` e la lista «Eventi» del contagiri DS200
+  (che il test non riempiva) restavano nella lingua di prima senza che nessuno lo vedesse. Un
+  testo che si scrive solo in uno stato si prova portando la pagina in quello stato: ora il
+  test ci arriva (`chron02` agganciato con «Invia», «togli» e un errore; `o2-bootloader` con
+  un altro VID/PID, una porta senza identificativo e in boot sul dongle, col dongle simulato di
+  `test-o2bootloader.js`; il contagiri coi frame delle fasi e un giro veloce). Il registro
+  (`#log`, `pre`) resta fuori apposta: è storia. Le frasi corte contano solo se sono tutto il
+  testo: «nombre» è spagnolo e francese, «System» inglese e tedesco.
 - ⭐ **Una preferenza salvata presa così com'è.** `cronometro.cfg` si leggeva con un
   `Object.assign` sui predefiniti: un campo scritto a mano o rovinato (un oggetto col suo
   `toString` che non è una funzione, un elenco di posti che non è un elenco, `"opts":5`) lanciava
@@ -2483,7 +2501,12 @@ rumore.
   coda occupata faceva saltare in silenzio la lettura nuova; in più i campi non si
   svuotavano, e un registro muto sul secondo dispositivo mostrava — e «Imposta» avrebbe
   riscritto — il valore del primo. Ora ogni sequenza ricorda la sua connessione, la nuova
-  aspetta che la vecchia si fermi, e alla connessione campi e tabella ripartono vuoti.
+  aspetta che la vecchia si fermi, e alla connessione campi e tabella ripartono vuoti. ⚠️ Il
+  configuratore dello scambio non usa la coda di `oxigen/ble.js` e ne era rimasto fuori fino
+  alla 1.1.0: dopo Disconnetti e Connetti la lettura (e «Scrivi nome e opzioni») continuava
+  sullo scambio nuovo, coi valori del primo. Ora ha `gen`/`vivo()` e `svuota()` come gli
+  altri due, e lo stub di `test-lane-config.js` sa scollegarsi. Quando si corregge una
+  famiglia di pagine, si guardano tutte, anche quella che non usa il modulo comune.
 - **Uno stub che anticipa il riavvio.** Il controller vero trasforma in «.» gli spazi in
   posizione pari del nome quando si riavvia; prima rilegge quello che ha salvato. Lo stub
   dei configuratori lo faceva a ogni lettura, e con la rilettura dopo la scrittura il nome
