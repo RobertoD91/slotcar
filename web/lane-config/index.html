@@ -563,7 +563,7 @@ window.I18N_STRINGS = {
 <script src="../oxigen/ble.js"></script>
 <script src="../i18n.js"></script>
 <script>
-const APP="lane-config",APP_VERSION="1.1.0";
+const APP="lane-config",APP_VERSION="1.1.1";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 const DEV=0x0C;          // byte del dispositivo in BLE: 0x0C = scambio (0x09 auto, 0x0a controller)
 /* I registri dello scambio. Solo questi si leggono e si scrivono, ciascuno con
@@ -724,7 +724,11 @@ function fmt(reg,v){if(!v)return I18N.t("noResp");
 const info={fw:null,mac:null,act:null};
 function renderInfo(){$("fFw").textContent=info.fw?verStr(info.fw):"—";$("fMac").textContent=info.mac?macStr(info.mac):"—";
   $("fAct").textContent=info.act?actStr(info.act):"—";$("actNote").hidden=!info.act||attivato(info.act);}
-const cella=(reg,v)=>{const c=$("v"+reg);if(c)c.textContent=fmt(reg,v);};
+/* I valori letti, per riscriverli al cambio di lingua: la cella dice anche
+   cose a parole («attivato il …», «nessuna risposta»), e fino a questa versione
+   restava nella lingua di prima fino alla lettura dopo. */
+const letti=new Map();
+const cella=(reg,v)=>{letti.set(reg,v);const c=$("v"+reg);if(c)c.textContent=fmt(reg,v);};
 
 /* Un numero nel campo dei tempi: bordo rosso se non è un valore che si può mandare. */
 function marca(o){const c=$(o.id),s=c.value.trim();if(!s){c.style.borderColor="";return;}
@@ -869,7 +873,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").cat
 function initDynamic(){renderStatus();renderInfo();if(!navigator.bluetooth)log(I18N.t("logNoBt"));}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initDynamic);
 else initDynamic();
-document.addEventListener("i18n:changed",()=>{renderStatus();renderInfo();renderRawMsg();renderWrMsg();});
+document.addEventListener("i18n:changed",()=>{renderStatus();renderInfo();renderRawMsg();renderWrMsg();letti.forEach((v,r)=>{const c=$("v"+r);if(c)c.textContent=fmt(r,v);});});
 
 /* versione: nel piè, e la fascia «Aggiorna» se quella pubblicata è un'altra */
 document.getElementById("appver").textContent=APP_VERSION;

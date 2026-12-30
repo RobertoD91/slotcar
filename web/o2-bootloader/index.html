@@ -1625,7 +1625,7 @@ window.I18N_STRINGS = {
 <script src="../i18n.js"></script>
 <script src="../seriale.js"></script>
 <script>
-const APP="o2-bootloader",APP_VERSION="2.0.1";
+const APP="o2-bootloader",APP_VERSION="2.0.2";
 const VID=0x1fee,PID=0x0002;
 /* Il programma ufficiale apre la COM a 9600 8N1 (visto nelle catture USB). Sul
    dongle è una COM virtuale, quindi il valore è nominale — ma se un giorno in
@@ -2474,10 +2474,15 @@ async function deClone(){
    pagina, se non quando lo esporti tu. */
 const DB_KEY="o2-bootloader.controller";
 /* Una voce valida, o null: nome da 1 a 40 caratteri, ID da 1 a 20, MAC «hh:hh». */
+/* Solo testi e numeri: un nome o un ID che è un oggetto col suo `toString` che non è una funzione
+   (un file scritto a mano: {"nome":{"toString":1}}) faceva lanciare String()/Number(). All'importazione
+   la promessa finiva in errore senza dire niente; nell'elenco salvato una voce così buttava via tutte le
+   altre (dbLeggi → []), e la scrittura dopo le cancellava. Ora quella voce sola si scarta. */
+const dbTesto=v=>typeof v==="string"||typeof v==="number";
 function dbVoce(x){
   if(!x||typeof x!=="object")return null;
-  const nome=String(x.nome==null?"":x.nome).trim().slice(0,40);
-  const id=Number(x.id),m=typeof x.mac==="string"?macBytes(x.mac):null;
+  const nome=(dbTesto(x.nome)?String(x.nome):"").trim().slice(0,40);
+  const id=dbTesto(x.id)?Number(x.id):NaN,m=typeof x.mac==="string"?macBytes(x.mac):null;
   if(!nome||!Number.isInteger(id)||id<1||id>20||!m)return null;
   return {nome,id,mac:macStr(m),salvato:typeof x.salvato==="string"?x.salvato.slice(0,40):""};
 }
@@ -2648,35 +2653,49 @@ function renderPreview(){
   $("prevW").textContent=I18N.t("regWriteOut")+": "+(fr?hx(fr[0])+" + "+hx(fr[1]):"—");
   const n=$("conHint");n.hidden=t!=="dongle";if(!n.hidden)n.innerHTML=I18N.t("conDongle");
 }
+/* L'esito della console (lettura, scrittura, frame grezzo): una funzione che lo
+   scrive, così al cambio di lingua si riscrive (renderAll) invece di restare nella
+   lingua di prima fino al comando dopo. Il riscontro di una scrittura (la `.esito`
+   dentro) è di OxBle.riscontro, che si ridisegna da sé: si tiene lo stesso nodo. */
+const USCITE={};
+function uscita(id,fn){USCITE[id]=fn;const el=$(id);if(el)el.innerHTML=fn();}
+/* al cambio di lingua: lo stesso esito, riscritto, col riscontro che c'era */
+function scriviUscita(id){
+  const el=$(id),fn=USCITE[id];if(!el||!fn)return;
+  const es=el.querySelector(".esito");el.innerHTML=fn();
+  const nuovo=el.querySelector(".esito");if(es&&nuovo)nuovo.replaceWith(es);
+}
 async function readReg(){
   const t=tgt(),reg=curReg(),op=curOp(),len=curLen();
-  if(reg===null){$("regOut").innerHTML=span("bad",I18N.t("badHex"));return;}
+  if(reg===null){uscita("regOut",()=>span("bad",I18N.t("badHex")));return;}
   const e=checkRead(t,op,reg,len);
-  if(e){$("regOut").innerHTML=ckHtml(e);return;}
+  if(e){uscita("regOut",()=>ckHtml(e));return;}
   const r=await sendCollect(buildRead(t,op,reg,len),500,x=>x.length>=len);
   radioEsito(r,"read");
   if(r.length===len)registra(t,op,reg,r);
   renderValori();renderInfo();
-  let extra="";
-  if(r.length)extra=" "+(r.length===len?span("ok",I18N.t("lenOk")):span("warn",I18N.t("lenBad",{n:len,m:r.length})));
-  /* 52 52 52 ff non è un «marcatore RRR»: è il byte 0x52 ripetuto. */
-  if(r.length>=4&&r[0]===r[1]&&r[1]===r[2]&&r[3]===0xff)
-    extra+=" "+span("ok",I18N.t("tripleHint",{v:"0x"+hex2(r[0])}));
-  $("regOut").innerHTML="<b>"+I18N.t("regReadOut")+"</b> 0x"+hex2(reg)+" ["+devName(t)+"] → "+
-    (r.length?hx(r)+"  |"+esc(asc(r))+"|":I18N.t("regNoResp"))+extra;
+  uscita("regOut",()=>{
+    let extra="";
+    if(r.length)extra=" "+(r.length===len?span("ok",I18N.t("lenOk")):span("warn",I18N.t("lenBad",{n:len,m:r.length})));
+    /* 52 52 52 ff non è un «marcatore RRR»: è il byte 0x52 ripetuto. */
+    if(r.length>=4&&r[0]===r[1]&&r[1]===r[2]&&r[3]===0xff)
+      extra+=" "+span("ok",I18N.t("tripleHint",{v:"0x"+hex2(r[0])}));
+    return "<b>"+I18N.t("regReadOut")+"</b> 0x"+hex2(reg)+" ["+devName(t)+"] → "+
+      (r.length?hx(r)+"  |"+esc(asc(r))+"|":I18N.t("regNoResp"))+extra;
+  });
 }
 async function writeReg(){
   const t=tgt(),reg=curReg();
-  if(reg===null){$("regOut").innerHTML=span("bad",I18N.t("badHex"));return;}
+  if(reg===null){uscita("regOut",()=>span("bad",I18N.t("badHex")));return;}
   const vals=parseHex($("regV").value);
-  if(vals===null||!vals.length){$("regOut").innerHTML=span("bad",I18N.t("badHex"));return;}
+  if(vals===null||!vals.length){uscita("regOut",()=>span("bad",I18N.t("badHex")));return;}
   const e=checkWrite(t,reg,vals);
-  if(e){$("regOut").innerHTML=ckHtml(e);return;}
+  if(e){uscita("regOut",()=>ckHtml(e));return;}
   const e7=e7Warn(t,reg,vals);
   if(!confirm(I18N.t("confirmWrite",{reg:"0x"+hex2(reg),dev:devName(t)})+(e7?"\n\n"+I18N.t(e7):"")))return;
   /* Il riscontro come per i campi: DO o AB ai dati, poi la rilettura di tutto. */
-  $("regOut").innerHTML="<b>"+I18N.t("regWriteOut")+"</b> 0x"+hex2(reg)+" ["+devName(t)+"] → "+
-    '<span id="regEsito" class="esito" role="status"></span>';
+  uscita("regOut",()=>"<b>"+I18N.t("regWriteOut")+"</b> 0x"+hex2(reg)+" ["+devName(t)+"] → "+
+    '<span id="regEsito" class="esito" role="status"></span>');
   await scriviERileggi({el:$("regEsito"),t,reg,data:vals});
 }
 async function sendRaw(){
@@ -2684,8 +2703,8 @@ async function sendRaw(){
   const isHex=/^[0-9a-f ]+$/i.test(s)&&s.replace(/ /g,"").length%2===0;
   const b=isHex?parseHex(s):enc(s);
   const e=checkRaw(b);
-  if(e){$("rawOut").innerHTML=ckHtml(e);log("["+stripTags(I18N.t(e.k,e.p))+"]");return;}
-  $("rawOut").innerHTML="";
+  if(e){uscita("rawOut",()=>ckHtml(e));log("["+stripTags(I18N.t(e.k,e.p))+"]");return;}
+  uscita("rawOut",()=>"");
   radioEsito(await sendCollect(b,500),"read");   // in boot su auto o controller passano solo letture
 }
 
@@ -2867,7 +2886,7 @@ $("btnSave").onclick=()=>{
   a.click();URL.revokeObjectURL(a.href);};
 
 /* ri-render del dinamico al cambio lingua (e a dizionario pronto) */
-function renderAll(){renderInfo();renderValori();renderDb();renderPreview();renderFields();renderRegTable();syncUi();}
+function renderAll(){renderInfo();renderValori();renderDb();renderPreview();renderFields();renderRegTable();syncUi();Object.keys(USCITE).forEach(scriviUscita);}
 document.addEventListener("i18n:changed",renderAll);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",renderAll);
 renderAll();

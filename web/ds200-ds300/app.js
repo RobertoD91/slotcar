@@ -5,7 +5,7 @@
   // Bump on every release. Shown in the footer so you can tell at a glance
   // whether the browser/PWA cache served a stale version. Keep in sync with the
   // ?v= query strings in index.html and the cache name in sw.js.
-  const APP_VERSION = '1.7.5';
+  const APP_VERSION = '1.7.6';
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -223,17 +223,22 @@
     return Uint8Array.from(f);
   }
   async function sendBytes(bytes) {
-    if (!port || !port.writable) { cmdFeedback(t('cmd.notconn')); return; }
+    if (!port || !port.writable) { cmdFeedback(() => t('cmd.notconn')); return; }
     try {
       const w = port.writable.getWriter();
       try { await w.write(bytes); } finally { w.releaseLock(); }
-      cmdFeedback(t('cmd.sent') + ': ' + Array.from(bytes).map(DS200.hex2).join(' '));
+      const hex = Array.from(bytes).map(DS200.hex2).join(' ');
+      cmdFeedback(() => t('cmd.sent') + ': ' + hex);
     } catch (err) {
       cmdFeedback('✗ ' + (err && err.message ? err.message : err));
     }
   }
+  /* Il riscontro dei comandi: una funzione che lo scrive, così al cambio di
+     lingua si riscrive (refreshDynamic) invece di restare nella lingua di prima. */
+  let ultimoRiscontro = null;
   function cmdFeedback(msg) {
-    if (els.cmdStatus) els.cmdStatus.textContent = msg;
+    ultimoRiscontro = typeof msg === 'function' ? msg : () => msg;
+    if (els.cmdStatus) els.cmdStatus.textContent = ultimoRiscontro();
   }
 
   // ---- Frame handling -------------------------------------------------------
@@ -252,6 +257,7 @@
 
     allRows.push(f);
     appendLog(f);
+    ultimoFrame = f;
     renderFields(f);
     // il programma arriva solo col frame di partenza: si tiene, non si sostituisce
     if (f.functionId === 0xa1) renderProg(f);
@@ -306,6 +312,8 @@
        Lo stato gara lo dice gia' la sua casella. */
   }
 
+  function testoVincitore() { return '🏆 ' + t('lane') + ' ' + winner.lane; }
+
   function finalizeRace() {
     winnerTimer = null;
     // Il record finale porta il tempo TOTALE di gara: e' l'ultimo numero che
@@ -314,7 +322,7 @@
     const w = sortedLanes()[0];
     if (w && w.laps > 0) {
       winner = w;
-      const txt = '🏆 ' + t('lane') + ' ' + w.lane;
+      const txt = testoVincitore();
       els.raceState.textContent = txt;
       els.raceState.classList.add('winner');
       addEvent({ ts: Date.now() / 1000 }, txt);
@@ -396,7 +404,12 @@
      volta per gara, quindi va tenuto da parte: se lo lasci passare col frame,
      lo perdi. Era l'informazione piu' importante che non si vedeva da nessuna
      parte — c'era solo come esadecimale grezzo in fondo a una riga di eventi. */
+  /* L'ultimo frame e il frame col programma, per ridisegnarli al cambio di
+     lingua: fino alla 1.7.5 il programma («gara a giri individuali») e la tabella
+     dei campi restavano nella lingua di prima fino al frame dopo. */
+  let ultimoFrame = null, ultimoProg = null;
   function renderProg(f) {
+    ultimoProg = f;
     if (!els.prog) return;
     if (f === null) { els.prog.textContent = '—'; els.prog.title = ''; return; }
     const tipo = t('dtype.' + f.dataType);
@@ -591,6 +604,7 @@
     renderClock();   // torna vuoto, non a zero: "—" dice che non sappiamo niente
     renderLink();
     renderProg(null);
+    ultimoFrame = null;
     renderFields(null);
     els.lanes.innerHTML = '';
     els.events.innerHTML = '';
@@ -635,7 +649,17 @@
   function refreshDynamic() {
     // Re-render everything that is built in JS (not covered by data-i18n).
     setStatus(lastStatus.cls, lastStatus.key, lastStatus.params);
-    els.raceState.textContent = raceFn ? t('func.' + raceFn) : '—';
+    /* a gara finita la casella dice il vincitore, non la funzione «fine gara»:
+       fino alla 1.7.5 il cambio di lingua ci scriveva «Fine gara» */
+    els.raceState.textContent = winner ? testoVincitore() : raceFn ? t('func.' + raceFn) : '—';
+    renderProg(ultimoProg);
+    renderFields(ultimoFrame);
+    if (ultimoRiscontro && els.cmdStatus) els.cmdStatus.textContent = ultimoRiscontro();
+    /* «Da quanto non arriva niente»: fino alla 1.7.5 aveva `data-i18n` nel
+       markup, e al cambio di lingua applyDom ci riscriveva «nessun frame
+       ricevuto» anche coi frame che arrivavano, finché il suo intervallo non lo
+       ridisegnava (mezzo secondo dopo). Ora lo scrive solo renderLink. */
+    renderLink();
     renderLanes();
     if (els.version) els.version.textContent = 'v' + APP_VERSION;
     if (installHintShown) showInstallHint();

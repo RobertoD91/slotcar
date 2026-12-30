@@ -19,6 +19,31 @@ L'utente è italiano: **rispondere in italiano**.
 > cancella); quando ne nasce una nuova, si **aggiunge qui subito**, nello stesso commit del
 > codice che l'ha resa necessaria.
 
+**Cronometro 0.10.1 e sito 2.48.0: le preferenze storte e il cambio di lingua** (30/12/2026,
+cronometro **0.10.1**, contagiri DS200/DS300 1.7.6, configuratori auto 1.8.1, controller 1.9.1,
+scambio 1.1.1, `o2-bootloader` 2.0.2; provati solo coi test. Sono i due difetti trovati nella
+revisione della 0.10.0, e quelli della stessa famiglia nelle altre pagine)
+- [ ] ⭐ **Cambia lingua a sistema collegato**: nel cronometro, col dongle oXigen agganciato e
+      poi col DS200/DS300 collegato, cambia lingua dal selettore. Il pulsante in fondo deve dire
+      «Disconnect», «Trennen»… (prima tornava «Connetti», e premerlo scollegava); premilo: deve
+      scollegare e tornare «Connect». Con una gara in pausa «Riprendi» resta nella lingua nuova,
+      e la riga di avviso in alto («Partenza annullata.», «Il sistema non è pronto…») si
+      riscrive anche lei.
+- [ ] **Le altre pagine, cambiando lingua a metà**: nel contagiri DS200, coi frame che
+      arrivano, il collegamento deve dire subito «arrivano i frame» nella lingua nuova (prima,
+      per mezzo secondo, «nessun frame ricevuto»), il programma («gara a giri individuali») e la
+      tabella dei campi si traducono, e a gara finita lo stato resta «🏆 Corsia N» (prima
+      tornava «Fine gara»). Nei configuratori Bluetooth la tabella dei registri (la data di
+      attivazione a parole, «nessuna risposta») si traduce; in `o2-bootloader` l'esito della
+      console. Su ogni pagina col selettore di `i18n.js` il suo suggerimento è nella lingua
+      nuova.
+- [ ] Se una tua preferenza del cronometro non c'è più, guarda il registro: una preferenza
+      salvata storta (un campo che non ha la forma che la pagina ci scrive) ora vale come quella
+      di serie, e il registro dice quale («preferenze salvate non valide (…)»), una volta sola.
+      Prima la pagina poteva non partire affatto. Le preferenze buone restano tutte com'erano.
+      Lo stesso nel database dei controller di `o2-bootloader`: una voce storta (in un file
+      importato) si scarta lei sola, invece di far fallire l'importazione in silenzio.
+
 **Cronometro 0.10.0: la serie a manche con la centralina DS200/DS300** (30/12/2026, cronometro
 **0.10.0**, mai provata su hardware: solo coi test, con frame costruiti sul formato della
 cattura vera, ogni frame tre volte. È quella del club del tuo amico; «se ci riusciamo bene, ma
@@ -986,18 +1011,6 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       rinviata a un'evolutiva. Oggi i nomi stanno in `localStorage`.
 
 ### Da fare nel codice
-- [ ] **`cfg.manche` storto ferma la pagina** (trovato nella revisione della 0.10.0, c'era già
-      dalla 0.9.0, non corretto: è della gara a manche, non della serie): un `cronometro.cfg` scritto a
-      mano o rovinato con un `toString`/`valueOf` che non è una funzione (per esempio
-      `"manche":{"n":{"toString":1}}`) fa lanciare `RACE.MANCHE.norma`, in cima ad `app.js`, e la
-      pagina non parte con nessun sistema. Per la serie della centralina lo stesso caso è chiuso
-      (`intero` in `serie-ds.js` accetta solo numeri e testi, e in `app.js` `norma` e la nascita della
-      serie stanno in un `try`); per la gara a manche il rimedio è lo stesso, in `manche.js`.
-- [ ] **«Connetti» dopo un cambio di lingua a sistema collegato** (trovato nella 0.10.0, c'era già
-      prima, non corretto: non è della serie): `I18N.applyDom()` riscrive il pulsante da
-      `data-i18n="btn.connect"`, e collegati il pulsante torna a dire «Connetti»; premerlo
-      scollega. Nel gestore di `els.lang` va rimesso il testo giusto (`btn.disconnect` se c'è un
-      sistema).
 - [ ] **Il ponte ESP32 apra il cronometro col suo sistema già scelto**: `rottaRadice` in
       `esp32/src/web.cpp` rimandi a `/cronometro/?sistemi=esp32,ble` (o solo `esp32`)
       invece che a `/cronometro/`. Il cronometro sa farlo dalla 0.6.3 (`?sistemi=`); serve
@@ -1115,6 +1128,14 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
 
 ## Regole d'oro
 
+- ⭐ **I difetti trovati si correggono, senza chiedere** (regola dell'utente, 30/12/2026: «è
+  ovvio che devono essere corretti»). Un difetto trovato in revisione o di passaggio, in questa
+  repo, si corregge nello stesso lavoro, col suo test che fallisce prima e passa dopo, e si dice
+  nel rapporto cosa era e cosa si è fatto. Si chiede **solo** quando la correzione cambia una
+  regola o una scelta dell'utente (chi vince, cosa conta come giro, cosa dice la voce, una
+  scelta scritta in «Scelte già prese»): allora si propone e si aspetta. E vale sempre la
+  regola fissa di non rompere niente: GP, pratica, gara a manche e serie della centralina
+  restano identici, e il registratore e i test che ci sono non si toccano per farli passare.
 - ⭐ **A OGNI risposta, in fondo, stampa l'elenco «cosa tocca a te»** — richiesta esplicita
   dell'utente. La fonte è la sezione **«In carico all'utente»** qui sopra, non la memoria
   della conversazione: da lì si legge e lì si aggiorna. Quando l'utente conferma una prova
@@ -1375,6 +1396,8 @@ node tools/test-cronometro-manche.js          # la gara a manche nella pagina, c
 node tools/test-cronometro-voce.js            # la lingua della voce: voci pronte subito senza evento, dopo, cambiate a pagina aperta, nessuna voce della lingua (e la riga nel registro), la regione della pagina, la frase in coda al cambio di lingua; anche il contagiri DS200
 node tools/test-cronometro-serie.js           # la serie della centralina nella pagina: frame tripli, rotazione, nomi per corsia, A7 (e i passaggi dopo), ricarica, settori, CSV, spenta = identica (cattura vera), la guardia (anche con risposte storte e un modulo rotto alla nascita), la cella guida in 5 lingue su 5 schermi, le corsie di nessuno, il piano che segue la rosa, misure con 2, 6 e 8 persone
 node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, la riga del seme, seme, velocità e guidatori aggiunti della simulazione dalla gara dopo (non fra le manche), chi si toglie esce subito (anche fra le manche)
+node tools/test-cronometro-preferenze.js     # le preferenze salvate storte, campo per campo: la pagina parte, una gara corre, il registro dice quale campo (una volta); quelle buone restano
+node tools/test-cambio-lingua.js             # il cambio di lingua a pagina aperta: ogni data-i18n dice la sua chiave, niente di visibile nella lingua di prima; «Disconnetti» con simulazione, DS300 e oXigen, la riga di avviso, il contagiri DS200, le pagine di i18n.js
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -2270,6 +2293,37 @@ rumore.
 
 ## Trappole già pagate
 
+- ⭐ **Un testo con `data-i18n` che il codice cambia con lo stato.** Al cambio di lingua il
+  motore delle traduzioni riscrive ogni elemento con `data-i18n` col testo della sua chiave: se
+  il codice aveva cambiato solo il testo, torna quello del markup. Nel cronometro collegato
+  «Disconnetti» tornava «Connetti», e premerlo scollegava; nel contagiri DS200 «arrivano i
+  frame» tornava «nessun frame ricevuto». Regola (0.10.1): un testo del dizionario che cambia con
+  lo stato si scrive **con la sua chiave** (`scriviChiave` in `app.js`: `data-i18n` e testo
+  insieme), e uno coi segnaposto non ha `data-i18n` e lo riscrive il gestore della lingua. Lo
+  stesso per i testi senza chiave scritti una volta (la riga di avviso, il programma, la tabella
+  dei registri, l'esito della console): si tiene come riscriverli (la chiave coi segnaposto, o
+  una funzione), non il testo. `tools/test-cambio-lingua.js` lo controlla dappertutto, dopo ogni
+  passo: ogni `data-i18n` dice la sua chiave, e dopo il cambio nessun testo visibile resta nella
+  lingua di prima. Le frasi corte contano solo se sono tutto il testo: «nombre» è spagnolo e
+  francese, «System» inglese e tedesco.
+- ⭐ **Una preferenza salvata presa così com'è.** `cronometro.cfg` si leggeva con un
+  `Object.assign` sui predefiniti: un campo scritto a mano o rovinato (un oggetto col suo
+  `toString` che non è una funzione, un elenco di posti che non è un elenco, `"opts":5`) lanciava
+  in cima ad `app.js` o disegnando un campo, e la pagina non partiva con nessun sistema.
+  Rimedio (0.10.1): `normaCfg` e `normaNomi` leggono campo per campo e passano solo la forma che
+  la pagina stessa ci scrive, le opzioni dei sistemi le confronta `valoreBuono` con la loro
+  definizione, e il registro dice quali campi sono stati buttati. Un dato che arriva dal
+  disco (o da un file importato) si legge come un dato che arriva dalla rete. ⚠️ E la
+  normalizzazione non è più stretta di chi usa il dato: la prima versione voleva per un menu
+  una delle sue voci, e la velocità 12× della simulazione che il test del tabellone salva a
+  mano (il menu arriva a 10× e 30×, il sistema prende qualunque numero) tornava 5×: gara più
+  lenta, nessun record personale nel tempo del test, e il test che scade. Si scarta solo
+  quello che può lanciare o che il codice non sa usare, non quello che il menu non offre.
+- **Una spia con un controllo ritardato usa lo stato di prima.** Per trovare i testi rimasti
+  nella lingua di prima, una spia rifaceva il controllo 400 ms dopo il cambio di lingua, con le
+  lingue di quel cambio; coi test che ne fanno cinque di fila (e con `page.clock`) quel controllo
+  arrivava a lingua già cambiata di nuovo, e segnalava come «vecchie» pagine intere giuste. Un
+  controllo che parte dopo deve rileggere lo stato quando parte, non portarselo dietro.
 - ⭐ **Una guardia sulle chiamate non è una guardia sui risultati.** La serie della centralina
   passava ogni chiamata da `sicura`, ma la risposta (la vista, la cella guida, le righe sotto la
   classifica, il foglio) la usava fuori: un modulo che non lancia ma risponde storto (una riga

@@ -186,6 +186,17 @@ jobs:
       # test del semaforo e di oXigen).
       - name: Le opzioni dei sistemi a sistema collegato (seme, velocità, guidatori, note in 5 lingue)
         run: node tools/test-cronometro-opzioni.js
+      # 0.10.1: una preferenza salvata storta (un campo di cronometro.cfg che
+      # non ha la forma che la pagina ci scrive) non ferma il cronometro, il
+      # registro dice quale campo, e le preferenze buone restano com'erano.
+      - name: Le preferenze salvate storte non fermano il cronometro
+        run: node tools/test-cronometro-preferenze.js
+      # 0.10.1 (sito 2.48.0): il cambio di lingua a pagina aperta lascia ogni
+      # testo giusto per lo stato in cui è («Disconnetti» col sistema collegato,
+      # la riga di avviso, il collegamento del DS200, il selettore della lingua),
+      # e nessun testo visibile resta nella lingua di prima.
+      - name: Il cambio di lingua a pagina aperta (cronometro, contagiri DS200, pagine di i18n.js)
+        run: node tools/test-cambio-lingua.js
       - name: Contagiri DS200/DS300 (il numero non avanza da solo)
         run: node tools/test-ds200-ui.js
       - name: Contagiri Ninco

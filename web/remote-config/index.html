@@ -606,7 +606,7 @@ window.I18N_STRINGS = {
 <script src="../oxigen/ble.js"></script>
 <script src="../i18n.js"></script>
 <script>
-const APP="remote-config",APP_VERSION="1.9.0";
+const APP="remote-config",APP_VERSION="1.9.1";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 /* Due dispositivi dietro la stessa pagina, ognuno col suo byte in BLE:
    0x0a = il controller (l'auto usa 0x09), 0x0b = il modulo Power Amplifier.
@@ -785,7 +785,7 @@ function svuota(){
   $("cBrake").value="";
   for(const id of ["fFw","fType","fVer","fId","fMac"])$(id).textContent="—";
   renderPa();renderCtrl();
-  document.querySelectorAll("#regtab td.val").forEach(c=>c.textContent="");
+  document.querySelectorAll("#regtab td.val").forEach(c=>c.textContent="");letti.clear();
   document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
   setRawMsg(null);
 }
@@ -845,7 +845,11 @@ function renderCtrl(){$("fDate").textContent=ctrlAct?OxBle.attivazione(ctrlAct):
 
 /* Un valore letto (dalla lettura completa o dalla rilettura dopo una scrittura)
    va nella tabella e nei campi del dispositivo collegato. v null = silenzio. */
-function mostra(r,v){const c=$("v"+r);if(c)c.textContent=fmt(r,v);
+/* I valori letti, per riscriverli al cambio di lingua: la cella dice anche
+   cose a parole («attivato il …», «nessuna risposta»), e fino a questa versione
+   restava nella lingua di prima fino alla lettura dopo. */
+const letti=new Map();
+function mostra(r,v){letti.set(r,v);const c=$("v"+r);if(c)c.textContent=fmt(r,v);
   if(!v)return;
   if(modo==="pa"){
     if(r===0x00)pa.fw=v;
@@ -1010,7 +1014,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").cat
 function initDynamic(){renderStatus();if(!navigator.bluetooth)log(I18N.t("logNoBt2"));}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initDynamic);
 else initDynamic();
-document.addEventListener("i18n:changed",()=>{renderStatus();renderRawMsg();renderCtrl();renderPa();});
+document.addEventListener("i18n:changed",()=>{renderStatus();renderRawMsg();renderCtrl();renderPa();letti.forEach((v,r)=>{const c=$("v"+r);if(c)c.textContent=fmt(r,v);});});
 
 /* versione: nel piè, e la fascia «Aggiorna» se quella pubblicata è un'altra */
 document.getElementById("appver").textContent=APP_VERSION;

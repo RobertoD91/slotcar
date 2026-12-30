@@ -780,6 +780,16 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 02', '0a 12 00 20 05', '0a 12
   out = await txt(page, '#regOut');
   ok(/12 12 12 ff 34/.test(out) && /✓/.test(out), 'risposta e lunghezza attesa: ' + out);
   ok(/0x12/.test(out), 'i dati ripetuti si leggono come un valore (niente «marcatori RRR»): ' + out);
+  /* 2.0.2: l'esito della console si riscrive al cambio di lingua (prima restava
+     nella lingua di prima fino al comando dopo) */
+  await page.selectOption('#__langsel', 'en');
+  await page.waitForTimeout(60);
+  out = await txt(page, '#regOut');
+  ok(/^read 0x20 \[SCP-3 controller\]/.test(out) && /12 12 12 ff 34/.test(out) && /expected length ✓/.test(out),
+     'in inglese l\'esito della lettura è inglese, coi suoi byte: ' + out);
+  await page.selectOption('#__langsel', 'it');
+  await page.waitForTimeout(60);
+  ok(/^lettura 0x20/.test(await txt(page, '#regOut')), 'e tornando all\'italiano, italiano: ' + await txt(page, '#regOut'));
   await setRead(page, '09 12 00 20 05', [0xff, 0xff]);
   s = await act(page, '#btnRead');
   out = await txt(page, '#regOut');
@@ -830,6 +840,14 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 02', '0a 12 00 20 05', '0a 12
   ok(JSON.stringify(s.sent.slice(0, 2)) === JSON.stringify(['09 02 00 10 01 cc', 'cc']) && JSON.stringify(s.sent.slice(2)) === JSON.stringify(CICLO_CTRL),
      'scrittura in due messaggi, poi la rilettura: ' + s.sent.slice(0, 2).join(' | '));
   ok(/✓ scritto e riletto uguale/.test(await txt(page, '#regOut')), 'confermata e riletta: ' + await txt(page, '#regOut'));
+  /* 2.0.2: al cambio di lingua l'esito della scrittura si riscrive, col suo riscontro */
+  await page.selectOption('#__langsel', 'de');
+  await page.waitForTimeout(60);
+  out = await txt(page, '#regOut');
+  ok(/^Schreiben 0x10/.test(out) && !/scritto/.test(out) && /✓/.test(out), 'in tedesco l\'esito della scrittura e il suo riscontro: ' + out);
+  await page.selectOption('#__langsel', 'it');
+  await page.waitForTimeout(60);
+  ok(/^scrittura 0x10/.test(await txt(page, '#regOut')) && /✓ scritto e riletto uguale/.test(await txt(page, '#regOut')), 'e di nuovo in italiano');
   await setSim(page, { dataReply: 'AB' });
   s = await act(page, '#btnWrite');
   ok(!/✓/.test(await txt(page, '#regOut')) && /AB/.test(await txt(page, '#regOut')), 'console: AB sui dati → errore: ' + await txt(page, '#regOut'));
@@ -1134,6 +1152,39 @@ const CICLO_AUTO = ['0a 11 00 80 02', '0a 12 00 02 02', '0a 12 00 20 05', '0a 12
   await page.waitForTimeout(300);
   ok(/file non valido/.test(await txt(page, '#eDb')) && (await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller') || '[]').length)) === 2,
      'file non valido: rifiutato, elenco intatto');
+  /* 2.0.2: un nome o un ID che è un oggetto (col suo `toString` che non è una
+     funzione, un file scritto a mano) faceva lanciare la lettura della voce:
+     l'importazione finiva in errore senza dire niente, e una voce così
+     nell'elenco salvato buttava via tutte le altre alla prima scrittura. Ora si
+     scarta lei sola. */
+  {
+    const storto = { controller: [{ nome: { toString: 1 }, id: 5, mac: '0e:0f' }, { nome: 'Giallo', id: { toString: 1 }, mac: '0e:10' },
+      { nome: 'Blu', id: 4, mac: '0e:11' }] };
+    await page.setInputFiles('#dbFile', { name: 'storto.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(storto)) });
+    await page.waitForTimeout(300);
+    db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller') || '[]'));
+    ok(db.length === 3 && db.some(v => v.nome === 'Blu') && /importati 1/.test(await txt(page, '#eDb')) && /scartati 2/.test(await txt(page, '#eDb')),
+       'voci con nome o ID che non sono testi né numeri: scartate loro sole, e lo dice: ' + await txt(page, '#eDb'));
+    await page.evaluate(() => {
+      const a = JSON.parse(localStorage.getItem('o2-bootloader.controller'));
+      a.push({ nome: { toString: 1 }, id: 9, mac: '0e:12' });
+      localStorage.setItem('o2-bootloader.controller', JSON.stringify(a));
+    });
+    await page.setInputFiles('#dbFile', { name: 'uno.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ controller: [{ nome: 'Nero', id: 2, mac: '0e:13' }] })) });
+    await page.waitForTimeout(300);
+    db = await page.evaluate(() => JSON.parse(localStorage.getItem('o2-bootloader.controller') || '[]'));
+    ok(db.length === 4 && ['Verde', 'Rosso', 'Blu', 'Nero'].every(n => db.some(v => v.nome === n)),
+       'una voce storta nell\'elenco salvato non butta via le altre alla scrittura dopo: ' + db.map(v => v.nome).join(', '));
+    await page.evaluate(() => {
+      const a = JSON.parse(localStorage.getItem('o2-bootloader.controller')).filter(v => v.nome !== 'Blu' && v.nome !== 'Nero');
+      localStorage.setItem('o2-bootloader.controller', JSON.stringify(a));
+    });
+    /* si torna a Verde e Rosso, e un'importazione di Rosso ridisegna l'elenco */
+    await page.setInputFiles('#dbFile', { name: 'rosso.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ controller: [{ nome: 'Rosso', id: 6, mac: 'A1:B2' }] })) });
+    await page.waitForTimeout(300);
+  }
   await page.selectOption('#dbSel', '');
   ok(await page.locator('#btnDbLink').isDisabled() && /scegli prima un controller salvato/.test(await txt(page, '#dbWhy')) &&
      /scegli/.test(await page.getAttribute('#btnDbLink', 'title') || ''), 'nessuno scelto: «Collega» spento, e dice di sceglierne uno: ' + await txt(page, '#dbWhy'));

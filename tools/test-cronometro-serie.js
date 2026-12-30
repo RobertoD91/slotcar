@@ -797,7 +797,8 @@ E0 2D 15 02 00 00 00 00 A4 00 00 00 00 00 00 00 00 00 E8 00 EB
   const sw = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8');
   const script = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   const mancano = script.filter((s) => sw.indexOf("'" + (s.startsWith('../') ? s : './' + s) + "'") < 0);
-  ok(script.includes('serie-ds.js?v=0.10.0') && !mancano.length, 'ogni <script src> di index.html è negli ASSETS di sw.js' + (mancano.length ? ' (mancano ' + mancano.join(', ') + ')' : ''));
+  const ver = (fs.readFileSync(path.join(dir, 'app.js'), 'utf8').match(/var APP_VERSION = "([^"]+)"/) || [])[1];
+  ok(script.includes('serie-ds.js?v=' + ver) && !mancano.length, 'ogni <script src> di index.html è negli ASSETS di sw.js' + (mancano.length ? ' (mancano ' + mancano.join(', ') + ')' : ''));
 
   console.log('\n== ERRORI JS ==');
   const veri = errori.filter((e) => !/Failed to load resource|ERR_FAILED/.test(e));

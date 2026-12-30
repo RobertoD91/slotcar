@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.10.0";
+  var APP_VERSION = "0.10.1";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg", serieDs: "cronometro.serieDs" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -46,17 +46,121 @@
   function save(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
-  var nomi = load(LS.nomi, {});          // { "1": "Roberto", ... }
-  var cfg = load(LS.cfg, {});
-  cfg = Object.assign({
-    sys: "sim", mode: "pratica", laps: 20, tts: false, suoni: true, slots: [1, 2, 3, 4],
-    opts: {}                              // opzioni per sistema: { sim:{seed,speed}, ... }
-  }, cfg);
-  if (!cfg.opts) cfg.opts = {};
-  /* La gara a manche (manche.js): quante manche, quanto dura ognuna e
-     l'intervallo, passati per le regole del motore (valori fuori dai limiti →
-     quelli di serie). Senza manche.js la modalità non c'è, e nemmeno questo. */
-  cfg.manche = RACE.MANCHE ? RACE.MANCHE.norma(cfg.manche) : null;
+  /* ⭐ Le preferenze salvate si leggono CAMPO PER CAMPO, e ognuno passa solo con
+     la forma che la pagina stessa ci scrive (un testo, un numero, un elenco di
+     posti, un sì o no): altrimenti vale quello di serie, e il registro dice quali
+     campi sono stati buttati (`cfgStorti`). Fino alla 0.10.0 si prendevano così
+     com'erano (`Object.assign`), e un `cronometro.cfg` scritto a mano o rovinato
+     fermava la pagina con ogni sistema: un oggetto col suo `toString` che non è
+     una funzione (`"manche":{"n":{"toString":1}}`, `"mode":{…}`) lancia appena lo
+     si converte in testo o in numero, qui in cima o disegnando un campo; un
+     elenco di posti che non è un elenco non ha `map`; e in modo stretto
+     un'opzione su un numero (`"opts":5`) lancia alla prima scrittura. Un valore
+     buono resta com'era, intero: chi ha salvato le sue scelte non perde niente.
+     Le opzioni dei sistemi passano anche da `valoriOpzioni`, che le confronta
+     con la loro definizione. */
+  var cfgStorti = [];
+  function oggetto(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
+  function posto(x) {
+    var v = typeof x === "number" || typeof x === "string" ? Number(x) : NaN;
+    return Number.isInteger(v) && v >= 1 && v <= 999 ? v : null;
+  }
+  function normaCfg(x) {
+    x = oggetto(x) ? x : {};
+    var storti = [];
+    var prendi = function (k, buono, dflt) {
+      if (!(k in x) || x[k] === undefined) return dflt;
+      if (buono(x[k])) return x[k];
+      storti.push(k);
+      return dflt;
+    };
+    var testo = function (v) { return typeof v === "string"; };
+    var c = {
+      sys: prendi("sys", testo, "sim"),
+      mode: prendi("mode", testo, "pratica"),
+      /* i giri: un intero da 1 in su (anche scritto come testo, come i posti) */
+      laps: Number(prendi("laps", function (v) {
+        var n = typeof v === "number" || typeof v === "string" ? Number(v) : NaN;
+        return Number.isInteger(n) && n >= 1;
+      }, 20)),
+      tts: prendi("tts", function (v) { return typeof v === "boolean"; }, false),
+      suoni: prendi("suoni", function (v) { return typeof v === "boolean"; }, true),
+      slots: [1, 2, 3, 4],
+      opts: {},                           // opzioni per sistema: { sim:{seed,speed}, ... }
+      aiuto: {}
+    };
+    /* i posti: un elenco, coi soli numeri interi (anche scritti come testo),
+       senza doppioni; un elenco vuoto resta vuoto (si possono togliere tutti) */
+    if ("slots" in x) {
+      if (Array.isArray(x.slots)) {
+        var visti = {};
+        c.slots = x.slots.map(posto).filter(function (n) {
+          if (n == null || visti[n]) return false;
+          return (visti[n] = true);
+        });
+        if (c.slots.length !== x.slots.length) storti.push("slots");
+      } else storti.push("slots");
+    }
+    /* le opzioni: un oggetto per sistema; i valori li guarda `valoriOpzioni` */
+    if ("opts" in x) {
+      if (oggetto(x.opts)) Object.keys(x.opts).forEach(function (id) {
+        if (oggetto(x.opts[id])) c.opts[id] = Object.assign({}, x.opts[id]);
+        else storti.push("opts." + id);
+      });
+      else storti.push("opts");
+    }
+    /* il riquadro «Perché il dongle veda il controller», aperto o chiuso */
+    if ("aiuto" in x) {
+      if (oggetto(x.aiuto)) Object.keys(x.aiuto).forEach(function (id) {
+        if (typeof x.aiuto[id] === "boolean") c.aiuto[id] = x.aiuto[id];
+      });
+      else storti.push("aiuto");
+    }
+    /* voce e suoni di gara: le chiavi conosciute, un sì o no ciascuna (e «quali»);
+       una chiave che manca prende il predefinito (vedi VOCE_DFLT più sotto) */
+    ["voce", "suoniGara"].forEach(function (k) {
+      if (!(k in x)) return;
+      if (!oggetto(x[k])) { storti.push(k); return; }
+      c[k] = {};
+      Object.keys(x[k]).forEach(function (q) {
+        var v = x[k][q];
+        if (typeof v === "boolean" || (k === "voce" && q === "quali" && typeof v === "string")) c[k][q] = v;
+        else storti.push(k + "." + q);
+      });
+    });
+    /* La gara a manche (manche.js): quante manche, quanto dura ognuna e
+       l'intervallo, passati per le regole del motore (valori fuori dai limiti →
+       quelli di serie). Senza manche.js la modalità non c'è, e nemmeno questo. */
+    c.manche = RACE.MANCHE ? RACE.MANCHE.norma(x.manche) : null;
+    if ("manche" in x && RACE.MANCHE && (!oggetto(x.manche) || ["n", "durataMs", "intervalloMs"].some(function (k) {
+      var v = x.manche[k];
+      return v != null && typeof v !== "number" && typeof v !== "string";
+    }))) storti.push("manche");
+    /* la serie della centralina: la normalizza il suo modulo, più sotto */
+    if ("serieDs" in x) c.serieDs = x.serieDs;
+    cfgStorti = storti;
+    return c;
+  }
+  /* I nomi dei guidatori: posto → testo; un nome che non è un testo si butta. */
+  function normaNomi(x) {
+    var n = {};
+    if (!oggetto(x)) { if (x != null) cfgStorti.push("nomi"); return n; }
+    Object.keys(x).forEach(function (k) {
+      if (typeof x[k] === "string") n[k] = x[k];
+      else cfgStorti.push("nomi." + k);
+    });
+    return n;
+  }
+  /* Dentro un try, come la nascita della serie: questo codice gira prima di
+     tutto il resto. Se la normalizzazione stessa lanciasse, le preferenze di
+     serie (e il registro lo dice). */
+  var cfg, nomi, cfgGuasta = null;
+  try { cfg = normaCfg(load(LS.cfg, {})); }
+  catch (e) { cfgGuasta = String((e && e.message) || e); cfg = normaCfg({}); }
+  var cfgStortiCfg = cfgStorti;
+  try { cfgStorti = []; nomi = normaNomi(load(LS.nomi, {})); }   // { "1": "Roberto", ... }
+  catch (e) { cfgGuasta = String((e && e.message) || e); nomi = {}; }
+  cfgStorti = cfgStortiCfg.concat(cfgStorti);
   /* La serie a manche con la centralina DS (serie-ds.js): accesa o no, corsie e
      manche (null = predefinito). ⚠️ `window.SERIEDS`, non il nome nudo: senza il
      file un nome globale mai dichiarato fermerebbe la pagina. */
@@ -1434,7 +1538,7 @@
     });
     serieDs.on("nata", function (e) {
       logga(t("log.serieNata", { n: e.n, m: e.m }));
-      if (e.abbassata) { logga(t("serie.abbassata", { a: e.abbassata, n: e.n })); nota(t("serie.abbassata", { a: e.abbassata, n: e.n })); }
+      if (e.abbassata) { logga(t("serie.abbassata", { a: e.abbassata, n: e.n })); nota("serie.abbassata", { a: e.abbassata, n: e.n }); }
     });
     serieDs.on("aperta", function (e) {
       serieRiaccesa = false;
@@ -1444,7 +1548,7 @@
       serieRiaccesa = false;
       var testo = t(e.incompleta ? "log.serieIncompleta" : "log.serieChiusa", { i: e.k, n: e.di });
       logga(testo);
-      if (e.incompleta) { nota(testo); return; }
+      if (e.incompleta) { nota("log.serieIncompleta", { i: e.k, n: e.di }); return; }
       if (!cfg.voce.gara) return;
       var f = sicura(function () { return serieDs.foglio(); }, null);
       var primi = f ? f.persone.filter(function (p) { return p.pos === 1; }).map(function (p) { return p.nome; }) : [];
@@ -1456,10 +1560,10 @@
     serieDs.on("annullata", function (e) {
       serieRiaccesa = false;
       logga(t("log.serieAnnullata", { i: e.k }));
-      nota(t("note.serieAnnullata", { i: e.k }));
+      nota("note.serieAnnullata", { i: e.k });
     });
-    serieDs.on("fuori", function () { logga(t("log.serieFuori")); nota(t("log.serieFuori")); });
-    serieDs.on("avviso", function (e) { var s = t(e.k, e.p); logga(s); nota(s); });
+    serieDs.on("fuori", function () { logga(t("log.serieFuori")); nota("log.serieFuori"); });
+    serieDs.on("avviso", function (e) { logga(t(e.k, e.p)); nota(e.k, e.p); });
   }
 
   /* Il CSV della serie: una riga per persona, nell'ordine della classifica, una
@@ -1941,7 +2045,7 @@
        (oXigen, la simulazione): annulla la partenza. */
     els.start.disabled = comandaSistema || inGara || inPausa || inSemaforo || inutilizzabile || tolleranza;
     els.pause.disabled = comandaSistema || (!inGara && !inPausa);
-    els.pause.textContent = inPausa ? t("btn.resume") : t("btn.pause");
+    scriviChiave(els.pause, inPausa ? "btn.resume" : "btn.pause");
     var semDelSistema = inSemaforo && !!sistema && !!caps.control && !!caps.startSequence;
     els.stop.disabled = comandaSistema || (!inGara && !inPausa && !semDelSistema && !fraManche);
     els.csv.disabled = race.guidatori.length === 0;
@@ -2018,10 +2122,13 @@
      e le altre due le sappiamo solo RIPORTARE, non arbitrare. */
   var programma = null;
 
-  function testoProgramma() {
-    if (!programma) return "—";
-    var k = "prog.kind." + programma.kind;
-    return programma.value > 0 ? t(k, { n: programma.value }) : t(k, { n: "?" });
+  /* `p`: un programma preciso (la riga di avviso lo ricorda per riscriverlo al
+     cambio di lingua); senza, quello di adesso. */
+  function testoProgramma(p) {
+    if (p === undefined) p = programma;
+    if (!p) return "—";
+    var k = "prog.kind." + p.kind;
+    return p.value > 0 ? t(k, { n: p.value }) : t(k, { n: "?" });
   }
   /* Come conta i giri la centralina, da solo («individuali», «totali»): il
      numero sta già nel valore della cella guida. */
@@ -2149,9 +2256,23 @@
          condividono altre pagine (il fattore del tempo sul giro di oXigen, che
          è lo stesso di chron02). Si legge e si scrive lì, non in `cfg`. */
       if (o.leggi) v[o.id] = o.leggi();
+      else if (v[o.id] != null && !valoreBuono(o, v[o.id])) v[o.id] = null;
       if (v[o.id] == null) v[o.id] = o.dflt;
     });
     return v;
+  }
+  /* Un valore salvato vale se ha la forma che il suo campo ci scrive: un numero
+     o un testo per un menu, un sì o no, un testo, un numero. Altrimenti quello di
+     serie: un oggetto storto nel campo (`"seed":{"toString":1}`) lanciava
+     disegnandolo, e la pagina restava senza opzioni (vedi `normaCfg`). Per un
+     menu non si guarda se il valore è fra le sue voci: un valore fuori menu (una
+     velocità della simulazione scritta a mano, 12×) il sistema lo prende com'è,
+     ed era già così; si guarda solo che non possa lanciare. */
+  function valoreBuono(o, x) {
+    if (o.type === "select") return typeof x === "number" || typeof x === "string";
+    if (o.type === "checkbox") return typeof x === "boolean";
+    if (o.type === "text") return typeof x === "string";
+    return typeof x === "number" && isFinite(x);
   }
 
   /* Le opzioni per il sistema, alla nascita (create) e quando cambiano
@@ -2467,7 +2588,7 @@
     scriviSem();
     suono("annullato");
     if (cfg.voce.gara) speak(t("tts.startAborted"), true);
-    nota(t("sem.cancelled"), "ann");
+    nota("sem.cancelled", null, "ann");
     semTimer = setTimeout(semPulisci, movimentoRidotto() ? 1500 : 1200);
   }
 
@@ -2483,7 +2604,7 @@
       race.mode = "gp";
       race.targetLaps = ev.value;
       els.mode.value = "gp";
-      nota(t("prog.laps", { n: ev.value }));
+      nota("prog.laps", { n: ev.value });
     } else {
       /* A tempo o F1: il motore non sa fare quelle regole, e fingere sarebbe
          peggio che ammetterlo. Ma RIPORTARE si puo' — giri, tempi, classifica —
@@ -2492,7 +2613,7 @@
          modalita' inventata: si registra e basta. */
       race.mode = "pratica";
       race.targetLaps = null;
-      nota(t("prog.other", { prog: testoProgramma() }));
+      nota("prog.other", { prog: testoProgramma.bind(null, programma) });
     }
     /* ⚠️ Non si salva in `cfg`: e' la programmazione DELLA CENTRALINA di oggi,
        non una preferenza tua. Salvandola, alla riapertura successiva l'app
@@ -2503,20 +2624,48 @@
   }
 
   /* Riga di avviso sopra la barra dei numeri: sparisce da sola. `di` dice di
-     chi è, per toglierla solo quando è la sua (per ora solo "ann", l'annullo). */
-  var notaTimer = null, notaDi = null;
-  function nota(testo, di) {
-    els.raceNote.textContent = testo;
-    els.raceNote.hidden = !testo;
-    notaDi = testo ? (di || null) : null;
+     chi è, per toglierla solo quando è la sua (per ora solo "ann", l'annullo).
+     Si passa la CHIAVE del dizionario coi suoi segnaposto, non il testo: al
+     cambio di lingua la riga si riscrive (`scriviNota`), invece di restare nella
+     lingua di prima per i suoi 12 s. Un segnaposto che è una funzione si
+     calcola a ogni scrittura (il programma della centralina, che ha parole sue). */
+  var notaTimer = null, notaDi = null, notaChiave = null;
+  function scriviNota() {
+    if (!notaChiave) return;
+    var p = null;
+    if (notaChiave.p) {
+      p = {};
+      Object.keys(notaChiave.p).forEach(function (k) {
+        var v = notaChiave.p[k];
+        p[k] = typeof v === "function" ? v() : v;
+      });
+    }
+    els.raceNote.textContent = t(notaChiave.k, p);
+  }
+  function nota(k, p, di) {
+    notaChiave = k ? { k: k, p: p || null } : null;
+    if (notaChiave) scriviNota(); else els.raceNote.textContent = "";
+    els.raceNote.hidden = !k;
+    notaDi = k ? (di || null) : null;
     if (notaTimer) clearTimeout(notaTimer);
-    if (testo) notaTimer = setTimeout(function () { els.raceNote.hidden = true; notaDi = null; }, 12000);
+    if (k) notaTimer = setTimeout(function () { els.raceNote.hidden = true; notaDi = null; notaChiave = null; }, 12000);
   }
   /* «Partenza annullata.» vale fino alla partenza dopo: alla prima luce di un
      semaforo nuovo (o al via) se ne va. Prima restava i suoi 12 s, e durante le
      luci nuove e dopo il via diceva l'opposto dello stato. Le note degli altri
      (il programma del DS200, scritto poco prima di A1) restano. */
-  function togliNotaAnnullo() { if (notaDi === "ann") nota(""); }
+  function togliNotaAnnullo() { if (notaDi === "ann") nota(null); }
+
+  /* ⭐ Un testo del dizionario che cambia con lo stato si scrive CON la sua
+     chiave: `data-i18n` dice a `I18N.applyDom()` cosa scriverci al cambio di
+     lingua. Fino alla 0.10.0 si cambiava solo il testo, e il cambio di lingua
+     rimetteva quello del markup: collegati, «Disconnetti» tornava «Connetti», e
+     premerlo scollegava. Un testo con dei segnaposto ({n}) non sta in un
+     `data-i18n`: lo riscrive il gestore della lingua (vedi `els.lang`). */
+  function scriviChiave(el, k) {
+    el.setAttribute("data-i18n", k);
+    el.textContent = t(k);
+  }
 
   /* ---- collegamento del sistema -------------------------------------------- */
 
@@ -2563,7 +2712,7 @@
         /* Il collegamento è caduto da solo: il sistema si è già chiuso. Si torna
            a poter scegliere, come dopo «Disconnetti». */
         sistema = null;
-        els.connect.textContent = t("btn.connect");
+        scriviChiave(els.connect, "btn.connect");
         /* Una gara a manche aperta: senza dongle le auto possono essersi mosse
            (a metà manche la manche l'ha già chiusa il motore, `perso`; fra le
            manche no, e lo si dice qui): da lì i totali sono una stima. */
@@ -2575,7 +2724,7 @@
 
     try {
       await sistema.connect();
-      els.connect.textContent = t("btn.disconnect");
+      scriviChiave(els.connect, "btn.disconnect");
       /* Ricollegati fra una manche e l'altra: la simulazione è un'istanza nuova
          (le auto finte ripartono dalla griglia) e oXigen riparte in gara libera
          (le auto si possono guidare). Le auto si fermano appena il sistema è
@@ -2598,7 +2747,7 @@
     if (!sistema) return;
     try { await sistema.disconnect(); } catch (e) {}
     sistema = null;
-    els.connect.textContent = t("btn.connect");
+    scriviChiave(els.connect, "btn.connect");
     renderState();
   }
 
@@ -2620,7 +2769,7 @@
        dell'annullo qui sotto: a pagina nascosta il via non parte. */
     if (viaDelSistema && document.hidden) {
       logga(t("log.startHidden"));
-      nota(t("sem.cancelled"), "ann");
+      nota("sem.cancelled", null, "ann");
       renderState();
       return;
     }
@@ -2632,7 +2781,7 @@
        restano anche locali (la gara qui si deve poter chiudere), ma lo si dice. */
     var nonPronto = sistema && caps.control && sistema.pronto && !sistema.pronto();
     if (nonPronto && (cmd === "pause" || cmd === "resume")) {
-      nota(t("ctrl.notSent")); renderState(); return;
+      nota("ctrl.notSent"); renderState(); return;
     }
     var accettato = viaDelSistema || race.command(cmd);
     /* Pausa e Riprendi arrivano al sistema solo se il motore li ha presi: fra
@@ -2641,8 +2790,8 @@
        le luci il motore non lo prende, ma è il sistema ad annullare il via). */
     if (sistema && caps.control && (accettato || (cmd !== "pause" && cmd !== "resume"))) {
       var fatto = sistema.command(cmd);
-      if (viaDelSistema && !fatto) nota(t("ctrl.notReady"));
-      else if (!fatto && nonPronto) nota(t("ctrl.notSent"));
+      if (viaDelSistema && !fatto) nota("ctrl.notReady");
+      else if (!fatto && nonPronto) nota("ctrl.notSent");
     }
     renderState();
     renderBoard();
@@ -2797,7 +2946,7 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) {
       guarda();
-      if (pausaDaNascosta && race.state === "paused") nota(t("note.autoPause"));
+      if (pausaDaNascosta && race.state === "paused") nota("note.autoPause");
       return;
     }
     if (race.state === "countdown") {
@@ -2850,7 +2999,7 @@
     annuncia("bandiera");
     if (!sistema || !caps.control) return;
     if (!sistema.command("halt")) {
-      if (sistema.pronto && !sistema.pronto()) nota(t("ctrl.notSent"));
+      if (sistema.pronto && !sistema.pronto()) nota("ctrl.notSent");
       race.segnaIncerta("nonFermate");
     }
   }
@@ -2878,6 +3027,7 @@
     renderOpzioni(); renderTraguardo(); renderStatoSistema();
     renderRoster(); renderBoard(); renderState();
     scriviSem();                           // etichetta e lettore di schermo; le luci restano
+    scriviNota();                          // la riga di avviso, se c'è, nella lingua nuova
     chiediMisura();                        // intestazioni e targhette cambiano larghezza
   });
 
@@ -3015,11 +3165,11 @@
     logga(t("log.mancheEnd", { i: m.indice, n: m.di, t: RACE.formatMs(m.durataMs, 0) }));
     if (m.ritardoMs > RACE.MANCHE.GRAZIA_MS) {
       var s = Math.round(m.ritardoMs / 1000);
-      logga(t("note.lateEnd", { s: s })); nota(t("note.lateEnd", { s: s }));
+      logga(t("note.lateEnd", { s: s })); nota("note.lateEnd", { s: s });
     }
     if (m.interrotta) {
       var cut = t("note.mancheCut", { i: m.indice, t: RACE.formatMs(m.durataMs, 0) });
-      logga(cut); nota(cut);
+      logga(cut); nota("note.mancheCut", { i: m.indice, t: RACE.formatMs(m.durataMs, 0) });
     }
     if (!m.ultima && cfg.voce.gara) {
       var primo = m.righe[0];
@@ -3070,7 +3220,7 @@
   });
 
   race.on("end", function (e) {
-    if (sistema && caps.control && !sistema.command("stop") && sistema.pronto && !sistema.pronto()) nota(t("ctrl.notSent"));
+    if (sistema && caps.control && !sistema.command("stop") && sistema.pronto && !sistema.pronto()) nota("ctrl.notSent");
     /* Una partenza annullata ha già il suo suono e la sua frase: niente bandiera.
        Chi ha vinto lo dice il TIPO del traguardo del motore, come nella cella
        guida, così schermo e voce dicono la stessa cosa: «vince» nel GP, mai in
@@ -3225,7 +3375,7 @@
     controllaVersione();
     renderTraguardo();
 
-    race.setGuidatori((cfg.slots || [1, 2]).map(function (s) { return { slot: s, name: nomi[s] || null }; }));
+    race.setGuidatori(cfg.slots.map(function (s) { return { slot: s, name: nomi[s] || null }; }));
 
     renderOpzioni();
     anteprimaSistema();
@@ -3237,6 +3387,13 @@
     /* la serie salvata che il modulo ha buttato (JSON rotto, un'altra versione) */
     if (serieDs && serieDs.scartata) logga(t("log.serieScartata", { p: serieDs.scartata }));
     if (serieGuastaAllAvvio) logga(t("log.serieGuasta", { e: serieGuastaAllAvvio }));
+    /* le preferenze salvate storte (normaCfg): si dice quali campi, e si salvano
+       quelle buone, così la riga compare una volta sola */
+    if (cfgGuasta) logga(t("log.cfgGuasta", { e: cfgGuasta }));
+    if (cfgStorti.length) {
+      logga(t("log.cfgStorta", { p: cfgStorti.join(", ") }));
+      save(LS.cfg, cfg); save(LS.nomi, nomi);
+    }
   }
 
   /* i18n.js costruisce il dizionario subito, ma il DOM potrebbe non esserci

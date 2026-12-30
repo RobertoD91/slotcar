@@ -196,7 +196,9 @@
     }
     document.documentElement.lang = lang;
     var sel = document.getElementById("__langsel");
-    if (sel) sel.value = lang;
+    /* anche il suggerimento e il nome per il lettore di schermo: scritti una
+       volta sola in buildUI, restavano nella lingua di prima */
+    if (sel) { sel.value = lang; sel.title = t("langLabel"); sel.setAttribute("aria-label", t("langLabel")); }
     var disc = document.getElementById("__disc");
     if (disc) disc.innerHTML = t("disclaimer");
   }

@@ -49,6 +49,25 @@ eq(M.norma({ n: "1", durataMs: "90000", intervalloMs: "0" }), { n: 1, durataMs: 
 eq(M.norma({ n: 12, durataMs: 3600000, intervalloMs: 600000 }), { n: 12, durataMs: 3600000, intervalloMs: 600000 }, "i limiti valgono");
 eq(M.norma({ n: 3, durataMs: 45000, intervalloMs: 40000 }), { n: 3, durataMs: 45000, intervalloMs: 40000 }, "nei limiti un valore resta com'è (il passo è dei campi)");
 eq(M.norma({ n: 2.5, durataMs: "x" }).n, 4, "un numero di manche non intero non vale");
+/* 0.10.1: una preferenza salvata storta non lancia (lanciava, in cima ad
+   app.js, e la pagina non partiva con nessun sistema). Solo numeri e testi:
+   un oggetto, un booleano, un elenco valgono come mancanti. */
+{
+  const DFLT = { n: 4, durataMs: 240000, intervalloMs: 60000 };
+  const storti = [
+    { n: { toString: 1 } }, { durataMs: { valueOf: 1, toString: 1 } }, { intervalloMs: { toString: 1 } },
+    { n: Object.create(null) }, { n: [3] }, { n: true, durataMs: [90000], intervalloMs: false },
+    { n: Symbol("x") }, { n: 10n }, 5, "ciao", true, [1, 2], null
+  ];
+  for (const o of storti) {
+    let r = null, err = null;
+    try { r = M.norma(o); } catch (e) { err = e; }
+    assert.ok(!err, "norma non lancia: " + (err && err.message));
+    eq(r, DFLT, "i valori di serie");
+  }
+  eq(M.norma({ n: { toString: 1 }, durataMs: 90000, intervalloMs: "30000" }), { n: 4, durataMs: 90000, intervalloMs: 30000 },
+     "il campo storto torna di serie, gli altri restano");
+}
 
 /* ---------- modalità e sistemi ---------- */
 eq(RACE.MODES.manche.serve, "control");

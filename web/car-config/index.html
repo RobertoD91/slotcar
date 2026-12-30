@@ -490,7 +490,7 @@ window.I18N_STRINGS = {
 <script src="../oxigen/ble.js"></script>
 <script src="../i18n.js"></script>
 <script>
-const APP="car-config",APP_VERSION="1.8.0";
+const APP="car-config",APP_VERSION="1.8.1";
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e",RX="6e400002-b5a3-f393-e0a9-e50e24dcca9e",TX="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 const DEV=0x09;          // byte del dispositivo in BLE: 0x09 = auto (0x0a = telecomando)
 /* I registri dell'auto. Solo questi si leggono e si scrivono, e ciascuno con la
@@ -609,7 +609,7 @@ function svuota(){
   for(const [r,v] of [["cSpeed","cSpeedV"],["cMinSpeed","cMinSpeedV"],["cBrake","cBrakeV"]]){$(r).value="";$(v).textContent="–";}
   $("cLimits").checked=false;refreshLim();
   hallN=0;$("hallN").textContent="0";
-  document.querySelectorAll("#regtab td.val").forEach(c=>c.textContent="");
+  document.querySelectorAll("#regtab td.val").forEach(c=>c.textContent="");letti.clear();
   document.querySelectorAll(".esito").forEach(e=>OxBle.riscontro(e,null));
   setRawMsg(null);
 }
@@ -659,7 +659,11 @@ $("cLimits").addEventListener("change",refreshLim);refreshLim();
 
 /* Un valore letto (dalla lettura completa o dalla rilettura dopo una scrittura)
    va nella tabella e nel suo campo. v null = il registro non ha risposto. */
-function mostra(r,v){const c=$("v"+r);if(c)c.textContent=fmt(r,v);
+/* I valori letti, per riscriverli al cambio di lingua: la cella dice anche
+   cose a parole («attivato il …», «nessuna risposta»), e fino a questa versione
+   restava nella lingua di prima fino alla lettura dopo. */
+const letti=new Map();
+function mostra(r,v){letti.set(r,v);const c=$("v"+r);if(c)c.textContent=fmt(r,v);
   if(!v)return;
   if(r===0x83)$("cName").value=leggiNome(v);
   if(r===0x8f)$("cId").value=v[0];
@@ -776,7 +780,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").cat
 function initDynamic(){renderStatus();if(!navigator.bluetooth)log(I18N.t("logNoBtInit"));}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initDynamic);
 else initDynamic();
-document.addEventListener("i18n:changed",()=>{renderStatus();renderRawMsg();});
+document.addEventListener("i18n:changed",()=>{renderStatus();renderRawMsg();letti.forEach((v,r)=>{const c=$("v"+r);if(c)c.textContent=fmt(r,v);});});
 
 /* versione: nel piè, e la fascia «Aggiorna» se quella pubblicata è un'altra */
 document.getElementById("appver").textContent=APP_VERSION;

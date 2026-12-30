@@ -76,10 +76,16 @@
      campi: valori fuori dai limiti → quelli di serie; i numeri possono arrivare
      come testo (i campi li danno così). Il passo di mezzo minuto è dei campi
      (`passoMs`): qui un valore nei limiti resta com'è. Un intervallo di 0 vale:
-     nessun conto. */
+     nessun conto.
+     ⭐ Solo numeri e testi (`numero`): la preferenza salvata la legge la pagina
+     prima di tutto il resto, e `Number()` su un oggetto col suo `toString` o
+     `valueOf` che non è una funzione (un `cronometro.cfg` scritto a mano o
+     rovinato: `"manche":{"n":{"toString":1}}`) lancia, e fermava la pagina con
+     ogni sistema (fino alla 0.10.0). Qualunque altra cosa vale come mancante. */
+  function numero(x) { return typeof x === "number" || typeof x === "string" ? Number(x) : NaN; }
   function norma(o) {
-    o = o || {};
-    var n = Number(o.n), d = Number(o.durataMs), p = Number(o.intervalloMs);
+    o = o && typeof o === "object" ? o : {};
+    var n = numero(o.n), d = numero(o.durataMs), p = numero(o.intervalloMs);
     var vuoto = o.intervalloMs == null || o.intervalloMs === "";
     return {
       n: Number.isInteger(n) && n >= 1 && n <= MANCHE.maxN ? n : MANCHE.n,

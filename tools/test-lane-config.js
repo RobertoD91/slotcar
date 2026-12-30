@@ -338,13 +338,23 @@ function stub(mac) {
   ok(r.length === 1 && r[0].length === 18 && xorOk(r[0]) && String.fromCharCode(...r[0].slice(3, 17)) === 'Da console    ', 'console, nome in chiaro completato a 14');
   ok(await p.locator('#regtab tr:has(code:text-is("0x80"))').count() === 0, 'in tabella 0x80 non compare');
 
-  /* Lingua: i messaggi si ridisegnano. */
+  /* Lingua: i messaggi si ridisegnano. Anche le celle della tabella dei
+     registri (sito 2.48.0): un registro che tace dice «nessuna risposta», e al
+     cambio di lingua prima restava in italiano. */
+  await p.evaluate(() => { window.__muto = true; });
+  await p.locator('#v129').locator('xpath=..').locator('button').click();
+  await p.waitForTimeout(2600);
+  await p.evaluate(() => { window.__muto = false; });
+  const muta = await p.locator('#v129').textContent();
   await scrivi(p, '80', '00');
   await p.selectOption('#__langsel', 'en');
   await p.waitForTimeout(150);
   ok(/firmware update/.test(await raw(p)), 'messaggio della console tradotto: ' + (await raw(p)).slice(0, 60));
   ok((await p.locator('#st').innerText()) === 'connected', 'stato tradotto');
   ok((await p.locator('#fAct').innerText()).startsWith('activated on'), 'attivazione tradotta: ' + await p.locator('#fAct').innerText());
+  const mutaEn = await p.locator('#v129').textContent();
+  ok(/nessuna/.test(muta) && mutaEn === await p.evaluate(() => I18N.t('noResp')) && !/nessuna/.test(mutaEn),
+     'la cella di un registro muto tradotta: «' + muta + '» → «' + mutaEn + '»');
   await p.selectOption('#__langsel', 'it');
 
   /* Di fondo: in tutta la sessione solo frame 0x0C con op 0x12 o 0x02, e mai 0x80. */

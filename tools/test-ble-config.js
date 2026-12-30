@@ -454,7 +454,12 @@ function stub() {
   await p.waitForTimeout(150);
   ok(/written and read back the same/.test(await testoDi(p, '#eSpeed')) && /next restart/.test(await testoDi(p, '#eSpeed')),
      'riscontro tradotto: «' + await testoDi(p, '#eSpeed') + '»');
+  /* 0.10.1 del sito: anche i valori della tabella dei registri (prima la data
+     di attivazione a parole restava italiana fino alla lettura dopo) */
+  ok((await p.locator('#v129').textContent()).includes('activated on 01/02/2024 10:30'),
+     'la tabella dei registri tradotta: ' + await p.locator('#v129').textContent());
   await p.selectOption('#__langsel', 'it');
+  ok((await p.locator('#v129').textContent()).includes('attivato il 01/02/2024 10:30'), 'e di nuovo in italiano');
 
   /* Un frame che non parte non è un silenzio: lo si dice subito. */
   await p.evaluate(() => { window.__rotto = true; });
@@ -675,6 +680,7 @@ function stub() {
   await p.waitForTimeout(150);
   ok(/firmware update/.test(await msg(p)), 'messaggio della console tradotto: ' + (await msg(p)).slice(0, 60) + '…');
   ok(/activated on 01\/02\/2024/.test(await p.locator('#fDate').innerText()), 'data di attivazione tradotta: ' + await p.locator('#fDate').innerText());
+  ok(/activated on 01\/02\/2024/.test(await p.locator('#v129').textContent()), 'anche nella tabella dei registri: ' + await p.locator('#v129').textContent());
   await p.selectOption('#__langsel', 'it');
   ok(!/DO=ok/.test(await registro(p)), 'nel registro niente più «DO=ok»');
   await p.close();
