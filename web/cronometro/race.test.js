@@ -933,6 +933,52 @@ function raccogli(T) { const evs = []; return { evs, send: (ev) => evs.push({ t:
       s.command('start');
       eq([s.settings.seed, s.speed], [99, 2], 'e valgono dalla gara dopo la serie');
       s.command('stop');
+      /* ⭐ Un guidatore tolto a gara iniziata esce SUBITO: la pista finta smette
+         di mandarne i giri fino alla gara dopo. Senza, al giro dopo il motore
+         lo ricreava (un posto di cui la pista parla compare da solo), e alla
+         gara dopo restava una riga ferma a zero giri. Chi si aggiunge, anche chi
+         era stato tolto, corre dalla gara dopo. Vale anche fra le manche. */
+      const giriDi = (evs, slot) => evs.filter((x) => x.ev.type === 'lap' && x.ev.slot === slot).length;
+      const daSlot = (evs, slot) => evs.filter((x) => x.ev.slot === slot).length;
+      ({ s, evs } = crea(0, 11));
+      s.aggiorna(opz({ semaforo: 0 }, { cars: 3, posti: [1, 2, 3] }));
+      s.command('start');
+      eq(s._posti().join(), '1,2,3', 'tre guidatori simulati');
+      T.avanza(20000);
+      eq(giriDi(evs, 2) > 0, true, 'l\'auto 2 corre');
+      s.aggiorna(opz({ semaforo: 0 }, { cars: 2, posti: [1, 3] }));
+      evs.length = 0;
+      T.avanza(30000);
+      eq([daSlot(evs, 2), giriDi(evs, 1) > 0, giriDi(evs, 3) > 0], [0, true, true], 'tolta a gara in corso: dell\'auto 2 non arriva più niente, le altre corrono');
+      s.aggiorna(opz({ semaforo: 0 }, { cars: 3, posti: [1, 2, 3] }));
+      T.avanza(30000);
+      eq(daSlot(evs, 2), 0, 'rimessa nell\'elenco a gara in corso: corre dalla gara dopo, non da adesso');
+      s.aggiorna(opz({ semaforo: 0 }, { cars: 2, posti: [1, 3] }));
+      s.command('stop');
+      evs.length = 0;
+      s.command('start');
+      T.avanza(30000);
+      eq([s._posti().join(), daSlot(evs, 2)], ['1,3', 0], 'la gara dopo, senza l\'auto 2: niente di suo');
+      s.aggiorna(opz({ semaforo: 0 }, { cars: 3, posti: [1, 2, 3] }));
+      s.command('stop');
+      evs.length = 0;
+      s.command('start');
+      T.avanza(30000);
+      eq(giriDi(evs, 2) > 0, true, 'rimessa fra una gara e l\'altra: la gara dopo corre');
+      s.command('stop');
+      /* fra le manche: tolta durante l'intervallo, non torna alla manche dopo */
+      ({ s, evs } = crea(0, 11));
+      s.aggiorna(opz({ semaforo: 0 }, { cars: 2, posti: [1, 2] }));
+      s.command('start');
+      T.avanza(20000);
+      s.command('halt');
+      T.avanza(10);
+      s.aggiorna(opz({ semaforo: 0 }, { cars: 1, posti: [1] }));
+      evs.length = 0;
+      s.command('start');
+      T.avanza(30000);
+      eq([daSlot(evs, 2), giriDi(evs, 1) > 0], [0, true], 'tolta fra le manche: alla manche dopo l\'auto 2 non corre, l\'auto 1 sì');
+      s.command('stop');
       /* con i posti 1..n la gara è identica a quella di sempre */
       eq(JSON.stringify(SIM.plan({ seed: 7, cars: 3 }).events), JSON.stringify(SIM.plan({ seed: 7, cars: 3, posti: [1, 2, 3] }).events),
          'plan() coi posti 1..n: identico a prima');
@@ -1473,6 +1519,45 @@ for (const fine of ['aborted', 'finished']) {
     eq(v.righe.map((x) => x.pos), [1, 2, 3]);
     v.colonne.push('pippo');
     eq(r.vista().colonne.length, 3, 'le colonne sono una copia: chi le tocca non cambia la modalità');
+  }
+}
+
+/* ---------- il contratto delle opzioni: `vale` e `aggiorna` (0.9.1) ---------- */
+{
+  /* Tutti i sistemi del menu, come nella pagina (oXigen è già caricato qui sopra).
+     Un'opzione senza `vale` promette «subito»: allora il sistema deve avere
+     `aggiorna`, oppure l'opzione si legge da sé a ogni uso (`leggi`). Senza
+     questo controllo un sistema nuovo con un'opzione letta solo nel
+     costruttore direbbe «subito» e varrebbe dal collegamento dopo, cioè il
+     difetto del semaforo «alla seconda gara». E il testo accanto all'opzione
+     (`opt.vale.<vale>`) è una chiave calcolata, che check-i18n.js non vede: qui
+     si guarda che esista (che abbia tutte e cinque le lingue lo dice lui). */
+  require('./sistemi/esp32.js');
+  require('./sistemi/ble.js');
+  const I18N = require('./i18n.js').I18N;
+  /* I testi oXigen in comune con chron02 (../oxigen/testi.js, che nella pagina
+     scrive su window): il dizionario del cronometro li cerca lì. */
+  const vm = require('vm'), fs = require('fs'), path = require('path');
+  const finestra = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../oxigen/testi.js'), 'utf8'), { window: finestra });
+  const esiste = (k) => I18N.t(k) !== k || !!(finestra.OXIGEN_TESTI && finestra.OXIGEN_TESTI[k]);
+  const VALE = ['gara', 'collegamento'];
+  const defs = SISTEMI.list();
+  eq(defs.map((d) => d.id).sort(), ['ble', 'ds200', 'ds300', 'esp32', 'oxigen', 'sim'], 'tutti i sistemi del menu');
+  for (const d of defs) {
+    for (const o of d.options || []) {
+      const dove = d.id + '.' + o.id;
+      eq(esiste(o.labelKey), true, dove + ': l\'etichetta ' + o.labelKey + ' esiste');
+      if (o.vale !== undefined) {
+        eq(VALE.includes(o.vale), true, dove + ': vale = ' + o.vale + ' (subito, "gara" o "collegamento")');
+        eq(esiste('opt.vale.' + o.vale), true, dove + ': il testo opt.vale.' + o.vale + ' esiste');
+      } else if (!o.leggi) {
+        const s = SISTEMI.create(d.id, { values: {}, cars: 2, posti: [1, 2] });
+        eq(typeof s.aggiorna, 'function', dove + ': vale subito, e il sistema ha aggiorna()');
+      }
+    }
+    if (d.postiNotaKey) eq(esiste(d.postiNotaKey), true, d.id + ': la nota sui guidatori ' + d.postiNotaKey + ' esiste');
+    if (d.optionsHintKey) eq(esiste(d.optionsHintKey), true, d.id + ': ' + d.optionsHintKey + ' esiste');
   }
 }
 

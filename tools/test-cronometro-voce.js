@@ -171,6 +171,58 @@ function frame({ device = 0x02, dataType = 0x00, fn = 0x00, lane = 0x00, time = 
   p = await apri({ voci: [['en-US', 'Samantha'], ['fr-FR', 'Thomas']] });
   d = await prova(p);
   ok(d && d.lang === 'it-IT' && d.voce === null, 'niente voce italiana: nessuna voce, solo lang it-IT (non l\'inglese): ' + descr(d));
+  /* Lì parla la voce che sceglie il browser, spesso inglese: lo stesso sintomo
+     del difetto, ma per un'altra ragione. Il registro lo dice, una volta. */
+  await prova(p);
+  const righeSenza = (await p.evaluate(() => document.getElementById('log').textContent))
+    .split('\n').filter((r) => /nessuna voce|non c'è una voce/i.test(r));
+  ok(righeSenza.length === 1 && /it-IT/.test(righeSenza[0]), 'e il registro lo dice una volta, con la lingua: ' + JSON.stringify(righeSenza));
+  await p.context().close();
+  p = await apri({ subito: false });
+  await prova(p);
+  ok(!/non c'è una voce/i.test(await p.evaluate(() => document.getElementById('log').textContent)),
+     'con la lista ancora vuota (le voci non sono arrivate) il registro non dice niente');
+  await p.context().close();
+
+  console.log('\n== LA VOCE DELLA REGIONE DELLA PAGINA ==');
+  /* Le voci di una lingua possono essere di più regioni, e il browser le mette
+     nel suo ordine (Safari spesso alfabetico): si prende quella della regione
+     della pagina (fr-FR, es-ES), poi una qualunque della lingua. */
+  for (const [l, voci, attesa] of [
+    ['fr', [['en-US', 'Samantha'], ['fr-CA', 'Amélie'], ['fr-FR', 'Thomas']], 'fr-FR'],
+    ['es', [['es-MX', 'Paulina'], ['es-ES', 'Monica']], 'es-ES'],
+    ['it', [['it-CH', 'Svizzera'], ['it_IT', 'Alice']], 'it_IT'],
+    ['it', [['en-US', 'Samantha'], ['it-CH', 'Svizzera']], 'it-CH']]) {
+    p = await apri({ lang: l, voci });
+    d = await prova(p);
+    ok(d && d.voce === attesa, `${l}, voci ${voci.map((v) => v[0]).join(' ')}: ${descr(d)}`);
+    await p.context().close();
+  }
+
+  console.log('\n== UNA FRASE IN CODA QUANDO CAMBIA LA LINGUA ==');
+  /* La frase di un giro aspetta che finisca il suono (fino a ~0,8 s). Se nel
+     frattempo cambia la lingua, il testo è quello di prima e la voce sarebbe
+     quella nuova: «Auto 1, giro 2, …» detto in tedesco. Le frasi in coda si
+     buttano, come quando si spegne 🔊. */
+  p = await apri({ crono: { sys: 'sim', mode: 'gp', laps: 30, tts: true, suoni: true, slots: [1, 2],
+                            suoniGara: { passaggio: true }, opts: { sim: { semaforo: 0, speed: 30 } } } });
+  p.on('dialog', (x) => x.accept());
+  /* Ogni giro ha il suo suono, lungo: le frasi dei giri restano in coda. */
+  await p.evaluate(() => { SUONI.pronto = () => true; SUONI.durata = () => 1500; SUONI.suona = () => true; });
+  await p.click('#start');
+  await p.waitForTimeout(1500);
+  const c = await p.evaluate(() => {
+    const n = window.__detto.length;
+    const s = document.getElementById('lang'); s.value = 'de'; s.dispatchEvent(new Event('change'));
+    return n;
+  });
+  await p.click('#stop');                           // niente più giri: la coda si svuota da sola
+  await p.waitForTimeout(2500);
+  const dopo = (await p.evaluate(() => window.__detto.slice())).slice(c);
+  const mista = dopo.find((x) => /giro|secondi|Vince/.test(x.testo) && x.lang === 'de-DE');
+  ok(!mista, 'nessuna frase italiana detta con la voce tedesca' + (mista ? ': ' + descr(mista) : '') + ` (${dopo.length} frasi dopo il cambio)`);
+  ok(dopo.some((x) => /gewinnt/.test(x.testo)) && dopo.every((x) => x.lang === 'de-DE' && x.voce === 'de-DE'),
+     'quello che si dice dopo il cambio è tedesco, testo e voce: ' + dopo.map(descr).join(' | '));
   await p.context().close();
 
   console.log('\n== LE VOCI ARRIVANO DOPO ==');

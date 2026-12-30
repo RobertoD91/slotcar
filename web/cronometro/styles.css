@@ -568,6 +568,8 @@ details.adv .fld{display:inline-flex;margin-right:12px}
    stretto andava a capo a metà, una riga sopra e il resto sotto (sul telefono,
    da quando l'etichetta dice anche da quando vale l'opzione). */
 details.adv > .hint{display:block}
+/* … e senza avanzate, sotto le opzioni: tutta la riga, non accanto a un campo. */
+#sysOpts > .hint{flex-basis:100%;margin:0}
 
 /* ---- il sistema scelto: stato, targhetta, cosa serve ----------------------
    Lo stato del collegamento parla del MOMENTO (collegato, agganciato, nessuna

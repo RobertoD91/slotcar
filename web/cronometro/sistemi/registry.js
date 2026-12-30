@@ -50,13 +50,15 @@
  *                  stessa forma di create() ({values, cars, posti}: i valori
  *                  delle opzioni, quanti guidatori e quali posti). L'interfaccia
  *                  la chiama a ogni opzione cambiata e a ogni guidatore
- *                  aggiunto o tolto. Il sistema prende ogni opzione da quando
- *                  la sua definizione dice (`vale`, più sotto) e in quel
- *                  momento: fino alla 0.9.0 le opzioni si leggevano solo nel
- *                  costruttore, e una scelta fatta a sistema collegato valeva
- *                  dal collegamento dopo, senza che nessuno lo dicesse. Chi non
- *                  ce l'ha ha solo opzioni che valgono dal collegamento dopo,
- *                  o che legge da sé ogni volta (il fattore di oXigen).
+ *                  aggiunto o tolto dall'elenco (non per uno che il motore
+ *                  ricrea da sé perché la pista ne parla). Il sistema prende
+ *                  ogni opzione da quando la sua definizione dice (`vale`, più
+ *                  sotto) e in quel momento: fino alla 0.9.0 le opzioni si
+ *                  leggevano solo nel costruttore, e una scelta fatta a
+ *                  sistema collegato valeva dal collegamento dopo, senza che
+ *                  nessuno lo dicesse. Chi non ce l'ha ha solo opzioni che
+ *                  valgono dal collegamento dopo, o che legge da sé ogni volta
+ *                  (il fattore di oXigen). Lo controlla race.test.js.
  *   subito()       facoltativo, solo se caps.control: manda adesso quello che
  *                  l'ultimo comando ha cambiato, senza aspettare i timer del
  *                  sistema. Lo chiama la pagina che va in secondo piano, dopo
@@ -87,7 +89,8 @@
  *                  «Via!», «A fine gara» al prossimo Stop). Il sistema ha
  *                  `aggiorna`, oppure la legge ogni volta che gli serve;
  *   "gara"         dalla prossima gara (la simulazione: seme e velocità; la gara
- *                  in corso, e una serie di manche, resta com'è);
+ *                  in corso, e una serie di manche, resta com'è; Disconnetti e
+ *                  Connetti però fanno un sistema nuovo, che le prende subito);
  *   "collegamento" dal prossimo collegamento (il baud del DS200, l'indirizzo
  *                  del ponte: aprono la porta).
  * Accanto a un'opzione con `vale` l'interfaccia scrive da quando vale
@@ -95,7 +98,8 @@
  *
  * Nella definizione, oltre a caps e opzioni, un sistema può dichiarare:
  *   postiNotaKey  una riga accanto ai guidatori, quando è il sistema scelto (la
- *             simulazione: chi aggiungi o togli corre dalla gara dopo)
+ *             simulazione: a gara iniziata chi togli esce subito, chi aggiungi
+ *             corre dalla gara dopo)
  *   fiducia   la targhetta di stato: ok, untested, … (le classi di ui.css), oppure
  *             beta = classe partial col testo «beta», come nell'indice: provato
  *             poco, va, ma non sappiamo ancora tutto
@@ -144,7 +148,10 @@
        allo spegnimento. Serve a oXigen, dove prima del via le auto devono
        restare ferme davvero: se il motore partisse al click, cronometro e voce
        anticiperebbero il via di qualche secondo. La simulazione lo dichiara
-       nell'istanza, solo se la sua tendina «Semaforo» non è su «Subito». Con
+       nell'istanza, solo se la sua tendina «Semaforo» non è su «Subito», e dalla
+       0.9.1 lo cambia anche a simulazione collegata, con `setCaps` (evento
+       'caps'), quando cambia la scelta (`aggiorna`): l'interfaccia lo deve
+       sapere prima del tocco su «Via!». Con
        startSequence il sistema accetta anche 'stop' durante le luci: annulla la
        partenza. */
     startSequence: false,

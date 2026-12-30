@@ -161,9 +161,12 @@
     if (p && p.length) return { cars: p.length, posti: p.slice().sort(function (a, b) { return a - b; }) };
     return { cars: Math.max(1, Number(opts.cars) || (settings && settings.cars) || DEFAULTS.cars), posti: null };
   }
-  function semaforoDi(v) {
-    var tipo = SEM.norma(v.semaforo, true);
-    return tipo === null ? SEM.DFLT : tipo;
+  /* I posti come li simula makeCars: quelli di `posti`, oppure 1..cars. */
+  function elencoPosti(pt) {
+    var out = [], i;
+    if (pt.posti) return pt.posti.slice();
+    for (i = 1; i <= pt.cars; i++) out.push(i);
+    return out;
   }
 
   function SimSistema(def, opts) {
@@ -183,10 +186,11 @@
     this._pezzi = 0;         // quante volte il piano si è allungato
     this._mandati = Object.create(null);  // posto → l'ultimo giro mandato, nel conto del piano
     this._sottrai = Object.create(null);  // posto → i giri del piano prima dell'ultima partenza
-    this.tipoSem = semaforoDi(v);
+    this.tipoSem = SEM.scelta(v.semaforo, true);
     this._sem = null;
     this._rndSem = mulberry32((this.settings.seed ^ MESCOLA_SEM) >>> 0);
     this._prossime = null;   // le opzioni cambiate a simulazione collegata (aggiorna)
+    this._tolti = Object.create(null);   // posto → tolto dall'elenco in questa gara (aggiorna)
     /* Il via lo dà lei solo se c'è un semaforo: con «Subito» resta al motore,
        come sempre. I posti restano quelli della definizione (quanti ne regge):
        fino alla 0.9.0 qui si stringevano su quelli simulati, e a simulazione
@@ -199,12 +203,7 @@
   SimSistema.prototype.constructor = SimSistema;
 
   /* I posti che la pista finta simula adesso. */
-  SimSistema.prototype._posti = function () {
-    var p = this.settings.posti, out = [], i;
-    if (p) return p.slice();
-    for (i = 1; i <= this.settings.cars; i++) out.push(i);
-    return out;
-  };
+  SimSistema.prototype._posti = function () { return elencoPosti(this.settings); };
 
   SimSistema.prototype.connect = function () {
     var self = this;
@@ -226,25 +225,44 @@
                   chi dà il via (caps.startSequence), e l'interfaccia lo deve
                   sapere PRIMA del tocco su «Via!»: per questo si prende qui e
                   non al via;
-       seme, velocità e guidatori
+       seme, velocità e guidatori aggiunti
                   dalla prossima gara (un piano nuovo): a gara in corso, e fra
                   una manche e l'altra, le auto finte restano quelle, col loro
                   ritmo. Cambiarli a metà vorrebbe dire un'altra gara, o tempi e
-                  distacchi misurati su due orologi diversi. */
+                  distacchi misurati su due orologi diversi. (Disconnetti e
+                  Connetti fra due manche fanno una simulazione nuova, che
+                  prende subito quelli di adesso: è il caso che la serie segna
+                  già con «~».)
+       guidatori tolti
+                  subito (`_tolti`). */
   SimSistema.prototype.aggiorna = function (opts) {
     this._prossime = opts || {};
+    this._togli(this._prossime.posti);
     this._prendiSemaforo();
   };
   SimSistema.prototype._prendiSemaforo = function () {
     var o = this._prossime;
-    if (!o || this._annullabile()) return;
-    this.tipoSem = semaforoDi(o.values || {});
+    if (!o || this._semAcceso()) return;
+    this.tipoSem = SEM.scelta((o.values || {}).semaforo, true);
     this.setCaps({ startSequence: this.tipoSem !== 0 });
+  };
+  /* ⭐ Un guidatore tolto dall'elenco a gara iniziata esce SUBITO: la pista
+     finta smette di mandarne i dati fino alla gara dopo. Senza, al suo giro
+     dopo il motore lo ricreava (un posto di cui la pista parla compare da
+     solo): l'elenco tornava a mostrarlo, le preferenze salvate no, e alla gara
+     dopo, che non lo simulava più, restava una riga ferma a zero giri. Chi si
+     aggiunge, anche chi era stato tolto, corre invece dalla gara dopo: a metà
+     gara non ha un piano (o il suo l'ha lasciato a metà). */
+  SimSistema.prototype._togli = function (posti) {
+    if (!Array.isArray(posti)) return;
+    var tolti = this._tolti;
+    this._posti().forEach(function (s) { if (posti.indexOf(s) < 0) tolti[s] = true; });
   };
   /* Una gara nuova (un piano nuovo): seme, velocità e posti di adesso. Il seme
      nuovo rifà anche il generatore del semaforo, come una simulazione nuova con
      quel seme (stessa gara e stessi semafori). Il registro lo dice. */
   SimSistema.prototype._prendiGara = function () {
+    this._tolti = Object.create(null);   // la gara nuova ha i posti dell'elenco di adesso
     var o = this._prossime;
     if (!o) return;
     var v = o.values || {}, cambi = [];
@@ -255,15 +273,15 @@
       cambi.push("seme " + seed);
     }
     if (speed !== this.speed) { this.speed = speed; cambi.push("velocità " + speed + "×"); }
-    var prima = this._posti().join();
-    var prec = { cars: this.settings.cars, posti: this.settings.posti };
-    this.settings.cars = pt.cars; this.settings.posti = pt.posti;
-    if (this._posti().join() !== prima) cambi.push(pt.cars + " guidatori");
-    else { this.settings.cars = prec.cars; this.settings.posti = prec.posti; }
+    if (elencoPosti(pt).join() !== this._posti().join()) {
+      this.settings.cars = pt.cars; this.settings.posti = pt.posti;
+      cambi.push(pt.cars + " guidatori");
+    }
     if (cambi.length) this.raw("simulazione, dalla gara che parte adesso: " + cambi.join(", "));
   };
-  /* Le luci accese: un semaforo che si può ancora annullare. */
-  SimSistema.prototype._annullabile = function () { return !!(this._sem && this._sem.attivo()); };
+  /* Le luci accese: un semaforo che si può ancora annullare (lo stesso nome in
+     oxigen.js). */
+  SimSistema.prototype._semAcceso = function () { return !!(this._sem && this._sem.attivo()); };
 
   SimSistema.prototype.disconnect = function () {
     /* Interrotta durante le luci, ma anche a gara partita e non chiusa (il piano
@@ -328,9 +346,9 @@
         /* Una gara nuova (non la manche dopo: lì il piano fermo riprende)
            prende seme, velocità e posti di adesso, prima del semaforo: la sua
            attesa a sorpresa viene dal seme nuovo. */
-        if (!this._fermo && !this._annullabile()) this._prendiGara();
+        if (!this._fermo && !this._semAcceso()) this._prendiGara();
         if (this.tipoSem !== 0) {
-          if (this._annullabile()) return false;
+          if (this._semAcceso()) return false;
           if (!this._fermo) this._butta(); else this._stopTimer();
           this.send({ type: "state", state: "newrace" });
           this._sem = SEM.parti(this, this.tipoSem, {
@@ -413,12 +431,18 @@
              self._t0 + self._plan.events[self._i].at / self.speed <= ora) {
         var x = self._plan.events[self._i];
         self._i++;
-        self.send(self._evento(x.ev));
+        self._manda(x.ev);
       }
       self._schedule();
     }, delay);
   };
 
+  /* Un evento del piano al motore, se il suo posto non è stato tolto
+     dall'elenco in questa gara (`_togli`). */
+  SimSistema.prototype._manda = function (ev) {
+    if (ev.slot != null && this._tolti[ev.slot]) return;
+    this.send(this._evento(ev));
+  };
   /* L'evento del piano come lo vede il motore: i giri contati dall'ultima
      partenza (dopo un `halt` si riparte da 1). */
   SimSistema.prototype._evento = function (ev) {
@@ -450,7 +474,7 @@
     if (!dovuti.length) return;
     var h = this._timer = setTimeout(function () {
       if (self._timer === h) self._timer = null;
-      dovuti.forEach(function (x) { if (self._plan && self._fermo) self.send(self._evento(x.ev)); });
+      dovuti.forEach(function (x) { if (self._plan && self._fermo) self._manda(x.ev); });
     }, 0);
   };
 
@@ -491,8 +515,8 @@
     descKey: "sys.sim.desc",
     bus: "none",
     optionsHintKey: "sys.sim.seedHint",
-    /* Accanto ai guidatori: con la simulazione chi aggiungi o togli entra o
-       esce dalla gara dopo (`aggiorna`). */
+    /* Accanto ai guidatori: con la simulazione, a gara iniziata, chi togli esce
+       subito e chi aggiungi corre dalla gara dopo (`aggiorna`, `_togli`). */
     postiNotaKey: "sys.sim.postiNote",
     options: [
       /* `vale`: da quando vale un'opzione cambiata a simulazione collegata (vedi

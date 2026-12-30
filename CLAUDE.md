@@ -26,34 +26,46 @@ vocale finta e col dongle finto. Sono i due difetti che hai trovato sulla 0.9.0)
       appena caricata la pagina, quando la lingua non era ancora decisa (il dizionario parte
       in inglese); se il browser aveva già le voci pronte (Safari quasi sempre, Chrome
       tornando sulla pagina nella stessa scheda) usciva quella inglese, e nessuno la
-      correggeva. Ora si sceglie a ogni frase, per la lingua di adesso. Prova, su iPad e sul
-      computer, con 🔊 acceso dalla volta prima: apri il cronometro, vai su un'altra pagina
-      del sito (o un'altra app), torna, e senza toccare 🔊 fai una gara (o «Prova» nel
-      riquadro «Voce e suoni»): la voce dev'essere italiana. Rifallo dopo aver lasciato la
-      pagina a lungo (schermo spento, Safari in secondo piano qualche minuto), e cambiando
-      lingua dal selettore (deve parlare nella lingua scelta). Lo stesso nel contagiri DS200,
-      tornando sulla pagina col «indietro» con 🔊 già spuntato.
+      correggeva. Ora si sceglie a ogni frase, per la lingua di adesso (e, fra le voci di
+      quella lingua, prima quella della regione della pagina: fr-FR prima di fr-CA). ⚠️
+      Sull'iPad servito dal dispositivo collegato via USB la correzione arriva solo quando
+      gli carichi le pagine nuove: fino ad allora lì c'è ancora la 0.9.0, e si prova dal
+      sito. Il difetto nasceva **quando la pagina si carica**, quindi la prova che lo
+      riproduceva con certezza è ricaricarla con le voci già pronte: su iPad e sul computer,
+      con 🔊 acceso dalla volta prima, apri il cronometro, vai su un'altra pagina del sito e
+      torna (o ricarica la pagina), e senza toccare 🔊 fai una gara (o «Prova» nel riquadro
+      «Voce e suoni»): la voce dev'essere italiana. Passare a un'altra app e tornare senza
+      che la pagina si ricarichi non lo riproduceva. Rifallo cambiando lingua dal selettore:
+      deve parlare nella lingua scelta, e una frase che aspettava la fine di un suono
+      quando hai cambiato lingua non si deve sentire (si butta: sarebbe uscita col testo
+      vecchio e la voce nuova). Lo stesso nel contagiri DS200, tornando sulla pagina col
+      «indietro» con 🔊 già spuntato. Se la voce è ancora inglese, guarda il registro: se
+      dice «voce: su questo dispositivo non c'è una voce per la lingua della pagina
+      (it-IT)…» non è il difetto di prima, è il dispositivo che non ha voci italiane (si
+      aggiungono nelle impostazioni del sistema operativo); dimmelo lo stesso.
 - [ ] ⭐ **La scelta del semaforo vale dalla gara subito dopo**: il sistema leggeva le sue
       opzioni solo quando nasceva (a «Connetti», o al primo «Via!» da scollegati), quindi una
       scelta fatta a sistema collegato valeva solo quando il sistema rinasceva: con
       Disconnetti e Connetti, col dongle perso e ripreso (sull'iPad, con ogni probabilità,
       quando Safari manda la pagina in secondo piano) o con la pagina ricaricata, cose che di
       solito capitano fra una gara e l'altra; da lì, con ogni probabilità, «alla seconda
-      gara». Prova con la
-      simulazione e con oXigen, **senza ricollegarti**: Connetti, una gara con F1, poi scegli
-      «2 s» (o «3 s», «5 s», e con la simulazione «Subito») e premi «Via!»: la gara subito dopo
-      deve usare la scelta nuova. Cambiata mentre le luci sono accese, quella partenza resta
-      com'è e la scelta vale dalla prossima.
+      gara». Prova con la simulazione e con oXigen, **senza ricollegarti**: Connetti, una
+      gara con F1, poi scegli «2 s» (o «3 s», «5 s», e con la simulazione «Subito») e premi
+      «Via!»: la gara subito dopo deve usare la scelta nuova. Cambiata mentre le luci sono
+      accese, quella partenza resta com'è e la scelta vale dalla prossima.
 - [ ] **Le altre opzioni** (deciso da me, dimmi se ne vuoi qualcuna diversa): con oXigen «A
       fine gara» vale dallo Stop dopo, anche della gara in corso (il fattore valeva già
-      subito); con la simulazione **seme, velocità e guidatori valgono dalla prossima gara**,
-      e accanto a «Seme», a «Velocità» e sotto i guidatori c'è scritto (la gara in corso, e
-      una serie di manche, resta com'è: cambiarli a metà vorrebbe dire un'altra gara o tempi
-      misurati su due orologi). A simulazione collegata ora si può aggiungere un guidatore
-      (prima «Sei al massimo: questa pista gestisce 2 posti»): corre dalla gara dopo, e chi
-      togli non ricompare. Col DS200/DS300 il baud, e col ponte ESP32 l'indirizzo, valgono dal
-      prossimo collegamento, e accanto c'è scritto. Guarda che le scritte si leggano e non
-      sfalsino i campi, sull'iPad e sul telefono.
+      subito); con la simulazione **seme, velocità e guidatori aggiunti valgono dalla
+      prossima gara**, e accanto a «Seme», a «Velocità» e sotto i guidatori c'è scritto (la
+      gara in corso, e una serie di manche, resta com'è: cambiarli a metà vorrebbe dire
+      un'altra gara o tempi misurati su due orologi). A simulazione collegata ora si può
+      aggiungere un guidatore (prima «Sei al massimo: questa pista gestisce 2 posti»): corre
+      dalla gara dopo; chi togli a gara iniziata (anche fra le manche) esce subito: prova a
+      toglierne uno a metà gara, non deve ricomparire né in quella gara né dopo. Col
+      DS200/DS300 il baud, e col ponte ESP32 l'indirizzo, valgono dal prossimo collegamento,
+      e accanto c'è scritto. Sotto le opzioni della simulazione è tornata la riga «Con lo
+      stesso seme esce sempre la stessa gara» (da agosto non si vedeva). Guarda che le
+      scritte si leggano e non sfalsino i campi, sull'iPad e sul telefono.
 
 **Cronometro 0.9.0: la gara a manche** (27/12/2026, cronometro **0.9.0**, mai provato su
 hardware: solo con la simulazione e col dongle finto dei test. Le tue sei risposte del
@@ -910,13 +922,13 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       Per un sito 100% autonomo va incorporata: serve un bundler, è un modulo ES con
       dipendenze sue. Finché resta, quella pagina **non funziona offline** — ed è l'unica.
 ### Fatto (per non riaprirlo)
-- ✅ **DongleRete 1.3.6, ECM e NCM, cioè il cronometro 0.9.0 dal dispositivo che serve il
-  sito, e la versione web** (30/12/2026, l'utente: «bel lavoro»). Non ha detto quali passi ha
-  guardato, quindi le voci di prova della 0.9.0 restano tutte. Ha trovato due difetti, la
-  voce in inglese tornando sulla pagina e la scelta del semaforo che valeva «alla seconda
-  gara»: corretti nella 0.9.1 (voce «Cronometro 0.9.1» qui sopra). Ha anche riportato come
-  si corre a manche nei club (rotazione delle corsie, settori della pista, proiezioni): da
-  discutere.
+- ✅ **Il cronometro 0.9.0 servito dal dispositivo che serve il sito (nelle sue due
+  versioni USB), e la versione web** (30/12/2026, l'utente: «bel lavoro»). Non ha detto
+  quali passi ha guardato, quindi le voci di prova della 0.9.0 restano tutte. Ha trovato due
+  difetti, la voce in inglese tornando sulla pagina e la scelta del semaforo che valeva
+  «alla seconda gara»: corretti nella 0.9.1 (voce «Cronometro 0.9.1» qui sopra). Ha anche
+  riportato come si corre a manche nei club (rotazione delle corsie, settori della pista,
+  proiezioni): da discutere.
 - ✅ **Le sei domande sulla gara a manche** (26-27/12/2026, risposte dell'utente; il progetto
   le aveva al §7). Per le prime tre «vai con le tue scelte»:
   1. fra una manche e l'altra le auto **restano dove si sono fermate**: una corsa sola del
@@ -1266,8 +1278,8 @@ node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e
 node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono, niente «Vince» in pratica, il registro della voce
 node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue; etichette intere o tolte, larghezza per larghezza), distacco, numeri che non si toccano, colore del posto; e la gara a manche (classifica della manche ed esito dopo la prima e la seconda, all'esito nomi di almeno quattro lettere, e a 320 px in cinque lingue, con le proiezioni che cedono)
 node tools/test-cronometro-manche.js          # la gara a manche nella pagina, con page.clock: impostazioni, scadere e tolleranza, esito, intervallo, pausa a pagina nascosta, luci della manche dopo, simulazione e dongle finto (STOP allo scadere, giri rinumerati), CSV, 5 lingue
-node tools/test-cronometro-voce.js            # la lingua della voce: voci pronte subito senza evento, dopo, cambiate a pagina aperta, nessuna voce della lingua; anche il contagiri DS200
-node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, seme, velocità e guidatori della simulazione dalla gara dopo (non fra le manche)
+node tools/test-cronometro-voce.js            # la lingua della voce: voci pronte subito senza evento, dopo, cambiate a pagina aperta, nessuna voce della lingua (e la riga nel registro), la regione della pagina, la frase in coda al cambio di lingua; anche il contagiri DS200
+node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, la riga del seme, seme, velocità e guidatori aggiunti della simulazione dalla gara dopo (non fra le manche), chi si toglie esce subito (anche fra le manche)
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
 node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
@@ -1414,7 +1426,10 @@ e annuncia `running`. Il motore e la voce partono lì. Se partissero al click, c
 «Via!» anticiperebbero di qualche secondo una gara in cui le auto sono ancora ferme al
 rosso — lo stesso errore del cronometro che scorre da solo, visto da un'altra parte. La
 simulazione lo dichiara solo **nell'istanza** e solo se la sua tendina «Semaforo» non è su
-«Subito»: con «Subito» il percorso è quello di prima, il via lo dà il motore.
+«Subito»: con «Subito» il percorso è quello di prima, il via lo dà il motore. Dalla 0.9.1 la
+scelta cambiata a simulazione collegata cambia anche `startSequence` (`aggiorna` → `setCaps`,
+evento `caps`), subito, perché l'interfaccia deve sapere chi dà il via prima del tocco su
+«Via!»; con le luci accese, da quando si spengono.
 
 ⭐ **Il semaforo** (cronometro 0.7.0). Una barra di luci (nella 0.7.0 e nella 0.8.0 al posto
 delle cifre dell'orologio, dalla 0.8.1 una banda sopra la striscia: vedi «Il tabellone»),
@@ -1706,7 +1721,9 @@ dell'utente del 26/12/2026, vedi «Scelte già prese». Le regole:
 - **La voce dopo il suono**: se un suono è partito davvero (`SUONI.suona` torna vero), le
   frasi aspettano `SUONI.durata` (fino a 825 ms, la bandiera) in una coda che tiene l'ordine
   (`codaVoce`); senza suono parlano subito. Via, pausa e ripresa invece parlano subito come
-  prima: il via ha già il suo suono, nel semaforo. Spegnere 🔊 svuota la coda.
+  prima: il via ha già il suo suono, nel semaforo. Spegnere 🔊 svuota la coda, e così
+  cambiare lingua (0.9.1): le frasi in coda sono scritte nella lingua di prima, e la voce si
+  sceglie quando parla.
 - I suoni di gara sono **triangolari** (la sinusoide per il passaggio), quelli del semaforo
   **quadri**, e nessuno usa le note dell'altro: passaggio 1175 Hz 70 ms; migliore 880→1175,
   90 ms + 25 + 90; record 1047→1319→1568, 90/90/180 ms con 20 ms fra le note; ultimo giro
@@ -1938,11 +1955,13 @@ rumore.
   la simulazione la scelta «Subito» cambia anche chi dà il via, `caps.startSequence`, e si
   prende subito, non al via, perché l'interfaccia lo deve sapere prima del tocco); «A fine
   gara» di oXigen dallo Stop dopo, anche della gara in corso; il fattore a ogni giro; seme,
-  velocità e guidatori della simulazione **dalla prossima gara** (un piano nuovo: non a metà
-  gara, che sarebbe un'altra gara, né fra le manche, dove le auto finte ripartono col loro
-  ritmo; la velocità a metà gara metterebbe tempi sul giro e distacchi su due orologi
-  diversi); baud del DS200/DS300 e indirizzo del ponte dal prossimo collegamento (aprono la
-  porta). Le preferenze della pagina (modalità, giri, manche, voce e suoni) valevano già subito: non sono del sistema.
+  velocità e guidatori aggiunti della simulazione **dalla prossima gara** (un piano nuovo:
+  non a metà gara, che sarebbe un'altra gara, né fra le manche, dove le auto finte
+  ripartono col loro ritmo; la velocità a metà gara metterebbe tempi sul giro e distacchi
+  su due orologi diversi), e un guidatore tolto **subito** (la pista finta smette di
+  mandarne i dati: altrimenti il motore lo ricreerebbe al giro dopo); baud del DS200/DS300 e
+  indirizzo del ponte dal prossimo collegamento (aprono la porta). Le preferenze della
+  pagina (modalità, giri, manche, voce e suoni) valevano già subito: non sono del sistema.
 - **La gara a manche** (0.9.0; conto A, «Via!», Stop e pausa automatica sono risposte
   dell'utente del 26-27/12/2026, vedi «Fatto»; `newrace` fra le manche, l'annullo durante le
   luci, le proiezioni intere e la bandiera allo scadere le ha decise Claude):
@@ -1995,7 +2014,14 @@ rumore.
   le opzioni cambiate al sistema collegato (`aggiorna`, nel contratto di `registry.js`), e
   accanto a quelle che non valgono subito c'è scritto da quando. Un test che deve
   ricollegarsi per far valere qualcosa sta descrivendo un difetto: va chiesto perché.
-
+- ⭐ **Togliere dall'elenco non toglie dalla pista.** Nella prima 0.9.1 la simulazione
+  prendeva i guidatori tolti «dalla gara dopo», ma intanto continuava a mandarne i giri, e il
+  motore, che crea da sé un posto di cui la pista parla, lo ricreava al giro dopo: l'elenco
+  lo mostrava di nuovo, le preferenze salvate no, e alla gara dopo (che non lo simulava più)
+  restava una riga ferma a zero giri. Il test toglieva il guidatore solo a gara ferma, e
+  non poteva vederlo. Rimedio: chi si toglie esce subito, perché la pista finta smette di
+  mandarne i dati (`_togli` in `sim.js`). Con una pista vera (oXigen, DS200) un posto tolto
+  che continua a correre ricompare, ed è giusto: lì l'auto c'è davvero.
 - ⭐ **Un registratore che non arriva dove cambia il codice.** Il piano della simulazione
   che si allunga (0.9.0) cambia il GP e la pratica dopo una ventina di minuti, e i 414
   scenari di `test-motore-gp.js` restavano identici: nessuno arriva in fondo al piano (a 3×

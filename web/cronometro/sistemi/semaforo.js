@@ -58,6 +58,9 @@
     return TIPI[n] && n !== 0 ? n : null;
   }
   function valido(v, conSubito) { return norma(v, conSubito) !== null; }
+  /* La scelta da usare: quella salvata se vale, altrimenti la partenza di serie
+     (F1). La usano simulazione e oXigen, alla nascita e in `aggiorna`. */
+  function scelta(v, conSubito) { var n = norma(v, conSubito); return n === null ? DFLT : n; }
 
   /* I valori della tendina «Semaforo». «Subito» c'è solo per la simulazione: con
      oXigen le auto vanno fermate prima del via, e un via senza semaforo
@@ -135,7 +138,7 @@
     };
   }
 
-  var SEM = { TIPI: TIPI, DFLT: DFLT, norma: norma, valido: valido, valori: valori, piano: piano, parti: parti };
+  var SEM = { TIPI: TIPI, DFLT: DFLT, norma: norma, valido: valido, scelta: scelta, valori: valori, piano: piano, parti: parti };
   SISTEMI.semaforo = SEM;
   if (typeof module !== "undefined" && module.exports) module.exports = SEM;
 })(typeof window !== "undefined" ? window : globalThis);

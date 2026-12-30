@@ -103,6 +103,12 @@ const VALE = {
   }
   await p.selectOption('#lang', 'it');
   await p.selectOption('#sys', 'sim');
+  /* La spiegazione del seme: la simulazione non ha avanzate, e fino alla 0.9.0
+     la riga stava solo lì, quindi non si vedeva. */
+  ok(await p.locator('#sysOpts > .hint', { hasText: 'stesso seme' }).isVisible(), 'sotto le opzioni della simulazione: «Con lo stesso seme…»');
+  await p.selectOption('#sys', 'ds200');
+  ok(await p.locator('#sysOpts > .hint').count() === 0, 'col DS200 la sua spiegazione resta fra le avanzate');
+  await p.selectOption('#sys', 'sim');
   for (const w of [320, 360]) {
     await p.setViewportSize({ width: w, height: 760 });
     await p.clock.runFor(100);
@@ -191,6 +197,30 @@ const VALE = {
   ok(await p.locator('.slotrow .num', { hasText: 'Auto 2' }).count() === 0 && (await giriDi(p, 3)) > 0,
      'la gara dopo: l\'auto 2 non ricompare, l\'auto 3 corre');
   await stopSe(p);
+  /* ⭐ Tolto a gara IN CORSO: esce subito. Prima al suo giro dopo il motore lo
+     ricreava (elenco di nuovo con lui, preferenze senza), e alla gara dopo
+     restava una riga ferma a zero giri. */
+  const elenco = (p) => p.evaluate(() => [...document.querySelectorAll('.slotrow .num')].map((e) => e.textContent.trim()));
+  const salvati = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('cronometro.cfg')).slots);
+  /* Il nome a video di ogni riga (senza nome, «Auto N»). */
+  const righe = (p) => p.evaluate(() => [...document.querySelectorAll('#board tr .nome')].map((e) => e.textContent.trim()));
+  await p.click('#start');
+  await p.clock.runFor(20000);
+  await p.locator('.slotrow', { hasText: 'Auto 3' }).locator('button.del').click();
+  await p.clock.runFor(30000);
+  ok(!(await elenco(p)).includes('Auto 3') && !(await righe(p)).includes('Auto 3'),
+     'tolta «Auto 3» a gara in corso: non ricompare, né fra i guidatori né in classifica (' + (await elenco(p)).join(', ') + ')');
+  ok(JSON.stringify(await salvati(p)) === '[1]', 'e l\'elenco salvato è lo stesso: ' + JSON.stringify(await salvati(p)));
+  await stopSe(p);
+  await p.click('#start');
+  await p.clock.runFor(20000);
+  ok(JSON.stringify(await righe(p)) === '["Auto 1"]', 'la gara dopo: in classifica solo l\'auto 1, nessuna riga ferma: ' + JSON.stringify(await righe(p)));
+  /* Rimessa a gara in corso: corre dalla gara dopo, come chi si aggiunge. */
+  await p.click('#addDriver');
+  await p.clock.runFor(20000);
+  const nuova = (await elenco(p)).find((x) => x !== 'Auto 1');
+  ok(nuova && (await giriDi(p, +nuova.slice(5))) === 0, `aggiunta «${nuova}» a gara in corso: non corre ancora (${nuova && await giriDi(p, +nuova.slice(5))} giri)`);
+  await stopSe(p);
   await p.close();
 
   console.log('\n== SIMULAZIONE: FRA UNA MANCHE E L\'ALTRA NON CAMBIA NIENTE ==');
@@ -214,6 +244,22 @@ const VALE = {
   const dopo = await giriDi(p, 1);
   ok(dopo != null && dopo <= 10, `velocità cambiata fra le manche: la manche 2 resta a 1× (${dopo} giri dopo 50 s di gara)`);
   ok(!/seme 4242/.test(await logTxt(p)), 'e la simulazione non ha preso il seme nuovo a metà serie');
+  await p.close();
+
+  console.log('\n== SIMULAZIONE: UN GUIDATORE TOLTO FRA LE MANCHE ==');
+  p = await apri({ sys: 'sim', mode: 'manche', laps: 20, tts: false, slots: [1, 2],
+                   manche: { n: 2, durataMs: 30000, intervalloMs: 30000 }, opts: { sim: { semaforo: 0, speed: 1 } } });
+  p.on('dialog', (x) => x.accept());
+  await p.click('#connect');
+  await p.clock.runFor(200);
+  await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 500);
+  await p.click('#start');
+  await p.clock.runFor(32000);                       // la prima manche scade
+  await p.locator('.slotrow', { hasText: 'Auto 2' }).locator('button.del').click();
+  await p.click('#start');                           // la manche 2
+  await p.clock.runFor(25000);
+  ok(!(await elenco(p)).includes('Auto 2') && !(await righe(p)).includes('Auto 2'),
+     'tolta «Auto 2» fra le manche: alla manche dopo non ricompare (' + (await righe(p)).join(', ') + ')');
   await p.close();
 
   console.log('\n== ERRORI JS ==');

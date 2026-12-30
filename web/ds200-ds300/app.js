@@ -79,10 +79,15 @@
      le voci già pronte usciva una voce inglese, e la correggeva solo un tocco su
      🔊 o il cambio di lingua. Tornando sulla pagina col «indietro» il browser
      può rimettere la spunta su 🔊 senza nessun tocco, e la partenza si sentiva
-     in inglese. Senza voci della lingua, nessuna voce: resta `lang`. */
-  function voceDi(lang) {
+     in inglese. Prima la voce della regione della pagina (`tag`, fr-FR), poi
+     una qualunque della lingua. Senza voci della lingua, nessuna voce: resta
+     `lang`. È la stessa scelta del cronometro: sono due PWA con le loro cache, e
+     per sei righe un file in comune costerebbe più di quello che risparmia. */
+  function voceDi(lang, tag) {
     const vs = speechSynthesis.getVoices() || [];
-    return vs.find((v) => new RegExp('^' + lang + '[-_]', 'i').test(v.lang)) ||
+    const forma = (x) => String(x || '').replace('_', '-').toLowerCase();
+    return vs.find((v) => forma(v.lang) === forma(tag)) ||
+           vs.find((v) => new RegExp('^' + lang + '[-_]', 'i').test(v.lang)) ||
            vs.find((v) => (v.lang || '').toLowerCase().startsWith(lang)) || null;
   }
   // Chrome comincia a caricare le voci alla prima domanda: si chiede subito.
@@ -92,7 +97,7 @@
     if (!ttsSupported || !els.tts || !els.tts.checked) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = I18N.bcp47();
-    const v = voceDi(I18N.current);
+    const v = voceDi(I18N.current, u.lang);
     if (v) u.voice = v;
     u.rate = 1.05;
     speechSynthesis.speak(u);

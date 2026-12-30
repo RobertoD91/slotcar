@@ -92,13 +92,20 @@
      sentiva «a volte», tornando sulla pagina (30/12/2026). Scegliendo al
      momento di parlare non c'è più un prima e un dopo: niente lingua non ancora
      decisa, niente voce rimasta da una lista vecchia (i browser rifanno la
-     lista, con oggetti nuovi, anche senza dirlo). Se la lingua non ha voci,
-     nessuna voce: resta `lang`, e sceglie il browser. */
-  function voceDi(lang) {
+     lista, con oggetti nuovi, anche senza dirlo). Prima la voce della regione
+     della pagina (`tag`, fr-FR, es-ES: il browser mette le voci di una lingua
+     nel suo ordine, Safari spesso alfabetico, e fr-CA veniva prima di fr-FR),
+     poi una qualunque della lingua. Se la lingua non ha voci, nessuna voce:
+     resta `lang`, e sceglie il browser (vedi `speak`). */
+  function voceDi(lang, tag) {
     var vs = speechSynthesis.getVoices() || [];
-    return vs.find(function (v) { return new RegExp("^" + lang + "[-_]", "i").test(v.lang); }) ||
+    var forma = function (x) { return String(x || "").replace("_", "-").toLowerCase(); };
+    return vs.find(function (v) { return forma(v.lang) === forma(tag); }) ||
+           vs.find(function (v) { return new RegExp("^" + lang + "[-_]", "i").test(v.lang); }) ||
            vs.find(function (v) { return (v.lang || "").toLowerCase().indexOf(lang) === 0; }) || null;
   }
+  /* Le lingue per cui si è già detto nel registro che non c'è una voce. */
+  var senzaVoce = {};
   /* Chrome comincia a caricare le voci alla prima domanda: si chiede subito, e
      alla prima frase saranno pronte. La risposta non serve. */
   if (ttsOk) speechSynthesis.getVoices();
@@ -195,8 +202,16 @@
     if (!urgente && speechSynthesis.pending) return;
     var u = new SpeechSynthesisUtterance(text);
     u.lang = I18N.bcp47();
-    var v = voceDi(I18N.current);
+    /* Nessuna voce della lingua, con le voci già arrivate (una lista vuota vuol
+       dire solo che non sono ancora pronte): parla quella che sceglie il
+       browser, spesso inglese. È lo stesso sintomo della voce sbagliata, per
+       un'altra ragione, e si dice nel registro una volta per lingua. */
+    var v = voceDi(I18N.current, u.lang);
     if (v) u.voice = v;
+    else if (!senzaVoce[u.lang] && speechSynthesis.getVoices().length) {
+      senzaVoce[u.lang] = true;
+      logga(t("tts.noVoice", { l: u.lang }));
+    }
     u.rate = 1.05;
     u.onstart = u.onend = segnoDiVita;
     u.onerror = function (e) {
@@ -1630,8 +1645,9 @@
      collegato arriva SUBITO al sistema, che la prende da quando vale (`vale`
      nella definizione dell'opzione: vedi registry.js). Fino alla 0.9.0 la
      pagina la salvava e basta, e il sistema, che le opzioni le legge nascendo,
-     la vedeva solo dal collegamento dopo: il semaforo scelto a dongle collegato
-     arrivava «alla seconda gara» (l'utente, 30/12/2026). */
+     la vedeva solo dal collegamento dopo: con ogni probabilità è il semaforo
+     scelto a sistema collegato che l'utente ha visto arrivare «alla seconda
+     gara» (30/12/2026). */
   function aggiornaSistema() {
     if (sistema && sistema.aggiorna && sistema.def) sistema.aggiorna(opzioniSistema(sistema.def));
   }
@@ -1650,7 +1666,7 @@
     }
     renderAiuto(def);
     /* Una riga accanto ai guidatori, se il sistema ne ha una (la simulazione:
-       chi aggiungi o togli corre dalla gara dopo). */
+       a gara iniziata chi togli esce subito, chi aggiungi corre dalla gara dopo). */
     els.postiNota.hidden = !(def && def.postiNotaKey);
     els.postiNota.textContent = def && def.postiNotaKey ? t(def.postiNotaKey) : "";
     if (!def || !def.options || !def.options.length) { els.sysOpts.hidden = true; return; }
@@ -1726,12 +1742,16 @@
       (o.advanced ? avanzate() : els.sysOpts).appendChild(lab);
     });
 
-    if (def.optionsHintKey && dettagli) {
+    /* La spiegazione delle opzioni: fra le avanzate se ce ne sono (il baud),
+       altrimenti sotto le opzioni, su una riga sua. Fino alla 0.9.0 andava solo
+       fra le avanzate, e quella della simulazione («Con lo stesso seme…»), che
+       avanzate non ne ha, non si vedeva più. */
+    if (def.optionsHintKey) {
       var h = document.createElement("span");
       h.className = "hint";
       /* innerHTML: il testo è del nostro dizionario, e qualcuno ha un <b>. */
       h.innerHTML = t(def.optionsHintKey);
-      dettagli.appendChild(h);
+      (dettagli || els.sysOpts).appendChild(h);
     }
     els.sysOpts.hidden = !els.sysOpts.children.length;
 
@@ -2320,6 +2340,10 @@
   }
 
   els.lang.addEventListener("change", function () {
+    /* Le frasi in coda (aspettano la fine di un suono) sono già scritte nella
+       lingua di prima, e la voce si sceglie quando parla: uscirebbero col testo
+       vecchio e la voce nuova. Si buttano, come quando si spegne 🔊. */
+    svuotaVoce();
     I18N.setLang(els.lang.value);
     I18N.applyDom();
     renderAnnunci();

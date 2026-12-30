@@ -112,8 +112,7 @@
      chiama ancora `semaforo`. Senza una scelta salvata, la partenza «F1». */
   OxigenSistema.prototype._opzioni = function (opts) {
     var v = (opts && opts.values) || {};
-    this.tipoSem = SEM.norma(v.semaforo, false);
-    if (this.tipoSem === null) this.tipoSem = SEM.DFLT;
+    this.tipoSem = SEM.scelta(v.semaforo, false);
     this.fine = v.fine === "free" ? "free" : "stop";
   };
   OxigenSistema.prototype.aggiorna = function (opts) { this._opzioni(opts); };
