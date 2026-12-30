@@ -60,7 +60,15 @@
   /* La serie a manche con la centralina DS (serie-ds.js): accesa o no, corsie e
      manche (null = predefinito). ⚠️ `window.SERIEDS`, non il nome nudo: senza il
      file un nome globale mai dichiarato fermerebbe la pagina. */
-  cfg.serieDs = window.SERIEDS ? SERIEDS.norma(cfg.serieDs) : null;
+  /* Dentro un try, come la nascita della serie più sotto: questo codice gira
+     prima di tutto il resto, e un'eccezione qui fermerebbe la pagina con ogni
+     sistema. Se il modulo lancia, la serie non c'è per questa visita (lo dice il
+     registro) e la preferenza salvata resta com'era. */
+  var serieGuastaAllAvvio = null;
+  if (window.SERIEDS) {
+    try { cfg.serieDs = SERIEDS.norma(cfg.serieDs); }
+    catch (e) { serieGuastaAllAvvio = String((e && e.message) || e); }
+  } else cfg.serieDs = null;
 
   /* ⭐ Cosa dice la voce e cosa suona, parte per parte (il riquadro «Voce e
      suoni» in «Prima della gara»). I predefiniti della voce sono gli annunci di
@@ -87,15 +95,26 @@
      la rosa. Il nome `serieDs` e non `serie`: qui «serie» è già la gara a manche
      del motore (serieAperta, race.serie). Ogni chiamata passa da `sds` (la
      guardia, nella sezione «la serie della centralina»). */
-  var serieDs = window.SERIEDS ? new SERIEDS.Serie({
-    race: race, cfg: cfg.serieDs, dati: caricaSerie(),
-    iscritti: function () { return cfg.slots || []; },
-    nomeDi: function (id) { return (nomi[id] || "").trim() || null; },
-    maxCorsie: function () { return caps.slots; },
-    segnaposto: function (id) { return t("serie.persona", { n: id }); },
-    corsia: function (c) { return t("tbl.lane", { n: c }); },
-    now: Date.now
-  }) : null;
+  var serieDs = null;
+  if (window.SERIEDS && !serieGuastaAllAvvio) {
+    try {
+      serieDs = new SERIEDS.Serie({
+        race: race, cfg: cfg.serieDs, dati: caricaSerie(),
+        iscritti: function () { return cfg.slots || []; },
+        /* il nome della rosa, solo per chi nella rosa c'è: un guidatore tolto
+           lascia il nome nella memoria dei nomi (`nomi`), e non deve tornare su
+           una corsia della serie («Guidatore 4», non «Davide») */
+        nomeDi: function (id) {
+          var c = [].concat(cfg.slots || []).some(function (s) { return Number(s) === id; });
+          return c ? String(nomi[id] || "").trim() || null : null;
+        },
+        maxCorsie: function () { return caps.slots; },
+        segnaposto: function (id) { return t("serie.persona", { n: id }); },
+        corsia: function (c) { return t("tbl.lane", { n: c }); },
+        now: Date.now
+      });
+    } catch (e) { serieDs = null; serieGuastaAllAvvio = String((e && e.message) || e); }
+  }
 
   /* ---- voce ---------------------------------------------------------------- */
   var ttsOk = "speechSynthesis" in window;
@@ -275,7 +294,13 @@
   /* Il nome scritto, se c'è: con la serie della centralina quello della persona
      che in questa manche sta in quella corsia (la rosa non cambia), altrimenti
      g.name. */
-  function nomeProprio(g) { return sds("nome", g, g.name); }
+  function nomeProprio(g) {
+    return sicura(function () {
+      var x = serieDs.nome(g);
+      if (x != null && typeof x !== "string") throw new Error("nome: " + typeof x);
+      return x;
+    }, g.name);
+  }
 
   /* ---- registro ------------------------------------------------------------ */
   var logLines = [];
@@ -434,6 +459,7 @@
         nomi[g.slot] = inp.value;
         save(LS.nomi, nomi);
         renderBoard();
+        renderSerieDs();          // i nomi del foglio della serie (il piano)
       });
 
       var del = document.createElement("button");
@@ -457,9 +483,12 @@
     }
   }
 
+  /* Anche il riquadro della serie: prima della prima manche il suo foglio è il
+     piano, fatto con la rosa di adesso (chi c'è, quante corsie). */
   function salvaSlots() {
     cfg.slots = race.guidatori.map(function (g) { return g.slot; });
     save(LS.cfg, cfg);
+    renderSerieDs();
   }
 
   els.addDriver.addEventListener("click", function () {
@@ -745,7 +774,7 @@
 
   /* Quante cifre hanno i giri: a 100 la colonna si allarga. */
   function cifreGiri(v) {
-    if (v.cifre) return v.cifre;          // la serie della centralina: le cifre del totale
+    if (Number.isInteger(v.cifre) && v.cifre > 0) return v.cifre;   // la serie della centralina: le cifre del totale
     var max = 0;
     v.righe.forEach(function (r) { if (r.g.laps > max) max = r.g.laps; });
     return Math.max(2, String(max).length);
@@ -760,9 +789,22 @@
     return max;
   }
 
+  /* La classifica della serie (fra le manche e a fine serie) si disegna DENTRO
+     la guardia: un dato storto del modulo (una riga senza un campo) spegne la
+     serie, e si ridisegna quella del motore. Senza, l'eccezione restava nel
+     ridisegno: tabellone vuoto per tutto l'intervallo, e, dentro il gestore di
+     un frame, la porta della centralina chiusa. */
   function renderBoard() {
     var opts = preferenza();
-    var v = sds("vista", opts, null) || race.vista(opts);
+    var vs = sds("vista", opts, null);
+    if (vs && sicura(function () {
+      if (!Array.isArray(vs.righe) || !Array.isArray(vs.colonne)) throw new Error("vista: forma");
+      disegnaBoard(vs, opts);
+      return true;
+    }, false)) return;
+    disegnaBoard(race.vista(opts), opts);
+  }
+  function disegnaBoard(v, opts) {
     var colonne = colonneDi(v);
     var cols = colonne.map(function (k) { return colonna(k, v.nome); });
     var migliore = race.bestLap();
@@ -901,7 +943,13 @@
   function renderNotaManche(v) {
     if (v) ultimaVista = v;
     var im = race.infoManche(), righe = [];
-    sds("note", null, []).forEach(function (n) { righe.push(t(n.k, n.p)); });
+    sicura(function () {
+      return serieDs.note().map(function (n) {
+        var x = t(n.k, n.p);
+        if (typeof x !== "string") throw new Error("note: " + typeof x);
+        return x;
+      });
+    }, []).forEach(function (x) { righe.push(x); });
     if (im) {
       if (race.state === "paused" && pausaDaNascosta) righe.push(t("note.autoPause"));
       if (race.traguardo().tipo === "intervallo") righe.push(t("hint.mancheFerme"));
@@ -989,10 +1037,6 @@
   var chiaveGuida = null, guidaViva = false;
   function renderTesta(opts) {
     var trg = race.traguardo(opts || preferenza());
-    /* La serie della centralina: «Manche 3 di 6» accanto alla cella del DS, o
-       la sua cella fra le manche e a fine serie (i tipi serie* di GUIDA). */
-    var ts = sds("traguardo", trg, null);
-    if (ts) trg = ts;
     /* Col DS la cella riporta il programma DELLA CENTRALINA, non il nostro
        numero: prima che lei parli non sappiamo se sta correndo a giri, a tempo
        o in F1, e scriverci «Pratica» sarebbe un dato inventato. È l'unico ramo,
@@ -1000,10 +1044,21 @@
        anche sulla banda del semaforo: arriva nello stesso frame della fase 1,
        quando la banda (luci spente) copre già la striscia. */
     var ds = traguardoDelSistema() ? { testo: testoProgramma(), qual: qualificaProgramma() } : null;
-    var c = (GUIDA[trg.tipo] || guidaIgnota)(trg, ds);
+    /* La serie della centralina: «Manche 3 di 6» accanto alla cella del DS, o
+       la sua cella fra le manche e a fine serie (i tipi serie* di GUIDA). La
+       cella si calcola dentro la guardia: se il modulo risponde storto, la
+       serie si spegne e la cella è quella del motore. */
+    var ts = sds("traguardo", trg, null), c = null;
+    if (ts) c = sicura(function () {
+      var x = (GUIDA[ts.tipo] || guidaIgnota)(ts, ds);
+      if (!x || typeof x.lbl !== "string" || typeof x.val !== "string") throw new Error("cella guida: forma");
+      return x;
+    }, null);
+    if (c) trg = ts;
+    else c = (GUIDA[trg.tipo] || guidaIgnota)(trg, ds);
     guidaViva = !!c.vivo;
     var etichetta = t(c.lbl, c.lblArgs);
-    var chiave = [etichetta, c.val, c.sub || "", c.cls || "", c.intera ? 1 : 0, c.adatta ? 1 : 0, c.prog || "", ds && programma ? ds.testo : "", I18N.current, c.progSerie || ""].join("|");
+    var chiave = [etichetta, c.val, c.sub || "", c.cls || "", c.intera ? 1 : 0, c.adatta ? 1 : 0, c.prog || "", ds && programma ? ds.testo : "", I18N.current, c.progSerie || "", c.valcede ? 1 : 0].join("|");
     if (chiave === chiaveGuida) return trg;
     chiaveGuida = chiave;
     els.semProg.textContent = c.progSerie || (ds && programma ? ds.testo : (c.prog || ""));
@@ -1012,18 +1067,20 @@
        sulla larghezza della cella (`cqi`), e qui gli si dice solo quanto è largo
        il testo per ogni pixel di misura e quanto prende l'etichetta accanto.
        Niente letture della pagina: si rifà da solo quando la finestra cambia. */
-    if (c.adatta) {
-      els.targetVal.style.setProperty("--adatta-k", (largoTesto(c.val, 100, 800) / 100 * 1.04).toFixed(3));
-      els.targetVal.style.setProperty("--adatta-l", Math.ceil(largoTesto(etichetta, 12, 700, true, 0.07) + 20) + "px");
-    } else {
-      els.targetVal.style.removeProperty("--adatta-k");
-      els.targetVal.style.removeProperty("--adatta-l");
-    }
+    /* (col valore della serie le cifre si misurano come «0»: il valore ha le
+       cifre tabulari, e «11 vueltas» col canvas usciva più stretto di 10 px) */
+    if (c.adatta || c.valcede) {
+      var misurato = c.valcede ? c.val.replace(/\d/g, "0") : c.val;
+      els.targetVal.style.setProperty("--adatta-k", (largoTesto(misurato, 100, 800) / 100 * 1.04).toFixed(3));
+    } else els.targetVal.style.removeProperty("--adatta-k");
+    if (c.adatta) els.targetVal.style.setProperty("--adatta-l", Math.ceil(largoTesto(etichetta, 12, 700, true, 0.07) + 20) + "px");
+    else els.targetVal.style.removeProperty("--adatta-l");
     els.targetLbl.textContent = etichetta;
     els.targetVal.textContent = c.val;
     els.targetVal.classList.toggle("vuoto", c.val === "—");
     els.toGo.textContent = c.sub || "";
-    els.guida.className = "cella guida" + (c.cls ? " " + c.cls : "") + (c.intera ? " intera" : "") + (c.adatta ? " adatta" : "");
+    els.guida.className = "cella guida" + (c.cls ? " " + c.cls : "") + (c.intera ? " intera" : "") + (c.adatta ? " adatta" : "") +
+                          (c.valcede ? " valcede" : "");
     etichetteIntere();
     return trg;
   }
@@ -1053,6 +1110,10 @@
       serieRotta = true;
       logga(t("log.serieGuasta", { e: String((e && e.message) || e) }));
       try { renderSerieDs(); } catch (e2) {}
+      /* e, finito quello che stava facendo, il tabellone e la striscia di
+         nuovo, senza la serie (una vista della serie disegnata prima del guasto
+         resterebbe a video fino al prossimo giro) */
+      setTimeout(function () { try { renderBoard(); renderState(); } catch (e3) {} }, 0);
       return neutro;
     }
   }
@@ -1082,7 +1143,12 @@
     var base = trg.base || { tipo: null };
     var c = (GUIDA[base.tipo] || guidaIgnota)(base, ds);
     var man = t("info.manche", { i: trg.indice, n: trg.di });
-    return Object.assign({}, c, { sub: man + (c.sub ? " · " + c.sub : ""), intera: true,
+    /* La nota del DS («su 25», «individuali») lascia il posto al numero della
+       manche: accodati non ci stavano (a 667 px in tedesco il valore usciva
+       dalla cella, a 320 px «Manga…»), e il programma intero sta già sulla
+       banda del semaforo. Il numero resta intero (`intera`); se non ci sta, cede
+       prima l'etichetta e poi il VALORE, che si rimpicciolisce (`valcede`). */
+    return Object.assign({}, c, { sub: man, intera: true, valcede: true, adatta: false,
                                   progSerie: man + (ds && programma ? " · " + ds.testo : "") });
   };
   GUIDA.serieTra = function (trg) {
@@ -1158,10 +1224,29 @@
     return { d: d.toLocaleDateString(I18N.bcp47(), { day: "2-digit", month: "2-digit" }),
              h: d.toLocaleTimeString(I18N.bcp47(), { hour: "2-digit", minute: "2-digit" }) };
   }
+  /* Tutto il riquadro si disegna dentro la guardia (un foglio storto, uno
+     stato storto): se il modulo risponde male, la serie si spegne e il
+     riquadro dice solo che si è fermata, senza chiedergli più niente. */
   function renderSerieDs(suo) {
     if (suo !== undefined) suoSerie = !!suo;
     var visibile = !!serieDs && suoSerie;
     sb.box.hidden = !visibile;
+    if (serieRotta) return renderSerieFerma(visibile);
+    sicura(function () { disegnaSerieDs(visibile); return true; }, false);
+  }
+  /* la serie si è fermata per un errore: la casella com'era, il resto spento */
+  function renderSerieFerma(visibile) {
+    sb.rosa.hidden = true;
+    if (!visibile) return;
+    sb.on.checked = !!(cfg.serieDs && cfg.serieDs.on);
+    sb.on.disabled = sb.corsie.disabled = sb.manche.disabled = true;
+    sb.stato.textContent = ""; sb.stato.hidden = true;
+    if (sb.avvisi.textContent !== t("serie.rotta")) sb.avvisi.textContent = t("serie.rotta");
+    sb.avvisi.hidden = false;
+    if (chiaveFoglio !== null) { sb.foglio.innerHTML = ""; chiaveFoglio = null; }
+    sb.nuova.disabled = sb.scarta.disabled = sb.aggiungi.disabled = sb.csv.disabled = true;
+  }
+  function disegnaSerieDs(visibile) {
     var info = sds("info", null, null);
     var rosa = visibile && !!info && info.fase !== "fuori" && sds("attiva", null, false);
     sb.rosa.hidden = !rosa;
@@ -1382,9 +1467,10 @@
      decimali della lingua (il separatore è «;»), il settore, i giri senza
      settore, e in fondo le note («M2 da controllare»): niente segni accanto ai
      numeri, che in un foglio di calcolo non sarebbero più numeri. */
-  function csvSerieDs() {
-    var f = sicura(function () { return serieDs.foglio(); }, null);
-    if (!f) return csvGiri();
+  function csvSerieDs() { return sicura(csvDelFoglio, null) || csvGiri(); }
+  function csvDelFoglio() {
+    var f = serieDs.foglio();
+    if (!f) return null;
     var cols = [];
     for (var i = 1; i <= f.m; i++) cols.push(t("csv.serieM", { i: i }));
     var righe = [t("csv.headSerie", { manche: cols.join(";") })];
@@ -1456,7 +1542,25 @@
       n.style.minWidth = "";
       n.style.setProperty("--nota-w", Math.ceil(intere[i]) + "px");
     });
-    var tagliate = etichette.map(tagliata);
+    /* La serie della centralina («Manche 3 di 6» accanto alla cella del DS,
+       `valcede`): il valore si fa piccolo quanto serve per lasciare intera la
+       nota, e per questo gli servono le misure di nota ed etichetta (lui è un
+       fratello, le proprietà della nota non le vede). */
+    var valcede = els.guida.classList.contains("valcede");
+    if (valcede) {
+      var r0 = document.createRange();
+      r0.selectNodeContents(etichette[0]);
+      els.targetVal.style.setProperty("--vc-n", Math.ceil(intere[0]) + "px");
+      els.targetVal.style.setProperty("--vc-l", Math.ceil(r0.getBoundingClientRect().width) + "px");
+    } else {
+      els.targetVal.style.removeProperty("--vc-n");
+      els.targetVal.style.removeProperty("--vc-l");
+    }
+    /* Con la serie della centralina (`valcede`) l'etichetta della guida cede
+       anche quando è il VALORE a non starci: l'etichetta è corta, la griglia le
+       dà tutto il suo posto e taglia il valore, che invece viene prima. */
+    var tagliataQui = function (e, i) { return tagliata(e) || (i === 0 && valcede && tagliata(els.targetVal)); };
+    var tagliate = etichette.map(tagliataQui);
     /* Le tagliate si provano su due righe (`due`: vale solo nella striscia su
        una riga, in orizzontale oltre i 760 px; sul telefono in orizzontale
        l'etichetta è già alta due righe, in verticale sta sopra il valore). Se
@@ -1465,7 +1569,7 @@
     if (!tagliate.some(Boolean)) return;
     etichette.forEach(function (e, i) { if (tagliate[i]) e.classList.add("due"); });
     var restano = etichette.map(function (e, i) {
-      return tagliate[i] && (tagliata(e) || e.getBoundingClientRect().height > celle[i].querySelector("b").getBoundingClientRect().height + 0.5);
+      return tagliate[i] && (tagliataQui(e, i) || e.getBoundingClientRect().height > celle[i].querySelector("b").getBoundingClientRect().height + 0.5);
     });
     etichette.forEach(function (e, i) {
       if (!restano[i]) return;
@@ -2989,7 +3093,7 @@
     renderState(); renderBoard();
   });
 
-  race.on("roster", function () { applicaNomiSalvati(); renderRoster(); });
+  race.on("roster", function () { applicaNomiSalvati(); renderRoster(); renderSerieDs(); });
 
   /* Ridisegno a raffica: con la simulazione accelerata arrivano decine di
      eventi al secondo, ridisegnare ogni volta e' sprecato. */
@@ -3132,6 +3236,7 @@
     misura();                    // la prima volta subito: i valori del CSS sono solo un ripiego
     /* la serie salvata che il modulo ha buttato (JSON rotto, un'altra versione) */
     if (serieDs && serieDs.scartata) logga(t("log.serieScartata", { p: serieDs.scartata }));
+    if (serieGuastaAllAvvio) logga(t("log.serieGuasta", { e: serieGuastaAllAvvio }));
   }
 
   /* i18n.js costruisce il dizionario subito, ma il DOM potrebbe non esserci

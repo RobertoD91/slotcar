@@ -100,7 +100,13 @@ function finti(o) {
     async close() {}, async setSignals() {},
     get readable() { return port._rs; }
   };
-  window.__feed = (lista) => { for (const f of lista) for (let k = 0; k < 3; k++) if (ctrl) ctrl.enqueue(new Uint8Array(f)); };
+  /* una porta chiusa dalla pagina (un guasto che risale fino al ciclo di
+     lettura) non fa cadere il test: lo dice `__chiusa` */
+  window.__feed = (lista) => {
+    for (const f of lista) for (let k = 0; k < 3; k++) {
+      if (ctrl) try { ctrl.enqueue(new Uint8Array(f)); } catch (e) { window.__chiusa = true; }
+    }
+  };
   Object.defineProperty(navigator, 'serial', { configurable: true, value: { requestPort: async () => port, getPorts: async () => [port], addEventListener() {} } });
   Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => { throw new Error('no'); }, getAvailability: async () => true } });
   /* il WebSocket del ponte ESP32 */
@@ -116,9 +122,19 @@ function finti(o) {
   if (!sessionStorage.getItem('__pulito')) {
     localStorage.clear();
     localStorage.setItem('lang', o.lang || 'it');
-    localStorage.setItem('cronometro.cfg', JSON.stringify(o.cfg));
+    localStorage.setItem('cronometro.cfg', o.cfgGrezza || JSON.stringify(o.cfg));
     localStorage.setItem('cronometro.nomi', JSON.stringify(o.nomi || {}));
+    if (o.serieSalvata) localStorage.setItem('cronometro.serieDs', o.serieSalvata);
     sessionStorage.setItem('__pulito', '1');
+  }
+  /* un modulo che si rompe appena caricato: il costruttore o `norma` che lanciano */
+  if (o.rompi) {
+    let s;
+    Object.defineProperty(window, 'SERIEDS', { configurable: true, get() { return s; }, set(v) {
+      if (o.rompi === 'Serie') v.Serie = function () { throw new Error('costruttore rotto'); };
+      else v.norma = function () { throw new Error('norma rotta'); };
+      s = v;
+    } });
   }
 }
 
@@ -584,6 +600,195 @@ E0 2D 15 02 00 00 00 00 A4 00 00 00 00 00 00 00 00 00 E8 00 EB
     await fotoRiquadro(d8, 'fine-serie-foglio.png');
   }
   await d8.close();
+
+  /* ======================================================================== */
+  console.log('\n== LA CELLA GUIDA DURANTE LA MANCHE: «Manche 1 di 6» intera, il valore nella cella ==');
+  /* Il numero della manche accanto alla cella del DS non cede mai; se non ci
+     stanno etichetta, numero e valore, cede prima l'etichetta e poi il VALORE
+     (si rimpicciolisce). Cinque lingue, programma a giri e a tempo, telefono in
+     verticale e in orizzontale, iPad in orizzontale, a gara in corso (dopo il
+     verde del via) e prima del via. */
+  const guidaOra = (pg) => pg.evaluate(() => {
+    const largo = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+    const c = document.getElementById('guida').getBoundingClientRect();
+    const v = document.getElementById('targetVal'), n = document.getElementById('toGo');
+    const vr = v.getBoundingClientRect(), nr = n.getBoundingClientRect();
+    return {
+      fuori: Math.max(0, vr.right - c.right, c.left - vr.left, nr.right - c.right, c.left - nr.left, largo(v) - vr.width),
+      nota: n.textContent, notaTagliata: largo(n) > nr.width + 0.01, valore: v.textContent,
+      px: parseFloat(getComputedStyle(v).fontSize),
+      pagina: document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    };
+  });
+  for (const kind of ['laps', 'time']) {
+    for (const lang of ['it', 'en', 'es', 'fr', 'de']) {
+      const pg = await pagina(ctx, { lang, cfg: cfgDi({ serieDs: { on: true, corsie: null, manche: 6 } }), nomi: NOMI }, { width: 1180, height: 820 });
+      await pg.locator('#connect').click();
+      await attendi(pg);
+      const K = costruttore(0x03);
+      await dai(pg, [K.A1(kind, 25), K.A2(), K.A3()].concat(K.giri([9, 10, 11, 12, 13, 14])));
+      await pg.evaluate(() => { document.getElementById('raceNote').hidden = true; });
+      await pg.waitForTimeout(1300);            // finito il verde del via
+      for (const [w, h] of [[1180, 820], [820, 1180], [667, 375], [375, 667], [320, 568]]) {
+        await pg.setViewportSize({ width: w, height: h });
+        await pg.waitForTimeout(250);
+        const m = await guidaOra(pg);
+        const tag = kind + ' ' + lang + ' ' + w + '×' + h;
+        ok(/\d\D+\d/.test(m.nota) && !m.notaTagliata, tag + ': la nota «' + m.nota + '» intera');
+        ok(m.fuori <= 0.5 && m.pagina, tag + ': il valore «' + m.valore + '» (' + m.px + ' px) dentro la cella' + (m.fuori > 0.5 ? ' (fuori di ' + m.fuori.toFixed(1) + ' px)' : ''));
+      }
+      await pg.close();
+    }
+  }
+
+  /* ======================================================================== */
+  console.log('\n== DOPO A7 UN PASSAGGIO, E UNA GARA CHIUSA SENZA AVERNE VISTO LA PARTENZA ==');
+  const a7 = await pagina(ctx, { cfg: cfgDi({ serieDs: { on: true, corsie: null, manche: 6 } }), nomi: NOMI }, { width: 1280, height: 900 });
+  await a7.locator('#connect').click();
+  await attendi(a7);
+  const Z = costruttore(0x03);
+  await dai(a7, [Z.A1('time'), Z.A2(), Z.A3()].concat(Z.giri([10, 10, 10, 10, 10, 10]), [Z.A4()]));
+  await dai(a7, [Z.A1('time'), Z.A2(), Z.A3()].concat(Z.giri([3, 3, 3, 3, 3, 3]), [Z.A7()]));
+  /* col programma a tempo il motore (in «pratica») riparte a questo passaggio */
+  await dai(a7, [Z.lap(4, 4, 7040)]);
+  const nA7 = await testo(a7, '#mancheNote');
+  ok(/Manche 2 annullata: si rifà/.test(nA7) && !/Aggiungi una manche/.test(nA7), 'un passaggio dopo A7: sotto la classifica «si rifà», non «Aggiungi»: ' + nA7);
+  ok(/Giri dopo l'annullo della manche 2/.test(await a7.evaluate(() => document.getElementById('log').textContent)), 'e il registro lo dice');
+  await dai(a7, [Z.A1('time'), Z.A2()]);
+  ok(/^Manche 2: C1 Bruno · C2 Davide · C3 Anna · C4 Fabio · C5 Carla · C6 Elena$/.test(await testo(a7, '#mancheNote')),
+     'la partenza rifatta è ancora la manche 2, con le stesse corsie: ' + await testo(a7, '#mancheNote'));
+  await dai(a7, [Z.A3()].concat(Z.giri([5, 5, 5, 5, 5, 5]), [Z.A4()]));
+  /* Disconnetti dopo la manche 2, Connetti quando la gara dopo ha già più giri */
+  await dai(a7, Z.giri([12, 12, 12, 12, 12, 11], 6));
+  await dai(a7, [Z.A4()]);
+  const nNV = await testo(a7, '#mancheNote');
+  ok(/La centralina ha chiuso una gara di cui la serie non ha visto la partenza \(giri visti: C1 12 · C2 12 · C3 12 · C4 12 · C5 12 · C6 11\)\. Se era la manche 3/.test(nNV),
+     'A4 dopo dei giri «dopo la fine»: la riga sotto la classifica, coi giri visti: ' + nNV);
+  ok(/^Manche 2 di\s6 chiusa/.test(await testo(a7, '#serieStato')), 'la serie non la conta da sola: ' + await testo(a7, '#serieStato'));
+  await a7.locator('#serieAggiungi').click();
+  await attendi(a7);
+  ok(!/non ha visto la partenza/.test(await testo(a7, '#mancheNote')) && /da controllare/.test(await testo(a7, '#mancheNote')),
+     'Aggiungi: la riga se ne va, e la manche aggiunta è da controllare');
+  await dai(a7, [Z.A1('time'), Z.A2()]);
+  ok(/^Manche 4: /.test(await testo(a7, '#mancheNote')), 'la gara dopo è la manche 4: ' + await testo(a7, '#mancheNote'));
+  await a7.close();
+
+  /* ======================================================================== */
+  console.log('\n== UNA CORSIA DI NESSUNO: niente nomi di guidatori tolti ==');
+  /* la rosa 1, 2, 3, 5: Davide (posto 4) è stato tolto, ma il suo nome resta
+     nella memoria dei nomi. La serie nasce a 5 corsie. */
+  const r5 = await pagina(ctx, { cfg: cfgDi({ slots: [1, 2, 3, 5], serieDs: { on: true, corsie: null, manche: 5 } }), nomi: NOMI }, { width: 1280, height: 900 });
+  await r5.locator('#connect').click();
+  await attendi(r5);
+  const R = costruttore(0x03);
+  await dai(r5, [R.A1('time'), R.A2(), R.A3()].concat(R.giri([3, 3, 3, 0, 3]), [R.A4()]));
+  await dai(r5, [R.A1('time'), R.A2(), R.A3()]);
+  /* manche 2: la corsia 2 tocca a chi parte in 4, cioè a nessuno */
+  const c2 = (b) => b.find((r) => /Corsia 2\b/.test(r.celle[1]) || r.nome === 'Corsia 2');
+  let b5 = await board(r5);
+  ok(!b5.some((r) => r.nome === 'Davide') && c2(b5) && c2(b5).nome === 'Corsia 2', 'manche 2: la corsia 2, vuota, si chiama «Corsia 2», non «Davide»: ' + b5.map((r) => r.nome).join());
+  ok(!/Davide/.test(await testo(r5, '#serieFoglio')), 'nel foglio nessun Davide');
+  await dai(r5, [R.lap(2, 1, null), R.lap(2, 2, 7020)]);
+  b5 = await board(r5);
+  ok(!b5.some((r) => r.nome === 'Davide') && b5.some((r) => r.nome === 'Guidatore 4'), 'un\'auto in corsia 2: «Guidatore 4», non il nome di chi è stato tolto: ' + b5.map((r) => r.nome).join());
+  await dai(r5, [R.A4()]);
+  ok(/Guidatore 4/.test(await testo(r5, '#serieFoglio')) && !/Davide/.test(await testo(r5, '#serieFoglio')), 'e nel foglio, dopo la manche, «Guidatore 4»');
+  await r5.evaluate(() => { window.__csv = null; });
+  await r5.locator('#csv').click();
+  await r5.waitForFunction(() => window.__csv);
+  const csv5 = await r5.evaluate(() => window.__csv);
+  ok(/;Guidatore 4;4;/.test(csv5) && !/Davide/.test(csv5), 'e nel CSV');
+  await r5.close();
+
+  console.log('\n== IL PIANO SEGUE LA ROSA ==');
+  const pr = await pagina(ctx, { cfg: cfgDi({ serieDs: { on: true, corsie: null, manche: null } }), nomi: NOMI }, { width: 1280, height: 900 });
+  const righeFoglio = () => pr.evaluate(() => [...document.querySelectorAll('#serieFoglio tbody tr')].map((tr) => tr.children[1].textContent.trim()));
+  ok((await righeFoglio()).join() === 'Anna,Bruno,Carla,Davide,Elena,Fabio' && /6 corsie e 6 manche/.test(await testo(pr, '#serieStato')), 'il piano a 6');
+  await pr.locator('.slotrow:has(input[data-slot="6"]) button.del').click();
+  await attendi(pr);
+  ok((await righeFoglio()).join() === 'Anna,Bruno,Carla,Davide,Elena' && /5 corsie e 5 manche/.test(await testo(pr, '#serieStato')),
+     'tolto Fabio: il piano a 5, e lo stato dice 5 corsie e 5 manche: ' + await testo(pr, '#serieStato'));
+  await pr.locator('#addDriver').click();
+  await attendi(pr);
+  ok((await righeFoglio()).length === 6 && /6 corsie e 6 manche/.test(await testo(pr, '#serieStato')), 'aggiunto di nuovo: il piano a 6');
+  await pr.locator('.slotrow input[data-slot="2"]').fill('Beppe');
+  await attendi(pr);
+  ok((await righeFoglio())[1] === 'Beppe', 'un nome cambiato nella rosa: anche nel piano');
+  await pr.close();
+
+  /* ======================================================================== */
+  console.log('\n== LA GUARDIA, COI DATI STORTI: un modulo che non lancia ma risponde male ==');
+  /* Ogni guasto: dopo, il tabellone è quello del motore, il collegamento resta
+     aperto, il registro lo dice, nessun errore nella pagina, e Disconnetti e
+     Connetti tornano agganciati. */
+  /* Il guasto si accende a manche cominciata (`__guasto`), e poi arrivano una
+     pausa, dei giri e la fine, uno alla volta: così la prima risposta storta
+     arriva fuori dall'ascoltatore della serie (lo stato del motore, il ridisegno
+     a raffica), dove un'eccezione risaliva fino al ciclo di lettura della
+     centralina o restava in un timer col tabellone vuoto. */
+  const storti = [
+    ['una riga della classifica senza la sua manche', 'vista', function (o) { return function () { const v = o.apply(this, arguments); if (v && window.__guasto) v.righe.forEach((r) => { r.serieManche = null; }); return v; }; }],
+    ['una cella guida che non si sa disegnare', 'traguardo', function (o) { return function () { const x = o.apply(this, arguments); return x && window.__guasto ? { tipo: 'serieManche', base: { tipo: 'vince', guidatore: null }, indice: 1, di: 6 } : x; }; }],
+    ['righe sotto la classifica storte', 'note', function (o) { return function () { const x = o.apply(this, arguments); return window.__guasto ? [null] : x; }; }],
+    ['un foglio storto', 'foglio', function (o) { return function () { const f = o.apply(this, arguments); if (f && !f.piano && window.__guasto) f.persone = null; return f; }; }],
+    ['un nome che non è un testo', 'nome', function (o) { return function () { const x = o.apply(this, arguments); return window.__guasto ? { nome: x } : x; }; }]
+  ];
+  for (const [chi, metodo, guasto] of storti) {
+    const gs = await pagina(ctx, { cfg: cfgDi({ serieDs: { on: true, corsie: null, manche: 3 } }), nomi: NOMI }, { width: 1280, height: 900 });
+    const primaS = errori.length;
+    await gs.evaluate(([m, f]) => { const P = SERIEDS.Serie.prototype; P[m] = (0, eval)('(' + f + ')')(P[m]); }, [metodo, guasto.toString()]);
+    await gs.locator('#connect').click();
+    await attendi(gs);
+    const S = costruttore(0x03);
+    await dai(gs, [S.A1('time'), S.A2(), S.A3()].concat(S.giri([1, 1, 1, 1, 1, 1])));
+    await gs.evaluate(() => { window.__guasto = true; });
+    /* prima una pausa (lo stato del motore ridisegna la striscia), poi i giri
+       (il ridisegno a raffica), poi la fine: ogni strada da sola */
+    await dai(gs, [S.A5()]);
+    await dai(gs, [S.A6(), S.A2(), S.A3()]);
+    await dai(gs, S.giri([2, 2, 2, 2, 2, 2], 2));
+    await dai(gs, [S.A4()]);
+    await attendi(gs, 300);
+    const bs = await board(gs);
+    ok(bs.length === 6 && await gs.getAttribute('#race', 'data-vista') === 'giri', chi + ': la classifica è quella del motore (' + bs.length + ' righe)');
+    ok(!bs.some((r) => /object Object|undefined|NaN/.test(r.nome + r.celle.join())) && !/object Object|undefined|NaN/.test(await testo(gs, '#clockPanel')),
+       chi + ': niente «[object Object]», «undefined» o «NaN» a video');
+    ok(/serie fermata per un errore/.test(await gs.evaluate(() => document.getElementById('log').textContent)), chi + ': il registro lo dice');
+    ok(/Disconnetti/.test(await testo(gs, '#connect')) && !/error/.test(await gs.getAttribute('#sysState', 'class')), chi + ': la porta resta aperta');
+    await gs.locator('#connect').click();
+    await attendi(gs);
+    await gs.locator('#connect').click();
+    await attendi(gs);
+    ok(/Disconnetti/.test(await testo(gs, '#connect')) && !/errore:/.test(await gs.evaluate(() => document.getElementById('log').textContent)),
+       chi + ': Disconnetti e Connetti: di nuovo collegati, senza «errore:» nel registro');
+    await dai(gs, [S.A1('time'), S.A2(), S.A3()].concat(S.giri([1, 1, 1, 1, 1, 1])));
+    ok(!(await gs.evaluate(() => window.__chiusa)) && (await board(gs)).length === 6, chi + ': e la gara dopo si vede');
+    ok(errori.length === primaS, chi + ': nessun errore nella pagina' + (errori.length > primaS ? ' (' + errori.slice(primaS).join(' | ').slice(0, 200) + ')' : ''));
+    await gs.close();
+  }
+
+  console.log('\n== DATI SALVATI STORTI E UN MODULO ROTTO ALLA NASCITA ==');
+  /* «toString» o «valueOf» che non sono funzioni (un localStorage scritto a mano
+     o rovinato) e un modulo che lancia appena nasce: la pagina parte lo stesso,
+     con ogni sistema */
+  const serieStorta = JSON.stringify({ v: 1, creata: { toString: 1 }, n: 6, m: 6, iscritti: [1, 2, 3, 4, 5, 6], manche: [], corrente: null, settori: {}, fuori: false });
+  const cfgStorto = JSON.stringify(Object.assign(cfgDi({ sys: 'sim' }), { serieDs: { on: true, corsie: { toString: 1 }, manche: { valueOf: 1 } } }));
+  for (const [chi, o] of [['una serie salvata con «creata»: {"toString":1}', { serieSalvata: serieStorta }],
+                         ['una preferenza con «corsie»: {"toString":1}', { cfgGrezza: cfgStorto }],
+                         ['il costruttore della serie che lancia', { rompi: 'Serie' }],
+                         ['`norma` che lancia', { rompi: 'norma' }]]) {
+    const primaD = errori.length;
+    const pd = await pagina(ctx, Object.assign({ cfg: cfgDi({ sys: 'sim' }), nomi: NOMI }, o), { width: 1280, height: 900 });
+    await attendi(pd, 300);
+    const n = await pd.evaluate(() => document.querySelectorAll('#sys option').length);
+    ok(n >= 6 && errori.length === primaD, chi + ': la pagina parte (' + n + ' sistemi nel menu, ' + (errori.length - primaD) + ' errori)');
+    await pd.locator('#connect').click();
+    await pd.locator('#start').click();
+    await pd.waitForTimeout(1500);
+    ok((await board(pd)).length > 0 && errori.length === primaD, chi + ': e la simulazione corre');
+    if (o.rompi) ok(/serie fermata per un errore/.test(await pd.evaluate(() => document.getElementById('log').textContent)), chi + ': il registro lo dice');
+    await pd.close();
+  }
 
   /* ======================================================================== */
   console.log('\n== OFFLINE: OGNI SCRIPT NELLA CACHE DEL SERVICE WORKER ==');

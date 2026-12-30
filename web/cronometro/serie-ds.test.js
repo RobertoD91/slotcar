@@ -603,4 +603,148 @@ function sessione(rnd, n, m) {
   }
 }
 
+/* ==== 15. dopo A7: i giri della gara annullata non aprono niente ================== */
+{
+  for (const kind of ['laps', 'time']) {
+    const s = nuova({ cfg: { manche: 6 } });
+    dai(s, manche([10, 10, 10, 10, 10, 10], kind));
+    dai(s, [A1(kind, 25), A2(), A3()].concat(passaggi([3, 3, 3, 3, 3, 3]), [A7()]));
+    s.__ev.length = 0;
+    /* un'auto che passa dopo l'annullo (se la centralina lo trasmette): la gara
+       annullata continua a contare, 4 dopo 3 */
+    dai(s, [[LAP(4, 4)], [LAP(4, 4)], [LAP(4, 5)]]);
+    eq([s.info().fase, s.info().chiuse], ['attesa', 1], kind + ': un passaggio dopo A7 non apre una manche');
+    eq(s.__ev.map((e) => e[0] + ':' + e[1].k), ['avviso:note.serieDopoAnnullo'], kind + ': un avviso, una volta');
+    /* il motore, col programma a tempo in «pratica», riparte a quel passaggio */
+    s.__race.state = 'running';
+    eq(s.note().map((x) => x.k), ['note.serieAnnullata'], kind + ': sotto la classifica «si rifà», non «Aggiungi una manche»');
+    eq(s.vista(), null, kind + ': col motore in gara il tabellone è quello del motore');
+    eq(nomeCorsia(s, 1), 'Bruno', kind + ': coi nomi della manche da rifare (Bruno in corsia 1)');
+    s.__race.state = 'aborted';
+    eq(s.note().map((x) => x.k), ['note.serieAnnullata', 'note.serieTra'], kind + ': motore fermo: «si rifà», e la classifica della serie');
+    /* la ricarica non lo dimentica */
+    const r = nuova({ cfg: { manche: 6 }, dati: JSON.parse(JSON.stringify(s.toJSON())) });
+    ok(!r.scartata, kind + ': ricaricata dopo A7');
+    for (const x of [s, r]) {
+      dai(x, [[LAP(2, 6)], A1(kind, 25), A2()]);
+      eq([x.info().k, x.info().chiuse], [2, 1], kind + (x === r ? ', ricaricata' : '') + ': la partenza rifatta è ancora la manche 2');
+      eq(nomeCorsia(x, 1), 'Bruno', kind + (x === r ? ', ricaricata' : '') + ': con le stesse corsie (Bruno in corsia 1)');
+      ok(!x.__ev.some((e) => e[0] === 'aperta' && e[1].contaminata), kind + ': nessuna manche fantasma');
+      eq(x.toJSON().annullo, undefined, kind + ': alla manche rifatta l\'annullo si dimentica');
+    }
+  }
+  /* dopo A7 un giro PIÙ BASSO di quelli della gara annullata: la centralina ha
+     ricominciato (una gara partita senza che la serie la vedesse) */
+  const s = nuova({ cfg: { manche: 6 } });
+  dai(s, manche([10, 10, 10, 10, 10, 10]));
+  dai(s, [A1('time'), A2(), A3()].concat(passaggi([3, 3, 3, 3, 3, 3]), [A7()]));
+  dai(s, [[LAP(1, 3)], [LAP(1, 1)]]);
+  eq([s.info().fase, s.info().k], ['corre', 2], 'un giro più basso di quelli della gara annullata: la manche 2 è partita');
+  eq(s.toJSON().corrente.contaminata, true, 'aperta da un giro più basso: da controllare');
+  eq(nomeCorsia(s, 1), 'Bruno', 'con le corsie della manche 2');
+  /* A7 durante le luci: niente giri, e nessun passaggio apre la manche fino a A1, A2 o A3 */
+  const l = nuova({ cfg: { manche: 6 } });
+  dai(l, manche([10, 10, 10, 10, 10, 10]));
+  dai(l, [A1('time'), A2(), A7(), [LAP(1, 2)], [LAP(3, 11)]]);
+  eq([l.info().fase, l.info().chiuse], ['attesa', 1], 'A7 durante le luci, poi due passaggi: nessuna manche');
+  dai(l, [A2()]);
+  eq([l.info().fase, l.info().k], ['pronta', 2], 'la apre A2');
+}
+
+/* ==== 16. una gara chiusa di cui la serie non ha visto la partenza ================== */
+{
+  const s = nuova({ cfg: { manche: 6 } });
+  dai(s, manche([3, 3, 3, 3, 3, 3]));
+  dai(s, [A4(), A4(), A4()]);
+  eq(s.__ev.filter((e) => e[0] === 'avviso' && e[1].k === 'note.serieFineNonVista').length, 0, 'le copie di A4: niente');
+  /* Disconnetti dopo la manche 1, Connetti quando la gara dopo ha già 4 giri su ogni corsia */
+  dai(s, passaggi([9, 9, 9, 9, 9, 8], 4));
+  dai(s, [A4(), A4()]);
+  const av = s.__ev.filter((e) => e[0] === 'avviso' && e[1].k === 'note.serieFineNonVista');
+  eq(av.length, 1, 'A4 dopo dei giri «dopo la fine»: un avviso, una volta');
+  eq(av[0][1].p, { i: 2, v: 'C1 9 · C2 9 · C3 9 · C4 9 · C5 9 · C6 8' }, 'quale manche, e i giri visti per corsia');
+  eq(s.info().chiuse, 1, 'la serie non la conta da sola (potrebbe essere un\'auto passata dopo la fine)');
+  s.__race.state = 'finished';
+  eq(s.note().map((x) => x.k), ['note.serieTra', 'note.serieFineNonVista'], 'la riga resta sotto la classifica');
+  eq(s.note()[1].p, av[0][1].p, 'con gli stessi giri');
+  ok(s.aggiungi(), 'Aggiungi una manche a mano');
+  eq(s.note().map((x) => x.k), ['note.serieTra', 'note.serieIncompleta'], 'aggiunta: la riga se ne va (e la manche aggiunta è da controllare)');
+  dai(s, [A1('time')]);
+  eq(s.info().k, 3, 'e la gara dopo è la manche 3');
+  eq(nomeCorsia(s, 1), NOMI[SERIEDS.chiDi(1, 3, 6)], 'con le corsie della manche 3');
+  /* la riga se ne va anche alla partenza dopo, senza Aggiungi */
+  const t = nuova({ cfg: { manche: 6 } });
+  dai(t, manche([3, 3, 3, 3, 3, 3]).concat(passaggi([5, 5, 5, 5, 5, 5], 4), [A4()]));
+  t.__race.state = 'finished';
+  ok(t.note().some((x) => x.k === 'note.serieFineNonVista'), 'la riga c\'è');
+  dai(t, [A1('time')]);
+  ok(!t.note().some((x) => x.k === 'note.serieFineNonVista'), 'alla partenza dopo se ne va');
+  /* un'auto che passa dopo la fine con lo stesso numero di giri (una copia): niente */
+  const c = nuova({ cfg: { manche: 6 } });
+  dai(c, manche([3, 3, 3, 3, 3, 3]).concat([[LAP(1, 3)], [LAP(2, 3)], A4()]));
+  ok(!c.__ev.some((e) => e[0] === 'avviso' && e[1].k === 'note.serieFineNonVista'), 'copie dell\'ultimo passaggio, poi A4: niente');
+}
+
+/* ==== 17. una corsia di una persona che non c'è: nessun nome ======================= */
+{
+  /* la rosa 1, 2, 3, 5 (il 4 tolto): la serie nasce a 5 corsie, e la persona 4 non c'è */
+  const s = nuova({ iscritti: [1, 2, 3, 5] });
+  dai(s, [A1('time')]);
+  eq(s.info().n, 5, 'cinque corsie (la corsia più alta della rosa)');
+  eq([1, 2, 3, 4, 5].map((c) => nomeCorsia(s, c)), ['Anna', 'Bruno', 'Carla', null, 'Elena'],
+     'manche 1: la corsia 4 non è di nessuno (null: a video «Corsia 4»), anche se la rosa ricorda un nome');
+  dai(s, [A2(), A3(), [LAP(1, 1)], [LAP(4, 1)]]);
+  eq(nomeCorsia(s, 4), 'Davide', 'ma se in corsia 4 gira un\'auto, conta (il nome lo dà chi lo chiede: nella pagina solo la rosa)');
+  dai(s, [A4()]);
+  s.__race.state = 'finished';
+  ok(s.foglio().persone.some((p) => p.id === 4), 'e da lì la persona 4 c\'è');
+  const r = nuova({ iscritti: [1, 2, 3, 5] });
+  dai(r, manche([2, 2, 2, 0, 2]));
+  r.__race.state = 'running';
+  const k2 = [1, 2, 3, 4, 5].map((c) => SERIEDS.chiDi(c, 2, 5));
+  eq([1, 2, 3, 4, 5].map((c) => nomeCorsia(r, c)), k2.map((id) => id === 4 ? null : NOMI[id]),
+     'fra le manche col motore in gara: la corsia della persona 4 alla manche 2 senza nome');
+  r.__race.state = 'finished';
+  eq([1, 2, 3, 4, 5].map((c) => nomeCorsia(r, c)), [1, 2, 3, 4, 5].map((id) => id === 4 ? null : NOMI[id]),
+     'motore fermo: i nomi della manche 1, e la corsia 4 senza nome');
+  dai(r, [A1('time'), A2(), A3()]);
+  const c4 = SERIEDS.corsiaDi(4, 2, 5);
+  eq(nomeCorsia(r, c4), null, 'manche 2: la corsia ' + c4 + ' (della persona 4) senza nome');
+  dai(r, [[LAP(c4, 1)]]);
+  eq(nomeCorsia(r, c4), 'Davide', 'finché non ci gira un\'auto');
+}
+
+/* ==== 18. dati salvati e preferenze storte: mai un'eccezione ======================= */
+{
+  const veleni = [{ toString: 1 }, { valueOf: 1 }, { toString: 1, valueOf: 1 }, [{ toString: 1 }], Object.create(null)];
+  for (const x of veleni) {
+    let n;
+    try { n = SERIEDS.norma({ on: true, corsie: x, manche: x }); } catch (e) { n = 'eccezione: ' + e.message; }
+    eq(n, { on: true, corsie: null, manche: null }, 'norma con ' + JSON.stringify(x) + ': i predefiniti, senza eccezioni');
+  }
+  const rnd = mulberry32(99);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const val = (d) => {
+    if (d > 3) return pick([0, 1, -1, 2.5, '3', '', null, true, false, 1e9]);
+    return pick([
+      () => pick([0, 1, 6, 9, 17, -2, '6', null, true, 'x', 1e12, { toString: 1 }, { valueOf: 1 }]),
+      () => { const o = {}; const k = Math.floor(rnd() * 5); for (let i = 0; i < k; i++) o[pick(['1', '2', '3', '7', 'giri', 'fase', 'kind', 'value', 'toString', 'valueOf'])] = val(d + 1); return o; },
+      () => Array.from({ length: Math.floor(rnd() * 4) }, () => val(d + 1))
+    ])();
+  };
+  let rotte = 0;
+  for (let i = 0; i < 20000; i++) {
+    const x = { v: pick([1, 1, 1, 2, '1']), n: pick([2, 6, 8, 9, '6', null, { toString: 1 }]), m: pick([1, 6, 16, 17, { valueOf: 1 }]), creata: val(2),
+      iscritti: pick([[1, 2, 3], val(1), [null, '2', 99, { toString: 1 }]]), manche: pick([[], val(1), [{ giri: val(1), amano: val(1), programma: val(1) }]]),
+      corrente: pick([null, val(1), { fase: pick(['pronta', 'corre', 'x']), giri: val(1), programma: { kind: 'time', value: val(2) } }]),
+      settori: val(1), fuori: val(2), abbassata: val(2), annullo: val(1) };
+    try {
+      const s = nuova({ dati: JSON.parse(JSON.stringify(pick([x, val(0), null])) || 'null'), cfg: SERIEDS.norma({ on: true, corsie: val(2), manche: val(2) }) });
+      s.vista(); s.traguardo({ tipo: 'giri' }); s.note(); s.foglio(); s.info(); s.toJSON(); s.nome({ slot: 2, name: 'a' }); s.anteprima();
+      s.evento(LAP(2, 3)); s.evento(ST('finished')); s.evento(ST('aborted')); s.evento(LAP(2, 1)); s.vista(); s.foglio();
+    } catch (e) { rotte++; if (rotte < 3) console.log('   eccezione: ' + e.message); }
+  }
+  eq(rotte, 0, 'ventimila serie salvate storte (anche con «toString» e «valueOf» non funzioni): nessuna eccezione');
+}
+
 console.log('serie-ds.js: ' + conti + ' controlli, tutti passati');

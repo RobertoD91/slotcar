@@ -78,10 +78,17 @@
     return c[((i - (k - 1)) % n + n) % n];
   }
 
+  /* Solo numeri e testi: Number() su un oggetto chiama il suo toString o
+     valueOf, e in un JSON salvato a mano (o rovinato) «"toString":1» non è una
+     funzione, e lancia. Qui un'eccezione fermerebbe tutta la pagina: la serie
+     nasce in cima ad app.js, fuori dalla guardia. */
   function intero(x, min, max) {
-    if (x === null || x === undefined || x === "" || typeof x === "boolean") return null;
+    if ((typeof x !== "number" && typeof x !== "string") || x === "") return null;
     var v = Number(x);
     return Number.isInteger(v) && v >= min && v <= max ? v : null;
+  }
+  function numeroOZero(x) {
+    return typeof x === "number" || typeof x === "string" ? Number(x) || 0 : 0;
   }
   /* La preferenza: accesa o no, corsie e manche (null = predefinito: si
      calcola alla nascita della serie, con le corsie vere della centralina).
@@ -96,7 +103,8 @@
   }
   function prog(x) {
     if (!x || typeof x !== "object" || typeof x.kind !== "string") return null;
-    var v = x.value == null || !isFinite(Number(x.value)) ? null : Number(x.value);
+    var t = typeof x.value;
+    var v = (t === "number" || t === "string") && isFinite(Number(x.value)) ? Number(x.value) : null;
     return { kind: x.kind, value: v };
   }
   function stessoProg(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -121,7 +129,7 @@
     if (n == null || m == null || !Array.isArray(x.manche) || x.manche.length > m || !Array.isArray(x.iscritti)) {
       return { d: null, scartata: "rotto" };
     }
-    var d = { v: 1, creata: Number(x.creata) || 0, n: n, m: m, iscritti: [], manche: [], corrente: null, settori: {}, fuori: !!x.fuori };
+    var d = { v: 1, creata: numeroOZero(x.creata), n: n, m: m, iscritti: [], manche: [], corrente: null, settori: {}, fuori: !!x.fuori };
     var ab = intero(x.abbassata, LIMITI.corsieMin, LIMITI.corsieMax);
     if (ab != null) d.abbassata = ab;
     x.iscritti.forEach(function (s) {
@@ -147,6 +155,12 @@
     if (x.settori && typeof x.settori === "object") {
       for (var p = 1; p <= n; p++) { var st = intero(x.settori[p], 0, LIMITI.settoreMax); if (st != null) d.settori[p] = st; }
     }
+    /* i giri della gara annullata, finché non parte la manche rifatta (vedi _giro) */
+    if (x.annullo && typeof x.annullo === "object" && !Array.isArray(x.annullo) && !d.corrente) {
+      var an = {};
+      for (var q = 1; q <= n; q++) { var va = intero(x.annullo[q], 1, LIMITI.giriMax); if (va != null) an[q] = va; }
+      d.annullo = an;
+    }
     return { d: d };
   }
 
@@ -170,6 +184,8 @@
     this._now = o.now || function () { return 0; };
     this._prog = null;                       // l'ultimo programma visto (arriva col frame di A1)
     this._avvisati = Object.create(null);    // avvisi già dati, in questa visita
+    this._visti = null;                      // fra le manche: i giri più alti dell'ultima chiusura/annullo, per corsia
+    this._nonVista = null;                   // una gara chiusa senza averne visto la partenza: {i, v}
     var v = valida(o.dati);
     this.d = v.d;
     if (v.scartata) this.scartata = v.scartata;
@@ -282,7 +298,7 @@
       return;
     }
     if (s === "finished") {
-      if (!c) return;
+      if (!c) { this._fineNonVista(); return; }
       if (c.fase === "pronta") this._annulla("luci");
       else if (!haGiri(c)) this._annulla("senzaGiri");      // una manche senza un giro non esiste
       else this._chiudi(false);
@@ -306,22 +322,35 @@
       return;
     }
     if (!c) {
-      /* Fra le manche. Un giro più basso di quelli che quella corsia aveva
-         nella manche chiusa: la centralina ha ricominciato a contare, cioè è
-         partita una gara che non abbiamo visto partire (Disconnetti e Connetti
-         fra le manche, la pagina riaperta). Uno più alto: un'auto che passa
-         dopo la fine, e non conta. */
-      var ult = d.manche[chiuse - 1];
-      if (!ult) return;
-      var prima = ult.giri[chiDi(slot, chiuse, d.n)] || 0;
+      /* Fra le manche. Il riferimento è l'ultimo numero che la centralina ha
+         contato su quella corsia: i giri della manche chiusa, o, dopo un
+         annullo (A7), quelli della gara annullata, finché la manche non si
+         rifà (la centralina conta ancora quella: un'auto che passa dopo A7 non
+         apre una manche, e la rotazione non avanza). Un giro più basso: la
+         centralina ha ricominciato a contare, cioè è partita una gara che non
+         abbiamo visto partire (Disconnetti e Connetti fra le manche, la pagina
+         riaperta). Uno più alto: un'auto che passa dopo la fine (o dopo
+         l'annullo), e non conta. */
+      var ann = d.annullo, prima;
+      if (ann) prima = ann[slot] || 0;
+      else {
+        var ult = d.manche[chiuse - 1];
+        if (!ult) return;
+        prima = ult.giri[chiDi(slot, chiuse, d.n)] || 0;
+      }
       if (laps < prima) {
         this._apri("corre", false, true);
         this._conta(slot, laps);
         return;
       }
-      /* lo stesso numero dell'ultimo passaggio della manche: una copia, in silenzio */
+      /* lo stesso numero dell'ultimo passaggio: una copia, in silenzio */
       if (laps === prima) return;
-      this._avvisa("dopo:" + chiuse, "note.serieDopoFine", { i: chiuse });
+      /* più alto: si ricorda, per dire qualcosa se poi la centralina chiude una
+         gara (A4) che la serie non ha visto partire */
+      if (!this._visti) this._visti = {};
+      if (!(this._visti[slot] >= laps)) this._visti[slot] = laps;
+      if (ann) this._avvisa("dopoA:" + (chiuse + 1), "note.serieDopoAnnullo", { i: chiuse + 1 });
+      else this._avvisa("dopo:" + chiuse, "note.serieDopoFine", { i: chiuse });
       return;
     }
     var cambiato = false;
@@ -349,7 +378,7 @@
   };
   Serie.prototype._nasce = function () {
     var a = this.anteprima();
-    this.d = { v: 1, creata: Number(this._now()) || 0, n: a.n, m: a.m, iscritti: a.iscritti,
+    this.d = { v: 1, creata: numeroOZero(this._now()), n: a.n, m: a.m, iscritti: a.iscritti,
                manche: [], corrente: null, settori: {}, fuori: false };
     if (a.abbassata != null) this.d.abbassata = a.abbassata;
     this._avvisati = Object.create(null);
@@ -357,6 +386,8 @@
   };
   Serie.prototype._apri = function (fase, inizioVisto, contaminata) {
     var d = this.d;
+    delete d.annullo;
+    this._visti = null; this._nonVista = null;
     d.corrente = { fase: fase, giri: {}, inizioVisto: !!inizioVisto, contaminata: !!contaminata, programma: this._prog };
     var k = d.manche.length + 1;
     this._cambiato();
@@ -369,11 +400,17 @@
     d.manche.push({ programma: c.programma, giri: giri, incompleta: !!incompleta, contaminata: !!c.contaminata,
                     inizioVisto: !!c.inizioVisto, aggiunta: false, amano: {} });
     d.corrente = null;
+    this._visti = null;
     this._cambiato();
     this.emit("chiusa", { k: k, di: d.m, incompleta: !!incompleta, ultima: d.manche.length >= d.m });
   };
+  /* La manche si rifà: si ricordano i giri che la centralina aveva contato
+     (corsia → giri) fino alla manche rifatta, perché un passaggio dopo A7 conta
+     ancora la gara annullata (vedi _giro). */
   Serie.prototype._annulla = function (perche) {
     var d = this.d, k = d.manche.length + 1;
+    d.annullo = Object.assign({}, d.corrente ? d.corrente.giri : {});
+    this._visti = null;
     d.corrente = null;
     this._cambiato();
     this.emit("annullata", { k: k, perche: perche });
@@ -382,6 +419,24 @@
     this.d.fuori = true;
     this._cambiato();
     this.emit("fuori", {});
+  };
+  /* A4 fra le manche, dopo dei giri «dopo la fine»: la centralina ha chiuso
+     una gara di cui la serie non ha visto la partenza (Disconnetti e Connetti
+     quando ogni corsia aveva già più giri della manche chiusa). Potrebbe anche
+     essere un'auto passata dopo la fine e un A4 ripetuto: per questo la serie
+     non la conta da sola, ma lo dice (una volta, con i giri visti per corsia), e
+     la riga resta sotto la classifica finché non parte la manche dopo o non la
+     si aggiunge a mano. */
+  Serie.prototype._fineNonVista = function () {
+    var visti = this._visti, self = this;
+    this._visti = null;
+    if (!visti) return;
+    var v = Object.keys(visti).map(Number).sort(function (a, b) { return a - b; })
+      .map(function (c) { return self._corsia(c) + " " + visti[c]; }).join(" · ");
+    var p = { i: this.d.manche.length + 1, v: v };
+    this._nonVista = p;
+    this._avvisa("fineNV:" + this.d.manche.length, "note.serieFineNonVista", p);
+    this._cambiato();
   };
 
   /* ---- i conti ------------------------------------------------------------------ */
@@ -459,7 +514,14 @@
     if (g.persona != null) return this._nomePersona(g.persona);
     var slot = g.slot;
     if (typeof slot !== "number" || slot < 1 || slot > this.d.n) return null;
-    return this._nomePersona(chiDi(slot, this._riferimento(), this.d.n));
+    var id = chiDi(slot, this._riferimento(), this.d.n);
+    /* La corsia di una persona che non c'è (né iscritta, né con un giro in una
+       manche chiusa, né con un giro su questa corsia nella manche che corre):
+       nessun nome, e a video «Corsia 4». Un nome rimasto nella memoria della
+       rosa (un guidatore tolto) non deve ricomparire su una corsia vuota. */
+    var c = this.d.corrente;
+    if (this._persone().indexOf(id) < 0 && !(c && c.giri[slot] > 0)) return null;
+    return this._nomePersona(id);
   };
 
   /* La classifica della serie, o null (durante una manche il tabellone è quello
@@ -538,7 +600,17 @@
         .map(function (x) { return self._corsia(x.c) + " " + self._nomePersona(x.id); }).join(" · ");
       out.push({ k: "note.serieCorsie", p: { i: k, v: v } });
     }
-    if (f === "attesa" && chiuse >= 1) out.push({ k: this._inGara() ? "note.serieNonVista" : "note.serieTra", p: {} });
+    if (f === "attesa") {
+      /* dopo A7, finché non si rifà: «si rifà con le stesse corsie», e non
+         «Aggiungi una manche» anche se il motore è ripartito (col programma a
+         tempo un passaggio dopo l'annullo lo rimette in gara) */
+      if (d.annullo) out.push({ k: "note.serieAnnullata", p: { i: chiuse + 1 } });
+      if (chiuse >= 1) {
+        if (!this._inGara()) out.push({ k: "note.serieTra", p: {} });
+        else if (!d.annullo) out.push({ k: "note.serieNonVista", p: {} });
+      }
+      if (this._nonVista) out.push({ k: "note.serieFineNonVista", p: this._nonVista });
+    }
     if (f === "finita" && this._persone().some(function (id) { return d.settori[id] == null; })) out.push({ k: "note.serieFinita", p: {} });
     if (this._fraManche() || f === "finita") {
       var incerte = [], ids = this._persone();
@@ -658,6 +730,7 @@
     if (!d || !d.manche.length) return false;
     d.manche.pop();
     d.fuori = false;
+    this._visti = null; this._nonVista = null;
     this._cambiato();
     return true;
   };
@@ -669,6 +742,7 @@
     if (!d || d.manche.length + (d.corrente ? 1 : 0) >= d.m) return false;
     d.manche.push({ programma: null, giri: giriDi(null, d.n), incompleta: false, contaminata: false,
                     inizioVisto: false, aggiunta: true, amano: {} });
+    this._visti = null; this._nonVista = null;
     this._cambiato();
     return true;
   };
@@ -677,6 +751,7 @@
   Serie.prototype.nuova = function () {
     this.d = null;
     this._avvisati = Object.create(null);
+    this._visti = null; this._nonVista = null;
     this._cambiato();
     return true;
   };

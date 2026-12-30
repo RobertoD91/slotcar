@@ -155,6 +155,17 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
 .cella.guida.vince>b{color:var(--acc)}
 .cella.guida.adatta>b{min-width:0;
   font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--adatta-l,0px)) / var(--adatta-k,8)),calc(var(--str)*1.5))}
+/* La serie della centralina (0.10.0): durante una manche, accanto alla cella del
+   DS, il numero della manche («Manche 3 di 6», classe `valcede`). Il numero non
+   cede mai, nemmeno senza etichetta; se non ci stanno tutti e tre, cede prima
+   l'etichetta (come sempre), poi il VALORE, che si rimpicciolisce fino a tre
+   quarti delle altre celle: la misura la sceglie la larghezza della cella meno
+   la nota (`--vc-n` sul valore, `--nota-w` sulla nota, scritte da app.js;
+   `--adatta-k` è quanto è largo il valore per ogni pixel di misura). Prima il valore usciva dalla cella («11 Run» a 667
+   px in tedesco) o la nota finiva coi puntini («Manga…» a 320 px). */
+.cella.guida.valcede>small,.cella.guida.valcede>span.muta~small{min-width:var(--nota-w,0px)}
+.cella.guida.valcede>b{min-width:0;
+  font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--vc-n,0px) - 20px) / var(--adatta-k,8)),min(calc(var(--str)*1.5),13cqi))}
 .cella b .zz,.cella small .zz{opacity:.45}
 .cella>b.vuoto{color:var(--mut)}
 /* Lo stato: il colore dice com'è la gara senza doverlo leggere. */
@@ -750,6 +761,9 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella>small{display:block;justify-self:start;text-align:left;min-height:1.3em}
   /* qui la nota sta sotto il valore, e non toglie posto all'etichetta */
   .cella.stato>small,.cella.sbest>small,.cella.guida.intera>small{min-width:0}
+  /* la serie della centralina: qui il valore ha tutta la riga, e la nota sta sotto */
+  .cella.guida.valcede>small,.cella.guida.valcede>span.muta~small{min-width:0}
+  .cella.guida.valcede>b{min-width:min-content;font-size:min(calc(var(--str)*1.5),15cqi)}
   .ctrl button{flex:1 1 auto}
   .ctrl .sep,.ctrl .spacer{display:none}
   /* l'esportazione col solo simbolo: intera andava su una riga sua */
@@ -770,6 +784,10 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella.guida>small{grid-column:2;justify-self:end;text-align:right;min-height:0}
   /* qui l'etichetta torna accanto al valore, come in orizzontale */
   .cella.guida.adatta>b{font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--adatta-l,0px)) / var(--adatta-k,8)),calc(var(--str)*1.5))}
+  /* e la serie della centralina come in orizzontale: la nota intera, il valore che cede */
+  .cella.guida.valcede>small,.cella.guida.valcede>span.muta~small{min-width:var(--nota-w,0px)}
+  .cella.guida.valcede>b{min-width:0;
+    font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--vc-n,0px) - 20px) / var(--adatta-k,8)),min(calc(var(--str)*1.5),13cqi))}
   .cella>span{font-size:10px;letter-spacing:.04em}
   .ctrl{padding:6px;gap:6px}
   .ctrl button{min-height:44px;padding:8px 10px;font-size:15px}
@@ -834,6 +852,10 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella.guida>small{grid-column:1;grid-row:2;justify-self:start;text-align:left;line-height:1.2;align-self:start}
   .cella.guida>b{grid-column:2;grid-row:1 / span 2;align-self:center}
   .cella.guida.adatta>b{font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--adatta-l,0px)) / var(--adatta-k,8)),calc(var(--str)*1.5))}
+  /* la serie della centralina: etichetta e nota stanno una sopra l'altra a
+     sinistra, larghe quanto la più larga delle due */
+  .cella.guida.valcede>b{font-size:clamp(calc(var(--str)*.75),calc((100cqi - max(var(--vc-n,0px),var(--vc-l,0px)) - 10px) / var(--adatta-k,8)),min(calc(var(--str)*1.5),13cqi))}
+  .cella.guida.valcede>span.muta~b{font-size:clamp(calc(var(--str)*.75),calc((100cqi - var(--vc-n,0px) - 10px) / var(--adatta-k,8)),min(calc(var(--str)*1.5),13cqi))}
   .cella.guida.vince>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
   .cella.guida.vince>b{grid-column:1 / -1;grid-row:1 / span 2;
     font-size:clamp(calc(var(--str)*.75),calc(100cqi / var(--adatta-k,8)),calc(var(--str)*1.5))}
