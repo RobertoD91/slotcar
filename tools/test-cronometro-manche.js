@@ -143,7 +143,20 @@ function strumenti(page) {
     return page.evaluate(() => window.__csv);
   };
   const largo = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-  return { run, txt, stato, vis, intestazione, tabella, osc, bandiere, detto, logTxt, nascondi, csv, largo };
+  /* Cambiare la finestra e aspettare che la classifica si rimisuri. ⚠️ Le misure le rifà
+     un requestAnimationFrame chiesto dal `resize` e dal ResizeObserver, che arrivano col
+     tempo VERO, mentre page.clock ferma anche requestAnimationFrame: aspettare il tempo
+     vero perché arrivino, poi far avanzare l'orologio, due volte (la prima misura ne
+     chiede un'altra). Con un runFor subito, su una macchina lenta la classifica era ancora
+     quella misurata a 1180 px (516 px di documento a 320, con la CPU rallentata), e «la
+     pagina non scorre di lato» falliva una volta ogni tanto, nella CI. L'orologio finto
+     avanza in tutto di `ms`, come prima. */
+  const ridimensiona = async (width, height, ms) => {
+    await page.setViewportSize({ width, height });
+    for (let k = 0; k < 2; k++) { await page.waitForTimeout(150); await run(50); }
+    if (ms > 100) await run(ms - 100);
+  };
+  return { run, txt, stato, vis, intestazione, tabella, osc, bandiere, detto, logTxt, nascondi, csv, largo, ridimensiona };
 }
 
 (async () => {
@@ -199,9 +212,9 @@ function strumenti(page) {
   ok(!(await T.vis('label[data-opzione="mancheN"]')), 'niente campi delle manche');
   await page.selectOption('#sys', 'sim'); await T.run(50);
   ok((await page.inputValue('#mode')) === 'manche' && await T.vis('label[data-opzione="mancheN"]'), 'tornando alla simulazione torna la preferenza: la gara a manche');
-  await page.setViewportSize({ width: 320, height: 700 }); await T.run(200);
+  await T.ridimensiona(320, 700, 200);
   ok(await T.largo(), '320 px con le impostazioni della gara a manche: la pagina non scorre di lato');
-  await page.setViewportSize({ width: 1180, height: 820 }); await T.run(200);
+  await T.ridimensiona(1180, 820, 200);
 
   console.log('\n== PRIMA DEL VIA ==');
   ok(/Restano/i.test(await T.txt('#targetLbl')) && (await T.txt('#targetVal')) === '0:30' && /^Manche 1 di 2$/.test(await T.txt('#toGo')),
@@ -319,9 +332,9 @@ function strumenti(page) {
     ok(!/\b(info|hdr|tbl|note|state|mode)\.[a-zA-Z]/.test(body) && (await T.intestazione()).length === 6, l + ': esito senza chiavi grezze → ' + (await T.intestazione()).slice(2, 4).join(' | '));
   }
   await page.selectOption('#lang', 'it'); await T.run(150);
-  await page.setViewportSize({ width: 320, height: 700 }); await T.run(300);
+  await T.ridimensiona(320, 700, 300);
   ok(await T.largo(), '320 px con l\'esito: la pagina non scorre di lato');
-  await page.setViewportSize({ width: 1180, height: 820 }); await T.run(300);
+  await T.ridimensiona(1180, 820, 300);
 
   console.log('\n== STOP A METÀ MANCHE: FINISCE LA GARA ==');
   await page.click('#reset'); await T.run(200);

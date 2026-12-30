@@ -2332,7 +2332,11 @@ rumore.
   rAF chiesto da `resize` e `ResizeObserver`, che arrivano col tempo vero: con l'orologio
   finto, dopo `setViewportSize` bisogna aspettare tempo vero perché arrivino e poi far
   avanzare l'orologio (due volte: la prima misura ne chiede un'altra). Con un solo
-  `runFor(50)` subito, il test del semaforo falliva una volta su quattro.
+  `runFor(50)` subito, il test del semaforo falliva una volta su quattro. Il test della gara
+  a manche aveva lo stesso `runFor` subito dopo il passaggio a 320 px, e nella CI della
+  0.9.1 «la pagina non scorre di lato» è fallito (passava in locale e alla 0.9.0): prima
+  della misura il documento a 320 px è largo 516. Ora c'è `ridimensiona()` nei suoi
+  strumenti: un cambio di finestra con l'orologio finto passa da lì.
 - **Un'intestazione di colonna può essere più larga della colonna.** Nel tabellone, con
   tante righe su un telefono, «GIRO VELOCE» su una riga sola era più largo del tempo sotto e
   allargava la colonna fino a far scorrere la classifica. Le intestazioni ora vanno a capo e
