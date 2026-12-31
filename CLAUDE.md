@@ -759,6 +759,24 @@ dice più chi «vince», punto 7).
           annotalo e dimmelo.
       Se le prove per «beta» vanno, la targhetta può passare a gialla «beta» (nell'indice
       `badge partial` + `badgeBeta`, e la nota in cima alla pagina): la decisione è tua.
+- [ ] ⭐ **Configuratore dongle 2.1.0 — il tasto «Aggiornamento firmware del dongle»**
+      (`o2-bootloader` 2.1.0, 31/12/2026, mai provato su hardware): nella card «Aggiornamento
+      firmware del dongle» c'è il tasto che replica «UPDATE FIRMWARE» del programma ufficiale.
+      È acceso **solo in boot sul dongle** (0c); altrove è spento, con scritto perché (fuori
+      dal boot «entra in boot», in boot su un altro dispositivo «serve il boot sul dongle»).
+      1. **In boot sul dongle**, premi «Aggiornamento firmware (DONGLEDFU)»: chiede conferma
+         (interrompe la sessione), poi manda `DONGLEDFU` — nel registro devi vedere il comando
+         inviato. Guarda cosa fa il dongle: se passa in modalità aggiornamento il collegamento
+         con la pagina **cade da solo** (la pagina torna scollegata senza errori) e l'esito
+         accanto al pulsante dice «passato in modalità aggiornamento; da qui (Web Serial) non si
+         completa: usa lo strumento dedicato». Da questa pagina la riprogrammazione **non** si fa
+         (è atteso): annota se il collegamento cade e dopo quanti secondi.
+      2. **Se il dongle non passa in aggiornamento** (resta collegato): dopo qualche secondo
+         l'esito deve dire «non è passato in modalità aggiornamento… via USB non è disponibile da
+         qui», **senza errori**, e il dongle deve restare in boot (il pulsante torna premibile).
+         Annota quale dei due casi capita col tuo dongle.
+      3. **Fuori dal boot sul dongle** il tasto è spento: controlla che lo dica (non in boot, o
+         in boot su un chip auto / controller).
 - [ ] ⭐ **Riprovare `chron02` dopo il rifacimento (v1.4.0, 14/10/2026)**: prima non mandava lo
       `0x06` all'avvio, quindi il dongle teneva la radio spenta. Ora all'avvio deve mostrare
       «dongle v4.xx · agganciato» e le auto devono guidare subito (lo stato iniziale è la gara

@@ -24,6 +24,9 @@
  *    metà), clona, esporta, importa, togli, cancella;
  *  - che BOOT parta solo dopo un riavvio con STOPBOOT come primo messaggio;
  *  - l'attivazione: READACTIV, MAC mostrato nell'ordine di READMACVL, chiave inoltrata;
+ *  - l'aggiornamento firmware del dongle (DONGLEDFU): in boot sul dongle il tasto
+ *    manda il token e gestisce sia la porta che cade (il dongle passa in
+ *    aggiornamento) sia il dongle che resta, senza errori; fuori da lì è spento;
  *  - la targhetta rossa nell'indice e l'avviso in cima alla pagina.
  * Nessun hardware.
  *
@@ -66,6 +69,7 @@ function dongleStub(opts) {
     reads: {}, headerReply: 'DO', dataReply: 'DO', reappearMs: 300, noMacvl: false,
     ignoraDati: false,      // true = risponde DO ai dati ma non salva (riletto diverso)
     abDatiReg: null,        // registro i cui DATI ricevono AB
+    dfuDrops: false,        // true = a DONGLEDFU (dongle in boot) la porta cade e non ricompare
     /* I modelli dei due dispositivi. Valori inventati, scelti apposta lontani da
        quelli dei dispositivi veri dell'utente: la repo è pubblica, e un MAC O2 è
        un pezzo del MAC del chip. `chip` è 0x70 (basso, alto): il controller lo
@@ -83,6 +87,7 @@ function dongleStub(opts) {
        limite, lo aspetta ancora; quello che arriva intanto finisce in whileWaiting. */
     abAll: false, waiting: false, whileWaiting: [],
     sent: [], events: [], dangerous: [], late: [], radioTooLong: [], dfu: [],
+    dfuCmd: [],             // i DONGLEDFU ricevuti in boot sul dongle
     dongleUnknown: [], resets: 0, ports: [],
     readTooLong: [],        // letture con più di 5 byte verso un dispositivo radio
     foreign: [],            // messaggi in boot radio col primo byte di un altro dispositivo
@@ -154,6 +159,19 @@ function dongleStub(opts) {
         sim.ports.push(np); sim.clean = true;
         (listeners.connect || []).forEach(f => f({ target: np }));
       }, sim.reappearMs);
+    }, 40);
+  }
+  /* DONGLEDFU: il dongle passa in aggiornamento. Come il riavvio la porta cade, ma
+     il dongle NON ricompare come 1fee:0002 (si ripresenta come un altro dispositivo
+     USB): niente porta nuova da ritrovare. */
+  function dropToDfu() {
+    sim.events.push('dfu-drop');
+    const old = current;
+    Object.assign(sim, { state: 'wait', target: null, pendingData: null, actWait: false, abAll: false, waiting: false });
+    setTimeout(() => {
+      old._lose();
+      sim.ports = sim.ports.filter(x => x !== old);
+      (listeners.disconnect || []).forEach(f => f({ target: old }));
     }, 40);
   }
   /* Una lettura come la fa il dispositivo: riempie i byte che il registro prevede
@@ -232,6 +250,7 @@ function dongleStub(opts) {
     if (s.startsWith('STOPBOOT')) { reset(); return; }
     if (sim.target === 0x0c) {
       const k = hex(b);
+      if (s === 'DONGLEDFU') { sim.dfuCmd.push(k); if (sim.dfuDrops) dropToDfu(); return; }   // il dongle vero non risponde: o cade (aggiornamento) o resta zitto
       if (k === '0c 11 00 00 02') sim.last = [0x04, 0x0f];
       else if (k === '0c 12 00 40 01') sim.last = [0xff];
       else if (s === 'READMACVL') { if (sim.noMacvl) return; sim.last = sim.mac.slice(); }   // fino alla 4.10a: silenzio
@@ -1373,6 +1392,77 @@ if (require.main === module) (async () => {
   ok(/modalità programmazione/.test(await logTxt(p4)), 'il registro suggerisce la modalità programmazione');
   ok(!(await txt(p4, '#rdStato')), 'e nessuna lettura automatica è partita');
   await p4.close();
+
+  // ===================================================================
+  /* Aggiornamento firmware del dongle (DONGLEDFU): il tasto manda il token in boot
+     sul dongle e gestisce con grazia sia la porta che cade (il dongle passa in
+     aggiornamento) sia il dongle che resta; fuori dal boot sul dongle è spento, col
+     perché. Niente qui riprogramma il dongle. */
+  console.log('\n== AGGIORNAMENTO FIRMWARE DEL DONGLE (DONGLEDFU) ==');
+  const DFUBYTES = '44 4f 4e 47 4c 45 44 46 55';   // "DONGLEDFU", come BOOT/STOPBOOT
+  const bootSulDongle = async p => { await act(p, '#btnConn'); await p.selectOption('#tgt', 'dongle'); await act(p, '#btnBoot'); };
+
+  /* 1) Il dongle passa in aggiornamento: la porta cade e NON ricompare. */
+  {
+    const p = await apri(ctx, { dfuDrops: true }, errors);
+    await bootSulDongle(p);
+    ok(!(await p.locator('#btnDfu').isDisabled()), 'in boot sul dongle: «Aggiornamento firmware» è acceso');
+    const st = await act(p, '#btnDfu');
+    ok(st.dfuCmd.length === 1 && st.dfuCmd[0] === DFUBYTES && st.sent.includes(DFUBYTES),
+       'manda DONGLEDFU (9 byte ASCII) dallo stesso write() degli altri comandi: ' + st.sent.join(' | '));
+    ok(/DONGLEDFU/.test(p.__dialogs.join(' ')) && /procedere/i.test(p.__dialogs.join(' ')),
+       'prima chiede conferma (interrompe la sessione): ' + (p.__dialogs[0] || '').slice(0, 90) + '…');
+    const o = await txt(p, '#oDfu');
+    ok(/modalità aggiornamento/.test(o) && /Web Serial/.test(o) && /strumento/.test(o),
+       'esito accanto al pulsante, neutro: ' + o);
+    ok(/modalità aggiornamento/.test(await logTxt(p)), 'e nel registro: comando inviato, poi porta caduta');
+    ok(!(await p.locator('#btnConn').isDisabled()) && (await p.locator('#btnDisc').isDisabled()) && (await txt(p, '#st')) === 'non connesso',
+       'la porta è caduta senza errori e la pagina è tornata scollegata (nessuna riapertura)');
+    await p.close();
+  }
+
+  /* 2) Il dongle NON passa in aggiornamento: la porta resta, la sessione continua. */
+  {
+    const p = await apri(ctx, { dfuDrops: false }, errors);
+    await bootSulDongle(p);
+    const st = await act(p, '#btnDfu');
+    ok(st.dfuCmd.length === 1 && st.sent.includes(DFUBYTES), 'manda comunque DONGLEDFU: ' + st.sent.join(' | '));
+    ok(/non è passato in modalità aggiornamento/.test(await txt(p, '#oDfu')), 'esito «non passato», senza errori: ' + await txt(p, '#oDfu'));
+    ok((await p.locator('#btnConn').isDisabled()) && /in boot/.test(await txt(p, '#bootSt')) && /dongle/i.test(await txt(p, '#bootSt')),
+       'ancora collegato e in boot sul dongle: ' + await txt(p, '#bootSt'));
+    ok(!(await p.locator('#btnDfu').isDisabled()), 'e il pulsante è di nuovo premibile');
+    await p.close();
+  }
+
+  /* 3) Fuori dal boot sul dongle: spento, col perché, e nessun DONGLEDFU parte. */
+  {
+    const p = await apri(ctx, {}, errors);
+    await act(p, '#btnConn');                       // connesso, non in boot
+    ok(await p.locator('#btnDfu').isDisabled(), 'connesso ma non in boot: il pulsante è spento');
+    ok(await p.locator('#dfuWhy').isVisible() && /entra in boot/i.test(await txt(p, '#dfuWhy')),
+       'e lo dice accanto: ' + (await p.locator('#dfuWhy').isVisible() ? await txt(p, '#dfuWhy') : '(niente)'));
+    await p.selectOption('#tgt', 'controller');     // in boot su un altro dispositivo
+    await act(p, '#btnBoot');
+    ok(await p.locator('#btnDfu').isDisabled(), 'in boot sul controller: resta spento (DONGLEDFU vale solo sul dongle)');
+    ok(await p.locator('#dfuWhy').isVisible() && /dongle/i.test(await txt(p, '#dfuWhy')) && /0c/.test(await txt(p, '#dfuWhy')),
+       'col perché dedicato al dongle: ' + await txt(p, '#dfuWhy'));
+    const st = await sim(p);
+    ok(st.dfuCmd.length === 0 && !st.sent.includes(DFUBYTES), 'e nessun DONGLEDFU è mai partito');
+    await p.close();
+  }
+
+  /* 4) Conferma annullata: niente DONGLEDFU, sessione intatta. */
+  {
+    const p = await apri(ctx, { dfuDrops: true }, errors);
+    await bootSulDongle(p);
+    p.__rifiuta = true;
+    const st = await act(p, '#btnDfu');
+    p.__rifiuta = false;
+    ok(st.dfuCmd.length === 0 && !st.sent.includes(DFUBYTES), 'conferma annullata: nessun DONGLEDFU');
+    ok((await p.locator('#btnConn').isDisabled()) && !(await p.locator('#btnDfu').isDisabled()),
+       'il dongle resta collegato e in boot');
+    await p.close();
+  }
 
   // ===================================================================
   console.log('\n== ERRORI JS ==');

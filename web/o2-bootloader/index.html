@@ -121,6 +121,25 @@
     <div class="mutbox" data-i18n-html="infoNote"></div>
   </div>
 
+  <!-- ===== Aggiornamento firmware del dongle =====
+       Replica «UPDATE FIRMWARE» del programma ufficiale: in boot sul dongle (0c)
+       manda il token DONGLEDFU (come BOOT/STOPBOOT), dallo stesso write() degli
+       altri comandi. È un'azione che interrompe la sessione, quindi il pulsante è
+       dongle-only (spento altrove, col perché accanto) e chiede conferma. Da qui,
+       con la Web Serial, il dongle NON si riprogramma: se passa in aggiornamento
+       la porta cade (si ripresenta come un altro dispositivo USB), e la pagina lo
+       dice senza errori; la riprogrammazione vera e propria la fa lo strumento
+       dedicato. -->
+  <div class="card">
+    <p class="cardtitle" data-i18n="titleDfu">Aggiornamento firmware del dongle</p>
+    <p class="mutbox" data-i18n-html="dfuIntro"></p>
+    <div class="row">
+      <button id="btnDfu" class="sec needboot" data-i18n="btnDfu" disabled>Aggiornamento firmware (DONGLEDFU)</button>
+      <span id="oDfu" class="esito" role="status"></span>
+    </div>
+    <p id="dfuWhy" class="muted" hidden></p>
+  </div>
+
   <!-- ===== Campi con un significato documentato =====
        I frame hanno la forma delle catture del programma ufficiale (cambio ID, MAC
        e velocità in pit lane, fatte su un SCP-3 con prefisso 09). Chi aggiunge un
@@ -530,6 +549,73 @@ window.I18N_STRINGS = {
     de:"Nur Lesezugriffe. Die Version wird mit demselben Frame gelesen wie im offiziellen Programm: am Dongle <code>0c 11 00 00 02</code>, an Auto-Chip und Handregler per Flash-Lesezugriff auf Register <code>0x80</code> (<code>&lt;Präfix&gt; 11 00 80 02</code>). Die beiden Bytes sind Haupt- und Nebenversion in Dezimal (<code>04 0e</code> = 4.14). Der Buchstabe der Version wird nicht übertragen: 4.15a und 4.15b antworten beide mit <code>04 0f</code>, hier liest man nur 4.15. Die MAC lässt sich nur im Boot-Modus am <b>Dongle</b> lesen (<code>READMACVL</code>) und kommt bereits in der Reihenfolge des offiziellen Programms, höchstwertiges Byte zuerst: Sie wird unverändert angezeigt. Dongles bis 4.10a antworten nicht auf <code>READMACVL</code>."
   },
 
+  /* ---- aggiornamento firmware del dongle (DONGLEDFU) ---- */
+  titleDfu:{it:"Aggiornamento firmware del dongle",en:"Dongle firmware update",es:"Actualización de firmware del dongle",fr:"Mise à jour du firmware du dongle",de:"Firmware-Update des Dongles"},
+  btnDfu:{it:"Aggiornamento firmware (DONGLEDFU)",en:"Firmware update (DONGLEDFU)",es:"Actualización de firmware (DONGLEDFU)",fr:"Mise à jour du firmware (DONGLEDFU)",de:"Firmware-Update (DONGLEDFU)"},
+  dfuIntro:{
+    it:"Replica il pulsante «UPDATE FIRMWARE» del programma ufficiale: in boot sul <b>dongle</b> (0c) manda il comando <code>DONGLEDFU</code> e ti dice com'è andata. Se il dongle passa in modalità aggiornamento, si ripresenta sulla USB come un altro dispositivo e il collegamento con questa pagina cade: è normale. Da qui, con la Web Serial, la riprogrammazione <b>non</b> si completa — serve lo strumento di aggiornamento dedicato. Su alcuni dongle l'ingresso in aggiornamento via USB non è disponibile, e il pulsante te lo dice senza combinare danni. È un comando che <b>interrompe la sessione</b> col dongle, quindi chiede conferma.",
+    en:"Replicates the official program's «UPDATE FIRMWARE» button: in boot mode on the <b>dongle</b> (0c) it sends the <code>DONGLEDFU</code> command and tells you how it went. If the dongle switches to update mode, it comes back on USB as a different device and the link with this page drops: that is normal. From here, over Web Serial, the reprogramming does <b>not</b> complete — a dedicated update tool is needed. On some dongles entering update mode over USB is not available, and the button tells you so without doing any harm. It is a command that <b>interrupts the session</b> with the dongle, so it asks for confirmation.",
+    es:"Replica el botón «UPDATE FIRMWARE» del programa oficial: en boot sobre el <b>dongle</b> (0c) envía el comando <code>DONGLEDFU</code> y te dice cómo ha ido. Si el dongle pasa a modo de actualización, vuelve a presentarse en el USB como otro dispositivo y el enlace con esta página se cae: es normal. Desde aquí, con Web Serial, la reprogramación <b>no</b> se completa — hace falta la herramienta de actualización dedicada. En algunos dongles la entrada en actualización por USB no está disponible, y el botón te lo dice sin causar daños. Es un comando que <b>interrumpe la sesión</b> con el dongle, por eso pide confirmación.",
+    fr:"Reproduit le bouton « UPDATE FIRMWARE » du programme officiel : en mode boot sur le <b>dongle</b> (0c), il envoie la commande <code>DONGLEDFU</code> et te dit comment ça s'est passé. Si le dongle passe en mode mise à jour, il se représente sur l'USB comme un autre appareil et le lien avec cette page tombe : c'est normal. D'ici, en Web Serial, la reprogrammation ne se <b>termine pas</b> — il faut l'outil de mise à jour dédié. Sur certains dongles, l'entrée en mode mise à jour par USB n'est pas disponible, et le bouton te le dit sans rien casser. C'est une commande qui <b>interrompt la session</b> avec le dongle, elle demande donc confirmation.",
+    de:"Bildet den Knopf „UPDATE FIRMWARE“ des offiziellen Programms nach: im Boot-Modus auf dem <b>Dongle</b> (0c) sendet sie den Befehl <code>DONGLEDFU</code> und sagt dir, wie es gelaufen ist. Wechselt der Dongle in den Update-Modus, meldet er sich auf dem USB als anderes Gerät wieder an und die Verbindung mit dieser Seite bricht ab: Das ist normal. Von hier aus wird die Neuprogrammierung über Web Serial <b>nicht</b> abgeschlossen — dafür braucht es das dedizierte Update-Werkzeug. Bei manchen Dongles ist der Wechsel in den Update-Modus über USB nicht verfügbar, und der Knopf sagt es dir, ohne Schaden anzurichten. Es ist ein Befehl, der die <b>Sitzung</b> mit dem Dongle <b>unterbricht</b>, deshalb fragt er nach einer Bestätigung."
+  },
+  confirmDfu:{
+    it:"Mandare «Aggiornamento firmware» (DONGLEDFU) al dongle?\n\nSe il dongle passa in modalità aggiornamento, il collegamento con questa pagina cade: la riprogrammazione va poi fatta con lo strumento dedicato. Vuoi procedere?",
+    en:"Send «Firmware update» (DONGLEDFU) to the dongle?\n\nIf the dongle switches to update mode, the link with this page drops: the reprogramming must then be done with the dedicated tool. Do you want to proceed?",
+    es:"¿Enviar «Actualización de firmware» (DONGLEDFU) al dongle?\n\nSi el dongle pasa a modo de actualización, el enlace con esta página se cae: la reprogramación debe hacerse luego con la herramienta dedicada. ¿Quieres continuar?",
+    fr:"Envoyer « Mise à jour du firmware » (DONGLEDFU) au dongle ?\n\nSi le dongle passe en mode mise à jour, le lien avec cette page tombe : la reprogrammation doit ensuite se faire avec l'outil dédié. Veux-tu continuer ?",
+    de:"„Firmware-Update“ (DONGLEDFU) an den Dongle senden?\n\nWechselt der Dongle in den Update-Modus, bricht die Verbindung mit dieser Seite ab: Die Neuprogrammierung muss dann mit dem dedizierten Werkzeug erfolgen. Möchtest du fortfahren?"
+  },
+  hDfuDongle:{
+    it:"Serve il boot sul dongle (0c): scegli «Dongle» ed entra in boot.",
+    en:"Boot mode on the dongle (0c) is needed: pick «Dongle» and enter boot.",
+    es:"Hace falta el boot sobre el dongle (0c): elige «Dongle» y entra en boot.",
+    fr:"Il faut le mode boot sur le dongle (0c) : choisis « Dongle » et entre en boot.",
+    de:"Der Boot-Modus auf dem Dongle (0c) ist nötig: Wähle „Dongle“ und geh in den Boot-Modus."
+  },
+  dfuSent:{
+    it:"comando di aggiornamento inviato…",
+    en:"update command sent…",
+    es:"comando de actualización enviado…",
+    fr:"commande de mise à jour envoyée…",
+    de:"Update-Befehl gesendet…"
+  },
+  dfuEntered:{
+    it:"il dongle è passato in modalità aggiornamento; da questa pagina (Web Serial) non si completa l'aggiornamento: usa lo strumento di aggiornamento dedicato.",
+    en:"the dongle switched to update mode; this page (Web Serial) cannot complete the update: use the dedicated update tool.",
+    es:"el dongle pasó a modo de actualización; desde esta página (Web Serial) no se completa la actualización: usa la herramienta de actualización dedicada.",
+    fr:"le dongle est passé en mode mise à jour ; cette page (Web Serial) ne termine pas la mise à jour : utilise l'outil de mise à jour dédié.",
+    de:"der Dongle ist in den Update-Modus gewechselt; über diese Seite (Web Serial) lässt sich das Update nicht abschließen: Nutze das dedizierte Update-Werkzeug."
+  },
+  dfuNotEntered:{
+    it:"il dongle non è passato in modalità aggiornamento: su alcuni dongle l'ingresso in aggiornamento via USB non è disponibile da qui.",
+    en:"the dongle did not switch to update mode: on some dongles entering update mode over USB is not available from here.",
+    es:"el dongle no pasó a modo de actualización: en algunos dongles la entrada en actualización por USB no está disponible desde aquí.",
+    fr:"le dongle n'est pas passé en mode mise à jour : sur certains dongles l'entrée en mode mise à jour par USB n'est pas disponible d'ici.",
+    de:"der Dongle ist nicht in den Update-Modus gewechselt: Bei manchen Dongles ist der Wechsel in den Update-Modus über USB von hier aus nicht verfügbar."
+  },
+  logDfuSent:{
+    it:"[comando di aggiornamento firmware inviato (DONGLEDFU)]",
+    en:"[firmware update command sent (DONGLEDFU)]",
+    es:"[comando de actualización de firmware enviado (DONGLEDFU)]",
+    fr:"[commande de mise à jour du firmware envoyée (DONGLEDFU)]",
+    de:"[Firmware-Update-Befehl gesendet (DONGLEDFU)]"
+  },
+  logDfuEntered:{
+    it:"[il dongle è passato in modalità aggiornamento: il collegamento è caduto]",
+    en:"[the dongle switched to update mode: the link dropped]",
+    es:"[el dongle pasó a modo de actualización: el enlace se cayó]",
+    fr:"[le dongle est passé en mode mise à jour : le lien est tombé]",
+    de:"[der Dongle ist in den Update-Modus gewechselt: Die Verbindung ist abgebrochen]"
+  },
+  logDfuNotEntered:{
+    it:"[il dongle non è passato in modalità aggiornamento: è ancora collegato]",
+    en:"[the dongle did not switch to update mode: it is still connected]",
+    es:"[el dongle no pasó a modo de actualización: sigue conectado]",
+    fr:"[le dongle n'est pas passé en mode mise à jour : il est encore connecté]",
+    de:"[der Dongle ist nicht in den Update-Modus gewechselt: Er ist noch verbunden]"
+  },
+
   /* ---- campi con un significato documentato ---- */
   titleFields:{it:"Campi noti",en:"Known fields",es:"Campos conocidos",fr:"Champs connus",de:"Bekannte Felder"},
   fieldsIntro:{
@@ -813,18 +899,18 @@ window.I18N_STRINGS = {
   /* ---- limiti ---- */
   titleLimits:{it:"Cosa questa app non fa (e perché)",en:"What this app does not do (and why)",es:"Lo que esta app no hace (y por qué)",fr:"Ce que cette app ne fait pas (et pourquoi)",de:"Was diese App nicht kann (und warum)"},
   limFlash:{
-    it:"<b>Non aggiorna il firmware.</b> Via dongle, chip auto e controller attuali non accettano la scrittura del firmware (rispondono <code>AB</code>): si aggiornano via Bluetooth. Un pulsante «aggiorna» qui non farebbe niente di utile.",
-    en:"<b>It does not update firmware.</b> Through the dongle, current car chips and controllers do not accept a firmware write (they answer <code>AB</code>): they are updated over Bluetooth. An “update” button here would do nothing useful.",
-    es:"<b>No actualiza el firmware.</b> A través del dongle, los chips de coche y los mandos actuales no aceptan la escritura del firmware (responden <code>AB</code>): se actualizan por Bluetooth. Un botón «actualizar» aquí no haría nada útil.",
-    fr:"<b>Elle ne met pas à jour le firmware.</b> Via le dongle, les puces de voiture et les manettes actuelles n'acceptent pas l'écriture du firmware (elles répondent <code>AB</code>) : elles se mettent à jour par Bluetooth. Un bouton « mettre à jour » ici ne servirait à rien.",
-    de:"<b>Sie aktualisiert keine Firmware.</b> Über den Dongle nehmen aktuelle Auto-Chips und Handregler kein Schreiben der Firmware an (sie antworten mit <code>AB</code>): Sie werden per Bluetooth aktualisiert. Ein „Aktualisieren“-Knopf hier würde nichts Sinnvolles tun."
+    it:"<b>Non scrive il firmware di chip auto e controller.</b> Via dongle, i chip auto e i controller attuali non accettano la scrittura del firmware (rispondono <code>AB</code>): si aggiornano via Bluetooth. Per loro qui non c'è un pulsante «aggiorna». Il <b>dongle</b> ha il pulsante «Aggiornamento firmware», ma chiede soltanto al dongle di passare in modalità aggiornamento: la riprogrammazione vera e propria non si fa da questa pagina.",
+    en:"<b>It does not write firmware to car chips and controllers.</b> Through the dongle, current car chips and controllers do not accept a firmware write (they answer <code>AB</code>): they are updated over Bluetooth. There is no “update” button for them here. The <b>dongle</b> has the “Firmware update” button, but it only asks the dongle to switch to update mode: the actual reprogramming is not done from this page.",
+    es:"<b>No escribe el firmware de los chips de coche y los mandos.</b> A través del dongle, los chips de coche y los mandos actuales no aceptan la escritura del firmware (responden <code>AB</code>): se actualizan por Bluetooth. Para ellos aquí no hay un botón «actualizar». El <b>dongle</b> tiene el botón «Actualización de firmware», pero solo le pide al dongle pasar a modo de actualización: la reprogramación en sí no se hace desde esta página.",
+    fr:"<b>Elle n'écrit pas le firmware des puces de voiture et des manettes.</b> Via le dongle, les puces de voiture et les manettes actuelles n'acceptent pas l'écriture du firmware (elles répondent <code>AB</code>) : elles se mettent à jour par Bluetooth. Pour elles, il n'y a pas de bouton « mettre à jour » ici. Le <b>dongle</b> a le bouton « Mise à jour du firmware », mais il ne fait que demander au dongle de passer en mode mise à jour : la reprogrammation elle-même ne se fait pas depuis cette page.",
+    de:"<b>Sie schreibt keine Firmware auf Auto-Chips und Handregler.</b> Über den Dongle nehmen aktuelle Auto-Chips und Handregler kein Schreiben der Firmware an (sie antworten mit <code>AB</code>): Sie werden per Bluetooth aktualisiert. Für sie gibt es hier keinen „Aktualisieren“-Knopf. Der <b>Dongle</b> hat den Knopf „Firmware-Update“, bittet den Dongle damit aber nur, in den Update-Modus zu wechseln: Die eigentliche Neuprogrammierung erfolgt nicht über diese Seite."
   },
   limDfu:{
-    it:"<b>Niente comandi di aggiornamento forzato o di reset come pulsanti.</b> Senza un bootloader pronto a raccogliere il dispositivo lo lasciano inutilizzabile. Per lo stesso motivo la console rifiuta la <b>scrittura</b> del registro <code>0x80</code> di chip auto e controller, anche scritta a mano in esadecimale: avvia proprio quella procedura. La versione si legge sempre da <code>0x80</code>, ma in flash (op <code>0x11</code>), ed è innocua.",
-    en:"<b>No forced-update or reset commands as buttons.</b> Without a bootloader ready to catch the device they leave it unusable. For the same reason the console refuses <b>writes</b> to register <code>0x80</code> on the car chip and the controller, even typed by hand in hex: they start exactly that procedure. The version is still read from <code>0x80</code>, but in flash (op <code>0x11</code>), which is harmless.",
-    es:"<b>Ningún comando de actualización forzada o de reinicio como botón.</b> Sin un bootloader listo para recoger el dispositivo lo dejan inservible. Por lo mismo, la consola rechaza la <b>escritura</b> del registro <code>0x80</code> del chip del coche y del mando, aunque se escriba a mano en hexadecimal: inicia justamente ese proceso. La versión se sigue leyendo de <code>0x80</code>, pero en flash (op <code>0x11</code>), que es inofensivo.",
-    fr:"<b>Aucune commande de mise à jour forcée ou de réinitialisation sous forme de bouton.</b> Sans un bootloader prêt à prendre le relais, elles rendent l'appareil inutilisable. Pour la même raison, la console refuse l'<b>écriture</b> du registre <code>0x80</code> de la puce de la voiture et de la manette, même tapée à la main en hexadécimal : elle lance justement cette procédure. La version se lit toujours depuis <code>0x80</code>, mais en flash (op <code>0x11</code>), et c'est sans danger.",
-    de:"<b>Keine Befehle für erzwungenes Update oder Reset als Knöpfe.</b> Ohne einen Bootloader, der das Gerät auffängt, machen sie es unbrauchbar. Aus demselben Grund verweigert die Konsole das <b>Schreiben</b> von Register <code>0x80</code> auf Auto-Chip und Handregler, auch wenn es von Hand in Hex eingegeben wird: Es startet genau diesen Vorgang. Die Version wird weiterhin aus <code>0x80</code> gelesen, aber im Flash (op <code>0x11</code>), und das ist harmlos."
+    it:"<b>Per chip auto e controller, niente comandi di aggiornamento forzato o di reset come pulsanti.</b> Senza un bootloader pronto a raccoglierli li lascerebbero inutilizzabili. Per lo stesso motivo la console rifiuta la <b>scrittura</b> del registro <code>0x80</code> di chip auto e controller, anche scritta a mano in esadecimale: avvia proprio quella procedura. La versione si legge sempre da <code>0x80</code>, ma in flash (op <code>0x11</code>), ed è innocua. Il <b>dongle</b> ha invece il pulsante «Aggiornamento firmware» (<code>DONGLEDFU</code>), che gli chiede di passare in modalità aggiornamento: da lì la Web Serial non lo riprogramma, serve lo strumento dedicato.",
+    en:"<b>For car chips and controllers, no forced-update or reset commands as buttons.</b> Without a bootloader ready to catch them they would be left unusable. For the same reason the console refuses <b>writes</b> to register <code>0x80</code> on the car chip and the controller, even typed by hand in hex: they start exactly that procedure. The version is still read from <code>0x80</code>, but in flash (op <code>0x11</code>), which is harmless. The <b>dongle</b>, instead, has the “Firmware update” button (<code>DONGLEDFU</code>), which asks it to switch to update mode: from there Web Serial does not reprogram it, the dedicated tool is needed.",
+    es:"<b>Para los chips de coche y los mandos, ningún comando de actualización forzada o de reinicio como botón.</b> Sin un bootloader listo para recogerlos los dejarían inservibles. Por lo mismo, la consola rechaza la <b>escritura</b> del registro <code>0x80</code> del chip del coche y del mando, aunque se escriba a mano en hexadecimal: inicia justamente ese proceso. La versión se sigue leyendo de <code>0x80</code>, pero en flash (op <code>0x11</code>), que es inofensivo. El <b>dongle</b>, en cambio, tiene el botón «Actualización de firmware» (<code>DONGLEDFU</code>), que le pide pasar a modo de actualización: desde ahí la Web Serial no lo reprograma, hace falta la herramienta dedicada.",
+    fr:"<b>Pour les puces de voiture et les manettes, aucune commande de mise à jour forcée ou de réinitialisation sous forme de bouton.</b> Sans un bootloader prêt à les prendre en charge, elles les rendraient inutilisables. Pour la même raison, la console refuse l'<b>écriture</b> du registre <code>0x80</code> de la puce de la voiture et de la manette, même tapée à la main en hexadécimal : elle lance justement cette procédure. La version se lit toujours depuis <code>0x80</code>, mais en flash (op <code>0x11</code>), et c'est sans danger. Le <b>dongle</b>, en revanche, a le bouton « Mise à jour du firmware » (<code>DONGLEDFU</code>), qui lui demande de passer en mode mise à jour : de là, la Web Serial ne le reprogramme pas, il faut l'outil dédié.",
+    de:"<b>Für Auto-Chips und Handregler keine Befehle für erzwungenes Update oder Reset als Knöpfe.</b> Ohne einen Bootloader, der sie auffängt, würden sie sie unbrauchbar machen. Aus demselben Grund verweigert die Konsole das <b>Schreiben</b> von Register <code>0x80</code> auf Auto-Chip und Handregler, auch von Hand in Hex eingegeben: Es startet genau diesen Vorgang. Die Version wird weiterhin aus <code>0x80</code> gelesen, aber im Flash (op <code>0x11</code>), und das ist harmlos. Der <b>Dongle</b> hat dagegen den Knopf „Firmware-Update“ (<code>DONGLEDFU</code>), der ihn bittet, in den Update-Modus zu wechseln: von dort aus programmiert ihn Web Serial nicht neu, dafür braucht es das dedizierte Werkzeug."
   },
   limAct:{
     it:"<b>Non calcola né suggerisce la chiave di attivazione.</b> La fornisce Slot.it per il MAC del dongle; l'app la inoltra soltanto, e non usa i comandi che leggono o cancellano la licenza.",
@@ -1625,7 +1711,7 @@ window.I18N_STRINGS = {
 <script src="../i18n.js"></script>
 <script src="../seriale.js"></script>
 <script>
-const APP="o2-bootloader",APP_VERSION="2.0.2";
+const APP="o2-bootloader",APP_VERSION="2.1.0";
 const VID=0x1fee,PID=0x0002;
 /* Il programma ufficiale apre la COM a 9600 8N1 (visto nelle catture USB). Sul
    dongle è una COM virtuale, quindi il valore è nominale — ma se un giorno in
@@ -1635,6 +1721,7 @@ const MAX_USB=32;        // byte per messaggio: oltre, il dongle smette di segui
 const RESET_WAIT=3000;   // ms entro cui la porta deve cadere dopo STOPBOOT
 const BACK_WAIT=10000;   // ms entro cui il dongle deve ricomparire dopo un riavvio
 const BOOT_WAIT=2500;    // ms per BOOTOK: via radio il dongle chiama per ~1 s, poi si riavvia
+const DFU_WAIT=3000;     // ms entro cui la porta deve cadere se il dongle passa in aggiornamento
 
 /* Il byte dopo BOOT sceglie il dispositivo, ed è lo stesso che fa da prefisso ai
    frame a registri. Il dongle entra in boot con due messaggi: BOOT 05 non risponde
@@ -1717,6 +1804,8 @@ let fresh=false;           // porta riaperta dopo un riavvio, e ancora intatta
 let inBoot=false,bootTarget=null;
 let bootStale=null;        // "ab" | "silent" | "data": il dongle non va più usato fino a un nuovo boot
 let ecoCorta=false;        // l'ultima risposta del dispositivo in boot era di 1 byte (vedi MAX_LETTURA)
+let dfuPending=false;      // l'utente ha chiesto l'aggiornamento: se la porta cade è voluto e finale
+let dfuEsito=null;         // {k,c} esito a video accanto al pulsante «Aggiornamento firmware»
 let activation="unknown";  // unknown | not | waitKey | yes
 let actMsg=null;
 let col=null,rxTail="";
@@ -1786,6 +1875,17 @@ function onPortLost(p){
   port=null;writer=null;reader=null;
   try{p.close().catch(()=>{});}catch(e){}
   inBoot=false;bootTarget=null;bootStale=null;azzeraLetti();
+  if(dfuPending){
+    /* L'utente ha chiesto l'aggiornamento del firmware e la porta è caduta: il dongle
+       è passato in modalità aggiornamento e si ripresenta sulla USB come un altro
+       dispositivo. Non lo si aspetta e non lo si riapre (non torna come porta seriale):
+       la sessione con questa pagina è finita, senza errori. */
+    setConn(false);porta=null;renderPorta();
+    log(I18N.t("logDfuEntered"));
+    dropWaiters.splice(0).forEach(f=>f(false));
+    syncUi();
+    return;
+  }
   if(!dropWaiters.length)log(I18N.t("logLost"));
   const back=reopenAfterReset().finally(()=>{reconnecting=null;syncUi();});
   reconnecting=back;
@@ -1905,6 +2005,7 @@ async function connect(){
     const i=p.getInfo?p.getInfo():{};
     wantIds=i.usbVendorId!=null?{vid:i.usbVendorId,pid:i.usbProductId}:null;
     activation="unknown";actMsg=null;inBoot=false;bootTarget=null;bootStale=null;
+    dfuEsito=null;dfuPending=false;renderDfu();
     await openPort(p);
     porta={vid:i.usbVendorId,pid:i.usbProductId};
     const atteso=(i.usbVendorId===VID&&i.usbProductId===PID);
@@ -2009,6 +2110,38 @@ async function exitBoot(){
   while(!d.done&&performance.now()-start<RESET_WAIT)await sleep(20);
   if(d.done){await d.back;return;}
   cancelDrop(d);inBoot=false;bootTarget=null;bootStale=null;azzeraLetti();log(I18N.t("logNoReset"));
+}
+
+/* ---------- aggiornamento firmware del dongle ----------
+   Replica «UPDATE FIRMWARE» del programma ufficiale. In boot sul dongle manda il
+   token DONGLEDFU (9 byte ASCII, come BOOT/STOPBOOT), e passa dallo stesso write()
+   degli altri comandi: nessun blocco viene scavalcato. È un'azione che interrompe
+   la sessione, quindi chiede conferma.
+   Esiti, osservati sulla Web Serial:
+   - la porta cade: il dongle è passato in aggiornamento e si ripresenta come un
+     altro dispositivo USB. onPortLost (con `dfuPending`) lo tratta come finale e NON
+     riapre la porta. Da qui la riprogrammazione non si completa: serve lo strumento
+     di aggiornamento dedicato;
+   - entro DFU_WAIT la porta è ancora lì: il dongle non è passato in aggiornamento
+     (su alcuni dongle l'ingresso via USB non è disponibile). La sessione continua.
+   In nessun caso questa pagina riprogramma il dongle. */
+async function dfuDongle(){
+  if(!(inBoot&&bootTarget==="dongle"))return;
+  if(!confirm(I18N.t("confirmDfu")))return;
+  const d=expectDrop();
+  dfuPending=true;
+  dfuEsito={k:"dfuSent",c:"warn"};renderDfu();
+  try{
+    await write(enc("DONGLEDFU"));
+    log(I18N.t("logDfuSent"));
+    const start=performance.now();
+    while(!d.done&&performance.now()-start<DFU_WAIT)await sleep(50);
+    if(d.done)dfuEsito={k:"dfuEntered",c:"warn"};     // la porta è caduta (log in onPortLost)
+    else{dfuEsito={k:"dfuNotEntered",c:"warn"};log(I18N.t("logDfuNotEntered"));}
+  }finally{
+    if(!d.done)cancelDrop(d);
+    dfuPending=false;renderDfu();
+  }
 }
 
 /* ---------- attivazione ----------
@@ -2779,6 +2912,11 @@ function renderAct(){
   }
   $("actOut").innerHTML=actMsg?span(actMsg.c,I18N.t(actMsg.k,actMsg.p)):"";
 }
+/* L'esito dell'aggiornamento firmware, accanto al pulsante. A parole, così si
+   riscrive da sé al cambio di lingua (renderAll -> syncUi -> renderDfu). */
+function renderDfu(){
+  $("oDfu").innerHTML=dfuEsito?span(dfuEsito.c,I18N.t(dfuEsito.k)):"";
+}
 /* Perché i comandi sono spenti: una riga sola, la più importante. */
 function gateMsg(){
   if(!connState)return null;
@@ -2813,6 +2951,7 @@ function syncUi(){
   $("btnStop").disabled=!idle||!inBoot;
   document.querySelectorAll(".needboot").forEach(b=>{b.disabled=!ready;});
   $("btnMac").disabled=!ready||t!=="dongle";       // READMACVL esiste solo sul dongle
+  $("btnDfu").disabled=!ready||t!=="dongle";       // DONGLEDFU vale solo in boot sul dongle
   $("btnWrite").disabled=!ready||t==="dongle";     // sul dongle non c'è niente da scrivere
   $("btnRaw").disabled=!(idle&&inBoot&&!actBlock&&!bootStale);
   $("btnActRead").disabled=!idle||inBoot;
@@ -2834,8 +2973,13 @@ function syncUi(){
   document.querySelectorAll(".needboot,#btnDbSave,#btnDbLink,#btnDbClone").forEach(b=>{b.title=b.disabled&&g?g:"";});
   why.forEach(([id,k])=>{$(id).title=I18N.t(k);});
   const w=$("dbWhy");w.hidden=!why.length;w.textContent=why.map(x=>I18N.t(x[1])).join(" ");
+  /* Aggiornamento firmware: dongle-only, spento altrove col perché (il boot su un
+     altro dispositivo dà gateMsg null, quindi serve un messaggio dedicato). */
+  const dfuMsg=(connState&&$("btnDfu").disabled)?(g||I18N.t("hDfuDongle")):null;
+  $("btnDfu").title=dfuMsg||"";
+  const dfw=$("dfuWhy");dfw.hidden=!dfuMsg;if(dfuMsg)dfw.textContent=dfuMsg;
   $("btnActSend").title=$("btnActSend").disabled&&a?a:"";
-  renderStatus();renderBootPill();renderAct();
+  renderStatus();renderBootPill();renderAct();renderDfu();
   /* Per i test (che aspettano "false"), non per i lettori di schermo: aria-busy sul
      body zittirebbe le zone role="status" dei riscontri proprio mentre cambiano. */
   document.body.dataset.busy=(busy||reconnecting)?"true":"false";
@@ -2848,6 +2992,7 @@ $("btnBoot").onclick=()=>run(enterBoot);
 $("btnStop").onclick=()=>run(exitBoot);
 $("btnFw").onclick=()=>run(readFw);
 $("btnMac").onclick=()=>run(readMac);
+$("btnDfu").onclick=()=>run(dfuDongle);
 $("btnRead").onclick=()=>run(readReg);
 $("btnWrite").onclick=()=>run(writeReg);
 $("btnRaw").onclick=()=>run(sendRaw);
