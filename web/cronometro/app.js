@@ -36,7 +36,7 @@
     clockFace: $("clockFace"), luci: $("luci"),
     clockLbl: $("clockLbl"), semLbl: $("semLbl"), semProg: $("semProg"), semSr: $("semSr"),
     log: $("log"), clearLog: $("clearLog"), install: $("install"), appver: $("appver"),
-    upd: $("upd"), updBtn: $("updBtn")
+    upd: $("upd")
   };
 
   /* ---- memoria locale ------------------------------------------------------ */
@@ -3319,23 +3319,18 @@
    * La stessa fascia di tutte le pagine: compare se version.json pubblica per
    * il cronometro una versione diversa da APP_VERSION (il service worker non lo
    * mette in cache, apposta: una copia vecchia direbbe sempre «niente di nuovo»).
-   * Ma qui ricaricare non basta: con la cache-first la pagina e i suoi file
-   * arriverebbero di nuovo dalla cache. Si chiede al service worker di cercare la
-   * versione nuova: quella scarica la sua cache, si attiva, prende la pagina
-   * (controllerchange) e allora si ricarica. Senza service worker (per esempio
-   * sul ponte ESP32, dove version.json non c'è proprio) si ricarica e basta. */
-  function reloadFresh() {
-    var fatto = false;
-    function vai() { if (!fatto) { fatto = true; location.reload(); } }
-    if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) { vai(); return; }
-    navigator.serviceWorker.addEventListener("controllerchange", vai);
-    navigator.serviceWorker.getRegistration()
-      .then(function (r) { return r && r.update(); })
-      .catch(vai);
-    setTimeout(vai, 5000);
-  }
-  els.updBtn.addEventListener("click", reloadFresh);
+   * Testo, pulsante e riga di stato li mette ../aggiorna.js, uguale per tutto il
+   * sito. Qui gli si dice soltanto che questa pagina viene dalla cache del
+   * service worker: ricaricare e basta ridarebbe la copia vecchia, quindi il
+   * pulsante fa scaricare la versione nuova e ricarica solo quando è quella a
+   * servire la pagina (senza service worker, per esempio sul ponte ESP32,
+   * ricarica subito).
+   * `window.AGGIORNA`, non il nome nudo: se chi serve le pagine non ha quel
+   * file, il cronometro deve partire lo stesso, e la fascia resta spenta. */
+  var fasciaAgg = window.AGGIORNA || null;
+  if (fasciaAgg) fasciaAgg.pwa({ versione: APP_VERSION });
   function controllaVersione() {
+    if (!fasciaAgg) return;
     fetch("../version.json?_=" + Date.now(), { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (j) {

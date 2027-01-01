@@ -68,14 +68,9 @@
         "Nutze sie nur mit eigener Hardware und <b>auf eigenes Risiko</b>."
     },
     langLabel: { it: "Lingua", en: "Language", es: "Idioma", fr: "Langue", de: "Sprache" },
-    updateAvail: {
-      it: "🔄 Nuova versione disponibile.",
-      en: "🔄 A new version is available.",
-      es: "🔄 Hay una nueva versión disponible.",
-      fr: "🔄 Une nouvelle version est disponible.",
-      de: "🔄 Eine neue Version ist verfügbar."
-    },
-    updateBtn: { it: "Aggiorna", en: "Update", es: "Actualizar", fr: "Mettre à jour", de: "Aktualisieren" },
+    /* La fascia «Nuova versione disponibile» non sta più qui: testi e pulsante
+       sono di aggiorna.js, che è uno per tutto il sito (anche per le due app
+       che questo motore non lo usano). */
     /* Fasce di compatibilità. Cosa funziona davvero (ottobre 2026):
        - Web Bluetooth: Chrome/Edge su computer e Chrome su Android. Mai su iOS
          (Safari non ce l'ha) né su Firefox.

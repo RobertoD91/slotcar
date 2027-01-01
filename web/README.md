@@ -8,6 +8,9 @@ pagine (solo il firmware ESP32 viene compilato e depositato in `ds200/firmware/`
 index.html        landing: l'indice con le card di tutte le app
 ui.css            ⭐ token dei colori + cornice condivisa (link di ritorno, note, badge)
 i18n.js           motore multilingua condiviso (IT/EN/ES/FR/DE) + disclaimer legale
+aggiorna.js       ⭐ la fascia «Nuova versione disponibile» e il suo pulsante, uguali su tutte le
+                  pagine: testi in 5 lingue, riscontro al tocco, e nelle due PWA lo scaricamento
+                  della versione nuova seguito passo passo (niente ricarica a vuoto)
 seriale.js        la porta USB del dongle oXigen: Web Serial su computer, WebUSB su Android
 oxigen/           ⭐ il dongle oXigen per chi gli parla: dongle.js = protocollo (avvio, frame di
                   gara, stati, giri da scartare, code dei comandi), testi.js = i testi in comune.
@@ -102,10 +105,11 @@ Come si aggiunge testo traducibile:
 Le stringhe generate da JS usano `I18N.t("chiave")` e vanno ri-renderizzate sull'evento
 `i18n:changed` del `document` (viene emesso ad ogni cambio lingua).
 
-Chiavi **condivise** già pronte: `disclaimer`, `updateAvail` / `updateBtn` (banner di
-aggiornamento), `noBt` (browser senza Web Bluetooth), `noDongle` (né Web Serial né WebUSB:
-il dongle non si apre), `noSerial` (browser senza Web Serial, per i cavi seriali).
-`tools/check-i18n.js` pretende tutte e cinque le lingue in ogni voce.
+Chiavi **condivise** già pronte: `disclaimer`, `noBt` (browser senza Web Bluetooth),
+`noDongle` (né Web Serial né WebUSB: il dongle non si apre), `noSerial` (browser senza Web
+Serial, per i cavi seriali). `tools/check-i18n.js` pretende tutte e cinque le lingue in ogni
+voce. La fascia «Nuova versione disponibile» non è fra queste: i suoi testi stanno in
+`aggiorna.js`, che vale per tutti e tre i motori.
 
 > `ds200-ds300/` e `cronometro/` **non** usano questo motore: hanno un `i18n.js` proprio
 > con le stesse cinque lingue e chiavi puntate (`hdr.pos`), perché hanno il vocabolario
@@ -122,8 +126,13 @@ da fallback offline. Quindi ogni ricarica prende l'ultima versione. *Al primo ca
 dopo un deploy serve un refresh per installare/aggiornare il service worker, poi è
 automatico.*
 
-Ogni pagina scarica anche `version.json` (`no-store`) e, se la versione pubblicata è più
-recente di quella in esecuzione, mostra il banner **"Aggiorna"**.
+Ogni pagina scarica anche `version.json` (`no-store`) e, se la versione pubblicata è
+diversa da quella in esecuzione, accende la fascia **«Aggiorna»** (`<div id="upd"
+class="banner upd" hidden></div>`, togliendo `hidden`). La fascia la riempie `aggiorna.js`:
+testo, pulsante e riga di stato. Sulle pagine servite network-first il pulsante ricarica; sulle
+due PWA (che lo dicono con `AGGIORNA.pwa({versione})`) fa scaricare la versione nuova al
+service worker, mostra le fasi e il conto dei file, e ricarica solo quando la pagina nuova c'è.
+Se non ci riesce lo dice, e il pulsante diventa «Riprova».
 
 **Quando pubblichi un aggiornamento**: alza la versione in `version.json` **e** la
 costante `SITE_VERSION` (o `APP_VERSION`) nell'HTML della pagina interessata. Se le due
@@ -142,7 +151,8 @@ prima di pubblicare.
 
 1. Crea la cartella `web/nuova-app/` con dentro `index.html`.
 2. Metti in cima il link di ritorno: `<a class="back" href="../">← Slot Car Web Tools</a>`.
-3. Carica `../i18n.js` dopo aver definito `window.I18N_STRINGS`.
+3. Carica `../i18n.js` dopo aver definito `window.I18N_STRINGS`, e in fondo `../aggiorna.js`
+   (con la fascia vuota `<div id="upd" class="banner upd" hidden></div>` in cima al corpo).
 4. Aggiungi la card in `index.html` (sezione giusta) con le sue stringhe tradotte.
 5. Aggiungi la voce in `version.json` e alza `site` + `SITE_VERSION`.
 

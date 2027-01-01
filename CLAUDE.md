@@ -1357,11 +1357,52 @@ silenzio e pretende che il numero non si sia mosso.
     nella stessa lingua. Le pagine di `i18n.js` scrivono `<title data-i18n="<chiave dell'h1>">`
     e il suffisso lo aggiunge lui; cronometro e DS200 lo fanno nel loro `applyDom`. Niente
     versione nel titolo, niente emoji negli h1.
-  - **fascia «Aggiorna»** in cima: `<div id="upd" class="banner upd" hidden>`, accesa con
-    `hidden = false` se `version.json` pubblica per `APP` una versione diversa da
-    `APP_VERSION`. Nelle due PWA il pulsante non ricarica e basta (la cache-first
-    ridarebbe la copia vecchia): chiede l'aggiornamento al service worker e ricarica al
-    `controllerchange`.
+  - **fascia «Aggiorna»** in cima: `<div id="upd" class="banner upd" hidden></div>`, VUOTA nel
+    markup, accesa dalla pagina con `hidden = false` se `version.json` pubblica per `APP` una
+    versione diversa da `APP_VERSION`. ⭐ La riempie **`web/aggiorna.js`**, uno per tutto il
+    sito (lo carica ogni pagina che ha la fascia, e `check-i18n.js` lo pretende): testo,
+    pulsante (`#updBtn`), riga di stato `role="status"`, conto dei file e barra. Le regole:
+    - **i testi sono suoi** (`AGGIORNA_TESTI`, 5 lingue, controllati da `check-i18n.js`), non
+      dei tre motori di traduzione, e gli elementi della fascia non hanno `data-i18n`: la
+      lingua è quella di `<html lang>`, che tutti e tre i motori scrivono a ogni cambio, e
+      quando cambia la fascia si ridisegna da sé **nello stato in cui è** (a metà
+      aggiornamento, o con l'errore e «Riprova» a video);
+    - **al tocco** il pulsante si spegne (`aria-busy`, e in `ui.css` un segno che gira; col
+      movimento ridotto il segno non c'è e resta la riga) e la riga dice cosa succede. Due
+      tocchi di fila: conta il primo. Spento, il pulsante perde il fuoco: quando torna
+      premibile come «Riprova» glielo si ridà, se al tocco era lì e nessuno l'ha portato
+      altrove (chi usa la tastiera lo ritrova sotto le dita);
+    - **le pagine servite dalla rete** (tutte tranne le due PWA) ricaricano
+      (`pathname?v=<ora>`); se dopo 15 s la pagina è ancora quella, la riga lo dice e il
+      pulsante diventa «Riprova»;
+    - **le due PWA** lo dichiarano con `AGGIORNA.pwa({ versione: APP_VERSION })`: lì
+      ricaricare e basta ridarebbe la copia vecchia dalla cache. Il pulsante prima chiede
+      «che pagina daresti adesso a una ricarica?» (`servita`: chiede la pagina a chi la serve
+      e legge la versione nella query di `app.js?v=…`): se è già un'altra, la versione nuova
+      è arrivata da sola (il browser la cerca quando riapre la pagina) e si ricarica subito.
+      Altrimenti segue il service worker in arrivo (quello già in scaricamento, o lo fa
+      cercare con `update()`) coi suoi eventi veri: *cerco, scarico, attivo, ricarico*. Il
+      conto dei file («12 file su 26» e la barra) sono i messaggi
+      `{aggiorna:'scarico', fatti, totale}` che `sw.js` manda mentre si installa: niente
+      percentuali inventate. **Si ricarica solo quando la versione nuova controlla la
+      pagina** e `servita` lo conferma: mai una ricarica sulla versione vecchia;
+    - **se non ci si riesce** la riga lo dice e il pulsante torna premibile come «Riprova»:
+      il sito non si raggiunge (`update()` fallisce), un file non arriva o il sito dà ancora
+      la pagina vecchia accanto al service worker nuovo (l'installazione fallisce, e resta
+      al comando la versione di prima con la sua cache), la versione è annunciata ma il sito
+      non la dà ancora (niente di nuovo dal service worker), 90 s senza un segno di vita (ogni file arrivato fa ripartire il
+      conto: uno scaricamento lento ma vivo non scade). «Riprova» riprende lo scaricamento
+      che c'è, se c'è;
+    - **senza service worker o senza controller** (la pagina servita in http da un
+      dispositivo locale) si ricarica subito, col suo riscontro;
+    - in `app.js` delle PWA si usa `window.AGGIORNA`, con la guardia: se chi serve le pagine
+      non ha quel file, l'app parte lo stesso e la fascia resta spenta. I tempi stanno in
+      `AGGIORNA.tempi` (i test li accorciano).
+    Dall'altra parte, in `sw.js` delle due PWA l'installazione scarica i file uno per uno
+    con `cache: 'reload'`, non con `cache.addAll`, e mette in cache la pagina solo se è
+    della sua versione (se chiama lo stesso `app.js?v=…` dell'elenco: `SEGNO`), altrimenti
+    fallisce (vedi la trappola «cache nuova, pagina vecchia»). Lo tiene fermo
+    `tools/test-aggiorna.js`, con un sito finto che cambia versione a comando.
   - **piè** `<footer>` (stile in `ui.css`): in fondo `.ver` con `APP_VERSION`, sopra il
     disclaimer — `i18n.js` lo infila dentro il piè, cronometro e DS200 lo scrivono da sé.
     Ogni pagina con una versione la dichiara in `const APP=…,APP_VERSION=…` e
@@ -1433,6 +1474,7 @@ node tools/test-ble-config.js                 # configuratori BLE auto, controll
 node tools/test-lane-config.js                # configuratore scambio: frame, ms ↔ registro, limiti, blocchi, riconnessione (anche a lettura o scrittura in corso)
 node tools/test-ds200-ui.js                   # contagiri DS200: il numero NON avanza da solo
 node tools/test-seriale-usb.js                # dongle via WebUSB (Android): driver CDC, DTR, riavvio
+node tools/test-aggiorna.js                   # la fascia «Aggiorna» (NON usa la 8099: ha un suo server sulla 8123 che cambia versione a comando): riscontro al tocco, fasi e conto vero dei file, versione lenta oltre i 5 s senza ricarica a vuoto, già in scaricamento, già arrivata, errori e «Riprova» (annunciata e non servita, sito irraggiungibile, file che non arrivano, limite, service worker nuovo con la pagina ancora vecchia), il fuoco che torna sul pulsante premuto dalla tastiera, due tocchi, cambio di lingua a metà, movimento ridotto, senza service worker, contagiri DS200, pagine di i18n.js e installer
 ```
 
 ## Da dove viene questa roba (storia, per capire il presente)
@@ -2320,6 +2362,68 @@ rumore.
     «programma a giri» una volta per visita (nel riquadro resta finché il programma è a giri).
 
 ## Trappole già pagate
+
+- ⭐ **«Se fra N secondi non è successo niente, ricarico lo stesso».** Il pulsante «Aggiorna»
+  delle due PWA chiedeva la versione nuova al service worker, aspettava che prendesse la pagina
+  e, per non restare appeso, dopo 5 secondi ricaricava comunque. Tre difetti, tutti visti con
+  un sito finto che cambia versione a comando (`tools/test-aggiorna.js`):
+  - per quei 5 secondi a video non cambiava niente: sembrava un pulsante rotto (l'utente,
+    01/01/2027: «non dà feedback… l'utente pensa che sia bloccato»);
+  - se lo scaricamento durava più di 5 secondi (rete lenta), o falliva, la ricarica ridava la
+    pagina VECCHIA dalla cache, con la fascia di nuovo accesa: si preme, e non cambia niente.
+    La versione nuova finiva di arrivare dopo, a pagina già ricaricata, e a video restava la
+    vecchia (nel test, per tutti i 30 s in cui si è aspettato);
+  - se la versione nuova era GIÀ arrivata (il browser la cerca da sé quando riapre una pagina
+    controllata da un service worker, e nel test Chromium lo fa: con una rete normale è il
+    caso di tutti i giorni) l'evento atteso era già passato, e si aspettavano 5 secondi per
+    niente.
+  Un ripiego a tempo che fa la stessa cosa del caso buono nasconde il caso cattivo invece di
+  gestirlo. Ora si ricarica solo quando una ricarica darebbe la pagina nuova (lo si chiede:
+  `servita` in `web/aggiorna.js`), e ogni altro esito ha la sua riga e il suo «Riprova»
+  («Cornice della pagina», fascia «Aggiorna»).
+- ⭐ **Cache nuova, pagina vecchia: `cache.addAll` passa dalla cache del browser.** Il sito
+  risponde con `Cache-Control: max-age=600`, e `./` e `./index.html` nell'elenco del service
+  worker non hanno la query `?v=`. Con `cache.addAll`, se il browser aveva chiesto la pagina
+  alla rete meno di dieci minuti prima (la prima visita, o l'installazione della versione
+  precedente: due pubblicazioni ravvicinate), nella cache della versione NUOVA finiva la pagina
+  VECCHIA, e ci restava, perché quella cache non si rinnova fino alla versione dopo: service
+  worker nuovo, pagina vecchia. Visto col sito finto dei test, che risponde con lo stesso
+  `max-age`: tolto `cache: 'reload'`, dopo l'aggiornamento la pagina a video è ancora la
+  vecchia con la fascia accesa (21 controlli falliti). Sul sito vero non l'abbiamo visto
+  succedere: lì serve la finestra dei dieci minuti, ed è un'ipotesi che sia capitato. Rimedio:
+  in `sw.js` ogni file dell'installazione si chiede con `cache: 'reload'`. Un service worker
+  che si installa deve prendere i file dalla rete, non da un'altra cache.
+  La cache del browser non è l'unica strada per arrivarci: basta un sito che per un po' dia
+  il service worker nuovo e la pagina ancora vecchia (una pubblicazione a metà, una copia
+  intermedia non ancora rinnovata; anche questo sul sito vero non l'abbiamo visto, è
+  un'ipotesi). Col sito finto che fa così, la versione nuova prendeva il comando con la
+  pagina vecchia dentro e, attivandosi, buttava la cache di prima (la pagina vecchia chiede
+  i suoi file con la `?v=` di prima, che nella cache nuova non ci sono); e «Aggiorna» restava
+  fermo su «il sito non la dà ancora» anche col sito tornato a posto, perché il service
+  worker nuovo c'era già e non c'era più niente da scaricare. Per questo l'installazione
+  guarda la pagina prima di metterla in cache: se non chiama lo stesso `app.js?v=…`
+  dell'elenco dei file, fallisce, resta al comando la versione di prima con la sua cache
+  intera, e il tentativo dopo riparte da capo.
+- **Provare una ricarica con Playwright.** Cinque cose imparate scrivendo
+  `tools/test-aggiorna.js`:
+  - mentre una navigazione aspetta la risposta, `page.evaluate` sulla pagina di prima resta
+    appeso fino alla pagina nuova (e `page.click` aspetta la navigazione che ha fatto partire):
+    quello che c'è a video NEL FRATTEMPO (il riscontro al tocco) lo annota la pagina stessa,
+    con un `MutationObserver` che scrive in `sessionStorage`, e si legge dopo. Il clic si dà
+    con `page.mouse.click`. (Che la pagina di prima in quel tempo sia viva lo dice il suo
+    timer, che scatta e lascia traccia.)
+  - il «senza rete» del contesto (`setOffline`) non ferma la ricerca della versione nuova da
+    parte del service worker: la rete si toglie dal server (chiude la connessione);
+  - `page.route` non vede quello che serve un service worker: per cambiare versione serve un
+    server che la cambia davvero;
+  - mentre si installa, il service worker di Chromium scarica tre file alla volta, non sei
+    (osservato: 21 file da 2,5 s l'uno in ~17 s): i tempi dei casi «lenti» devono reggere in
+    tutti e due i modi;
+  - un service worker nuovo arriva al comando della pagina PRIMA di aver finito di
+    attivarsi, e la cache di prima la butta un attimo dopo (osservato: più di un secondo):
+    «la cache di prima c'è ancora» si guarda a service worker a regime, o passa anche quando
+    non dovrebbe. E «senza rete la pagina si apre ancora» non distingue niente finché i file
+    di prima li ha il browser (la sua cache, o quella in memoria della scheda).
 
 - ⭐ **Un testo con `data-i18n` che il codice cambia con lo stato.** Al cambio di lingua il
   motore delle traduzioni riscrive ogni elemento con `data-i18n` col testo della sua chiave: se

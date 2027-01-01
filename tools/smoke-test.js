@@ -304,8 +304,12 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
     const nome = h1 ? (h1.querySelector('[data-i18n]') || h1).textContent.trim() : '';
     const ver = document.querySelector('body > footer .ver');
     const upd = document.getElementById('upd');
+    const bottone = upd && upd.querySelector('button');
     return { titolo: document.title, h1: nome, ver: ver ? ver.textContent.trim() : null,
-             upd: !!(upd && upd.classList.contains('banner')), updVisibile: !!(upd && upd.offsetParent) };
+             upd: !!(upd && upd.classList.contains('banner')), updVisibile: !!(upd && upd.offsetParent),
+             /* la fascia la riempie aggiorna.js: senza, si accenderebbe vuota */
+             updPiena: !!(upd && bottone && bottone.textContent.trim() && upd.querySelector('[role=status]') &&
+                          upd.textContent.trim().length > bottone.textContent.trim().length) };
   });
   for (const lingua of ['it', 'en', 'es']) {
     await cornice2.goto(BASE + '/', { waitUntil: 'networkidle' });
@@ -335,7 +339,8 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   for (const p of [''].concat(Object.keys(card))) {
     await cornice2.goto(BASE + '/' + p, { waitUntil: 'networkidle' });
     const c = await leggiCornice();
-    ok(c.updVisibile, `${(p || 'indice/').padEnd(18)} con una versione nuova pubblicata compare «Aggiorna»`);
+    ok(c.updVisibile && c.updPiena,
+      `${(p || 'indice/').padEnd(18)} con una versione nuova pubblicata compare «Aggiorna», col testo e il pulsante`);
   }
   await cornice2.close();
 

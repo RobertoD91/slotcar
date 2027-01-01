@@ -22,6 +22,7 @@ const ASSETS = [
   '../ui.css?v=1.7.6',
   '../tema.js?v=1.7.6',
   './i18n.js?v=1.7.6',
+  '../aggiorna.js?v=1.7.6',
   './app.js?v=1.7.6',
   './ds200.js?v=1.7.6',
   './styles.css?v=1.7.6',
@@ -30,8 +31,48 @@ const ASSETS = [
   './icons/icon-512.png',
 ];
 
+/* ⭐ L'installazione scarica i file UNO PER UNO, non con `cache.addAll`: ogni
+   file si chiede alla rete scavalcando la cache del browser (`cache: 'reload'`),
+   e dopo ogni file messo in cache lo si dice alle pagine aperte, per
+   l'avanzamento del pulsante «Aggiorna». Le ragioni, per esteso, stanno in
+   ../cronometro/sw.js, che fa lo stesso: senza `reload`, nella cache della
+   versione nuova poteva finire la pagina vecchia, e restarci. Per la stessa
+   ragione la pagina si mette in cache solo se è di QUESTA versione, cioè se
+   chiama `app.js` con la stessa versione di questo elenco (`SEGNO`): un sito
+   che dà il service worker nuovo e la pagina ancora vecchia fa fallire
+   l'installazione, che si riprova dopo. Basta un file che non arriva e
+   l'installazione fallisce, come con `addAll`: resta al comando la versione
+   di prima. */
+const FILE_APP = ASSETS.find((u) => u.indexOf('./app.js?v=') === 0);
+const SEGNO = FILE_APP ? FILE_APP.slice(2) : '';   // app.js con la sua query, com'è scritto nella pagina
+const PAGINE = ['./', './index.html'];
+function dillo(fatti) {
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((pagine) => pagine.forEach((p) => {
+      if (p.url.indexOf(self.registration.scope) === 0) {
+        p.postMessage({ aggiorna: 'scarico', fatti: fatti, totale: ASSETS.length });
+      }
+    }))
+    .catch(() => {});
+}
+async function scarica() {
+  const cache = await caches.open(CACHE);
+  let fatti = 0;
+  dillo(0);
+  await Promise.all(ASSETS.map(async (u) => {
+    const res = await fetch(new Request(u, { cache: 'reload' }));
+    if (!res.ok) throw new Error(u + ': ' + res.status);
+    if (SEGNO && PAGINE.indexOf(u) >= 0 && (await res.clone().text()).indexOf(SEGNO) < 0) {
+      throw new Error(u + ': non è la pagina di questa versione');
+    }
+    await cache.put(u, res);
+    fatti += 1;
+    dillo(fatti);
+  }));
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(scarica().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

@@ -43,14 +43,75 @@ const ASSETS = [
   '../oxigen/dongle.js?v=0.10.1',
   './sistemi/oxigen.js?v=0.10.1',
   './suoni.js?v=0.10.1',
+  '../aggiorna.js?v=0.10.1',
   './app.js?v=0.10.1',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];
 
+/* ⭐ L'installazione scarica i file UNO PER UNO, non con `cache.addAll`, per tre
+ * ragioni (viste col pulsante «Aggiorna», vedi ../aggiorna.js):
+ *
+ * - `cache: 'reload'`: ogni file si chiede alla RETE, scavalcando la cache del
+ *   browser. Il sito risponde con `max-age=600`, e `./` e `./index.html` non
+ *   hanno la query `?v=`: con `addAll`, se il browser aveva chiesto la pagina
+ *   meno di dieci minuti prima (la prima visita, o l'installazione della
+ *   versione precedente), nella cache della versione NUOVA finiva la pagina
+ *   VECCHIA, e ci restava, perché questa cache non si rinnova fino alla
+ *   versione dopo: service worker nuovo, pagina vecchia. Visto nei test, con
+ *   un sito finto che risponde con lo stesso `max-age`: dopo l'aggiornamento
+ *   la pagina a video era ancora la vecchia, con la fascia «Aggiorna» accesa.
+ * - il conto: dopo ogni file messo in cache lo si dice alle pagine aperte
+ *   (`{aggiorna:'scarico', fatti, totale}`), che così mostrano un avanzamento
+ *   vero invece di un'attesa muta. Chi non ascolta non se ne accorge.
+ * - la pagina dev'essere di QUESTA versione: prima di metterla in cache si
+ *   guarda che chiami `app.js` con la stessa versione di questo elenco
+ *   (`SEGNO`; check-versions.js vuole quella query uguale dappertutto). Se il
+ *   sito dà il service worker nuovo ma la pagina ancora vecchia (una
+ *   pubblicazione a metà, una copia intermedia non ancora rinnovata),
+ *   l'installazione fallisce e si riprova dopo. Installata così, la versione
+ *   nuova prendeva il comando con la pagina vecchia dentro e, attivandosi,
+ *   buttava la cache di prima (la pagina vecchia chiede i suoi file con la
+ *   `?v=` di prima, che nella cache nuova non ci sono); e «Aggiorna» non aveva
+ *   più niente da scaricare, anche col sito tornato a posto. Visto nei test,
+ *   col sito finto che dà la pagina vecchia accanto al service worker nuovo;
+ *   che sul sito vero capiti è un'ipotesi.
+ *
+ * Come con `addAll`, basta un file che non arriva (o una risposta che non è
+ * 200) e l'installazione fallisce: resta al comando la versione di prima, con
+ * la sua cache intera. I file già scritti nella cache nuova non li legge
+ * nessuno, e il tentativo dopo li riscrive. */
+const FILE_APP = ASSETS.find((u) => u.indexOf('./app.js?v=') === 0);
+const SEGNO = FILE_APP ? FILE_APP.slice(2) : '';   // app.js con la sua query, com'è scritto nella pagina
+const PAGINE = ['./', './index.html'];
+function dillo(fatti) {
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((pagine) => pagine.forEach((p) => {
+      if (p.url.indexOf(self.registration.scope) === 0) {
+        p.postMessage({ aggiorna: 'scarico', fatti: fatti, totale: ASSETS.length });
+      }
+    }))
+    .catch(() => {});
+}
+async function scarica() {
+  const cache = await caches.open(CACHE);
+  let fatti = 0;
+  dillo(0);
+  await Promise.all(ASSETS.map(async (u) => {
+    const res = await fetch(new Request(u, { cache: 'reload' }));
+    if (!res.ok) throw new Error(u + ': ' + res.status);
+    if (SEGNO && PAGINE.indexOf(u) >= 0 && (await res.clone().text()).indexOf(SEGNO) < 0) {
+      throw new Error(u + ': non è la pagina di questa versione');
+    }
+    await cache.put(u, res);
+    fatti += 1;
+    dillo(fatti);
+  }));
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(scarica().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

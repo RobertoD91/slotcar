@@ -259,6 +259,30 @@ a{color:var(--acc)}
 .banner.upd{background:var(--acc);color:var(--accfg)}
 .banner.upd button{background:var(--accfg);color:var(--acc);border:0;border-radius:8px;
                    padding:6px 12px;margin-left:8px;font:inherit;font-weight:700;cursor:pointer}
+/* ⭐ La fascia «Nuova versione disponibile» la riempie aggiorna.js, uguale su
+   tutte le pagine: testo, pulsante, e sotto una riga (`.updriga`) con lo stato
+   (`role="status"`), il conto dei file e la barra. Al tocco il pulsante si
+   spegne e dice `aria-busy`: lì compare il segno che gira, fatto col colore del
+   testo del pulsante. Col movimento ridotto il segno non c'è proprio (fermo non
+   direbbe niente): resta la riga di stato, che dice a parole cosa succede.
+   La riga vuota non occupa posto, ma resta nella pagina: è una zona viva, e una
+   che compare insieme al suo primo testo i lettori di schermo spesso non la
+   annunciano. Il margine arriva solo quando c'è qualcosa da dire
+   (`data-stato`, che aggiorna.js mette mentre lavora e dopo un errore). */
+.banner.upd button:disabled{opacity:.85;cursor:progress}
+.banner.upd button[aria-busy="true"]::before{content:"";display:inline-block;box-sizing:border-box;
+                   width:.95em;height:.95em;margin-right:.5em;vertical-align:-.14em;
+                   border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+                   animation:upd-gira .8s linear infinite}
+@keyframes upd-gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  .banner.upd button[aria-busy="true"]::before{display:none;animation:none}
+}
+.banner.upd .updriga{font-weight:500;font-size:13px;line-height:1.45}
+.banner.upd[data-stato] .updriga{margin-top:7px}
+.banner.upd .updconta{font-variant-numeric:tabular-nums}
+.banner.upd .updconta:not(:empty){margin-left:.6em}
+.banner.upd progress{display:block;width:100%;height:6px;margin-top:6px;accent-color:var(--accfg)}
 /* Un link dentro una fascia piena prende il colore del testo: l'accento su
    rosso non si leggeva. */
 .banner a{color:inherit;text-decoration:underline}

@@ -19,6 +19,10 @@
  * web/oxigen/ble.js, quelli dei configuratori Bluetooth di auto e controller
  * (lettura, riscontro delle scritture, attivazione). Le loro voci devono avere
  * le cinque lingue, e una pagina che li carica può usarne le chiavi nel markup.
+ * E c'è web/aggiorna.js, la fascia «Nuova versione disponibile» di tutte le
+ * pagine: i suoi testi sono suoi (vale per tutti e tre i motori), nelle cinque
+ * lingue, e ogni pagina che ha la fascia (`id="upd"`) deve caricarlo, o la
+ * fascia resterebbe vuota.
  *
  * Cosa controlla:
  *   1. ogni chiave ha TUTTE le lingue del suo motore, e nessuna in più;
@@ -134,6 +138,11 @@ const BLE = valuta(leggi('oxigen/ble.js'), /window\.OXIGEN_BLE_TESTI\s*=\s*(\{[\
 if (BLE) controllaLingue(BLE, L5, 'oxigen/ble.js');
 const caricaBle = (html) => /<script[^>]+src="(?:\.\.\/)?oxigen\/ble\.js(?:\?[^"]*)?"/.test(html);
 
+/* ---- la fascia «Nuova versione disponibile» (tutte le pagine) ------------- */
+const AGGIORNA = valuta(leggi('aggiorna.js'), /window\.AGGIORNA_TESTI\s*=\s*(\{[\s\S]*?\n\});/, 'aggiorna.js');
+if (AGGIORNA) controllaLingue(AGGIORNA, L5, 'aggiorna.js');
+const caricaAggiorna = (html) => /<script[^>]+src="(?:\.\.\/)?aggiorna\.js(?:\?[^"]*)?"/.test(html);
+
 /* ---- motori con un dizionario per lingua (cronometro, DS200) -------------- */
 const MOTORI5 = {};
 for (const app of ['cronometro', 'ds200-ds300']) {
@@ -165,6 +174,11 @@ const html = [];
 for (const rel of html.sort()) {
   const testo = leggi(rel);
   const app = rel.split(path.sep)[0];
+  /* La fascia «Aggiorna» la riempie aggiorna.js: senza, si accenderebbe vuota.
+     Vale per ogni pagina, anche per quelle che non traducono. */
+  if (/<[^>]+\bid="upd"/.test(testo) && !caricaAggiorna(testo)) {
+    err(`${rel}: ha la fascia «Aggiorna» (id="upd") ma non carica aggiorna.js`);
+  }
   let definite;
   if (/<script[^>]+src="(?:\.\.\/)?i18n\.js"/.test(testo) && !MOTORI5[app]) {
     /* Pagina del motore di web/i18n.js. */

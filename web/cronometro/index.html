@@ -22,10 +22,11 @@
 <link rel="stylesheet" href="styles.css?v=0.10.1">
 </head>
 <body class="crono">
-<!-- La fascia «Aggiorna» di tutte le pagine (ui.css). Qui il pulsante chiede al
-     service worker la versione nuova (vedi app.js): con la cache-first
-     ricaricare non basta. -->
-<div id="upd" class="banner upd" hidden><span data-i18n="upd.text"></span> <button id="updBtn" type="button" data-i18n="upd.btn"></button></div>
+<!-- La fascia «Aggiorna» di tutte le pagine (ui.css). La riempie ../aggiorna.js:
+     testo, pulsante e riga di stato. Qui il pulsante fa scaricare la versione
+     nuova al service worker e ricarica solo quando c'è (vedi app.js): con la
+     cache-first ricaricare e basta ridarebbe la copia vecchia. -->
+<div id="upd" class="banner upd" hidden></div>
 
 <!-- ⭐ La pagina è un TABELLONE DA BOX: in gara a video ci sono solo il tempo e
      la classifica, a numeri enormi, da leggere a due o tre metri. Intestazione,
@@ -328,6 +329,8 @@
 <script src="../oxigen/dongle.js?v=0.10.1"></script>
 <script src="sistemi/oxigen.js?v=0.10.1"></script>
 <script src="suoni.js?v=0.10.1"></script>
+<!-- la fascia «Aggiorna» e il suo pulsante, in comune con tutto il sito -->
+<script src="../aggiorna.js?v=0.10.1"></script>
 <script src="app.js?v=0.10.1"></script>
 <script src="../tema.js?v=0.10.1"></script>
 </body>

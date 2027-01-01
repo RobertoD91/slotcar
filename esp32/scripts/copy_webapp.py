@@ -43,7 +43,10 @@ DATA = os.path.join(ESP32, "data")
 # (http, non un'origine sicura) quel sistema resta spento perché il browser non
 # dà né Web Serial né WebUSB, ma i file devono esserci, o la pagina chiede file
 # che non esistono.
-FILE = ["ui.css", "tema.js", "seriale.js"]
+# `aggiorna.js` è la fascia «Nuova versione disponibile» di tutte le pagine: sul
+# ponte non si accende (non c'è un version.json da confrontare), ma index.html
+# lo carica.
+FILE = ["ui.css", "tema.js", "seriale.js", "aggiorna.js"]
 CARTELLE = [
     ("cronometro", None),
     # il decoder dei frame: index.html lo carica da ../ds200-ds300/

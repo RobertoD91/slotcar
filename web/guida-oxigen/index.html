@@ -79,7 +79,7 @@
 </style>
 </head>
 <body>
-  <div id="upd" class="banner upd" hidden><span data-i18n="updateAvail"></span> <button onclick="reloadFresh()" data-i18n="updateBtn"></button></div>
+  <div id="upd" class="banner upd" hidden></div>
   <a class="back" href="../">← Slot Car Web Tools</a>
   <header>
     <h1 data-i18n="h1"></h1>
@@ -809,10 +809,11 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").cat
 
 /* versione: nel piè, e la fascia «Aggiorna» se quella pubblicata è un'altra */
 document.getElementById("appver").textContent=APP_VERSION;
-function reloadFresh(){location.href=location.pathname+"?v="+Date.now();}
 fetch("../version.json?_="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(j=>{
   if(j.apps&&j.apps[APP]&&j.apps[APP]!==APP_VERSION)document.getElementById("upd").hidden=false;}).catch(()=>{});
 </script>
+<!-- la fascia «Aggiorna» (#upd): testo, pulsante e riscontro, uguali su tutto il sito -->
+<script src="../aggiorna.js"></script>
 <script src="../tema.js"></script>
 </body>
 </html>

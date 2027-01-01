@@ -211,6 +211,13 @@ jobs:
         run: node tools/test-lane-config.js
       - name: Dongle via WebUSB (la strada di Android)
         run: node tools/test-seriale-usb.js
+      # La fascia «Nuova versione disponibile» e il suo pulsante (web/aggiorna.js).
+      # Non usa il server sulla 8099: ne ha uno suo (porta 8123) che cambia
+      # versione a comando, perché serve un service worker che si aggiorna
+      # davvero. Il pulsante di prima, nelle due PWA, per cinque secondi non
+      # mostrava niente e poi ricaricava comunque, anche sulla versione vecchia.
+      - name: La fascia «Aggiorna» (riscontro al tocco, fasi e conto dei file, nessuna ricarica a vuoto, errori e «Riprova», 5 lingue)
+        run: node tools/test-aggiorna.js
 
   firmware:
     runs-on: ubuntu-latest
@@ -242,6 +249,7 @@ jobs:
           python scripts/copy_webapp.py
           test -f data/cronometro/index.html
           test -f data/ui.css
+          test -f data/aggiorna.js
           test -f data/ds200-ds300/ds200.js
           test -f data/seriale.js
           test -f data/oxigen/dongle.js
