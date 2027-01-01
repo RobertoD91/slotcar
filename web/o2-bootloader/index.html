@@ -65,8 +65,11 @@
       <span id="devname" class="val"></span>
     </div>
     <!-- Perché il collegamento è finito senza «Disconnetti» (dongle staccato, riavvio
-         da cui il dongle non è tornato): resta finché non ci si ricollega. -->
-    <p class="note" id="connMsg" role="status" hidden></p>
+         da cui il dongle non è tornato): resta finché non ci si ricollega.
+         La zona viva (role="status") è il contenitore, che c'è da subito ed è vuoto:
+         una zona che entra nella pagina insieme al suo primo testo spesso i lettori
+         di schermo non la annunciano. -->
+    <div role="status"><p class="note" id="connMsg" hidden></p></div>
     <div class="mutbox" data-i18n-html="connHint"></div>
   </div>
 
@@ -1312,11 +1315,11 @@ window.I18N_STRINGS = {
     de:"Nicht gesendet: Der Dongle wartet auf den Aktivierungsschlüssel und würde diese Nachricht als Schlüssel nehmen."
   },
   betaNote:{
-    it:"🧪 <b>Beta: provata poco su hardware vero, e va, ma non sappiamo ancora tutto.</b> Parla solo col <b>dongle</b> (<code>0c</code>), col <b>controller SCP-3</b> (<code>09</code>) e col <b>chip auto</b> (<code>0a</code>), e rifiuta ogni altro codice, anche dalla console: in boot il dongle inoltrerebbe via radio qualunque codice dispositivo. ⚠️ <b>Non usarla con i dispositivi vecchi</b>: cartuccia oXigen di SCP-1/SCP-2, interfaccia universale delle cartucce, auto A/B e B1. Il 25/12/2026, prima di questi blocchi, una cartuccia oXigen per SCP-1/SCP-2 è rimasta in uno stato sbagliato. Se qualcosa non va, il registro in fondo mostra cosa è partito e cosa è tornato.",
-    en:"🧪 <b>Beta: lightly tried on real hardware, and it works, but we do not know everything yet.</b> It only talks to the <b>dongle</b> (<code>0c</code>), the <b>SCP-3 controller</b> (<code>09</code>) and the <b>car chip</b> (<code>0a</code>), and refuses any other code, from the console too: in boot mode the dongle would forward any device code over the radio. ⚠️ <b>Do not use it with older devices</b>: the oXigen cartridge for SCP-1/SCP-2, the universal cartridge interface, A/B and B1 cars. On 25/12/2026, before these blocks existed, an oXigen cartridge for SCP-1/SCP-2 was left in a wrong state. If something goes wrong, the log at the bottom shows what was sent and what came back.",
-    es:"🧪 <b>Beta: probada poco en hardware real, y funciona, pero aún no lo sabemos todo.</b> Solo habla con el <b>dongle</b> (<code>0c</code>), con el <b>mando SCP-3</b> (<code>09</code>) y con el <b>chip del coche</b> (<code>0a</code>), y rechaza cualquier otro código, también desde la consola: en boot el dongle reenviaría por radio cualquier código de dispositivo. ⚠️ <b>No la uses con dispositivos antiguos</b>: cartucho oXigen de SCP-1/SCP-2, interfaz universal de cartuchos, coches A/B y B1. El 25/12/2026, antes de estos bloqueos, un cartucho oXigen para SCP-1/SCP-2 se quedó en un estado incorrecto. Si algo falla, el registro de abajo muestra qué se envió y qué volvió.",
-    fr:"🧪 <b>Bêta : peu essayée sur du vrai matériel, et elle fonctionne, mais on ne sait pas encore tout.</b> Elle ne parle qu'au <b>dongle</b> (<code>0c</code>), à la <b>manette SCP-3</b> (<code>09</code>) et à la <b>puce de voiture</b> (<code>0a</code>), et refuse tout autre code, depuis la console aussi : en mode boot, le dongle relaierait par radio n'importe quel code d'appareil. ⚠️ <b>Ne l'utilise pas avec les anciens appareils</b> : cartouche oXigen de SCP-1/SCP-2, interface universelle des cartouches, voitures A/B et B1. Le 25/12/2026, avant ces blocages, une cartouche oXigen pour SCP-1/SCP-2 est restée dans un mauvais état. Si quelque chose ne va pas, le journal en bas montre ce qui est parti et ce qui est revenu.",
-    de:"🧪 <b>Beta: kaum an echter Hardware erprobt, und es läuft, aber wir wissen noch nicht alles.</b> Die Seite spricht nur mit dem <b>Dongle</b> (<code>0c</code>), dem <b>SCP-3-Handregler</b> (<code>09</code>) und dem <b>Auto-Chip</b> (<code>0a</code>) und lehnt jeden anderen Code ab, auch in der Konsole: Im Boot-Modus würde der Dongle jeden Gerätecode per Funk weiterleiten. ⚠️ <b>Nutze sie nicht mit älteren Geräten</b>: oXigen-Kartusche für SCP-1/SCP-2, universelle Kartuschen-Schnittstelle, Autos A/B und B1. Am 25.12.2026, vor diesen Sperren, blieb eine oXigen-Kartusche für SCP-1/SCP-2 in einem falschen Zustand. Wenn etwas nicht klappt, zeigt das Protokoll unten, was gesendet wurde und was zurückkam."
+    it:"🧪 <b>Beta: provata poco su hardware vero, e va, ma non sappiamo ancora tutto.</b> Parla solo col <b>dongle</b> (<code>0c</code>), col <b>controller SCP-3</b> (<code>09</code>) e col <b>chip auto</b> (<code>0a</code>), e rifiuta ogni altro codice, anche dalla console: in boot il dongle inoltrerebbe via radio qualunque codice dispositivo. ⚠️ <b>Non usarla con i dispositivi vecchi</b>: cartuccia oXigen di SCP-1/SCP-2, interfaccia universale delle cartucce, auto A/B e B1. Il 25/12/2026 è stata usata con una cartuccia oXigen per SCP-1/SCP-2, e la cartuccia è rimasta in uno stato sbagliato; i dettagli non si sanno ancora. Se qualcosa non va, il registro in fondo mostra cosa è partito e cosa è tornato.",
+    en:"🧪 <b>Beta: lightly tried on real hardware, and it works, but we do not know everything yet.</b> It only talks to the <b>dongle</b> (<code>0c</code>), the <b>SCP-3 controller</b> (<code>09</code>) and the <b>car chip</b> (<code>0a</code>), and refuses any other code, from the console too: in boot mode the dongle would forward any device code over the radio. ⚠️ <b>Do not use it with older devices</b>: the oXigen cartridge for SCP-1/SCP-2, the universal cartridge interface, A/B and B1 cars. On 25/12/2026 it was used with an oXigen cartridge for SCP-1/SCP-2, and the cartridge was left in a wrong state; the details are not known yet. If something goes wrong, the log at the bottom shows what was sent and what came back.",
+    es:"🧪 <b>Beta: probada poco en hardware real, y funciona, pero aún no lo sabemos todo.</b> Solo habla con el <b>dongle</b> (<code>0c</code>), con el <b>mando SCP-3</b> (<code>09</code>) y con el <b>chip del coche</b> (<code>0a</code>), y rechaza cualquier otro código, también desde la consola: en boot el dongle reenviaría por radio cualquier código de dispositivo. ⚠️ <b>No la uses con dispositivos antiguos</b>: cartucho oXigen de SCP-1/SCP-2, interfaz universal de cartuchos, coches A/B y B1. El 25/12/2026 se usó con un cartucho oXigen para SCP-1/SCP-2, y el cartucho se quedó en un estado incorrecto; los detalles aún no se conocen. Si algo falla, el registro de abajo muestra qué se envió y qué volvió.",
+    fr:"🧪 <b>Bêta : peu essayée sur du vrai matériel, et elle fonctionne, mais on ne sait pas encore tout.</b> Elle ne parle qu'au <b>dongle</b> (<code>0c</code>), à la <b>manette SCP-3</b> (<code>09</code>) et à la <b>puce de voiture</b> (<code>0a</code>), et refuse tout autre code, depuis la console aussi : en mode boot, le dongle relaierait par radio n'importe quel code d'appareil. ⚠️ <b>Ne l'utilise pas avec les anciens appareils</b> : cartouche oXigen de SCP-1/SCP-2, interface universelle des cartouches, voitures A/B et B1. Le 25/12/2026, elle a été utilisée avec une cartouche oXigen pour SCP-1/SCP-2, et la cartouche est restée dans un mauvais état ; on ne connaît pas encore les détails. Si quelque chose ne va pas, le journal en bas montre ce qui est parti et ce qui est revenu.",
+    de:"🧪 <b>Beta: kaum an echter Hardware erprobt, und es läuft, aber wir wissen noch nicht alles.</b> Die Seite spricht nur mit dem <b>Dongle</b> (<code>0c</code>), dem <b>SCP-3-Handregler</b> (<code>09</code>) und dem <b>Auto-Chip</b> (<code>0a</code>) und lehnt jeden anderen Code ab, auch in der Konsole: Im Boot-Modus würde der Dongle jeden Gerätecode per Funk weiterleiten. ⚠️ <b>Nutze sie nicht mit älteren Geräten</b>: oXigen-Kartusche für SCP-1/SCP-2, universelle Kartuschen-Schnittstelle, Autos A/B und B1. Am 25.12.2026 wurde sie mit einer oXigen-Kartusche für SCP-1/SCP-2 benutzt, und die Kartusche blieb in einem falschen Zustand; Einzelheiten sind noch nicht bekannt. Wenn etwas nicht klappt, zeigt das Protokoll unten, was gesendet wurde und was zurückkam."
   },
   limOld:{
     it:"<b>Non configura i dispositivi vecchi</b>: SCP-1 e SCP-2 (si configuravano tramite la cartuccia oXigen, che questa pagina non supporta), le auto A/B e B1 e l'interfaccia universale delle cartucce. Non aggiorna il firmware via dongle. L'<b>ARC-Pro</b> non c'è perché non è stato possibile provarlo.",
@@ -1737,7 +1740,7 @@ window.I18N_STRINGS = {
 <script src="../i18n.js"></script>
 <script src="../seriale.js"></script>
 <script>
-const APP="o2-bootloader",APP_VERSION="2.1.0";
+const APP="o2-bootloader",APP_VERSION="2.1.1";
 const VID=0x1fee,PID=0x0002;
 /* Il programma ufficiale apre la COM a 9600 8N1 (visto nelle catture USB). Sul
    dongle è una COM virtuale, quindi il valore è nominale — ma se un giorno in
@@ -1866,7 +1869,17 @@ async function openPort(p){
   /* Senza DTR il dongle non legge e non scrive. Va rimesso a OGNI apertura. */
   try{await p.setSignals({dataTerminalReady:true});}
   catch(e){log("["+I18N.t("logDtrFail")+": "+e+"]");}
-  port=p;writer=p.writable.getWriter();
+  /* La porta diventa «nostra» solo quando ha anche chi ci scrive. Se il dongle
+     sparisce fra l'apertura e questo punto (mentre si aspetta il DTR), `writable` è
+     nullo e l'evento `disconnect` è già passato, quando `port` non era ancora
+     questa: assegnando `port` prima di prendere chi scrive, la pagina restava
+     «connesso» con una porta morta, senza nessuna lettura in corso che se ne
+     accorgesse, e si usciva solo con «Disconnetti». Così invece l'apertura
+     fallisce, e chi l'ha chiesta la tratta come ogni apertura fallita. */
+  let w=null;
+  try{w=p.writable.getWriter();}catch(e){}
+  if(!w){try{await p.close();}catch(e){} throw new Error(I18N.t("errNoPort"));}
+  port=p;writer=w;
   sentSinceOpen=0;fresh=false;rxTail="";
   loopDone=readLoop(p);
 }
@@ -1947,6 +1960,12 @@ function onPortLost(p){
    ricollega. Per chiave, non per testo: si riscrive al cambio di lingua. */
 function chiuso(perche){
   fine=perche;
+  /* L'esito dell'aggiornamento firmware vale per il collegamento in cui è nato:
+     «non è passato in modalità aggiornamento» accanto a «dongle staccato» sarebbero
+     due frasi che si smentiscono (la porta è caduta dopo l'attesa: staccato, o
+     passato in aggiornamento in ritardo, da qui non si distingue). Resta nel
+     registro. «È passato» non arriva mai qui: quella caduta non passa da chiuso(). */
+  dfuEsito=null;
   setConn(false);porta=null;renderPorta();
   log(I18N.t(perche==="unplugged"?"logUnplugged":"logNotBack"));
 }

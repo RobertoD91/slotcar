@@ -20,31 +20,31 @@
  * stato visitato così com'è. Solo per le pagine: nei file la query `?v=` è la
  * versione, e ignorarla darebbe la copia vecchia. */
 const PREFISSO = 'cronometro-';
-const CACHE = PREFISSO + 'v0.10.1';
+const CACHE = PREFISSO + 'v0.10.2';
 const ASSETS = [
   './',
   './index.html',
-  '../ui.css?v=0.10.1',
-  '../tema.js?v=0.10.1',
-  './styles.css?v=0.10.1',
-  './i18n.js?v=0.10.1',
-  './race.js?v=0.10.1',
-  './manche.js?v=0.10.1',
-  './serie-ds.js?v=0.10.1',
-  './sistemi/registry.js?v=0.10.1',
-  './sistemi/semaforo.js?v=0.10.1',
-  './sistemi/sim.js?v=0.10.1',
-  '../ds200-ds300/ds200.js?v=0.10.1',
-  './sistemi/ds200.js?v=0.10.1',
-  './sistemi/esp32.js?v=0.10.1',
-  './sistemi/ble.js?v=0.10.1',
-  '../seriale.js?v=0.10.1',
-  '../oxigen/testi.js?v=0.10.1',
-  '../oxigen/dongle.js?v=0.10.1',
-  './sistemi/oxigen.js?v=0.10.1',
-  './suoni.js?v=0.10.1',
-  '../aggiorna.js?v=0.10.1',
-  './app.js?v=0.10.1',
+  '../ui.css?v=0.10.2',
+  '../tema.js?v=0.10.2',
+  './styles.css?v=0.10.2',
+  './i18n.js?v=0.10.2',
+  './race.js?v=0.10.2',
+  './manche.js?v=0.10.2',
+  './serie-ds.js?v=0.10.2',
+  './sistemi/registry.js?v=0.10.2',
+  './sistemi/semaforo.js?v=0.10.2',
+  './sistemi/sim.js?v=0.10.2',
+  '../ds200-ds300/ds200.js?v=0.10.2',
+  './sistemi/ds200.js?v=0.10.2',
+  './sistemi/esp32.js?v=0.10.2',
+  './sistemi/ble.js?v=0.10.2',
+  '../seriale.js?v=0.10.2',
+  '../oxigen/testi.js?v=0.10.2',
+  '../oxigen/dongle.js?v=0.10.2',
+  './sistemi/oxigen.js?v=0.10.2',
+  './suoni.js?v=0.10.2',
+  '../aggiorna.js?v=0.10.2',
+  './app.js?v=0.10.2',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -85,6 +85,14 @@ const ASSETS = [
 const FILE_APP = ASSETS.find((u) => u.indexOf('./app.js?v=') === 0);
 const SEGNO = FILE_APP ? FILE_APP.slice(2) : '';   // app.js con la sua query, com'è scritto nella pagina
 const PAGINE = ['./', './index.html'];
+/* La pagina chiama `app.js` con QUESTA versione? La versione deve finire lì:
+   una «1.2.3» sta scritta anche dentro «1.2.30», che è un'altra. */
+function haSegno(html) {
+  for (let i = html.indexOf(SEGNO); i >= 0; i = html.indexOf(SEGNO, i + 1)) {
+    if (!/[0-9A-Za-z._-]/.test(html.charAt(i + SEGNO.length))) return true;
+  }
+  return false;
+}
 function dillo(fatti) {
   self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     .then((pagine) => pagine.forEach((p) => {
@@ -101,7 +109,7 @@ async function scarica() {
   await Promise.all(ASSETS.map(async (u) => {
     const res = await fetch(new Request(u, { cache: 'reload' }));
     if (!res.ok) throw new Error(u + ': ' + res.status);
-    if (SEGNO && PAGINE.indexOf(u) >= 0 && (await res.clone().text()).indexOf(SEGNO) < 0) {
+    if (SEGNO && PAGINE.indexOf(u) >= 0 && !haSegno(await res.clone().text())) {
       throw new Error(u + ': non è la pagina di questa versione');
     }
     await cache.put(u, res);

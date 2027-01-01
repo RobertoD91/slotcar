@@ -15,17 +15,17 @@
    `version.json` non passa di qui: una copia in cache direbbe sempre che non
    c'e' niente di nuovo. */
 const PREFISSO = 'ds200-';
-const CACHE = 'ds200-ds300-v1.7.6';
+const CACHE = 'ds200-ds300-v1.7.7';
 const ASSETS = [
   './',
   './index.html',
-  '../ui.css?v=1.7.6',
-  '../tema.js?v=1.7.6',
-  './i18n.js?v=1.7.6',
-  '../aggiorna.js?v=1.7.6',
-  './app.js?v=1.7.6',
-  './ds200.js?v=1.7.6',
-  './styles.css?v=1.7.6',
+  '../ui.css?v=1.7.7',
+  '../tema.js?v=1.7.7',
+  './i18n.js?v=1.7.7',
+  '../aggiorna.js?v=1.7.7',
+  './app.js?v=1.7.7',
+  './ds200.js?v=1.7.7',
+  './styles.css?v=1.7.7',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -46,6 +46,14 @@ const ASSETS = [
 const FILE_APP = ASSETS.find((u) => u.indexOf('./app.js?v=') === 0);
 const SEGNO = FILE_APP ? FILE_APP.slice(2) : '';   // app.js con la sua query, com'è scritto nella pagina
 const PAGINE = ['./', './index.html'];
+/* La pagina chiama `app.js` con QUESTA versione? La versione deve finire lì:
+   una «1.2.3» sta scritta anche dentro «1.2.30», che è un'altra. */
+function haSegno(html) {
+  for (let i = html.indexOf(SEGNO); i >= 0; i = html.indexOf(SEGNO, i + 1)) {
+    if (!/[0-9A-Za-z._-]/.test(html.charAt(i + SEGNO.length))) return true;
+  }
+  return false;
+}
 function dillo(fatti) {
   self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     .then((pagine) => pagine.forEach((p) => {
@@ -62,7 +70,7 @@ async function scarica() {
   await Promise.all(ASSETS.map(async (u) => {
     const res = await fetch(new Request(u, { cache: 'reload' }));
     if (!res.ok) throw new Error(u + ': ' + res.status);
-    if (SEGNO && PAGINE.indexOf(u) >= 0 && (await res.clone().text()).indexOf(SEGNO) < 0) {
+    if (SEGNO && PAGINE.indexOf(u) >= 0 && !haSegno(await res.clone().text())) {
       throw new Error(u + ': non è la pagina di questa versione');
     }
     await cache.put(u, res);

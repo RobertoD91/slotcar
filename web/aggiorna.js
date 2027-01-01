@@ -31,9 +31,17 @@
  *   2. le fasi a video sono gli eventi VERI del service worker (lo cerca, lo
  *      scarica, lo attiva, prende la pagina), e il conto dei file è quello che
  *      il service worker dice di aver scaricato: niente percentuali inventate;
- *   3. si ricarica SOLO quando una ricarica darebbe la pagina nuova. Per
- *      saperlo si chiede la pagina come la chiederebbe la ricarica (`servita`)
- *      e si guarda che versione porta;
+ *   3. non si ricarica MAI sapendo che la ricarica ridarebbe la pagina di
+ *      adesso. Per saperlo si chiede la pagina come la chiederebbe la ricarica
+ *      (`servita`) e si guarda che versione porta. Si ricarica in due casi:
+ *      quando `servita` dice una versione diversa da questa (qualunque sia: la
+ *      pagina che il sito dà è quella, e non è questa), e quando la versione
+ *      nuova del service worker si è attivata, a meno che `servita` dica che,
+ *      presa la pagina, darebbe ancora la versione di adesso. Se a quel punto
+ *      `servita` non risponde in tempo, o la versione attivata non ha ancora
+ *      preso la pagina, si ricarica lo stesso: la ricarica la serve lei, e
+ *      nella sua cache la pagina è della sua versione (sw.js lo pretende
+ *      prima di installarsi). Questo è un ragionamento, non una prova;
  *   4. se non ci si riesce (senza rete, un file che non arriva, troppo tempo
  *      senza un segno di vita) la riga lo dice e il pulsante torna premibile
  *      come «Riprova», col fuoco di nuovo lì se c'era al tocco: mai un pulsante
@@ -150,8 +158,10 @@ window.AGGIORNA_TESTI = {
                 quindi uno scaricamento lento ma vivo non scade mai
        presa    quanto si aspetta che la versione attivata prenda la pagina
        servita  quanto si aspetta la risposta alla domanda «che pagina daresti?»
+       nuovo    quanto si aspetta ancora, dopo la ricerca, che il browser annunci
+                lo scaricamento della versione nuova (vedi `nuovo`)
        ricarica quanto si aspetta una ricarica prima di dire che non è partita */
-  var tempi = { ancora: 8000, limite: 90000, presa: 4000, servita: 4000, ricarica: 15000 };
+  var tempi = { ancora: 8000, limite: 90000, presa: 4000, servita: 4000, ricarica: 15000, nuovo: 1000 };
 
   var el = null;              // gli elementi della fascia, costruiti da prepara()
   var modo = null;            // null = ricarica semplice; { versione } = app con la cache del service worker
@@ -266,6 +276,30 @@ window.AGGIORNA_TESTI = {
     return reg.installing || reg.waiting || (reg.active && reg.active !== sw.controller ? reg.active : null);
   }
 
+  /* Dopo `update()`: il service worker nuovo, se c'è. Per la specifica, quando
+     `update()` si risolve lo scaricamento della versione nuova è già cominciato
+     (`reg.installing`), e in Chromium è così. Gli altri browser non sono stati
+     provati: per prudenza, prima di concludere che non c'è niente di nuovo si
+     aspetta ancora un momento l'evento `updatefound`. Senza, un browser che lo
+     annunciasse un attimo dopo darebbe «il sito non la dà ancora» al primo
+     tocco, con lo scaricamento in corso. Costa un secondo in più solo quando
+     davvero non c'è niente. */
+  function nuovo(reg) {
+    var w = inArrivo(reg);
+    if (w) return Promise.resolve(w);
+    return new Promise(function (ok) {
+      var t = 0, fatto = false;
+      function fine() {
+        if (fatto) return;
+        fatto = true; clearTimeout(t);
+        reg.removeEventListener("updatefound", fine);
+        ok(inArrivo(reg));
+      }
+      reg.addEventListener("updatefound", fine);
+      t = setTimeout(fine, tempi.nuovo);
+    });
+  }
+
   function conServiceWorker() {
     var sw = navigator.serviceWorker;
     var giro = corsa;
@@ -288,7 +322,9 @@ window.AGGIORNA_TESTI = {
            fallisce. */
         return reg.update().then(function () {
           if (!vivo()) return null;
-          var w2 = inArrivo(reg);
+          return nuovo(reg);
+        }).then(function (w2) {
+          if (!vivo()) return null;
           if (w2) { segui(w2, giro); return null; }
           return servita().then(function (v2) {
             if (!vivo()) return;
@@ -338,11 +374,17 @@ window.AGGIORNA_TESTI = {
     }
     /* Il conto dei file: lo manda il service worker che si sta installando,
        un messaggio per ogni file messo in cache. I messaggi possono arrivare
-       fuori ordine: il conto non torna indietro. */
+       fuori ordine: il conto non torna indietro.
+       Si scartano quelli di un'altra app dello stesso sito, e quelli di
+       un'installazione già fallita (`redundant`): basta un file che non arriva
+       e l'installazione è persa, ma i suoi altri file continuano ad arrivare, e
+       a contarsi, anche dopo. Premuto «Riprova» in quel momento, quei messaggi
+       in ritardo gonfiavano il conto dello scaricamento nuovo («19 file su 26»
+       quando ne erano arrivati tre). */
     function messaggio(e) {
       var d = e.data;
       if (!vivo() || !d || d.aggiorna !== "scarico" || !(d.totale > 0)) return;
-      if (e.source && e.source.scriptURL !== w.scriptURL) return;   // un'altra app dello stesso sito
+      if (e.source && e.source !== w && (e.source.scriptURL !== w.scriptURL || e.source.state === "redundant")) return;
       vita();
       if (st.tot === d.totale && st.n >= d.fatti) return;
       st.tot = d.totale; st.n = d.fatti;

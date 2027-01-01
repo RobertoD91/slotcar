@@ -131,7 +131,8 @@ diversa da quella in esecuzione, accende la fascia **«Aggiorna»** (`<div id="u
 class="banner upd" hidden></div>`, togliendo `hidden`). La fascia la riempie `aggiorna.js`:
 testo, pulsante e riga di stato. Sulle pagine servite network-first il pulsante ricarica; sulle
 due PWA (che lo dicono con `AGGIORNA.pwa({versione})`) fa scaricare la versione nuova al
-service worker, mostra le fasi e il conto dei file, e ricarica solo quando la pagina nuova c'è.
+service worker, mostra le fasi e il conto dei file, e ricarica quando la versione nuova è attiva
+(mai sapendo che la ricarica ridarebbe la pagina di adesso).
 Se non ci riesce lo dice, e il pulsante diventa «Riprova».
 
 **Quando pubblichi un aggiornamento**: alza la versione in `version.json` **e** la

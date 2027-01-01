@@ -19,16 +19,94 @@ L'utente è italiano: **rispondere in italiano**.
 > cancella); quando ne nasce una nuova, si **aggiunge qui subito**, nello stesso commit del
 > codice che l'ha resa necessaria.
 
+**Cronometro 0.10.2 e sito 2.50.0: il tasto «Aggiorna» e il dongle staccato** (01/01/2027,
+cronometro **0.10.2**, contagiri DS200/DS300 1.7.7, `o2-bootloader` 2.1.1, `chron02` 1.9.2, e un
+passo di versione per tutte le altre pagine, perché tutte caricano la fascia nuova; provati solo
+coi test. Sono i due difetti che hai trovato il 01/01/2027; le tue prove di quel giorno sono in
+«Fatto»)
+- [ ] ⭐ **Il tasto «Aggiorna» col suo riscontro** (`web/aggiorna.js`, uno per tutto il sito).
+      Il 01/01/2027 nel cronometro il tasto della fascia «Nuova versione disponibile» non dava
+      nessun riscontro («l'utente pensa che sia bloccato»): per cinque secondi a video non
+      cambiava niente. ⚠️ Il tasto nuovo lo vedi **alla prima pubblicazione dopo questa**: chi
+      ha aperta la versione di prima fa ancora un aggiornamento col tasto vecchio, ed è
+      quell'aggiornamento a portare il tasto nuovo. Quando compare la fascia:
+      1. **Cronometro e contagiri DS200/DS300, da computer**: premi «Aggiorna». Subito il
+         pulsante si spegne, con un segno che gira, e sotto compare una riga: «Cerco la
+         versione nuova…», poi «Scarico la versione nuova…» col conto dei file («12 file su
+         26») e la barra, poi «Versione nuova scaricata: la attivo…» e «Ricarico la pagina…».
+         La pagina si ricarica una volta sola, nel piè c'è la versione nuova e la fascia non
+         c'è più. Spesso la versione nuova è già arrivata da sola (il browser la cerca quando
+         riapre la pagina): allora la ricarica è immediata, ed è giusto. Dimmi se il riscontro
+         basta o se lo vuoi diverso.
+      2. **Le altre pagine** (indice, configuratori, debug del dongle, Ninco, guida):
+         «Aggiorna» spegne il pulsante, la riga dice «Ricarico la pagina…», e arriva la pagina
+         nuova.
+      3. **Senza rete, o con la rete lenta**: a fascia già comparsa metti la modalità aereo e
+         premi «Aggiorna» nel cronometro. Deve comparire un messaggio («Non riesco a
+         raggiungere il sito…») e il pulsante deve tornare premibile come «Riprova»; la pagina
+         resta quella di prima e funziona. (Se invece la versione nuova era già arrivata da
+         sola prima della modalità aereo, la pagina nuova compare subito: è giusto anche così.) Mai un pulsante spento per sempre, mai una ricarica
+         sulla pagina vecchia con la fascia di nuovo accesa. Rimessa la rete, «Riprova» deve
+         portare la versione nuova. Se subito dopo una pubblicazione leggi «La versione nuova è
+         annunciata, ma il sito non la dà ancora», aspetta qualche minuto e riprova; se resta,
+         dimmelo.
+      4. **iPad e iPhone (Safari)**: il tasto è provato solo in Chromium. Guarda se le fasi
+         compaiono, se la pagina arriva alla versione nuova al primo tocco, e se capita un «il
+         sito non la dà ancora» che al secondo tocco sparisce (annotalo: la pagina aspetta un
+         secondo che il browser annunci lo scaricamento, per un caso che in Chromium non
+         succede e che altrove non abbiamo potuto provare). Sull'iPad servito dal dispositivo
+         collegato via USB non c'è una copia da rinnovare: lì «Aggiorna» ricarica subito.
+      5. Cambia lingua mentre scarica: la riga passa alla lingua nuova restando com'è
+         (pulsante spento, stessa fase).
+- [ ] ⭐ **Il dongle staccato nel configuratore** (`o2-bootloader` 2.1.1, `chron02` 1.9.2). Il
+      01/01/2027, staccando il dongle, la pagina non se ne accorgeva e andava premuto prima
+      «Disconnetti». La causa è vista coi test, con un dongle simulato che si stacca come fa
+      Chrome (su Chrome vero la correzione non è ancora provata): ogni caduta della porta
+      passava per un riavvio del dongle, e la pagina lo aspettava dieci secondi con «Connetti»
+      spento. Ora una caduta che la pagina non ha chiesto è uno stacco. Prove, su Chrome da
+      computer col dongle vero:
+      1. **Da fermo**: «Connetti dongle», poi stacca il dongle. Entro un secondo la targhetta
+         deve dire «dongle staccato» (rossa), sotto i pulsanti una riga dice cosa è successo,
+         «Connetti dongle» è acceso e «Disconnetti» spento, senza premere niente.
+      2. **Riattaccalo**: la pagina **non** deve riaprirlo da sola. «Connetti dongle» lo
+         riapre, l'avviso sparisce, e il boot funziona.
+      3. **In boot** (sul dongle, poi su un SCP-3): stacca. Come sopra, e i valori letti dal
+         dispositivo spariscono coi comandi spenti.
+      4. **A metà lettura**: in boot su un SCP-3 premi «Rileggi tutto» e stacca subito: la
+         lettura dice di essersi interrotta e la pagina torna libera.
+      5. **Il riavvio chiesto dalla pagina resta un riavvio**: entra in boot ed esci dal boot
+         qualche volta: la pagina deve ritrovare il dongle da sola, come prima («riapro la
+         porta…», poi BOOTOK). Durante «riapro la porta…» «Disconnetti» è acceso e annulla
+         l'attesa. ⚠️ Se il dongle ci mette più di 3 s a cadere dopo STOPBOOT (o più di 2,5 s
+         dopo un BOOT senza risposta), la pagina ora lo prende per uno stacco: se vedi «dongle
+         staccato» dopo un boot senza aver toccato il dongle, dimmelo, coi secondi.
+      6. **Dopo «Aggiornamento firmware»** col dongle ufficiale («non è passato in modalità
+         aggiornamento»): stacca il dongle. Deve restare solo «dongle staccato»: l'esito di
+         prima sparisce da accanto al pulsante (resta nel registro). Nei 3 secondi subito dopo
+         il tasto, invece, uno stacco a mano viene ancora preso per «passato in modalità
+         aggiornamento»: da lì la pagina non li distingue.
+      7. **Debug del dongle (`chron02`) e cronometro**: staccando il dongle tornavano già a
+         «Connetti» da soli; ora la targhetta di `chron02` dice «dongle staccato», e nel
+         registro la riga dello stacco deve comparire una volta sola.
+      8. **Sul dispositivo che serve le pagine via USB**, quando gli carichi le pagine nuove:
+         rifai un boot e un'uscita dal boot dal configuratore. La pagina deve ritrovare il
+         dongle da sola dopo ogni riavvio che ha chiesto lei; se lì la porta cade senza che la
+         pagina l'abbia chiesto, ora vale come stacco e va premuto «Connetti dongle».
+      9. Su **Android** col cavo OTG (WebUSB), se ti capita: stacca e riattacca.
+
 **Cronometro 0.10.1 e sito 2.48.0: le preferenze storte e il cambio di lingua** (30/12/2026,
 cronometro **0.10.1**, contagiri DS200/DS300 1.7.6, configuratori auto 1.8.1, controller 1.9.1,
-scambio 1.1.1, `o2-bootloader` 2.0.2, `chron02` 1.9.1; provati solo coi test. Sono i due difetti
-trovati nella revisione della 0.10.0, e quelli della stessa famiglia nelle altre pagine)
-- [ ] ⭐ **Cambia lingua a sistema collegato**: nel cronometro, col dongle oXigen agganciato e
-      poi col DS200/DS300 collegato, cambia lingua dal selettore. Il pulsante in fondo deve dire
-      «Disconnect», «Trennen»… (prima tornava «Connetti», e premerlo scollegava); premilo: deve
-      scollegare e tornare «Connect». Con una gara in pausa «Riprendi» resta nella lingua nuova,
-      e la riga di avviso in alto («Partenza annullata.», «Il sistema non è pronto…») si
-      riscrive anche lei.
+scambio 1.1.1, `o2-bootloader` 2.0.2, `chron02` 1.9.1; provati coi test, e il 01/01/2027 da te
+il cambio di lingua col dongle oXigen su Chrome. Sono i due difetti trovati nella revisione
+della 0.10.0, e quelli della stessa famiglia nelle altre pagine)
+- [ ] ⭐ **Cambia lingua a sistema collegato, quello che resta**: *01/01/2027*: nel cronometro,
+      col dongle oXigen agganciato, su Chrome da computer va («ok», vedi «Fatto»). Restano
+      **l'iPad** («lo testo dopo») e il **DS200/DS300** collegato (non provato): cambia lingua
+      dal selettore. Il pulsante in fondo deve dire «Disconnect», «Trennen»… (prima tornava
+      «Connetti», e premerlo scollegava); premilo: deve scollegare e tornare «Connect». Con una
+      gara in pausa «Riprendi» resta nella lingua nuova, e la riga di avviso in alto («Partenza
+      annullata.», «Il sistema non è pronto…») si riscrive anche lei: di queste due non hai
+      detto se le hai guardate.
 - [ ] **Le altre pagine, cambiando lingua a metà**: nel contagiri DS200, coi frame che
       arrivano, il collegamento deve dire subito «arrivano i frame» nella lingua nuova (prima,
       per mezzo secondo, «nessun frame ricevuto»), il programma («gara a giri individuali») e la
@@ -128,39 +206,33 @@ non rompere il cronometro»: spenta, il cronometro è identico a prima, e lo pro
          esiste, l'ex aequo, le correzioni a mano, la voce.
 
 **Cronometro 0.9.1: la voce in italiano e le opzioni che valgono subito** (30/12/2026,
-cronometro **0.9.1**, contagiri DS200/DS300 1.7.5; provato solo coi test, con una sintesi
-vocale finta e col dongle finto. Sono i due difetti che hai trovato sulla 0.9.0)
-- [ ] ⭐ **La voce resta italiana tornando sulla pagina**: la voce si sceglieva una volta,
-      appena caricata la pagina, quando la lingua non era ancora decisa (il dizionario parte
-      in inglese); se il browser aveva già le voci pronte (Safari quasi sempre, Chrome
-      tornando sulla pagina nella stessa scheda) usciva quella inglese, e nessuno la
-      correggeva. Ora si sceglie a ogni frase, per la lingua di adesso (e, fra le voci di
-      quella lingua, prima quella della regione della pagina: fr-FR prima di fr-CA). ⚠️
-      Sull'iPad servito dal dispositivo collegato via USB la correzione arriva solo quando
-      gli carichi le pagine nuove: fino ad allora lì c'è ancora la 0.9.0, e si prova dal
-      sito. Il difetto nasceva **quando la pagina si carica**, quindi la prova che lo
-      riproduceva con certezza è ricaricarla con le voci già pronte: su iPad e sul computer,
-      con 🔊 acceso dalla volta prima, apri il cronometro, vai su un'altra pagina del sito e
-      torna (o ricarica la pagina), e senza toccare 🔊 fai una gara (o «Prova» nel riquadro
-      «Voce e suoni»): la voce dev'essere italiana. Passare a un'altra app e tornare senza
-      che la pagina si ricarichi non lo riproduceva. Rifallo cambiando lingua dal selettore:
-      deve parlare nella lingua scelta, e una frase che aspettava la fine di un suono
-      quando hai cambiato lingua non si deve sentire (si butta: sarebbe uscita col testo
-      vecchio e la voce nuova). Lo stesso nel contagiri DS200, tornando sulla pagina col
-      «indietro» con 🔊 già spuntato. Se la voce è ancora inglese, guarda il registro: se
-      dice «voce: su questo dispositivo non c'è una voce per la lingua della pagina
-      (it-IT)…» non è il difetto di prima, è il dispositivo che non ha voci italiane (si
-      aggiungono nelle impostazioni del sistema operativo); dimmelo lo stesso.
-- [ ] ⭐ **La scelta del semaforo vale dalla gara subito dopo**: il sistema leggeva le sue
-      opzioni solo quando nasceva (a «Connetti», o al primo «Via!» da scollegati), quindi una
-      scelta fatta a sistema collegato valeva solo quando il sistema rinasceva: con
-      Disconnetti e Connetti, col dongle perso e ripreso (sull'iPad, con ogni probabilità,
-      quando Safari manda la pagina in secondo piano) o con la pagina ricaricata, cose che di
-      solito capitano fra una gara e l'altra; da lì, con ogni probabilità, «alla seconda
-      gara». Prova con la simulazione e con oXigen, **senza ricollegarti**: Connetti, una
-      gara con F1, poi scegli «2 s» (o «3 s», «5 s», e con la simulazione «Subito») e premi
-      «Via!»: la gara subito dopo deve usare la scelta nuova. Cambiata mentre le luci sono
-      accese, quella partenza resta com'è e la scelta vale dalla prossima.
+cronometro **0.9.1**, contagiri DS200/DS300 1.7.5. Sono i due difetti che hai trovato sulla
+0.9.0: il 01/01/2027 li hai riprovati su Chrome da computer, col dongle, e vanno, vedi «Fatto»;
+qui sotto quello che resta)
+- [ ] ⭐ **La voce resta italiana tornando sulla pagina, quello che resta**: *01/01/2027*: su
+      Chrome da computer, ricaricata la pagina con la voce già accesa, la voce è italiana («ok
+      funziona», vedi «Fatto»). Il difetto nasceva **quando la pagina si carica** con le voci
+      già pronte (la voce si sceglieva una volta, a lingua non ancora decisa; ora a ogni frase).
+      Restano:
+      1. **l'iPad**: con 🔊 acceso dalla volta prima, apri il cronometro, vai su un'altra pagina
+         del sito e torna (o ricarica la pagina), e senza toccare 🔊 fai una gara (o «Prova» nel
+         riquadro «Voce e suoni»): la voce dev'essere italiana. ⚠️ Sull'iPad servito dal
+         dispositivo collegato via USB la correzione arriva solo quando gli carichi le pagine
+         nuove: fino ad allora si prova dal sito;
+      2. **cambiando lingua dal selettore**: deve parlare nella lingua scelta, e una frase che
+         aspettava la fine di un suono quando hai cambiato lingua non si deve sentire (si
+         butta: sarebbe uscita col testo vecchio e la voce nuova);
+      3. **il contagiri DS200**, tornando sulla pagina col «indietro» con 🔊 già spuntato;
+      4. se la voce è ancora inglese, guarda il registro: se dice «voce: su questo dispositivo
+         non c'è una voce per la lingua della pagina (it-IT)…» non è il difetto di prima, è il
+         dispositivo che non ha voci italiane (si aggiungono nelle impostazioni del sistema
+         operativo); dimmelo lo stesso.
+- [ ] **La scelta del semaforo vale dalla gara subito dopo, quello che resta**: *01/01/2027*:
+      con oXigen, scelto a dongle collegato, il semaforo vale dal «Via!» subito dopo («ok,
+      perfetto», vedi «Fatto»). Restano: la **simulazione**, senza ricollegarti (Connetti, una
+      gara con F1, poi «2 s», «3 s», «5 s» o «Subito», e «Via!»: la gara subito dopo deve usare
+      la scelta nuova), e la scelta cambiata **mentre le luci sono accese**: quella partenza
+      resta com'è e la scelta vale dalla prossima.
 - [ ] **Le altre opzioni** (deciso da me, dimmi se ne vuoi qualcuna diversa): con oXigen «A
       fine gara» vale dallo Stop dopo, anche della gara in corso (il fattore valeva già
       subito); con la simulazione **seme, velocità e guidatori aggiunti valgono dalla
@@ -175,9 +247,9 @@ vocale finta e col dongle finto. Sono i due difetti che hai trovato sulla 0.9.0)
       stesso seme esce sempre la stessa gara» (da agosto non si vedeva). Guarda che le
       scritte si leggano e non sfalsino i campi, sull'iPad e sul telefono.
 
-**Cronometro 0.9.0: la gara a manche** (27/12/2026, cronometro **0.9.0**, mai provato su
-hardware: solo con la simulazione e col dongle finto dei test. Le tue sei risposte del
-26-27/12 sono in «Fatto»)
+**Cronometro 0.9.0: la gara a manche** (27/12/2026, cronometro **0.9.0**; provata in parte
+il 01/01/2027 con oXigen da computer, vedi la riga in cima alla voce; il resto solo con la
+simulazione e col dongle finto dei test. Le tue sei risposte del 26-27/12 sono in «Fatto»)
 - [ ] ⭐ **La gara a manche**: in «⚙ Impostazioni» c'è la modalità «Gara a manche», solo coi
       sistemi che fermano le auto (la simulazione e oXigen; col DS200/DS300 è spenta, col suo
       perché). Si sceglie quante manche, quanto dura ognuna e l'intervallo (di serie 4 da
@@ -194,6 +266,10 @@ hardware: solo con la simulazione e col dongle finto dei test. Le tue sei rispos
       l'esito: totale col decimale, giri della manche col posto («25 P1»), ▲▼ e «→97» (i giri a
       fine gara, col ritmo medio fin qui). «~» davanti a un totale vuol dire solo «stima
       incerta», con la ragione sotto la classifica.
+      *01/01/2027* (Chrome da computer, dongle ufficiale, cronometro 0.10.1): allo scadere le
+      auto **si sono fermate da sole**, e la **pausa automatica** a pagina nascosta è scattata
+      (nel registro due volte: PAUSA al dongle, poi «Riprendi»). Da computer queste due vanno;
+      la pausa automatica resta da provare sull'iPad (punto 4).
       1. ⭐ **oXigen in pista, l'auto ferma poco prima della linea** (è la prova da cui dipende
          il conto): 2 manche da 1 minuto. Allo scadere fai fermare un'auto a un soffio dal
          traguardo. Alla manche dopo la passa pochi decimi dopo il verde: deve contare come
@@ -400,8 +476,9 @@ dice più chi «vince», punto 7).
          giro), e «su 30» sta sotto «MANCANO». Si legge? Con una gara di più di un'ora il tempo
          deve restare intero («1:01:05.80»), anche in tedesco e spagnolo.
       9. **Dove stanno le cose**: «Connetti» e lo stato del collegamento sono nella barra in
-         fondo; la targhetta «beta» e «Perché il dongle veda il controller» di oXigen sono in
-         «⚙ Impostazioni», sotto il sistema. Ti manca qualcosa a portata di mano? In
+         fondo; la targhetta di oXigen (verde «provato su hardware» dal 01/01/2027) e «Perché il
+         dongle veda il controller» sono in «⚙ Impostazioni», sotto il sistema. Ti manca
+         qualcosa a portata di mano? In
          verticale (telefono, iPad) l'esportazione è «↓ CSV»; sul telefono voce e suoni sono
          solo 🔊 e 🔔, e la barra dei comandi sta in due righe in tutte le lingue: lo stato del
          collegamento si accorcia coi puntini (intero nel suggerimento), e un nome lungo
@@ -490,22 +567,23 @@ dice più chi «vince», punto 7).
       cambio delle regole della pratica, e il registratore (`tools/test-motore-gp.js`) la
       tiene ferma com'è.
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
-- [ ] ⭐ **oXigen nel Cronometro web, da computer** (cronometro **0.7.0**; targhetta
-      **beta** dalla 0.6.3). *24/12/2026*: su **iPad**, con la pagina servita in http
-      da un dispositivo collegato via USB, «funziona bene» (vedi «Fatto»). Non hai detto quali
-      passi hai guardato, quindi l'elenco qui sotto resta **intero**: se qualcuno l'hai già
-      visto sull'iPad, dimmelo e lo spostiamo in «Fatto». Da computer col dongle hai provato
-      solo la 0.6.0: «pare funzionare», ma dopo Stop diceva «non attivato» e la Pausa non
-      fermava le auto. Con ogni probabilità era un bug solo, i messaggi del dongle spezzati
-      in due letture dal browser (corretto in 0.6.1, insieme a `chron02`: il protocollo è in
-      comune); conta soprattutto con la Web Serial del computer, quindi l'iPad non lo prova.
-      Prova col dongle ufficiale e **annota** se è quello di fabbrica (4.14) o la pennetta
-      (4.15), il sistema operativo, e se eri in «GP a giri» o in «Pratica». Chiudi `chron02`
-      se è aperto: la porta del dongle la usa una pagina alla volta. Nel cronometro, in «⚙
-      Impostazioni», scegli «oXigen (dongle USB)»: sotto il sistema devono comparire la
-      targhetta gialla «beta» e il riquadro «Perché il dongle veda il controller», con le
-      stesse condizioni di `chron02` («Connetti», dalla 0.8.0, è nella barra in fondo al
-      tabellone). Poi, passo per passo:
+- [ ] ⭐ **oXigen nel Cronometro web, da computer: quello che resta** (cronometro **0.10.2**;
+      targhetta verde «provato su hardware» dal 01/01/2027, per tua decisione). *01/01/2027*,
+      dal sito, Chrome su computer, dongle ufficiale e controller SCP-3, cronometro 0.10.1:
+      **Pausa** ferma le auto e **Riprendi** riparte coi giri di prima, «anche se parto vicino
+      al traguardo», e dopo **Stop** lo stato resta «agganciato». Erano i due difetti della
+      0.6.0 da computer («dopo Stop dice non attivato», «la Pausa non ferma le auto»: con ogni
+      probabilità un bug solo, i messaggi del dongle spezzati in due letture dal browser,
+      corretto nella 0.6.1). *24/12/2026*: su **iPad**, con la pagina servita in http da un
+      dispositivo collegato via USB, «funziona bene». Tutte e due in «Fatto». Degli altri passi
+      non hai detto niente, quindi restano: se qualcuno l'hai già visto, dimmelo e lo spostiamo
+      in «Fatto». **Annota** se il dongle è quello di fabbrica (4.14) o la pennetta (4.15), il
+      sistema operativo, e se eri in «GP a giri» o in «Pratica». Chiudi `chron02` se è aperto:
+      la porta del dongle la usa una pagina alla volta. Nel cronometro, in «⚙ Impostazioni»,
+      scegli «oXigen (dongle USB)»: sotto il sistema devono comparire la targhetta verde
+      «provato su hardware» e il riquadro «Perché il dongle veda il controller», con le stesse
+      condizioni di `chron02` («Connetti», dalla 0.8.0, è nella barra in fondo al tabellone).
+      Poi, passo per passo:
       1. **Connetti**: lo stato accanto al pulsante passa da «attendo la versione…» a
          «dongle v4.15 · agganciato» (o la versione del tuo dongle).
       2. **Guidatori**: accendi due o più controller con ID diversi; ognuno deve comparire
@@ -521,17 +599,15 @@ dice più chi «vince», punto 7).
          vedresti in `chron02`: i tempi sono i conteggi del controller divisi per lo stesso
          fattore (nelle avanzate di tutti e due, ed è uno solo: cambiato in uno, cambia
          nell'altro). Se un'auto entra in pit-lane, accanto al nome compare «box».
-      6. **Pausa** (era il bug): tutte le auto si **fermano** (in Pausa il controller frena
-         come in Stop), e un passaggio fatto in pausa non conta. **Riprendi**: le auto
-         ripartono, **i giri restano quelli di prima** e il giro fatto in pausa non compare.
-         Nel registro non deve comparire «controller N: … non sta fermando l'auto»: se
-         compare, copiala, vuol dire che lo stato non è arrivato a quel controller (con il
-         modulo PA può comparire se tieni premuto il grilletto da fermo: lì non conta).
-      7. **Fine gara**: quando il primo arriva ai giri stabiliti tutte le auto si fermano e
-         compare 🏁. Prova anche «Stop» a metà gara. **Dopo lo Stop lo stato accanto a
-         «Connetti» deve restare «agganciato» (era il bug: diceva «non attivato»)**: guardalo
-         per una decina di secondi, poi fai un'altra gara con «Via!». Nelle avanzate, «A fine
-         gara: Gara libera» deve invece lasciarle guidare.
+      6. **Pausa**: ✅ *01/01/2027*: le auto si fermano, e «Riprendi» le fa ripartire coi giri
+         di prima. Resta da guardare: un passaggio fatto **in pausa** non conta e alla ripresa
+         non compare; e nel registro non deve comparire «controller N: … non sta fermando
+         l'auto»: se compare, copiala, vuol dire che lo stato non è arrivato a quel controller
+         (con il modulo PA può comparire se tieni premuto il grilletto da fermo: lì non conta).
+      7. **Fine gara**: ✅ *01/01/2027*: dopo «Stop» lo stato accanto a «Connetti» resta
+         «agganciato», e si può fare un'altra gara con «Via!». Resta da guardare: quando il
+         primo arriva ai giri stabiliti tutte le auto si fermano e compare 🏁; e nelle
+         avanzate «A fine gara: Gara libera» deve invece lasciarle guidare.
       8. **Azzera**: le auto tornano in gara libera e la classifica a zero.
       9. **Pratica**: senza premere «Via!», il primo passaggio fa partire il cronometro;
          **Pausa deve fermare le auto anche qui**, e Riprendi le rimette in gara libera senza
@@ -542,9 +618,9 @@ dice più chi «vince», punto 7).
           e deve tornare agganciato.
       11. Se capita: su **Android** col cavo OTG (WebUSB, come `chron02`), col **modulo PA**
           negli SCP-3, o con un dongle precedente alla 4.13a (avviso sotto lo stato).
-      Se va anche da computer, decidi tu se la targhetta passa da «beta» a «provato su
-      hardware» (`fiducia: "ok"` in `sistemi/oxigen.js`; la nota in cima al cronometro e la
-      card dell'indice vanno aggiornate insieme).
+      La targhetta è verde dal 01/01/2027 (`fiducia: "ok"` in `sistemi/oxigen.js`, con la nota
+      in cima al cronometro e la card dell'indice): l'hai deciso tu dopo queste prove. La gara a
+      manche con oXigen resta da provare in pista (voce «La gara a manche»).
 - [ ] ⭐ **La voce del cronometro su iPad** (nuovo, 24/12/2026, cronometro 0.6.3): ogni tanto
       non partiva, e riavviando Safari andava. **Ipotesi** (da confermare): Safari su iPhone e
       iPad accende la voce solo con una frase detta dentro un tocco, e per quella visita
@@ -572,7 +648,8 @@ dice più chi «vince», punto 7).
       `cronometro/?sistemi=oxigen` (dal sito, o dal dispositivo che serve le pagine quando
       gli carichi questa versione e il suo collegamento porta il parametro): nel menu dei
       sistemi deve esserci **solo** «oXigen (dongle USB)», già scelto, con la targhetta
-      «beta». Deve restare così dopo una ricarica, dopo un cambio di lingua e dopo la fascia
+      verde «provato su hardware». Deve restare così dopo una ricarica, dopo un cambio di
+      lingua e dopo la fascia
       «Aggiorna»; aperto senza parametro, il menu deve tornare con tutti i sistemi e con
       l'ultimo che avevi scelto. Su un iPhone o iPad **dal sito pubblicato** oXigen resta
       grigio («non disponibile in questo browser») e «Connetti» spento: è giusto, lì non c'è
@@ -655,10 +732,11 @@ dice più chi «vince», punto 7).
       4. **Riconnessione**: «Disconnetti» mentre legge, poi subito «Connetti» su un'altra auto
          (o sul modulo): deve ripartire la lettura dell'altra, coi suoi valori, e un registro
          che lì non risponde deve restare vuoto, non col valore della prima.
-- [ ] ⭐ **Configuratore scambio, ora beta** (`lane-config/` 1.1.0, BLE sullo scambio XXLC
-      P090): il 25/12 l'hai usato su uno scambio vero e sembra andare (vedi «Fatto»), ma non
-      hai provato tutto. Il pulsante si preme **da fuori**, vicino al LED di stato, con un
-      oggetto sottile: il LED diventa rosso e la pagina si collega. Restano da provare:
+- [ ] ⭐ **Configuratore scambio: quello che resta** (`lane-config/` 1.1.2, BLE sullo scambio
+      XXLC P090; targhetta verde «funziona» dal 01/01/2027, per tua decisione: «sì, mi trovo,
+      puoi cambiare»): il 25/12 l'hai usato su uno scambio vero e va (vedi «Fatto»), ma non hai
+      provato tutto. Il pulsante si preme **da fuori**, vicino al LED di stato, con un oggetto
+      sottile: il LED diventa rosso e la pagina si collega. Restano da provare:
       1. **La lettura a video** (nuova nella 1.1.0): dopo «Connetti», accanto a «Leggi tutto»
          deve comparire «lettura in corso… n/10», poi «✓ letti 10 registri», coi campi pieni
          (firmware 4.03b, MAC del chip uguale all'app ufficiale, data di attivazione).
@@ -669,23 +747,29 @@ dice più chi «vince», punto 7).
       4. Un tempo di riabilitazione di 40 non deve partire (sotto 50 la pagina non scende).
       5. **Il pulsante**: quanto va tenuto perché il LED diventi rosso, se il rosso è fisso o
          lampeggia, e gli altri colori del LED, se li vedi: lo scrivo nella pagina.
-      Se va tutto, la targhetta passa da «beta» a «funziona».
+      La targhetta è già verde: se una di queste prove non va, dimmelo, e torna gialla.
 - [ ] ⭐ **Cosa è successo alla cartuccia SCP-2** (26/12/2026): il 25/12 hai usato il
       configuratore del dongle (`o2-bootloader`) con una cartuccia oXigen per SCP-1/SCP-2, e la
       cartuccia è rimasta in uno stato sbagliato. Per capire cosa è successo, dimmi: quale
       dispositivo avevi scelto nel selettore (dongle, chip auto, controller SCP-3) e cosa hai
       premuto (boot, letture, scritture, console); cosa diceva il registro in fondo alla pagina
       (se ce l'hai ancora, «Scarica registro»); cosa fa la cartuccia adesso (LED, display del
-      controller, se l'auto risponde); che versione aveva, se la conosci. Intanto la pagina è
-      segnata **difettosa** (targhetta rossa) e rifiuta ogni dispositivo che non sia il dongle,
-      un SCP-3 o un chip auto.
-- [ ] ⭐ **Configuratore dongle 2.0.1 — le prove per toglierlo dal rosso** (`o2-bootloader`,
-      26/12/2026, mai provato su hardware). Novità: lettura automatica dopo BOOTOK e dopo ogni
-      scrittura, riscontro accanto a ogni pulsante, letture di al massimo 5 byte, solo i tre
-      dispositivi (`0c`, `09`, `0a`), modo dell'auto, modo del tondo, De Clone, schema delle
-      frequenze (sperimentale) e database dei controller nel browser. **Non usarla coi
-      dispositivi vecchi** (cartuccia di SCP-1/SCP-2, interfaccia delle cartucce, auto A/B e B1).
-      **Per «beta»** (gialla) bastano queste:
+      controller, se l'auto risponde); che versione aveva, se la conosci. La pagina è stata
+      segnata **difettosa** (targhetta rossa) dal 26/12/2026 al 01/01/2027; ora è «beta»
+      (gialla) per tua decisione, ma che cosa sia successo alla cartuccia resta da capire: la
+      nota in cima alla pagina lo dice, e la pagina rifiuta ancora ogni dispositivo che non sia
+      il dongle, un SCP-3 o un chip auto.
+- [ ] ⭐ **Configuratore dongle — le prove che restano** (`o2-bootloader` 2.1.1; **beta**,
+      gialla, dal 01/01/2027, per tua decisione dopo le tue prove: «sì, mi trovo, puoi
+      cambiare»; era rossa «difettoso» dal 26/12/2026). Di questo elenco non hai detto quali
+      passi hai guardato (a parte il tasto «Aggiornamento firmware», che è in «Fatto»), quindi
+      resta intero: se qualcuno l'hai già visto, dimmelo e lo spostiamo. Dalla 2.0.0: lettura
+      automatica dopo BOOTOK e dopo ogni scrittura, riscontro accanto a ogni pulsante, letture
+      di al massimo 5 byte, solo i tre dispositivi (`0c`, `09`, `0a`), modo dell'auto, modo del
+      tondo, De Clone, schema delle frequenze (sperimentale) e database dei controller nel
+      browser. **Non usarla coi dispositivi vecchi** (cartuccia di SCP-1/SCP-2, interfaccia
+      delle cartucce, auto A/B e B1).
+      **Le prove di base** (erano quelle «per beta»):
       1. boot sul **dongle**: versione e MAC compaiono da soli, uguali al programma ufficiale;
       2. **reset prima del boot**: apri il debug del dongle (`chron02`), chiudilo **senza
          staccare il dongle**, poi entra in boot da qui: nel registro STOPBOOT → «aspetto che il
@@ -746,7 +830,8 @@ dice più chi «vince», punto 7).
           console: nel registro deve comparire «l'ultima lettura era di 1 byte: prima della
           scrittura rileggo la versione (2 byte)», poi `DO`, `DO` e la rilettura. Se invece vedi
           `AB` all'intestazione, copia il registro e mandamelo. Rimetti poi la velocità di prima.
-          ⚠️ Prima di tutto guarda nel piè che la pagina sia la **2.0.1**: il dispositivo che
+          ⚠️ Prima di tutto guarda nel piè che la pagina sia almeno la **2.0.1** (sul sito
+          oggi c'è la 2.1.1): il dispositivo che
           serve le pagine via USB ha ancora una versione precedente, che legge l'ID con 1 byte e
           non ha nemmeno i blocchi della 2.0.0. Lì «Leggi» l'ID e poi «Scrivi» riceve `AB`:
           quella pagina usala solo per leggere, finché non gli carichi le pagine nuove, e per
@@ -757,26 +842,17 @@ dice più chi «vince», punto 7).
           ma il comando dopo (`09 12 00 00 02`) deve avere la sua risposta, non un altro `AB`
           (quell'AB lo manda il controller, non il dongle). Se `vv` vale `ff` la prova non vale:
           annotalo e dimmelo.
-      Se le prove per «beta» vanno, la targhetta può passare a gialla «beta» (nell'indice
-      `badge partial` + `badgeBeta`, e la nota in cima alla pagina): la decisione è tua.
-- [ ] ⭐ **Configuratore dongle 2.1.0 — il tasto «Aggiornamento firmware del dongle»**
-      (`o2-bootloader` 2.1.0, 31/12/2026, mai provato su hardware): nella card «Aggiornamento
-      firmware del dongle» c'è il tasto che replica «UPDATE FIRMWARE» del programma ufficiale.
-      È acceso **solo in boot sul dongle** (0c); altrove è spento, con scritto perché (fuori
-      dal boot «entra in boot», in boot su un altro dispositivo «serve il boot sul dongle»).
-      1. **In boot sul dongle**, premi «Aggiornamento firmware (DONGLEDFU)»: chiede conferma
-         (interrompe la sessione), poi manda `DONGLEDFU` — nel registro devi vedere il comando
-         inviato. Guarda cosa fa il dongle: se passa in modalità aggiornamento il collegamento
-         con la pagina **cade da solo** (la pagina torna scollegata senza errori) e l'esito
-         accanto al pulsante dice «passato in modalità aggiornamento; da qui (Web Serial) non si
-         completa: usa lo strumento dedicato». Da questa pagina la riprogrammazione **non** si fa
-         (è atteso): annota se il collegamento cade e dopo quanti secondi.
-      2. **Se il dongle non passa in aggiornamento** (resta collegato): dopo qualche secondo
-         l'esito deve dire «non è passato in modalità aggiornamento… via USB non è disponibile da
-         qui», **senza errori**, e il dongle deve restare in boot (il pulsante torna premibile).
-         Annota quale dei due casi capita col tuo dongle.
-      3. **Fuori dal boot sul dongle** il tasto è spento: controlla che lo dica (non in boot, o
-         in boot su un chip auto / controller).
+      La targhetta è gialla «beta» dal 01/01/2027 (nell'indice `badge partial` + `badgeBeta`,
+      e la nota gialla in cima alla pagina). Per il verde servono le prove da 5 a 10: quando
+      le hai fatte, la decisione è tua.
+- [ ] **Il tasto «Aggiornamento firmware del dongle», quello che resta** (`o2-bootloader`
+      2.1.1): i due esiti li hai visti il 01/01/2027 (vedi «Fatto»). Restano due cose piccole:
+      1. **fuori dal boot sul dongle** il tasto è spento e dice perché: non in boot «entra in
+         boot», in boot su un chip auto o un controller «serve il boot sul dongle»;
+      2. quando il dongle passa in aggiornamento, **dopo quanti secondi cade il collegamento**:
+         la pagina aspetta 3 s. Se cadesse più tardi, l'esito direbbe «non è passato in
+         modalità aggiornamento» e poi la pagina «dongle staccato» (l'esito di prima sparisce,
+         resta nel registro): se ti capita, dimmelo, coi secondi.
 - [ ] ⭐ **Riprovare `chron02` dopo il rifacimento (v1.4.0, 14/10/2026)**: prima non mandava lo
       `0x06` all'avvio, quindi il dongle teneva la radio spenta. Ora all'avvio deve mostrare
       «dongle v4.xx · agganciato» e le auto devono guidare subito (lo stato iniziale è la gara
@@ -933,10 +1009,6 @@ dice più chi «vince», punto 7).
 - [ ] **Francese e tedesco** (15/10/2026): tutte le app ora hanno 5 lingue, ma le traduzioni
       nuove le ha scritte Claude. Se qualcuno di madrelingua può dare un'occhiata, è il
       momento: i termini scelti sono «manette» e «Handregler» per il controller.
-- [ ] **Fascia «Aggiorna» nelle PWA**, alla prossima pubblicazione dopo questa: apri il
-      Cronometro (o il DS200) che hai già installato; deve comparire la fascia «Nuova versione
-      disponibile», e il pulsante deve portarti alla versione nuova (la leggi nel piè) entro
-      pochi secondi. Prima le due PWA non avevano la fascia, e restavano vecchie in silenzio.
 
 ### Cronometro web — le prossime tappe
 Motore, simulatore, modalità *pratica* e *GP a giri*, guidatori modificabili, voce, 5 lingue
@@ -1058,6 +1130,37 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       Per un sito 100% autonomo va incorporata: serve un bundler, è un modulo ES con
       dipendenze sue. Finché resta, quella pagina **non funziona offline** — ed è l'unica.
 ### Fatto (per non riaprirlo)
+- ✅ **Le prove del 01/01/2027** (dal sito pubblicato, Chrome su computer, dongle ufficiale,
+  controller SCP-3; cronometro 0.10.1, configuratore del dongle 2.1.0). Con le parole
+  dell'utente dove le ha scritte:
+  - **gara a manche con oXigen**: allo scadere l'auto «si è fermata da sola»; nel registro la
+    pausa automatica a pagina nascosta è scattata due volte (PAUSA al dongle, poi
+    «Riprendi»). Su computer queste due vanno; restano l'iPad («lo provo dopo») e gli altri
+    punti della voce «La gara a manche»;
+  - **GP con oXigen**: Pausa ferma le auto e Riprendi riparte coi giri di prima, «anche se
+    parto vicino al traguardo»; dopo Stop lo stato resta «agganciato». Erano i due difetti
+    visti da computer con la 0.6.0, corretti nella 0.6.1 (le letture spezzate): confermati.
+    Gli altri passi restano nella voce «oXigen nel Cronometro web, da computer»;
+  - **la voce italiana** dopo aver ricaricato la pagina con la voce accesa: «ok funziona»
+    (era il primo difetto della 0.9.0, corretto nella 0.9.1). Restano l'iPad, il cambio di
+    lingua della voce e il contagiri DS200;
+  - **il semaforo scelto a dongle collegato** vale dal «Via!» subito dopo: «ok, perfetto»
+    (il secondo difetto della 0.9.0). Restano la simulazione e la scelta a luci accese;
+  - **cambio di lingua a dongle collegato**: «ok su Chrome» (0.10.1); l'iPad «lo testo dopo»,
+    col DS200/DS300 non provato;
+  - **il tasto «Aggiornamento firmware (DONGLEDFU)»** del configuratore, in boot sul dongle:
+    ha visto tutti e due gli esiti, «non è passato in modalità aggiornamento» col dongle
+    ufficiale, come previsto, e «passato in modalità aggiornamento» con un dongle che lo
+    supporta. Era la voce «Configuratore dongle 2.1.0 — il tasto «Aggiornamento firmware del
+    dongle»»; quello che resta (il tasto spento fuori dal boot, i secondi) ha una voce sua;
+  - **due difetti trovati**, corretti nella pubblicazione dopo (cronometro 0.10.2,
+    `o2-bootloader` 2.1.1): «quando il dongle si scollega la pagina non lo capisce e devo
+    premere prima Disconnetti», e il tasto «Aggiorna» della fascia della versione nuova, nel
+    cronometro, che «non dà feedback». Le loro prove sono in cima alla lista.
+- ✅ **La fascia «Aggiorna» nelle PWA compare** (01/01/2027: l'utente l'ha vista nel
+  cronometro e ha premuto il tasto; era la voce «Fascia «Aggiorna» nelle PWA, alla prossima
+  pubblicazione»). Il tasto non dava riscontro: rifatto in `web/aggiorna.js`, per tutto il
+  sito.
 - ✅ **Il cronometro 0.9.0 servito dal dispositivo che serve il sito (nelle sue due
   versioni USB), e la versione web** (30/12/2026, l'utente: «bel lavoro»). Non ha detto
   quali passi ha guardato, quindi le voci di prova della 0.9.0 restano tutte. Ha trovato due
@@ -1390,8 +1493,18 @@ silenzio e pretende che il numero non si sia mosso.
       cercare con `update()`) coi suoi eventi veri: *cerco, scarico, attivo, ricarico*. Il
       conto dei file («12 file su 26» e la barra) sono i messaggi
       `{aggiorna:'scarico', fatti, totale}` che `sw.js` manda mentre si installa: niente
-      percentuali inventate. **Si ricarica solo quando la versione nuova controlla la
-      pagina** e `servita` lo conferma: mai una ricarica sulla versione vecchia;
+      percentuali inventate (quelli di un'installazione già fallita, che continuano ad
+      arrivare, si scartano: vedi le trappole). **Non si ricarica mai sapendo che la
+      ricarica ridarebbe la pagina di adesso.** Si ricarica quando `servita` dice una
+      versione diversa da questa, e quando la versione nuova del service worker si è
+      attivata, a meno che `servita` dica che, presa la pagina, darebbe ancora questa
+      versione (allora «il sito non la dà ancora»). Se `servita` non risponde in tempo, o la
+      versione attivata non ha ancora preso la pagina, si ricarica lo stesso: la ricarica la
+      serve lei, e nella sua cache la pagina è della sua versione (`sw.js` lo pretende). È un
+      ragionamento, non una prova. Dopo `update()`, prima di dire che non c'è niente di
+      nuovo, si aspetta un secondo l'evento `updatefound` (`nuovo`): per la specifica e in
+      Chromium lo scaricamento è già visibile quando `update()` risponde; gli altri browser
+      non sono stati provati, ed è solo prudenza;
     - **se non ci si riesce** la riga lo dice e il pulsante torna premibile come «Riprova»:
       il sito non si raggiunge (`update()` fallisce), un file non arriva o il sito dà ancora
       la pagina vecchia accanto al service worker nuovo (l'installazione fallisce, e resta
@@ -1406,7 +1519,8 @@ silenzio e pretende che il numero non si sia mosso.
       `AGGIORNA.tempi` (i test li accorciano).
     Dall'altra parte, in `sw.js` delle due PWA l'installazione scarica i file uno per uno
     con `cache: 'reload'`, non con `cache.addAll`, e mette in cache la pagina solo se è
-    della sua versione (se chiama lo stesso `app.js?v=…` dell'elenco: `SEGNO`), altrimenti
+    della sua versione (se chiama lo stesso `app.js?v=…` dell'elenco: `SEGNO`, con la
+    versione che finisce lì: una «1.2.3» sta scritta anche dentro «1.2.30»), altrimenti
     fallisce (vedi la trappola «cache nuova, pagina vecchia»). Lo tiene fermo
     `tools/test-aggiorna.js`, con un sito finto che cambia versione a comando.
   - **piè** `<footer>` (stile in `ui.css`): in fondo `.ver` con `APP_VERSION`, sopra il
@@ -1483,13 +1597,13 @@ node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: 
 node tools/test-cronometro-preferenze.js     # le preferenze salvate storte, campo per campo: la pagina parte, una gara corre, il registro dice quale campo (una volta); quelle buone restano
 node tools/test-cambio-lingua.js             # il cambio di lingua a pagina aperta: ogni data-i18n dice la sua chiave, niente di visibile nella lingua di prima; «Disconnetti» con simulazione, DS300 e oXigen, la riga di avviso, il contagiri DS200 (anche gli eventi), chron02 agganciato (l'esito dei comandi, la porta), o2-bootloader (l'avviso sulla porta, in boot sul dongle), le pagine di i18n.js
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
-node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza; il dongle staccato a mano (read rifiutata ed evento, uno solo dei due, a metà lettura, a porta chiusa) contro il riavvio chiesto dalla pagina (attesa, annullo, scadenza)
+node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza; il dongle staccato a mano (read rifiutata ed evento, uno solo dei due, a metà lettura, a porta chiusa, fra l'apertura e il DTR, dopo «non è passato in aggiornamento») contro il riavvio chiesto dalla pagina (attesa, annullo, scadenza)
 node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati, dongle staccato a mano
 node tools/test-ble-config.js                 # configuratori BLE auto, controller e modulo PA: frame, blocchi, lettura automatica, riscontri
 node tools/test-lane-config.js                # configuratore scambio: frame, ms ↔ registro, limiti, blocchi, riconnessione (anche a lettura o scrittura in corso)
 node tools/test-ds200-ui.js                   # contagiri DS200: il numero NON avanza da solo
 node tools/test-seriale-usb.js                # dongle via WebUSB (Android): driver CDC, DTR, riavvio
-node tools/test-aggiorna.js                   # la fascia «Aggiorna» (NON usa la 8099: ha un suo server sulla 8123 che cambia versione a comando): riscontro al tocco, fasi e conto vero dei file, versione lenta oltre i 5 s senza ricarica a vuoto, già in scaricamento, già arrivata, errori e «Riprova» (annunciata e non servita, sito irraggiungibile, file che non arrivano, limite, service worker nuovo con la pagina ancora vecchia), il fuoco che torna sul pulsante premuto dalla tastiera, due tocchi, cambio di lingua a metà, movimento ridotto, senza service worker, contagiri DS200, pagine di i18n.js e installer
+node tools/test-aggiorna.js                   # la fascia «Aggiorna» (NON usa la 8099: ha un suo server sulla 8123 che cambia versione a comando): riscontro al tocco, fasi e conto vero dei file, versione lenta oltre i 5 s senza ricarica a vuoto, già in scaricamento, già arrivata, errori e «Riprova» (annunciata e non servita, sito irraggiungibile, file che non arrivano, limite, service worker nuovo con la pagina ancora vecchia o di un'altra versione che comincia uguale), i file in ritardo di un'installazione fallita che non gonfiano il conto, lo scaricamento annunciato un attimo dopo la ricerca (browser simulato), il fuoco che torna sul pulsante premuto dalla tastiera, due tocchi, cambio di lingua a metà, movimento ridotto, senza service worker, contagiri DS200, pagine di i18n.js e installer
 ```
 
 ## Da dove viene questa roba (storia, per capire il presente)
@@ -2378,6 +2492,27 @@ rumore.
 
 ## Trappole già pagate
 
+- **La porta presa prima di avere chi ci scrive.** In `o2-bootloader` `openPort` assegnava
+  `port` e subito dopo chiedeva `p.writable.getWriter()`. Se il dongle sparisce fra `open()`
+  riuscita e quel punto (mentre si aspetta il DTR, durante la riapertura prima di STOPBOOT),
+  l'evento `disconnect` è già passato quando `port` non era ancora quella, `writable` è
+  nullo e la riga lancia a metà: «connesso» con una porta morta, nessuna lettura in corso
+  che se ne accorga, e «Connetti» spento. Una finestra di pochi millisecondi, vista col
+  dongle simulato (`staccaAlDtr`), non su Chrome vero. Rimedio: la porta diventa «nostra»
+  solo con chi scrive in mano, altrimenti l'apertura fallisce come ogni apertura fallita. E
+  lo stub dei test ora dà `writable` nullo su una porta persa, come il browser: prima dava
+  sempre uno scrittore, e il difetto non poteva vederlo.
+- **I file in ritardo di un'installazione fallita.** In `sw.js` l'installazione chiede i
+  file tutti insieme (`Promise.all`): al primo che non arriva è fallita, ma gli altri
+  continuano ad arrivare, a finire in cache e a mandare il loro «fatti: N» alle pagine,
+  anche dopo. Premuto «Riprova» in quel momento, la fascia «Aggiorna» li contava per lo
+  scaricamento nuovo («21 file» quando il nuovo era a zero: visto in Chromium, col sito
+  finto dei test che non dà un file solo). Ora il conto accetta solo i messaggi del service
+  worker che sta seguendo, e scarta quelli di uno `redundant`. Due cose imparate
+  scrivendone i test: in Chromium `updatefound` arriva **dopo** che `update()` ha risposto
+  (con `reg.installing` già al suo posto), quindi chi simula un browser più lento deve
+  fermare anche l'evento vero; e `AGGIORNA_SOLO` sceglie i casi dal titolo, non da un
+  numero.
 - ⭐ **La porta caduta trattata sempre come un riavvio.** Nel configuratore del dongle la
   porta cade spesso perché la pagina lo chiede (STOPBOOT prima di ogni boot, un BOOT senza
   risposta), e `onPortLost` aveva una lettura sola: «il dongle si è riavviato, lo aspetto e
@@ -2399,7 +2534,9 @@ rumore.
     fallita la lasciava lì, e lo stacco dopo sarebbe passato per un riavvio);
   - a fine operazione «connesso» senza porta e senza attese non è uno stato: è uno stacco.
   Nei 3 s dopo «Aggiornamento firmware» una caduta resta «passato in modalità aggiornamento»
-  anche se il dongle l'hai staccato tu: da lì le due cose non si distinguono. `chron02` e il
+  anche se il dongle l'hai staccato tu: da lì le due cose non si distinguono. Dopo quei 3 s
+  l'esito dice «non è passato», e se poi la porta cade sparisce da accanto al pulsante (resta
+  nel registro): le due frasi insieme si smentirebbero. `chron02` e il
   cronometro non avevano il difetto (il modulo del dongle chiude la sessione a ogni caduta);
   lì c'era solo una seconda riga nel registro e una seconda `close()` quando la read
   rifiutata arrivava prima dell'evento (`_persa` in `oxigen/dongle.js`), e `chron02` ora
@@ -2422,9 +2559,9 @@ rumore.
     caso di tutti i giorni) l'evento atteso era già passato, e si aspettavano 5 secondi per
     niente.
   Un ripiego a tempo che fa la stessa cosa del caso buono nasconde il caso cattivo invece di
-  gestirlo. Ora si ricarica solo quando una ricarica darebbe la pagina nuova (lo si chiede:
-  `servita` in `web/aggiorna.js`), e ogni altro esito ha la sua riga e il suo «Riprova»
-  («Cornice della pagina», fascia «Aggiorna»).
+  gestirlo. Ora non si ricarica mai sapendo che la ricarica ridarebbe la pagina di adesso (lo
+  si chiede: `servita` in `web/aggiorna.js`; quando si ricarica di preciso sta in «Cornice
+  della pagina», fascia «Aggiorna»), e ogni altro esito ha la sua riga e il suo «Riprova».
 - ⭐ **Cache nuova, pagina vecchia: `cache.addAll` passa dalla cache del browser.** Il sito
   risponde con `Cache-Control: max-age=600`, e `./` e `./index.html` nell'elenco del service
   worker non hanno la query `?v=`. Con `cache.addAll`, se il browser aveva chiesto la pagina

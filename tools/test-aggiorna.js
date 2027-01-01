@@ -14,7 +14,10 @@
  *     non farli arrivare affatto (`rotto`: errore 500);
  *   - dare il service worker nuovo ma la PAGINA ancora vecchia
  *     (`paginaVecchia`): un sito pubblicato a metà, o una copia intermedia che
- *     non ha ancora tutti i file nuovi;
+ *     non ha ancora tutti i file nuovi; o la pagina di un'ALTRA versione
+ *     (`paginaAltra`, la versione da scriverci);
+ *   - non far arrivare UN file solo della versione nuova (`rottoUno`, la fine
+ *     del suo percorso), mentre gli altri arrivano;
  *   - far aspettare una pagina (`pagina`, ms), per vedere che cosa c'è a video
  *     fra il tocco e la ricarica;
  *   - non rispondere affatto (`spento`: chiude la connessione), come un sito
@@ -62,12 +65,13 @@ const TIPI = {
   '.ico': 'image/x-icon', '.md': 'text/plain; charset=utf-8',
 };
 const TESTO = new Set(['.html', '.js', '.css', '.json', '.webmanifest']);
-const S = { json: {}, file: {}, lento: 0, rotto: false, spento: false, pagina: 0, paginaVecchia: false, fermi: [] };
+const S = { json: {}, file: {}, lento: 0, rotto: false, rottoUno: null, spento: false, pagina: 0, paginaVecchia: false, paginaAltra: null, fermi: [] };
 /* Manda subito le risposte che stavano aspettando. */
 function sblocca() { S.fermi.splice(0).forEach((vai) => vai()); }
 function azzera() {
   sblocca();
-  S.json = {}; S.file = {}; S.lento = 0; S.rotto = false; S.spento = false; S.pagina = 0; S.paginaVecchia = false;
+  S.json = {}; S.file = {}; S.lento = 0; S.rotto = false; S.rottoUno = null; S.spento = false; S.pagina = 0;
+  S.paginaVecchia = false; S.paginaAltra = null;
 }
 const appDi = (rel) => { const p = rel.split('/')[1]; return VERE.apps[p] ? p : 'sito'; };
 
@@ -101,7 +105,7 @@ const server = http.createServer((req, res) => {
     let corpo = fs.readFileSync(file);
     if (TESTO.has(est) && S.file[app] && !(S.paginaVecchia && est === '.html')) {
       const vera = app === 'sito' ? VERE.site : VERE.apps[app];
-      corpo = Buffer.from(corpo.toString('utf8').split(vera).join(NUOVA));
+      corpo = Buffer.from(corpo.toString('utf8').split(vera).join(est === '.html' && S.paginaAltra ? S.paginaAltra : NUOVA));
     }
     manda(200, TIPI[est] || 'application/octet-stream', corpo);
   };
@@ -113,7 +117,7 @@ const server = http.createServer((req, res) => {
      quella che la ricarica semplice aggiunge all'indirizzo. */
   const documento = req.headers['sec-fetch-dest'] === 'document' ||
     (est === '.html' && /^\d{10,}$/.test(url.searchParams.get('v') || ''));
-  if (dellaNuova && S.rotto) { manda(500, 'text/plain', 'rotto'); return; }
+  if (dellaNuova && (S.rotto || (S.rottoUno && rel.endsWith(S.rottoUno)))) { manda(500, 'text/plain', 'rotto'); return; }
   const ritardo = dellaNuova ? S.lento : documento ? S.pagina : 0;
   if (!ritardo) { invia(); return; }
   let fatto = false;
@@ -508,6 +512,124 @@ const dice = (testo, voce, lingua) => !!(voce && voce[lingua] && testo != null &
     ok(await mostraFascia(page, 'cronometro'), 'il sito ora dà tutto nuovo: la fascia c\'è ancora');
     await tocca(page);
     ok(await arrivata(page, 30000), 'e il pulsante porta la versione nuova (piè: v' + NUOVA + ')');
+  });
+
+  /* ------------------------------------------------------------------------
+   * 5c. Il service worker nuovo accanto alla pagina di un'ALTRA versione, il cui
+   *     numero comincia uguale (99.0.0 e 99.0.00, come 1.2.3 e 1.2.30): non è
+   *     la sua pagina, e non deve installarsi. Il controllo di sw.js cercava
+   *     `app.js?v=<versione>` nella pagina senza guardare dove finisce.
+   * ---------------------------------------------------------------------- */
+  await caso('CRONOMETRO: SERVICE WORKER NUOVO, PAGINA DI UN\'ALTRA VERSIONE CHE COMINCIA UGUALE', async () => {
+    const { page, carichi } = await apri('cronometro');
+    ok(await mostraFascia(page, 'cronometro'), 'compare la fascia');
+    const T = await testi(page);
+    S.file.cronometro = true; S.paginaAltra = NUOVA + '0';
+    const prima = carichi.length;
+    await tocca(page);
+    ok(await inErrore(page, 15000), 'la versione nuova non si installa: messaggio e pulsante premibile');
+    const f = await foto(page);
+    ok(f && dice(f.st, T.errScarico, 'it') && f.btn === (T.riprova && T.riprova.it), '«' + (f && f.st) + '» · «' + (f && f.btn) + '»');
+    ok(carichi.length === prima && f && f.ver === 'v' + VERE.apps.cronometro, 'nessuna ricarica: la pagina è ancora quella di prima (' + (f && f.ver) + ')');
+    S.paginaAltra = null;
+    await tocca(page);
+    ok(await arrivata(page, 30000), 'con la pagina della sua versione, «Riprova» porta la versione nuova');
+  });
+
+  /* ------------------------------------------------------------------------
+   * 5d. Un file solo non arriva e l'installazione fallisce subito, ma gli altri
+   *     suoi file continuano ad arrivare (e a contarsi) anche dopo. «Riprova»
+   *     premuto in quel momento fa partire un'installazione nuova: i messaggi in
+   *     ritardo di quella fallita non devono gonfiarne il conto.
+   * ---------------------------------------------------------------------- */
+  await caso('CRONOMETRO: I FILE IN RITARDO DI UN\'INSTALLAZIONE FALLITA NON GONFIANO IL CONTO', async () => {
+    const { page } = await apri('cronometro');
+    ok(await mostraFascia(page, 'cronometro'), 'compare la fascia');
+    const T = await testi(page);
+    /* ogni messaggio del conto, con lo stato di chi lo manda: questo ascolto è
+       messo prima di quello della fascia, quindi annota prima di lei */
+    await page.evaluate(() => {
+      sessionStorage.setItem('__msg', '[]');
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        const d = e.data;
+        if (!d || d.aggiorna !== 'scarico') return;
+        const a = JSON.parse(sessionStorage.getItem('__msg') || '[]');
+        a.push({ t: Date.now(), fatti: d.fatti, stato: e.source ? e.source.state : null });
+        sessionStorage.setItem('__msg', JSON.stringify(a));
+      });
+    });
+    S.file.cronometro = true; S.lento = 900; S.rottoUno = '/cronometro/race.js';
+    await tocca(page);
+    ok(await inErrore(page, 15000), 'un file non arriva: l\'installazione fallisce subito');
+    let f = await foto(page);
+    ok(f && dice(f.st, T.errScarico, 'it'), '«' + (f && f.st) + '»');
+    /* gli altri file della prima installazione stanno ancora arrivando: le si dà
+       un po' di vantaggio, poi «Riprova» col sito a posto */
+    await pausa(2200);
+    S.rottoUno = null;
+    await registra(page);
+    const t1 = await tocca(page);
+    await pausa(3500);
+    const msg = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__msg') || '[]')).catch(() => []);
+    const r = await fasi(page);
+    const dopo = msg.filter((m) => m.t >= t1);
+    const tardivi = dopo.filter((m) => m.stato === 'redundant');
+    const vivi = dopo.filter((m) => m.stato !== 'redundant');
+    const viviFino = (t) => Math.max(0, ...vivi.filter((m) => m.t <= t).map((m) => m.fatti));
+    ok(tardivi.some((m) => m.fatti > viviFino(m.t)),
+       'dopo «Riprova» arrivano ancora messaggi dell\'installazione fallita, più avanti di quella nuova (' +
+       tardivi.length + ' in ritardo, fino a ' + Math.max(0, ...tardivi.map((m) => m.fatti)) + '; la nuova è a ' + viviFino(Infinity) + ')');
+    const gonfi = r.filter((x) => x.n != null && x.n > viviFino(x.t));
+    ok(r.some((x) => x.n != null) && !gonfi.length,
+       'il conto a video è quello dell\'installazione nuova' +
+       (gonfi.length ? ' — no: a video ' + gonfi[0].n + ' quando la nuova era a ' + viviFino(gonfi[0].t) : ' (fino a ' + Math.max(0, ...r.filter((x) => x.n != null).map((x) => x.n)) + ')'));
+    ok(await arrivata(page, 40000), 'e l\'aggiornamento arriva in fondo');
+  });
+
+  /* ------------------------------------------------------------------------
+   * 5e. Un browser che annuncia lo scaricamento un attimo DOPO aver risposto
+   *     alla ricerca. Per la specifica non succede, e in Chromium non succede:
+   *     qui lo si SIMULA (per mezzo secondo dopo la ricerca il service worker in
+   *     arrivo non si vede, poi arriva `updatefound`), perché gli altri browser
+   *     non sono stati provati. Senza l'attesa, al primo tocco usciva «il sito
+   *     non la dà ancora» con lo scaricamento in corso.
+   * ---------------------------------------------------------------------- */
+  await caso('CRONOMETRO: LO SCARICAMENTO ANNUNCIATO UN ATTIMO DOPO LA RICERCA (BROWSER SIMULATO)', async () => {
+    const { page, carichi } = await apri('cronometro');
+    /* il sito dà la versione nuova solo DOPO che la fascia è comparsa: così il
+       browser non la trova da sé riaprendo la pagina, e la cerca il pulsante */
+    ok(await mostraFascia(page, 'cronometro'), 'compare la fascia');
+    const T = await testi(page);
+    S.file.cronometro = true; S.lento = 500;
+    await page.evaluate(() => {
+      const P = ServiceWorkerRegistration.prototype;
+      const cerca = P.update;
+      const vero = Object.getOwnPropertyDescriptor(P, 'installing');
+      let nascosto = false;
+      Object.defineProperty(P, 'installing', { configurable: true, enumerable: true, get() { return nascosto ? null : vero.get.call(this); } });
+      P.update = function () {
+        const reg = this;
+        nascosto = true;
+        /* l'annuncio vero (in Chromium arriva subito dopo la risposta alla
+           ricerca) non deve passare finché il service worker è nascosto: questo
+           ascolto è messo prima di quello della fascia, e lo ferma */
+        reg.addEventListener('updatefound', (e) => { if (nascosto) e.stopImmediatePropagation(); });
+        return cerca.apply(this, arguments).then((r) => {
+          setTimeout(() => { nascosto = false; reg.dispatchEvent(new Event('updatefound')); }, 500);
+          return r;
+        });
+      };
+    });
+    await registra(page);
+    const prima = carichi.length;
+    await tocca(page);
+    ok(await arrivata(page, 40000), 'la pagina diventa quella nuova al primo tocco');
+    await pausa(300);
+    const r = await fasi(page);
+    ok((await cercate(page)) === 1, 'la versione nuova l\'ha cercata il pulsante (ricerche: ' + (await cercate(page)) + ')');
+    const falso = r.find((x) => dice(x.st, T.errNonPronta, 'it'));
+    ok(!falso && r.every((x) => x.spento !== false), 'senza un falso «il sito non la dà ancora»' + (falso ? ' — no: «' + falso.st + '»' : ''));
+    ok(carichi.length === prima + 1, 'e con una ricarica sola (ricariche: ' + (carichi.length - prima) + ')');
   });
 
   /* ------------------------------------------------------------------------

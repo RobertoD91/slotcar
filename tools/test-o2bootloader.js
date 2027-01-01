@@ -80,8 +80,10 @@ function dongleStub(opts) {
        staccaSu = il messaggio (esadecimale) alla cui scrittura il dongle viene
        staccato, senza risposta; staccaAllaChiusura = alla prossima close() della
        pagina, cioè mentre la porta è chiusa e nessuna lettura è in corso;
+       staccaAlDtr = alla prossima setSignals(), cioè fra open() riuscita e il
+       momento in cui la pagina prende chi scrive sulla porta;
        scritturaFallisce = quante scritture devono fallire, a porta ancora lì. */
-    staccaSu: null, staccaAllaChiusura: false, scritturaFallisce: 0,
+    staccaSu: null, staccaAllaChiusura: false, staccaAlDtr: false, scritturaFallisce: 0,
     /* I modelli dei due dispositivi. Valori inventati, scelti apposta lontani da
        quelli dei dispositivi veri dell'utente: la repo è pubblica, e un MAC O2 è
        un pezzo del MAC del chip. `chip` è 0x70 (basso, alto): il controller lo
@@ -136,12 +138,20 @@ function dongleStub(opts) {
         stream = null;
         if (sim.staccaAllaChiusura) { sim.staccaAllaChiusura = false; setTimeout(() => sim.stacca(), 20); }
       },
-      async setSignals(s) { if (s && s.dataTerminalReady) sim.events.push('dtr'); },
+      async setSignals(s) {
+        if (sim.staccaAlDtr) {
+          sim.staccaAlDtr = false; sim.stacca();
+          throw new DOMException('The device has been lost.', 'NetworkError');
+        }
+        if (s && s.dataTerminalReady) sim.events.push('dtr');
+      },
       getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
       get connected() { return !lost; },
       get readable() { return (opened && !lost) ? stream : null; },
-      /* Su una porta persa (o chiusa) la scrittura viene rifiutata, come in Chrome. */
+      /* Su una porta persa (o chiusa) la scrittura viene rifiutata, come in Chrome;
+         e chi chiede `writable` dopo, su quella porta, riceve null. */
       get writable() {
+        if (lost || !opened) return null;
         return { getWriter: () => ({ releaseLock() {}, write: async b => {
           if (lost || !opened) throw new DOMException('The device has been lost.', 'NetworkError');
           if (sim.scritturaFallisce > 0) { sim.scritturaFallisce--; throw new DOMException('scrittura fallita (voluta dal test)', 'NetworkError'); }
@@ -545,6 +555,18 @@ if (require.main === module) (async () => {
      /0c/.test(notaTxt) && /09/.test(notaTxt) && /0a/.test(notaTxt),
      'e dice ancora con cosa non usarla e quali tre dispositivi accetta');
   ok(/25\/12\/2026/.test(notaTxt) && /stato sbagliato/.test(notaTxt), 'col perché: la cartuccia per SCP-1/SCP-2 del 25/12/2026');
+  /* Che cosa sia successo alla cartuccia non si sa ancora, e il selettore offriva
+     gli stessi tre dispositivi anche quel giorno: la nota non deve far credere che
+     i blocchi di oggi avrebbero evitato il guasto. */
+  ok(/i dettagli non si sanno ancora/.test(notaTxt) && !/prima di questi blocchi/.test(notaTxt),
+     'e dice che i dettagli non si sanno ancora, senza «prima di questi blocchi»');
+  /* La riga che dice perché il collegamento è finito sta in una zona viva che c'è
+     da subito, vuota: una zona che compare col testo già dentro spesso i lettori
+     di schermo non la annunciano. */
+  ok(await page.evaluate(() => {
+    const m = document.getElementById('connMsg'), z = m && m.closest('[role=status]');
+    return !!z && z !== m && !z.hidden && getComputedStyle(z).display !== 'none' && m.hidden && !m.textContent;
+  }), 'la zona viva dell\'avviso di stacco (role=status) è già nella pagina, vuota, attorno alla riga nascosta');
   let s = await act(page, '#btnConn');
   ok(prima(s.events, 'open', 'dtr'), 'porta aperta con DTR attivo: ' + s.events.join(' '));
   ok(s.sent.length === 0, 'alla connessione non parte nessun messaggio');
@@ -1661,6 +1683,41 @@ if (require.main === module) (async () => {
        'scrittura fallita: l\'errore va nel registro e la porta resta aperta');
     await stacca(p);
     await eStaccato(p, 'dopo una scrittura fallita');
+    await p.close();
+  }
+
+  /* 9) lo stacco arriva fra open() riuscita e il momento in cui la pagina prende
+        chi scrive (mentre aspetta il DTR), durante la riapertura prima di STOPBOOT:
+        l'evento `disconnect` passa quando la pagina non ha ancora preso la porta, e
+        `writable` è nullo. Prima restava «connesso» con una porta morta. */
+  {
+    const p = await apri(ctx, {}, errors);
+    await act(p, '#btnConn');
+    await act(p, '#btnActRead');                    // un messaggio dopo l'apertura: il boot dopo riapre la porta
+    await setSim(p, { staccaAlDtr: true });
+    await pulisci(p);
+    await p.click('#btnBoot');
+    await p.waitForFunction(() => __sim.events.includes('stacco'), null, { timeout: 15000 });
+    const st = await sim(p);
+    ok(prima(st.events, 'open', 'stacco') && !st.events.includes('w:STOPBOOT'),
+       'fra apertura e DTR: staccato a porta appena riaperta, prima di STOPBOOT: ' + st.events.join(' '));
+    await eStaccato(p, 'fra apertura e DTR');
+    await eRicollega(p, 'fra apertura e DTR', 'dongle');
+    await p.close();
+  }
+  /* 10) «non è passato in modalità aggiornamento», poi il dongle viene staccato:
+         l'esito di prima non resta accanto a «dongle staccato» (la porta è caduta
+         dopo l'attesa: staccato, o passato in aggiornamento in ritardo, da qui non
+         si distingue). */
+  {
+    const p = await apri(ctx, {}, errors);
+    await bootSulDongle(p);
+    await act(p, '#btnDfu');                        // la conferma la accetta apri()
+    ok(/non è passato/.test(await txt(p, '#oDfu')), 'aggiornamento firmware non partito: l\'esito lo dice: ' + await txt(p, '#oDfu'));
+    await stacca(p);
+    await eStaccato(p, 'dopo «non è passato in aggiornamento»');
+    ok((await txt(p, '#oDfu')) === '', 'dopo «non è passato in aggiornamento»: l\'esito di prima non resta accanto a «dongle staccato»: «' + await txt(p, '#oDfu') + '»');
+    ok(/non è passato/.test(await logTxt(p)), 'dopo «non è passato in aggiornamento»: nel registro resta');
     await p.close();
   }
 
