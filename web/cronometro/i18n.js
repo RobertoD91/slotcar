@@ -336,7 +336,7 @@
       "foot.text": "Applicazione statica · funziona offline · nessun dato lascia il dispositivo.",
       "foot.disc": "Progetto indipendente, non ufficiale, senza legami con Slot.it / Galileo Engineering, DS Electronic o Ninco. Marchi dei rispettivi proprietari. Fornito così com'è, senza garanzia. Da usare solo su hardware di tua proprietà.",
       "install": "Installa questa pagina offline",
-      "wip": "In costruzione. Funzionano la <b>simulazione</b> e il <b>DS200/DS300 via cavo</b>, provato su una centralina vera, e <b>oXigen col dongle USB</b>, in beta: provato poco su hardware vero, e va. Il <b>ponte ESP32</b> (rete e Bluetooth) non è ancora stato provato su hardware. <b>Ninco</b> arriva dopo."
+      "wip": "In costruzione. Funzionano la <b>simulazione</b>, il <b>DS200/DS300 via cavo</b>, provato su una centralina vera, e <b>oXigen col dongle USB</b>, provato su hardware vero. Restano da provare in pista la <b>gara a manche</b> con oXigen e la <b>serie a manche</b> con la centralina. Il <b>ponte ESP32</b> (rete e Bluetooth) non è ancora stato provato su hardware. <b>Ninco</b> arriva dopo."
     },
 
     en: {
@@ -659,7 +659,7 @@
       "foot.text": "Static app · works offline · no data leaves your device.",
       "foot.disc": "Independent, unofficial project, not affiliated with Slot.it / Galileo Engineering, DS Electronic or Ninco. Trademarks belong to their owners. Provided as is, without warranty. Use only on hardware you own.",
       "install": "Install this page offline",
-      "wip": "Work in progress. The <b>simulation</b> and the <b>DS200/DS300 over the cable</b> work, the latter tried on a real timer box, and so does <b>oXigen with the USB dongle</b>, in beta: lightly tried on real hardware, and it works. The <b>ESP32 bridge</b> (network and Bluetooth) has not been tried on hardware yet. <b>Ninco</b> comes next."
+      "wip": "Work in progress. The <b>simulation</b> works, and so do the <b>DS200/DS300 over the cable</b>, tried on a real timer box, and <b>oXigen with the USB dongle</b>, tried on real hardware. Still to be tried on track: the <b>heat race</b> with oXigen and the <b>heat series</b> with the timer box. The <b>ESP32 bridge</b> (network and Bluetooth) has not been tried on hardware yet. <b>Ninco</b> comes next."
     },
 
     es: {
@@ -982,7 +982,7 @@
       "foot.text": "Aplicación estática · funciona sin conexión · ningún dato sale del dispositivo.",
       "foot.disc": "Proyecto independiente, no oficial, sin vínculo con Slot.it / Galileo Engineering, DS Electronic o Ninco. Las marcas son de sus propietarios. Se ofrece tal cual, sin garantía. Úsalo solo en hardware de tu propiedad.",
       "install": "Instalar esta página sin conexión",
-      "wip": "En construcción. Funcionan la <b>simulación</b> y el <b>DS200/DS300 por cable</b>, probado con una central real, y <b>oXigen con el dongle USB</b>, en beta: probado poco en hardware real, y funciona. El <b>puente ESP32</b> (red y Bluetooth) todavía no se ha probado en hardware. <b>Ninco</b> viene después."
+      "wip": "En construcción. Funcionan la <b>simulación</b>, el <b>DS200/DS300 por cable</b>, probado con una central real, y <b>oXigen con el dongle USB</b>, probado en hardware real. Quedan por probar en pista la <b>carrera por mangas</b> con oXigen y la <b>serie por mangas</b> con la central. El <b>puente ESP32</b> (red y Bluetooth) todavía no se ha probado en hardware. <b>Ninco</b> viene después."
     },
 
     fr: {
@@ -1305,7 +1305,7 @@
       "foot.text": "Application statique · fonctionne hors ligne · aucune donnée ne quitte l'appareil.",
       "foot.disc": "Projet indépendant, non officiel, sans lien avec Slot.it / Galileo Engineering, DS Electronic ou Ninco. Marques déposées par leurs propriétaires. Fourni tel quel, sans garantie. À utiliser uniquement sur du matériel qui t'appartient.",
       "install": "Installer cette page hors ligne",
-      "wip": "En construction. La <b>simulation</b> et le <b>DS200/DS300 par câble</b> fonctionnent, ce dernier essayé sur une vraie centrale, ainsi qu'<b>oXigen avec le dongle USB</b>, en bêta : peu essayé sur du vrai matériel, et il fonctionne. Le <b>pont ESP32</b> (réseau et Bluetooth) n'a pas encore été essayé sur du matériel. <b>Ninco</b> arrive ensuite."
+      "wip": "En construction. La <b>simulation</b> fonctionne, de même que le <b>DS200/DS300 par câble</b>, essayé sur une vraie centrale, et <b>oXigen avec le dongle USB</b>, essayé sur du vrai matériel. Restent à essayer sur la piste la <b>course en manches</b> avec oXigen et la <b>série de manches</b> avec la centrale. Le <b>pont ESP32</b> (réseau et Bluetooth) n'a pas encore été essayé sur du matériel. <b>Ninco</b> arrive ensuite."
     },
 
     de: {
@@ -1628,7 +1628,7 @@
       "foot.text": "Statische App · funktioniert offline · keine Daten verlassen das Gerät.",
       "foot.disc": "Unabhängiges, inoffizielles Projekt, ohne Verbindung zu Slot.it / Galileo Engineering, DS Electronic oder Ninco. Marken gehören ihren Inhabern. Ohne Gewähr, so wie es ist. Nur auf eigener Hardware verwenden.",
       "install": "Diese Seite offline installieren",
-      "wip": "Im Aufbau. <b>Simulation</b> und <b>DS200/DS300 per Kabel</b> laufen, letzteres an einer echten Zentrale erprobt, ebenso <b>oXigen mit dem USB-Dongle</b>, als Beta: kaum an echter Hardware erprobt, und es läuft. Die <b>ESP32-Brücke</b> (Netzwerk und Bluetooth) wurde noch nicht an Hardware erprobt. <b>Ninco</b> folgt."
+      "wip": "Im Aufbau. Die <b>Simulation</b> läuft, ebenso <b>DS200/DS300 per Kabel</b>, an einer echten Zentrale erprobt, und <b>oXigen mit dem USB-Dongle</b>, an echter Hardware erprobt. Noch auf der Bahn zu erproben: das <b>Rennen in Läufen</b> mit oXigen und die <b>Laufserie</b> mit der Zentrale. Die <b>ESP32-Brücke</b> (Netzwerk und Bluetooth) wurde noch nicht an Hardware erprobt. <b>Ninco</b> folgt."
     }
   };
 

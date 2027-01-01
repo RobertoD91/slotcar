@@ -119,8 +119,23 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok(opt && !opt.off, 'oXigen nel menu dei sistemi, disponibile con la Web Serial: ' + (opt && opt.t));
   await page.selectOption('#sys', 'oxigen');
   await page.waitForTimeout(100);
-  ok((await page.getAttribute('#sysBadge', 'class')).includes('partial') && (await txt('#sysBadge')).trim() === 'beta',
-     'targhetta gialla «beta» (classe partial, come chron02): ' + await txt('#sysBadge'));
+  /* «beta» fino al 01/01/2027; ora verde, come il DS200/DS300 provato su una centralina */
+  ok(/\bok\b/.test(await page.getAttribute('#sysBadge', 'class')) && !(await page.getAttribute('#sysBadge', 'class')).includes('partial') &&
+     (await txt('#sysBadge')).trim() === 'provato su hardware',
+     'targhetta verde «provato su hardware» (classe ok), non più «beta»: ' + await txt('#sysBadge'));
+  const wip = await txt('#wip');
+  ok(/oXigen col dongle USB, provato su hardware vero/.test(wip) && !/beta/i.test(wip) && /gara a manche con oXigen/.test(wip) && /da provare/.test(wip),
+     'la nota in cima dice lo stesso, e che la gara a manche con oXigen resta da provare: ' + wip.slice(0, 110) + '…');
+  {
+    /* la card dell'indice dice la stessa cosa della nota: vanno cambiate insieme */
+    const idx = await page.context().newPage();
+    await idx.addInitScript(() => { try { localStorage.setItem('lang', 'it'); } catch (e) {} });
+    await idx.goto(BASE + '/', { waitUntil: 'networkidle' });
+    const d = await idx.locator('a.hero[href="cronometro/"] p').innerText();
+    ok(/oXigen col dongle USB/.test(d) && /provato su hardware vero, funziona/.test(d) && !/\bbeta\b/i.test(d) && /gara a manche resta da provare/.test(d),
+       'e la card dell\'indice pure: …' + d.slice(d.indexOf('C\'è anche'), d.indexOf('Ninco arriva')));
+    await idx.close();
+  }
   ok(await page.locator('#sysHelp details[open]').count() === 1, 'il riquadro «Perché il dongle veda il controller» è aperto');
   ok(/Perché il dongle veda il controller/.test(await txt('#sysHelp summary')), 'col titolo di chron02: ' + await txt('#sysHelp summary'));
   ok(await page.locator('#sysHelp li').count() === 4, 'le quattro condizioni di chron02');
@@ -710,8 +725,8 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   }));
   let mn = await menu();
   ok(mn.voci.join() === 'oxigen' && mn.scelto === 'oxigen', 'nel menu solo oXigen, già scelto: ' + mn.voci.join(', ') + ' → ' + mn.scelto);
-  ok((await p2.getAttribute('#sysBadge', 'class')).includes('partial') && (await p2.locator('#sysBadge').innerText()).trim() === 'beta',
-     'con la sua targhetta «beta»');
+  ok(/\bok\b/.test(await p2.getAttribute('#sysBadge', 'class')) && (await p2.locator('#sysBadge').innerText()).trim() === 'provato su hardware',
+     'con la sua targhetta «provato su hardware»');
   ok(await p2.locator('#sysHelp details').count() === 1 && /semaforo/i.test(await p2.locator('#ctrlNote').innerText()),
      'il riquadro «Perché il dongle veda il controller» e cosa fanno i pulsanti');
   ok(!(await p2.locator('#connect').isDisabled()), '«Connetti» acceso');
@@ -722,7 +737,7 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   await p2.waitForTimeout(150);
   mn = await menu();
   ok(mn.voci.join() === 'oxigen' && mn.scelto === 'oxigen', 'cambiando lingua resta solo oXigen: ' + mn.voci.join(', '));
-  ok((await p2.locator('#sysBadge').innerText()).trim() === 'Beta', 'targhetta in tedesco: ' + await p2.locator('#sysBadge').innerText());
+  ok((await p2.locator('#sysBadge').innerText()).trim() === 'auf Hardware erprobt', 'targhetta in tedesco: ' + await p2.locator('#sysBadge').innerText());
   await p2.selectOption('#lang', 'it');
   await p2.reload({ waitUntil: 'networkidle' });
   mn = await menu();

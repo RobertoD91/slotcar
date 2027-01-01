@@ -979,7 +979,9 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       pagina direbbe «In pausa» con le auto che girano. Provato il 24/12/2026: da computer la
       0.6.0, «pare funzionare», coi due bug corretti in 0.6.1 (vedi la trappola sulle letture
       spezzate), da riprovare con la versione corretta; su iPad, con la pagina servita da un
-      dispositivo collegato, la 0.6.0 e la 0.6.2 «funzionano bene». Targhetta **beta** dalla 0.6.3.
+      dispositivo collegato, la 0.6.0 e la 0.6.2 «funzionano bene». Targhetta **beta** dalla 0.6.3,
+      verde («provato su hardware», `fiducia: "ok"`) dal 01/01/2027, per decisione dell'utente
+      dopo le sue prove; la gara a manche in pista resta da provare.
 - ✅ **menu limitato `?sistemi=`** (cronometro 0.6.3) — `cronometro/?sistemi=oxigen` lascia
       nel menu solo oXigen, già scelto; più nomi con la virgola. Serve a un dispositivo che
       serve il sito: apre il cronometro coi soli sistemi che offre. Le regole stanno in
@@ -1088,6 +1090,10 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
 - ✅ **Le tre scelte di serie di voce e suoni del cronometro** (26/12/2026, decisione
   dell'utente; erano nella voce «Cosa dice la voce e cosa suona»): scritte in «Scelte già
   prese» («Voce e suoni di serie»), in «Cronometro web — com'è fatto».
+- ✅ **Le tre targhette del 01/01/2027** (decisione dell'utente dopo le sue prove: «sì, mi
+  trovo, puoi cambiare»): configuratore del dongle da «difettoso» a «beta», configuratore
+  dello scambio e oXigen nel cronometro da «beta» a «funziona». Dove e come: «Targhette di
+  stato — la convenzione».
 - ✅ **Configuratore dongle degradato a «difettoso»** (`o2-bootloader/` 2.0.0, 26/12/2026,
   decisione dell'utente: «aggiungi tutto, ma degradiamolo a buggato»). Il 25/12 l'utente
   l'ha usato con una cartuccia oXigen per SCP-1/SCP-2, e la cartuccia è rimasta in uno stato
@@ -1420,9 +1426,9 @@ stanno in `web/ui.css`, non ricopiarle.
 | classe | colore | significa |
 |---|---|---|
 | `ok` | verde | provata su hardware vero, **funziona** |
-| `partial` | giallo | provata: qualcosa va, qualcosa no. Col testo **«beta»** (`badgeBeta`): provata poco, va, ma non sappiamo ancora tutto (`chron02`, `lane-config`, oXigen nel cronometro: lì `fiducia: "beta"`) |
+| `partial` | giallo | provata: qualcosa va, qualcosa no. Col testo **«beta»** (`badgeBeta`): provata poco, va, ma non sappiamo ancora tutto (`chron02`; `o2-bootloader` dal 01/01/2027, con la nota gialla `#betaNote` in cima alla pagina, che dice ancora con quali dispositivi non usarla. Nel cronometro un sistema la dichiara con `fiducia: "beta"`: oggi nessuno) |
 | `untested` | giallo | **mai** provata su hardware: non lo sappiamo |
-| `broken` | rosso | provata, e **non** funziona. Col testo **«difettoso»** (`badgeBroken`): provata, e qualcosa è andato storto (`o2-bootloader` dal 26/12/2026, con la nota rossa `.note.bad` in cima alla pagina) |
+| `broken` | rosso | provata, e **non** funziona. Col testo **«difettoso»** (`badgeBroken`): provata, e qualcosa è andato storto, con la nota rossa `.note.bad` in cima alla pagina (`o2-bootloader` dal 26/12/2026 al 01/01/2027; oggi nessuna pagina) |
 | `wip` | blu | in costruzione, ci stiamo lavorando adesso |
 | `rough` | grigio | esiste ma è appena abbozzata |
 | *(nessuna)* | — | pagina statica: non ha uno stato da dichiarare |
@@ -1431,6 +1437,14 @@ stanno in `web/ui.css`, non ricopiarle.
 sono due informazioni diverse, e dipingerle uguali toglie a chi legge l'unica
 cosa che gli serve — se vale la pena provarci.
 
+**Le targhette del 01/01/2027** (decisione dell'utente, dopo le sue prove: «sì, mi trovo,
+puoi cambiare»): `o2-bootloader` da rossa «difettoso» a gialla «beta»; `lane-config` da
+«beta» a verde «funziona» (via la nota della beta); oXigen nel cronometro da «beta» a verde
+(`fiducia: "ok"`, che a video è «provato su hardware»; la nota in cima al cronometro e la
+card dell'indice dicono lo stesso). La targhetta è della pagina, non di ogni sua funzione:
+la gara a manche con oXigen e la serie a manche con la centralina restano «da provare» dove
+sono descritte, e i blocchi di `o2-bootloader` (solo `0c`, `09`, `0a`; letture di al massimo
+5 byte) restano tutti.
 
 ## Controlli (nessun hardware)
 

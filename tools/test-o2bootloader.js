@@ -32,7 +32,7 @@
  *    evento, uno solo dei due, a metà di un'operazione, a porta chiusa); il
  *    riavvio chiesto dalla pagina resta aspettato e riaperto, con «Disconnetti»
  *    che annulla l'attesa e la scadenza detta a video;
- *  - la targhetta rossa nell'indice e l'avviso in cima alla pagina.
+ *  - la targhetta gialla «beta» nell'indice e la nota in cima alla pagina.
  * Nessun hardware.
  *
  *   cd web && python3 -m http.server 8099 &
@@ -453,14 +453,18 @@ if (require.main === module) (async () => {
   const errors = [];
 
   // ===================================================================
-  console.log('\n== INDICE: TARGHETTA ROSSA ==');
+  console.log('\n== INDICE: TARGHETTA GIALLA «BETA» ==');
   {
     const p = await ctx.newPage();
     await p.goto(BASE + '/', { waitUntil: 'networkidle' });
     await p.selectOption('#__langsel', 'it');
     const b = p.locator('a.card[href="o2-bootloader/"] .badge');
-    ok(await b.evaluate(e => e.classList.contains('broken')), 'card del configuratore dongle: targhetta di classe broken (rossa)');
-    ok(/difettoso/.test(await b.innerText()), 'col testo «difettoso»: ' + await b.innerText());
+    ok(await b.evaluate(e => e.classList.contains('partial') && !e.classList.contains('broken')),
+       'card del configuratore dongle: targhetta di classe partial (gialla), non più broken');
+    ok(/^beta$/i.test((await b.innerText()).trim()), 'col testo «beta»: ' + await b.innerText());
+    const d = await p.locator('a.card[href="o2-bootloader/"] p').innerText();
+    ok(/Beta/.test(d) && !/Difettoso/.test(d) && /SCP-1\/SCP-2/.test(d) && /A\/B/.test(d) && /B1/.test(d) && /interfaccia delle cartucce/.test(d),
+       'e la card dice ancora con quali dispositivi vecchi non usarlo: …' + d.slice(-150));
     await p.close();
   }
 
@@ -530,13 +534,17 @@ if (require.main === module) (async () => {
   // ===================================================================
   console.log('\n== CONNESSIONE ==');
   const page = await apri(ctx, {}, errors);
-  const nota = page.locator('#brokenNote');
-  ok(await nota.isVisible() && await nota.evaluate(e => e.classList.contains('bad')), 'avviso rosso in cima alla pagina');
+  /* Beta dal 01/01/2027 (era rossa «difettoso»): la nota è gialla, ma dice ancora
+     con quali tre dispositivi parla la pagina e con quali non va usata. */
+  const nota = page.locator('#betaNote');
+  ok(await nota.isVisible() && await nota.evaluate(e => e.classList.contains('note') && !e.classList.contains('bad')) &&
+     await page.locator('#brokenNote').count() === 0, 'nota gialla della beta in cima alla pagina (non più quella rossa)');
   const notaTxt = await nota.innerText();
-  ok(/25\/12\/2026/.test(notaTxt) && /SCP-1\/SCP-2/.test(notaTxt) && /stato sbagliato/.test(notaTxt),
-     'l\'avviso dice della cartuccia per SCP-1/SCP-2 del 25/12/2026: ' + notaTxt.slice(0, 90) + '…');
-  ok(/A\/B/.test(notaTxt) && /B1/.test(notaTxt) && /interfaccia universale/.test(notaTxt) && /0c/.test(notaTxt) && /09/.test(notaTxt) && /0a/.test(notaTxt),
-     'e dice con cosa non usarla e quali tre dispositivi accetta');
+  ok(/^🧪 Beta/.test(notaTxt) && !/difettos/i.test(notaTxt), 'la nota dice «Beta», non più «difettosa»: ' + notaTxt.slice(0, 90) + '…');
+  ok(/A\/B/.test(notaTxt) && /B1/.test(notaTxt) && /interfaccia universale/.test(notaTxt) && /SCP-1\/SCP-2/.test(notaTxt) && /Non usarla/.test(notaTxt) &&
+     /0c/.test(notaTxt) && /09/.test(notaTxt) && /0a/.test(notaTxt),
+     'e dice ancora con cosa non usarla e quali tre dispositivi accetta');
+  ok(/25\/12\/2026/.test(notaTxt) && /stato sbagliato/.test(notaTxt), 'col perché: la cartuccia per SCP-1/SCP-2 del 25/12/2026');
   let s = await act(page, '#btnConn');
   ok(prima(s.events, 'open', 'dtr'), 'porta aperta con DTR attivo: ' + s.events.join(' '));
   ok(s.sent.length === 0, 'alla connessione non parte nessun messaggio');
@@ -1374,7 +1382,7 @@ if (require.main === module) (async () => {
     await page.selectOption('#__langsel', l);
     await page.waitForTimeout(150);
     ok(re.test(await txt(page, '#prevR')) || re.test(await txt(page, '#regTbody')), `anteprima/tabella tradotte in ${l}`);
-    ok((await txt(page, '#brokenNote')).length > 100 && !/stato sbagliato/.test(await txt(page, '#brokenNote')), `avviso tradotto in ${l}`);
+    ok((await txt(page, '#betaNote')).length > 100 && /B[eê]ta/.test(await txt(page, '#betaNote')) && !/stato sbagliato/.test(await txt(page, '#betaNote')), `nota della beta tradotta in ${l}`);
   }
   await page.selectOption('#__langsel', 'it');
 

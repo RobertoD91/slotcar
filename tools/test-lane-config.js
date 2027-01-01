@@ -141,20 +141,21 @@ function stub(mac) {
   }
 
   /* ============================ INDICE E TESTI ============================ */
-  console.log('\n== BETA: INDICE, NOTA IN CIMA E PULSANTE DA FUORI ==');
+  console.log('\n== «FUNZIONA»: INDICE, NIENTE NOTA DELLA BETA, PULSANTE DA FUORI ==');
   {
     const q = await ctx.newPage();
     await q.addInitScript(() => { try { localStorage.setItem('lang', 'it'); } catch (e) {} });
     await q.goto(BASE + '/', { waitUntil: 'networkidle' });
     const b = q.locator('a.card[href="lane-config/"] .badge');
-    ok(await b.evaluate((e) => e.classList.contains('partial')) && /^beta$/i.test(await b.innerText()),
-       'nell\'indice la targhetta è «beta» (gialla, classe partial): ' + await b.innerText());
+    ok(await b.evaluate((e) => e.classList.contains('ok') && !e.classList.contains('partial')) && (await b.innerText()).trim() === 'funziona',
+       'nell\'indice la targhetta è «funziona» (verde, classe ok), non più «beta»: ' + await b.innerText());
     ok(/senza smontarlo/.test(await q.locator('a.card[href="lane-config/"] p').innerText()), 'e la card dice che non va smontato');
     await q.close();
   }
   let p = await apri();
-  const nota = await p.locator('#betaNote').innerText();
-  ok(/Beta/.test(nota) && /25\/12\/2026/.test(nota) && !/mai provata/.test(nota), 'nota «beta» in cima alla pagina: ' + nota.slice(0, 80) + '…');
+  ok(await p.locator('#betaNote').count() === 0 && !/\bBeta\b/.test(await p.locator('body').innerText()) &&
+     !(await p.evaluate(() => 'betaNote' in window.I18N_STRINGS)),
+     'in cima alla pagina non c\'è più la nota della beta (né il suo testo nel dizionario)');
   /* Il pulsante: vicino al LED, da fuori, con un oggetto sottile; il LED diventa
      rosso. Nelle cinque lingue, e senza più il «va smontato». */
   const how2 = await p.evaluate(() => window.I18N_STRINGS.how2);

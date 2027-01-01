@@ -322,9 +322,10 @@
     labelKey: "sys.oxigen",
     descKey: "sys.oxigen.desc",
     bus: "dongle",
-    /* Beta: provato poco su hardware vero, e va (dal sito su computer col
-       dongle, e su iPad con la pagina servita da un dispositivo collegato). */
-    fiducia: "beta",
+    /* Provato su hardware vero, e funziona: dal sito su computer col dongle, e su
+       iPad con la pagina servita da un dispositivo collegato. Era «beta» fino al
+       01/01/2027. La gara a manche in pista resta da provare. */
+    fiducia: "ok",
     /* Le stesse condizioni che chron02 scrive accanto a «Connetti»: i testi sono
        quelli, in ../oxigen/testi.js, non una copia. */
     help: { titleKey: "howTitle", items: ["how1", "how2", "how3", "how4"], noteKey: "magNote" },
