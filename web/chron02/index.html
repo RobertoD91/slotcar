@@ -453,6 +453,7 @@ window.I18N_STRINGS = {
   /* ---- stringhe dinamiche (JS) ---- */
   stConnected:{it:"connesso",en:"connected",es:"conectado",fr:"connecté",de:"verbunden"},
   stDisconnected:{it:"non connesso",en:"not connected",es:"no conectado",fr:"non connecté",de:"nicht verbunden"},
+  stUnplugged:{it:"dongle staccato",en:"dongle unplugged",es:"dongle desenchufado",fr:"dongle débranché",de:"Dongle abgezogen"},
   logConnected:{it:"[connesso]",en:"[connected]",es:"[conectado]",fr:"[connecté]",de:"[verbunden]"},
   logDisconnected:{it:"[disconnesso]",en:"[disconnected]",es:"[desconectado]",fr:"[déconnecté]",de:"[getrennt]"},
   noDongleLog:{
@@ -520,7 +521,12 @@ sess.on("log",log);
 sess.on("tx",b=>{$("txHex").textContent=hx(b);});
 
 /* ---------- connessione ---------- */
-function renderStatus(){const on=connState;$("st").textContent=on?I18N.t("stConnected"):I18N.t("stDisconnected");$("st").className="pill"+(on?" on":"");}
+/* `staccato`: la porta è caduta da sola (dongle staccato), e la targhetta lo dice
+   finché non ci si ricollega. Prima tornava «non connesso» come dopo «Disconnetti»,
+   e il perché stava solo nel registro. */
+let staccato=false;
+function renderStatus(){const on=connState,k=on?"stConnected":(staccato?"stUnplugged":"stDisconnected");
+  $("st").textContent=I18N.t(k);$("st").className="pill"+(on?" on":(staccato?" bad":""));}
 function setConn(on){connState=on;renderStatus();$("btnConn").disabled=on;$("btnDisc").disabled=!on;}
 
 function renderPhase(){
@@ -569,7 +575,7 @@ sess.on("aperta",a=>{
   const idtxt=a.id||I18N.t("portNoId");
   portaId=a.id||"";renderPorta();
   $("txHex").textContent="–";
-  lastRxAt=0;
+  lastRxAt=0;staccato=false;
   setConn(true);log(I18N.t("logConnected"));
   if(Seriale.via==="usb")log(I18N.t("logViaUsb"));
   log(a.atteso?I18N.t("portOk",{id:idtxt}):I18N.t("portOther",{id:idtxt}));
@@ -581,7 +587,7 @@ async function disconnect(){
   await sess.chiudi();
   log(I18N.t("logDisconnected"));
 }
-sess.on("chiusa",()=>{stopTimers();setConn(false);portaId=null;renderPorta();renderLink();});
+sess.on("chiusa",c=>{staccato=!!(c&&c.persa);stopTimers();setConn(false);portaId=null;renderPorta();renderLink();});
 
 /* ---------- timer: classifica e collegamento (i frame li manda il modulo) ----------
  * ⭐ Niente cronometro di gara: c'era, e scorreva da solo mentre lo stato era GARA

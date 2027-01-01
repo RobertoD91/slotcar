@@ -42,20 +42,32 @@ async function openPage(ctx, errors) {
   await page.addInitScript(() => {
     window.__ev = [];      // sequenza: open, segnali, scritture
     window.__sent = [];
-    let ctrl = null;
+    let ctrl = null, persa = false;
     const rs = new ReadableStream({ start(c) { ctrl = c; } });
+    const ascolti = {};
     const fake = {
       async open(o) { window.__ev.push('open'); },
-      async close() { window.__ev.push('close'); },
+      /* la close() dura qualche millisecondo, come quella vera: è lì dentro che può
+         arrivare la seconda notizia dello stacco */
+      async close() { window.__ev.push('close'); await new Promise(r => setTimeout(r, 10)); },
       async setSignals(s) { window.__ev.push('signals:' + JSON.stringify(s)); },
       getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
       writable: { getWriter: () => ({ async write(b) { window.__ev.push('write'); window.__sent.push([...b]); }, releaseLock() {} }) },
-      readable: rs,
+      get readable() { return persa ? null : rs; },
     };
     window.__push = arr => ctrl && ctrl.enqueue(new Uint8Array(arr));
+    /* Il dongle staccato a mano, come lo fa Chrome: la read in corso rifiutata
+       (NetworkError), `readable` nullo, e l'evento `disconnect` (qui un attimo
+       dopo, mentre la pagina sta già chiudendo la porta). `soloEvento` e
+       `senzaEvento` danno le due metà, una alla volta. */
+    window.__stacca = o => {
+      o = o || {}; persa = true;
+      if (!o.soloEvento) { try { ctrl.error(new DOMException('The device has been lost.', 'NetworkError')); } catch (e) {} }
+      if (!o.senzaEvento) setTimeout(() => (ascolti.disconnect || []).forEach(f => f({ target: fake })), o.soloEvento ? 0 : 3);
+    };
     Object.defineProperty(navigator, 'serial', {
       configurable: true,
-      value: { async requestPort() { return fake; }, addEventListener() {} }
+      value: { async requestPort() { return fake; }, addEventListener(t, f) { (ascolti[t] = ascolti[t] || []).push(f); } }
     });
   });
   await page.goto(BASE + '/chron02/', { waitUntil: 'networkidle' });
@@ -484,6 +496,32 @@ async function openPage(ctx, errors) {
   n5s = (await p5.evaluate(() => window.__sent)).slice(m5);
   ok(n5s.some(b => b[3] === 0x02 && b[4] === 100), 'dongle 4.00: il comando per tutte parte');
   await p5.close();
+
+  /* Il dongle staccato a mano: la pagina torna da sola a «Connetti dongle» (lo
+     faceva già), e ora lo dice anche nella targhetta, non solo nel registro. */
+  console.log('\n== DONGLE STACCATO A MANO ==');
+  for (const [nome, o] of [['come Chrome (read rifiutata, poi l\'evento)', {}], ['solo l\'evento', { soloEvento: true }], ['solo la read rifiutata', { senzaEvento: true }]]) {
+    const p = await openPage(ctx, errors);
+    await p.click('#btnConn');
+    await p.waitForTimeout(250);
+    await p.evaluate(a => window.__push(a), VERSION);
+    await p.waitForTimeout(250);
+    ok(/agganciato/.test(await p.locator('#hs').innerText()), nome + ': prima agganciato');
+    await p.evaluate(o => { window.__ev = []; window.__stacca(o); }, o);
+    await p.waitForTimeout(400);
+    const st = await p.locator('#st').innerText();
+    ok(/staccato/.test(st), nome + ': la targhetta dice «dongle staccato»: ' + st);
+    ok(!(await p.locator('#btnConn').isDisabled()) && (await p.locator('#btnDisc').isDisabled()) &&
+       await p.evaluate(() => [...document.querySelectorAll('.rs')].every(b => b.disabled)),
+       nome + ': «Connetti dongle» acceso senza altri gesti, «Disconnetti» e i pulsanti di gara spenti');
+    const righe = (await p.evaluate(() => document.getElementById('log').textContent)).split('\n').filter(l => /dongle staccato\?/.test(l)).length;
+    const chiuse = (await p.evaluate(() => window.__ev)).filter(e => e === 'close').length;
+    ok(righe === 1 && chiuse === 1, nome + ': una riga sola nel registro e una close() sola (righe ' + righe + ', close ' + chiuse + ')');
+    await p.selectOption('#__langsel', 'en');
+    await p.waitForTimeout(150);
+    ok(/unplugged/.test(await p.locator('#st').innerText()), nome + ': e la targhetta segue la lingua: ' + await p.locator('#st').innerText());
+    await p.close();
+  }
 
   console.log('\n== ERRORI JS ==');
   const veri = errors.filter(e => !/Failed to load resource/.test(e));

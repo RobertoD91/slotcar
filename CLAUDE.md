@@ -1431,6 +1431,7 @@ stanno in `web/ui.css`, non ricopiarle.
 sono due informazioni diverse, e dipingerle uguali toglie a chi legge l'unica
 cosa che gli serve — se vale la pena provarci.
 
+
 ## Controlli (nessun hardware)
 
 ```bash
@@ -1445,7 +1446,7 @@ node web/ds200-ds300/ds200.test.js            # parser DS200 — JS
 cd cli && python3 -m pytest tests/ -q         # parser DS200 — Python
 g++ -std=c++17 -I esp32/test_host -I esp32/src esp32/test_host/test_ds200.cpp -o /tmp/t && /tmp/t
 node web/ninco/ninco.test.js                  # parser Ninco
-node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti; anche `subito()`)
+node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti; anche `subito()`, e il dongle staccato: due strade, una chiusura sola)
 node web/cronometro/race.test.js              # motore di gara, semaforo e simulatore, senza browser
 node web/cronometro/manche.test.js            # la gara a manche: conti, scadere e tolleranza, sistemi veri coi timer finti, 2000 gare a caso
 node web/cronometro/serie-ds.test.js          # la serie della centralina DS: rotazione, conto, partenze perse, passaggi dopo A7, settori, ricarica, frame veri, 2000 sessioni a caso, 20000 serie salvate storte, il motore che non se ne accorge
@@ -1468,8 +1469,8 @@ node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: 
 node tools/test-cronometro-preferenze.js     # le preferenze salvate storte, campo per campo: la pagina parte, una gara corre, il registro dice quale campo (una volta); quelle buone restano
 node tools/test-cambio-lingua.js             # il cambio di lingua a pagina aperta: ogni data-i18n dice la sua chiave, niente di visibile nella lingua di prima; «Disconnetti» con simulazione, DS300 e oXigen, la riga di avviso, il contagiri DS200 (anche gli eventi), chron02 agganciato (l'esito dei comandi, la porta), o2-bootloader (l'avviso sulla porta, in boot sul dongle), le pagine di i18n.js
 node tools/test-ninco-ui.js                   # contagiri Ninco con seriale simulata
-node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza
-node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati
+node tools/test-o2bootloader.js               # configuratore dongle: frame e blocchi di sicurezza; il dongle staccato a mano (read rifiutata ed evento, uno solo dei due, a metà lettura, a porta chiusa) contro il riavvio chiesto dalla pagina (attesa, annullo, scadenza)
+node tools/test-chron02.js                    # contagiri oXigen: avvio con 0x06, aggancio, giri scartati, dongle staccato a mano
 node tools/test-ble-config.js                 # configuratori BLE auto, controller e modulo PA: frame, blocchi, lettura automatica, riscontri
 node tools/test-lane-config.js                # configuratore scambio: frame, ms ↔ registro, limiti, blocchi, riconnessione (anche a lettura o scrittura in corso)
 node tools/test-ds200-ui.js                   # contagiri DS200: il numero NON avanza da solo
@@ -2363,6 +2364,35 @@ rumore.
 
 ## Trappole già pagate
 
+- ⭐ **La porta caduta trattata sempre come un riavvio.** Nel configuratore del dongle la
+  porta cade spesso perché la pagina lo chiede (STOPBOOT prima di ogni boot, un BOOT senza
+  risposta), e `onPortLost` aveva una lettura sola: «il dongle si è riavviato, lo aspetto e
+  lo riapro». Staccando il dongle a mano la pagina lo aspettava dieci secondi con «Connetti»
+  spento («riapro la porta…»), e l'unico pulsante acceso era «Disconnetti» (l'utente,
+  01/01/2027: «la pagina non lo capisce e devo premere prima Disconnetti»); un altro dongle
+  già concesso al sito veniva aperto da solo al posto del primo; e se arrivava solo l'evento
+  del browser, o lo stacco cadeva mentre la pagina teneva la porta chiusa per riaprirla,
+  restava «connesso» senza porta. Eppure la pagina sapeva già distinguere: chi chiede un
+  riavvio registra un'attesa (`dropWaiters`) prima di scrivere. Ora (`o2-bootloader`):
+  - caduta **con** un'attesa = il riavvio chiesto: si aspetta e si riapre come prima, con
+    «Disconnetti» acceso per annullare l'attesa; se scade, la pagina torna scollegata e lo
+    dice a video (`#connMsg`), non solo nel registro;
+  - caduta **senza** attese = stacco: subito scollegata, targhetta «dongle staccato», la riga
+    accanto ai pulsanti, nessuna riapertura da sola, e «Connetti dongle» premibile;
+  - la caduta arriva da due strade, la read rifiutata e l'evento `disconnect`
+    (`Seriale.on`): si ascoltano tutte e due e conta la prima (`if(p!==port)return`);
+  - un'attesa non resta mai appesa: `expectDrop` sta in un `try/finally` (una scrittura
+    fallita la lasciava lì, e lo stacco dopo sarebbe passato per un riavvio);
+  - a fine operazione «connesso» senza porta e senza attese non è uno stato: è uno stacco.
+  Nei 3 s dopo «Aggiornamento firmware» una caduta resta «passato in modalità aggiornamento»
+  anche se il dongle l'hai staccato tu: da lì le due cose non si distinguono. `chron02` e il
+  cronometro non avevano il difetto (il modulo del dongle chiude la sessione a ogni caduta);
+  lì c'era solo una seconda riga nel registro e una seconda `close()` quando la read
+  rifiutata arrivava prima dell'evento (`_persa` in `oxigen/dongle.js`), e `chron02` ora
+  dice «dongle staccato» anche nella targhetta. Il simulatore dei test faceva cadere la
+  porta solo dentro un riavvio o un DONGLEDFU, cioè sempre dopo un comando della pagina: lo
+  stacco a mano non lo provava nessuno. Un finto dispositivo deve saper fare anche quello
+  che fa l'utente, non solo quello che fa la pagina (`sim.stacca`, `sim.attacca`).
 - ⭐ **«Se fra N secondi non è successo niente, ricarico lo stesso».** Il pulsante «Aggiorna»
   delle due PWA chiedeva la versione nuova al service worker, aspettava che prendesse la pagina
   e, per non restare appeso, dopo 5 secondi ricaricava comunque. Tre difetti, tutti visti con

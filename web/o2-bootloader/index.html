@@ -63,6 +63,9 @@
       <button id="btnDisc" class="sec" data-i18n="btnDisconnect" disabled>Disconnetti</button>
       <span id="devname" class="val"></span>
     </div>
+    <!-- Perché il collegamento è finito senza «Disconnetti» (dongle staccato, riavvio
+         da cui il dongle non è tornato): resta finché non ci si ricollega. -->
+    <p class="note" id="connMsg" role="status" hidden></p>
     <div class="mutbox" data-i18n-html="connHint"></div>
   </div>
 
@@ -431,11 +434,11 @@ window.I18N_STRINGS = {
   btnConnectDongle:{it:"🔌 Connetti dongle",en:"🔌 Connect dongle",es:"🔌 Conectar dongle",fr:"🔌 Connecter le dongle",de:"🔌 Dongle verbinden"},
   btnDisconnect:{it:"Disconnetti",en:"Disconnect",es:"Desconectar",fr:"Déconnecter",de:"Trennen"},
   connHint:{
-    it:"La porta si apre a <b>9600 8N1</b> con il segnale <b>DTR</b> attivo, come fa il programma ufficiale. Sul dongle è una COM virtuale: il baud è nominale, il DTR invece serve (senza, il dongle non legge e non scrive). Il dongle si riavvia spesso — a ogni ingresso e uscita dal boot — e la porta cade: l'app aspetta che ricompaia e la riapre da sola, senza chiederti di nuovo il permesso. Una porta sola per volta: se hai aperto il <a href=\"../chron02/\">debug del dongle (chron02)</a> o il <a href=\"../cronometro/\">Cronometro web</a> su questo dongle, chiudilo prima.",
-    en:"The port opens at <b>9600 8N1</b> with the <b>DTR</b> signal on, as the official program does. On the dongle this is a virtual COM port: the baud rate is nominal, but DTR is required (without it the dongle neither reads nor writes). The dongle reboots often — every time it enters or leaves boot mode — and the port drops: the app waits for it to come back and reopens it by itself, without asking for permission again. One port at a time: if you have the <a href=\"../chron02/\">dongle debugger (chron02)</a> or the <a href=\"../cronometro/\">Web lap timer</a> open on this dongle, close it first.",
-    es:"El puerto se abre a <b>9600 8N1</b> con la señal <b>DTR</b> activa, como hace el programa oficial. En el dongle es un COM virtual: el baudrate es nominal, pero el DTR es necesario (sin él, el dongle no lee ni escribe). El dongle se reinicia a menudo — cada vez que entra o sale del modo boot — y el puerto se cae: la app espera a que reaparezca y lo vuelve a abrir sola, sin pedirte de nuevo el permiso. Un puerto a la vez: si tienes abierta la <a href=\"../chron02/\">depuración del dongle (chron02)</a> o el <a href=\"../cronometro/\">Cronómetro web</a> en este dongle, ciérralos antes.",
-    fr:"Le port s'ouvre à <b>9600 8N1</b> avec le signal <b>DTR</b> actif, comme le fait le programme officiel. Sur le dongle, c'est un port COM virtuel : le débit est nominal, mais le DTR est indispensable (sans lui, le dongle ne lit ni n'écrit rien). Le dongle redémarre souvent — à chaque entrée et sortie du mode boot — et le port disparaît : l'app attend qu'il réapparaisse et le rouvre toute seule, sans te redemander l'autorisation. Un seul port à la fois : si tu as ouvert le <a href=\"../chron02/\">débogage du dongle (chron02)</a> ou le <a href=\"../cronometro/\">Chronomètre web</a> sur ce dongle, ferme-le d'abord.",
-    de:"Der Port wird mit <b>9600 8N1</b> und aktivem <b>DTR</b>-Signal geöffnet, wie es das offizielle Programm tut. Am Dongle ist das ein virtueller COM-Port: Die Baudrate ist nur nominell, DTR dagegen ist nötig (ohne DTR liest und schreibt der Dongle nichts). Der Dongle startet oft neu — bei jedem Wechsel in den Boot-Modus und wieder hinaus — und der Port verschwindet: Die App wartet, bis er wieder auftaucht, und öffnet ihn von selbst erneut, ohne dich noch einmal um Erlaubnis zu fragen. Immer nur ein Port: Wenn du den <a href=\"../chron02/\">oXigen-Dongle-Debugger (chron02)</a> oder die <a href=\"../cronometro/\">Web-Zeitmessung</a> mit diesem Dongle geöffnet hast, schließe sie vorher."
+    it:"La porta si apre a <b>9600 8N1</b> con il segnale <b>DTR</b> attivo, come fa il programma ufficiale. Sul dongle è una COM virtuale: il baud è nominale, il DTR invece serve (senza, il dongle non legge e non scrive). Il dongle si riavvia spesso — a ogni ingresso e uscita dal boot — e la porta cade: l'app aspetta che ricompaia e la riapre da sola, senza chiederti di nuovo il permesso. Se invece lo stacchi tu, la pagina torna scollegata e lo dice: riattaccalo e premi «Connetti dongle». Una porta sola per volta: se hai aperto il <a href=\"../chron02/\">debug del dongle (chron02)</a> o il <a href=\"../cronometro/\">Cronometro web</a> su questo dongle, chiudilo prima.",
+    en:"The port opens at <b>9600 8N1</b> with the <b>DTR</b> signal on, as the official program does. On the dongle this is a virtual COM port: the baud rate is nominal, but DTR is required (without it the dongle neither reads nor writes). The dongle reboots often — every time it enters or leaves boot mode — and the port drops: the app waits for it to come back and reopens it by itself, without asking for permission again. If you unplug it yourself instead, the page goes back to disconnected and says so: plug it back in and press “Connect dongle”. One port at a time: if you have the <a href=\"../chron02/\">dongle debugger (chron02)</a> or the <a href=\"../cronometro/\">Web lap timer</a> open on this dongle, close it first.",
+    es:"El puerto se abre a <b>9600 8N1</b> con la señal <b>DTR</b> activa, como hace el programa oficial. En el dongle es un COM virtual: el baudrate es nominal, pero el DTR es necesario (sin él, el dongle no lee ni escribe). El dongle se reinicia a menudo — cada vez que entra o sale del modo boot — y el puerto se cae: la app espera a que reaparezca y lo vuelve a abrir sola, sin pedirte de nuevo el permiso. Si en cambio lo desenchufas tú, la página vuelve a quedar desconectada y lo dice: vuelve a conectarlo y pulsa «Conectar dongle». Un puerto a la vez: si tienes abierta la <a href=\"../chron02/\">depuración del dongle (chron02)</a> o el <a href=\"../cronometro/\">Cronómetro web</a> en este dongle, ciérralos antes.",
+    fr:"Le port s'ouvre à <b>9600 8N1</b> avec le signal <b>DTR</b> actif, comme le fait le programme officiel. Sur le dongle, c'est un port COM virtuel : le débit est nominal, mais le DTR est indispensable (sans lui, le dongle ne lit ni n'écrit rien). Le dongle redémarre souvent — à chaque entrée et sortie du mode boot — et le port disparaît : l'app attend qu'il réapparaisse et le rouvre toute seule, sans te redemander l'autorisation. Si c'est toi qui le débranches, la page redevient déconnectée et le dit : rebranche-le et appuie sur « Connecter le dongle ». Un seul port à la fois : si tu as ouvert le <a href=\"../chron02/\">débogage du dongle (chron02)</a> ou le <a href=\"../cronometro/\">Chronomètre web</a> sur ce dongle, ferme-le d'abord.",
+    de:"Der Port wird mit <b>9600 8N1</b> und aktivem <b>DTR</b>-Signal geöffnet, wie es das offizielle Programm tut. Am Dongle ist das ein virtueller COM-Port: Die Baudrate ist nur nominell, DTR dagegen ist nötig (ohne DTR liest und schreibt der Dongle nichts). Der Dongle startet oft neu — bei jedem Wechsel in den Boot-Modus und wieder hinaus — und der Port verschwindet: Die App wartet, bis er wieder auftaucht, und öffnet ihn von selbst erneut, ohne dich noch einmal um Erlaubnis zu fragen. Ziehst du ihn dagegen selbst ab, ist die Seite wieder getrennt und sagt es: Steck ihn wieder ein und drücke „Dongle verbinden“. Immer nur ein Port: Wenn du den <a href=\"../chron02/\">oXigen-Dongle-Debugger (chron02)</a> oder die <a href=\"../cronometro/\">Web-Zeitmessung</a> mit diesem Dongle geöffnet hast, schließe sie vorher."
   },
 
   /* ---- attivazione ---- */
@@ -959,12 +962,34 @@ window.I18N_STRINGS = {
   devCtrl:{it:"controller SCP-3",en:"SCP-3 controller",es:"mando SCP-3",fr:"manette SCP-3",de:"SCP-3-Handregler"},
   logConnected:{it:"[connesso]",en:"[connected]",es:"[conectado]",fr:"[connecté]",de:"[verbunden]"},
   logDisconnected:{it:"[disconnesso]",en:"[disconnected]",es:"[desconectado]",fr:"[déconnecté]",de:"[getrennt]"},
-  logLost:{
-    it:"[porta USB persa: di solito è il dongle che si è riavviato]",
-    en:"[USB port lost: usually the dongle rebooted]",
-    es:"[puerto USB perdido: normalmente el dongle se ha reiniciado]",
-    fr:"[port USB perdu : en général, c'est le dongle qui a redémarré]",
-    de:"[USB-Port verloren: Meist hat der Dongle neu gestartet]"
+  stUnplugged:{it:"dongle staccato",en:"dongle unplugged",es:"dongle desenchufado",fr:"dongle débranché",de:"Dongle abgezogen"},
+  hUnplugged:{
+    it:"La porta USB del dongle è caduta senza che la pagina avesse chiesto un riavvio: il dongle è stato staccato (o si è riavviato da solo). Riattaccalo, poi premi «Connetti dongle».",
+    en:"The dongle's USB port dropped without the page having asked for a reboot: the dongle was unplugged (or rebooted by itself). Plug it back in, then press “Connect dongle”.",
+    es:"El puerto USB del dongle se ha caído sin que la página hubiera pedido un reinicio: el dongle se ha desenchufado (o se ha reiniciado solo). Vuelve a conectarlo y pulsa «Conectar dongle».",
+    fr:"Le port USB du dongle a disparu sans que la page ait demandé un redémarrage : le dongle a été débranché (ou a redémarré tout seul). Rebranche-le, puis appuie sur « Connecter le dongle ».",
+    de:"Der USB-Port des Dongles ist weggefallen, ohne dass die Seite einen Neustart angefordert hatte: Der Dongle wurde abgezogen (oder hat von selbst neu gestartet). Steck ihn wieder ein und drücke dann „Dongle verbinden“."
+  },
+  hNotBack:{
+    it:"Il dongle non è ricomparso entro {s} s dal riavvio chiesto dalla pagina: staccalo, riattaccalo e premi «Connetti dongle».",
+    en:"The dongle did not come back within {s} s of the reboot the page asked for: unplug it, plug it back in and press “Connect dongle”.",
+    es:"El dongle no ha reaparecido en {s} s tras el reinicio pedido por la página: desconéctalo, vuelve a conectarlo y pulsa «Conectar dongle».",
+    fr:"Le dongle n'est pas réapparu dans les {s} s après le redémarrage demandé par la page : débranche-le, rebranche-le et appuie sur « Connecter le dongle ».",
+    de:"Der Dongle ist innerhalb von {s} s nach dem von der Seite angeforderten Neustart nicht wieder aufgetaucht: Zieh ihn ab, steck ihn wieder ein und drücke „Dongle verbinden“."
+  },
+  logUnplugged:{
+    it:"[porta USB caduta senza un riavvio chiesto dalla pagina: dongle staccato? Riattaccalo e premi «Connetti dongle»]",
+    en:"[USB port dropped with no reboot asked for by the page: dongle unplugged? Plug it back in and press “Connect dongle”]",
+    es:"[puerto USB caído sin un reinicio pedido por la página: ¿dongle desenchufado? Vuelve a conectarlo y pulsa «Conectar dongle»]",
+    fr:"[port USB disparu sans redémarrage demandé par la page : dongle débranché ? Rebranche-le et appuie sur « Connecter le dongle »]",
+    de:"[USB-Port weggefallen, ohne dass die Seite einen Neustart angefordert hatte: Dongle abgezogen? Steck ihn wieder ein und drücke „Dongle verbinden“]"
+  },
+  logWaitCancelled:{
+    it:"[attesa del dongle annullata con «Disconnetti»]",
+    en:"[waiting for the dongle cancelled with “Disconnect”]",
+    es:"[espera del dongle cancelada con «Desconectar»]",
+    fr:"[attente du dongle annulée avec « Déconnecter »]",
+    de:"[Warten auf den Dongle mit „Trennen“ abgebrochen]"
   },
   logWaitBack:{it:"[aspetto che il dongle ricompaia…]",en:"[waiting for the dongle to come back…]",es:"[esperando a que reaparezca el dongle…]",fr:"[j'attends que le dongle réapparaisse…]",de:"[warte, bis der Dongle wieder auftaucht…]"},
   logBack:{it:"[dongle di nuovo collegato: porta riaperta]",en:"[dongle back: port reopened]",es:"[dongle conectado de nuevo: puerto reabierto]",fr:"[dongle de nouveau branché : port rouvert]",de:"[Dongle wieder da: Port neu geöffnet]"},
@@ -1083,11 +1108,11 @@ window.I18N_STRINGS = {
     de:"⚠️ Du bist im Boot-Modus auf dem {cur}. Um mit dem {sel} zu sprechen, drücke noch einmal „Boot-Modus starten“: Die App startet den Dongle neu und wechselt auf das gewählte Gerät."
   },
   hReopening:{
-    it:"Il dongle si sta riavviando: aspetta che la porta venga riaperta.",
-    en:"The dongle is rebooting: wait for the port to be reopened.",
-    es:"El dongle se está reiniciando: espera a que se vuelva a abrir el puerto.",
-    fr:"Le dongle redémarre : attends que le port soit rouvert.",
-    de:"Der Dongle startet neu: Warte, bis der Port wieder geöffnet ist."
+    it:"Il dongle si sta riavviando: aspetto che ricompaia (al massimo {s} s) e riapro la porta. «Disconnetti» annulla l'attesa.",
+    en:"The dongle is rebooting: waiting for it to come back ({s} s at most), then the port is reopened. “Disconnect” cancels the wait.",
+    es:"El dongle se está reiniciando: espero a que reaparezca ({s} s como máximo) y vuelvo a abrir el puerto. «Desconectar» cancela la espera.",
+    fr:"Le dongle redémarre : j'attends qu'il réapparaisse ({s} s au maximum) et je rouvre le port. « Déconnecter » annule l'attente.",
+    de:"Der Dongle startet neu: Ich warte, bis er wieder auftaucht (höchstens {s} s), und öffne den Port neu. „Trennen“ bricht das Warten ab."
   },
   hStaleAb:{
     it:"⚠️ Il dongle ha risposto AB a un comando: l'eco del dispositivo non coincideva, e da ora il dongle risponde AB a ogni comando finché non riceve STOPBOOT. Premi «Esci», riaccendi il dispositivo in modalità programmazione e premi di nuovo «Entra in boot»: fino ad allora i comandi a registri restano spenti.",
@@ -1798,6 +1823,7 @@ let port=null,writer=null,reader=null,loopDone=null,wantIds=null;
 let connState=false;       // l'utente ha connesso (anche mentre la porta si riapre)
 let busy=false;            // un'operazione è in corso: niente comandi sovrapposti
 let reconnecting=null;     // promessa della riapertura dopo un riavvio del dongle
+let fine=null;             // perché il collegamento è finito da solo: null | "unplugged" | "notBack"
 let wakeUp=null;           // risveglia l'attesa quando il browser annuncia una porta
 let sentSinceOpen=0;       // messaggi mandati da quando la porta è aperta
 let fresh=false;           // porta riaperta dopo un riavvio, e ancora intatta
@@ -1868,12 +1894,33 @@ async function closePort(){
 }
 async function reopenSame(){const p=port;await closePort();await sleep(100);await openPort(p);}
 
-/* La porta è caduta senza che l'abbiamo chiusa: il dongle si è riavviato (STOPBOOT,
-   oppure un BOOT a cui il dispositivo non ha risposto). Lo si aspetta e si riapre. */
+/* La porta è caduta senza che l'abbiamo chiusa noi. I casi sono due, e li distingue
+   chi stava aspettando:
+   - la pagina ha chiesto un riavvio e lo sta aspettando (STOPBOOT, o un BOOT a cui
+     il dispositivo non risponde: c'è un'attesa in `dropWaiters`): il dongle si è
+     riavviato. Lo si aspetta e si riapre, come sempre;
+   - nessuno ha chiesto niente: il dongle è stato staccato (o si è riavviato da
+     solo). Niente attese e niente riaperture: la pagina torna scollegata, lo dice,
+     e «Connetti dongle» è subito premibile.
+   Fino alla 2.1.0 ogni caduta passava per un riavvio: dopo uno stacco a mano,
+   dieci secondi di «riapro la porta…» con «Connetti» spento (l'unico pulsante
+   acceso era «Disconnetti»), e un altro dongle già concesso al sito veniva aperto
+   da solo al posto del primo.
+   Ci si arriva da due strade, la read rifiutata (la fine di readLoop) e l'evento
+   `disconnect` del browser: conta la prima, la seconda trova `port` già cambiata. */
 function onPortLost(p){
-  try{if(writer)writer.releaseLock();}catch(e){}
+  if(p!==port)return;
+  const r=reader,w=writer,l=loopDone;
   port=null;writer=null;reader=null;
-  try{p.close().catch(()=>{});}catch(e){}
+  /* Se è arrivato solo l'evento, la read è ancora in attesa: la si annulla, si
+     aspetta che il ciclo di lettura esca, e solo allora si chiude (una porta coi
+     flussi ancora presi non si chiude). Non si aspetta: lo stato cambia adesso. */
+  (async()=>{
+    try{if(r)await r.cancel();}catch(e){}
+    try{if(l)await l;}catch(e){}
+    try{if(w)w.releaseLock();}catch(e){}
+    try{await p.close();}catch(e){}
+  })();
   inBoot=false;bootTarget=null;bootStale=null;azzeraLetti();
   if(dfuPending){
     /* L'utente ha chiesto l'aggiornamento del firmware e la porta è caduta: il dongle
@@ -1886,7 +1933,7 @@ function onPortLost(p){
     syncUi();
     return;
   }
-  if(!dropWaiters.length)log(I18N.t("logLost"));
+  if(!dropWaiters.length){chiuso("unplugged");return;}
   const back=reopenAfterReset().finally(()=>{reconnecting=null;syncUi();});
   reconnecting=back;
   /* chi aspettava la caduta riceve la promessa della riapertura, non la va a
@@ -1894,12 +1941,30 @@ function onPortLost(p){
   dropWaiters.splice(0).forEach(f=>f(back));
   syncUi();
 }
+/* Il collegamento è finito senza «Disconnetti»: la pagina torna scollegata e dice
+   perché, nella targhetta e accanto ai pulsanti (renderStatus), finché non ci si
+   ricollega. Per chiave, non per testo: si riscrive al cambio di lingua. */
+function chiuso(perche){
+  fine=perche;
+  setConn(false);porta=null;renderPorta();
+  log(I18N.t(perche==="unplugged"?"logUnplugged":"logNotBack"));
+}
 async function reopenAfterReset(){
   log(I18N.t("logWaitBack"));
-  const ok=await waitForDongle(BACK_WAIT);
+  let ok=await waitForDongle(BACK_WAIT);
+  /* «Disconnetti» premuto proprio mentre la porta si riapriva: la si richiude */
+  if(ok&&!connState){await closePort();ok=false;}
   if(ok){fresh=true;log(I18N.t("logBack"));}
-  else if(connState){setConn(false);porta=null;renderPorta();log(I18N.t("logNotBack"));}
+  else if(connState)chiuso("notBack");
   return ok;
+}
+/* «Disconnetti» mentre si aspetta il dongle dopo un riavvio: annulla l'attesa. Non
+   passa da run(): l'operazione che ha chiesto il riavvio è ancora in corso (per
+   questo la pagina è occupata), e finisce da sé appena l'attesa si sveglia. */
+function cancelWait(){
+  setConn(false);porta=null;renderPorta();
+  log(I18N.t("logWaitCancelled"));
+  if(wakeUp){const f=wakeUp;wakeUp=null;f();}
 }
 /* Dopo un riavvio il permesso sulla porta resta (il dongle ha un numero di serie),
    ma il browser la ripresenta come porta nuova: la si ritrova fra quelle già
@@ -1988,6 +2053,12 @@ async function run(fn){
   catch(e){log("["+I18N.t("errWord")+": "+((e&&e.message)||e)+"]");}
   finally{
     if(reconnecting){try{await reconnecting;}catch(e){}}
+    /* «Connesso» senza porta e senza nessuno che la aspetti non è uno stato: succede
+       se lo stacco arriva mentre la pagina tiene la porta chiusa per riaprirla
+       (reopenSame: nessuna read in corso, e la riapertura fallisce). È uno stacco
+       come gli altri. Prima restava «connesso» coi comandi spenti, e l'unica uscita
+       era «Disconnetti». */
+    if(connState&&!port)chiuso("unplugged");
     busy=false;syncUi();
   }
 }
@@ -2006,6 +2077,7 @@ async function connect(){
     wantIds=i.usbVendorId!=null?{vid:i.usbVendorId,pid:i.usbProductId}:null;
     activation="unknown";actMsg=null;inBoot=false;bootTarget=null;bootStale=null;
     dfuEsito=null;dfuPending=false;renderDfu();
+    fine=null;
     await openPort(p);
     porta={vid:i.usbVendorId,pid:i.usbProductId};
     const atteso=(i.usbVendorId===VID&&i.usbProductId===PID);
@@ -2064,13 +2136,18 @@ async function resetDongle(){
          per una chiave sbagliata. Anche questo vuol dire «non attivato». */
       if(/ACTIV(ENOT|FAKE)/.test(raw(mine))){res="notActivated";break;}
     }
-  }finally{if(col===mine)col=null;}
+    if(d.done)res="drop";     // caduta proprio allo scadere: è comunque il riavvio
+  }finally{
+    if(col===mine)col=null;
+    /* Un'attesa lasciata in `dropWaiters` (la scrittura è fallita) farebbe passare
+       per un riavvio chiesto dalla pagina il prossimo stacco a mano. */
+    if(!d.done)cancelDrop(d);
+  }
   if(res==="drop"){
     const ok=await d.back;
     if(ok){activation="yes";return "reset";}
     return "lost";
   }
-  cancelDrop(d);
   if(res==="notActivated"){if(activation!=="not")log(I18N.t("logActNot"));activation="not";}
   else log(I18N.t("logNoReset"));
   return res;
@@ -2089,12 +2166,13 @@ async function enterBoot(){
      si riavvia da solo e la porta cade. */
   const d=expectDrop();
   let r=[];
-  for(let i=0;i<seq.length&&!d.done;i++){
-    const last=i===seq.length-1;
-    r=await sendCollect([...enc("BOOT"),seq[i]],last?BOOT_WAIT:250,last?(x=>raw(x).includes("BOOTOK")):null);
-  }
+  try{
+    for(let i=0;i<seq.length&&!d.done;i++){
+      const last=i===seq.length-1;
+      r=await sendCollect([...enc("BOOT"),seq[i]],last?BOOT_WAIT:250,last?(x=>raw(x).includes("BOOTOK")):null);
+    }
+  }finally{if(!d.done)cancelDrop(d);}      // anche se una scrittura fallisce: vedi resetDongle
   if(d.done){log(I18N.t("bootDropMsg"));await d.back;return;}
-  cancelDrop(d);
   if(raw(r).includes("BOOTOK")){
     inBoot=true;bootTarget=t;bootStale=null;ecoCorta=false;activation="yes";log("["+I18N.t("bootOkMsg")+" "+devName(t)+"]");
     syncUi();
@@ -2105,11 +2183,13 @@ async function enterBoot(){
 }
 async function exitBoot(){
   const d=expectDrop();
-  await write(enc("STOPBOOT"));log(I18N.t("bootExitMsg"));
-  const start=performance.now();
-  while(!d.done&&performance.now()-start<RESET_WAIT)await sleep(20);
+  try{
+    await write(enc("STOPBOOT"));log(I18N.t("bootExitMsg"));
+    const start=performance.now();
+    while(!d.done&&performance.now()-start<RESET_WAIT)await sleep(20);
+  }finally{if(!d.done)cancelDrop(d);}      // anche se la scrittura fallisce: vedi resetDongle
   if(d.done){await d.back;return;}
-  cancelDrop(d);inBoot=false;bootTarget=null;bootStale=null;azzeraLetti();log(I18N.t("logNoReset"));
+  inBoot=false;bootTarget=null;bootStale=null;azzeraLetti();log(I18N.t("logNoReset"));
 }
 
 /* ---------- aggiornamento firmware del dongle ----------
@@ -2891,9 +2971,13 @@ async function readMac(){
 /* ---------- stato a video ---------- */
 function renderStatus(){
   const s=$("st");
-  if(reconnecting){s.textContent=I18N.t("stReopening");s.className="pill warn";}
+  if(connState&&reconnecting){s.textContent=I18N.t("stReopening");s.className="pill warn";}
   else if(connState){s.textContent=I18N.t("stConnected");s.className="pill on";}
+  else if(fine==="unplugged"){s.textContent=I18N.t("stUnplugged");s.className="pill bad";}
   else{s.textContent=I18N.t("stDisconnected");s.className="pill";}
+  /* perché il collegamento è finito da solo, accanto ai pulsanti */
+  const k=connState?null:{unplugged:"hUnplugged",notBack:"hNotBack"}[fine],m=$("connMsg");
+  m.hidden=!k;m.textContent=k?I18N.t(k,{s:BACK_WAIT/1000}):"";
 }
 function renderBootPill(){
   const p=$("bootSt");
@@ -2920,7 +3004,7 @@ function renderDfu(){
 /* Perché i comandi sono spenti: una riga sola, la più importante. */
 function gateMsg(){
   if(!connState)return null;
-  if(reconnecting)return I18N.t("hReopening");
+  if(reconnecting)return I18N.t("hReopening",{s:BACK_WAIT/1000});
   if(activation==="not")return I18N.t("hActNot");
   if(activation==="waitKey")return I18N.t("hWaitKey");
   if(!inBoot)return I18N.t("needBootMsg");
@@ -2945,8 +3029,10 @@ function syncUi(){
   /* bootStale: dopo un AB all'eco o un comando senza risposta il dongle non va più
      usato finché non si rifà il boot (vedi radioEsito) */
   const ready=idle&&inBoot&&bootTarget===t&&!actBlock&&!bootStale;
-  $("btnConn").disabled=connState||busy||!Seriale.via;
-  $("btnDisc").disabled=!connState||busy;
+  $("btnConn").disabled=connState||busy||!!reconnecting||!Seriale.via;
+  /* durante l'attesa di un riavvio la pagina è occupata, ma «Disconnetti» resta
+     acceso: è il modo di annullare l'attesa (cancelWait) */
+  $("btnDisc").disabled=!connState||(busy&&!reconnecting);
   $("btnBoot").disabled=!idle||actBlock;
   $("btnStop").disabled=!idle||!inBoot;
   document.querySelectorAll(".needboot").forEach(b=>{b.disabled=!ready;});
@@ -2987,7 +3073,7 @@ function syncUi(){
 
 /* ---------- collegamenti ---------- */
 $("btnConn").onclick=connect;
-$("btnDisc").onclick=()=>run(disconnect);
+$("btnDisc").onclick=()=>{if(reconnecting)cancelWait();else run(disconnect);};
 $("btnBoot").onclick=()=>run(enterBoot);
 $("btnStop").onclick=()=>run(exitBoot);
 $("btnFw").onclick=()=>run(readFw);
@@ -3029,6 +3115,9 @@ for(const k in BTN){
 
 /* Il browser annuncia una porta che ricompare: sveglia chi la sta aspettando. */
 Seriale.on("connect",()=>{if(wakeUp){const f=wakeUp;wakeUp=null;f();}});
+/* E una che sparisce: se è la nostra, la porta è caduta anche se la read in corso
+   non è stata rifiutata (onPortLost decide se è un riavvio atteso o uno stacco). */
+Seriale.on("disconnect",p=>{if(p===port)onPortLost(p);});
 
 $("btnNote").onclick=()=>{const s=$("noteIn").value.trim();if(!s)return;
   log("## "+I18N.t("noteMark")+": "+s);$("noteIn").value="";};

@@ -27,6 +27,11 @@
  *  - l'aggiornamento firmware del dongle (DONGLEDFU): in boot sul dongle il tasto
  *    manda il token e gestisce sia la porta che cade (il dongle passa in
  *    aggiornamento) sia il dongle che resta, senza errori; fuori da lì è spento;
+ *  - il dongle staccato a mano: la pagina torna scollegata da sola, lo dice, e
+ *    «Connetti» funziona senza premere prima «Disconnetti» (read rifiutata ed
+ *    evento, uno solo dei due, a metà di un'operazione, a porta chiusa); il
+ *    riavvio chiesto dalla pagina resta aspettato e riaperto, con «Disconnetti»
+ *    che annulla l'attesa e la scadenza detta a video;
  *  - la targhetta rossa nell'indice e l'avviso in cima alla pagina.
  * Nessun hardware.
  *
@@ -70,6 +75,13 @@ function dongleStub(opts) {
     ignoraDati: false,      // true = risponde DO ai dati ma non salva (riletto diverso)
     abDatiReg: null,        // registro i cui DATI ricevono AB
     dfuDrops: false,        // true = a DONGLEDFU (dongle in boot) la porta cade e non ricompare
+    nonRicompare: false,    // true = dopo un riavvio il dongle non ricompare (l'attesa scade)
+    /* Lo stacco a mano (vedi sim.stacca più sotto), a comando del test:
+       staccaSu = il messaggio (esadecimale) alla cui scrittura il dongle viene
+       staccato, senza risposta; staccaAllaChiusura = alla prossima close() della
+       pagina, cioè mentre la porta è chiusa e nessuna lettura è in corso;
+       scritturaFallisce = quante scritture devono fallire, a porta ancora lì. */
+    staccaSu: null, staccaAllaChiusura: false, scritturaFallisce: 0,
     /* I modelli dei due dispositivi. Valori inventati, scelti apposta lontani da
        quelli dei dispositivi veri dell'utente: la repo è pubblica, e un MAC O2 è
        un pezzo del MAC del chip. `chip` è 0x70 (basso, alto): il controller lo
@@ -122,17 +134,30 @@ function dongleStub(opts) {
         opened = false; sim.clean = false; sim.events.push('close');
         try { ctrl.close(); } catch (e) {}
         stream = null;
+        if (sim.staccaAllaChiusura) { sim.staccaAllaChiusura = false; setTimeout(() => sim.stacca(), 20); }
       },
       async setSignals(s) { if (s && s.dataTerminalReady) sim.events.push('dtr'); },
       getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
       get connected() { return !lost; },
       get readable() { return (opened && !lost) ? stream : null; },
-      get writable() { return { getWriter: () => ({ write: async b => handle([...b]), releaseLock() {} }) }; },
+      /* Su una porta persa (o chiusa) la scrittura viene rifiutata, come in Chrome. */
+      get writable() {
+        return { getWriter: () => ({ releaseLock() {}, write: async b => {
+          if (lost || !opened) throw new DOMException('The device has been lost.', 'NetworkError');
+          if (sim.scritturaFallisce > 0) { sim.scritturaFallisce--; throw new DOMException('scrittura fallita (voluta dal test)', 'NetworkError'); }
+          handle([...b]);
+        } }) };
+      },
       _push(arr) { if (opened && !lost && ctrl) { try { ctrl.enqueue(new Uint8Array(arr)); } catch (e) {} } },
+      /* La porta persa come la vede la pagina in Chrome: la read in corso viene
+         rifiutata (NetworkError) e `readable` diventa null. */
       _lose() {
         lost = true; opened = false;
         try { ctrl.error(new DOMException('The device has been lost.', 'NetworkError')); } catch (e) {}
       },
+      /* Persa, ma la read in corso NON viene rifiutata: resta in attesa, e alla
+         pagina arriva solo l'evento `disconnect`. */
+      _sparisci() { lost = true; },
     };
     return p;
   }
@@ -154,13 +179,40 @@ function dongleStub(opts) {
       old._lose();
       sim.ports = sim.ports.filter(x => x !== old);
       (listeners.disconnect || []).forEach(f => f({ target: old }));
+      if (sim.nonRicompare) return;
       setTimeout(() => {
         const np = makePort();
         sim.ports.push(np); sim.clean = true;
+        sim.events.push('ricompare');
         (listeners.connect || []).forEach(f => f({ target: np }));
       }, sim.reappearMs);
     }, 40);
   }
+  /* Lo STACCO A MANO, come lo fa Chrome: la read in corso viene rifiutata
+     (NetworkError), `readable` diventa null, la porta esce da getPorts() e arriva
+     l'evento `disconnect`. Nessuno ha chiesto un riavvio, e il dongle non ricompare
+     finché il test non lo riattacca (sim.attacca). Le due metà, una alla volta:
+     `soloEvento` = la read resta in attesa e arriva solo l'evento; `senzaEvento` =
+     solo la read rifiutata. Fino alla 2.1.0 il simulatore faceva cadere la porta
+     solo dentro un riavvio o un DONGLEDFU, cioè sempre dopo un comando della
+     pagina: lo stacco a mano non lo provava nessuno. */
+  sim.stacca = function (o) {
+    o = o || {};
+    const old = current;
+    sim.events.push('stacco');
+    Object.assign(sim, { state: 'wait', target: null, pendingData: null, actWait: false, abAll: false, waiting: false });
+    if (o.soloEvento) old._sparisci(); else old._lose();
+    sim.ports = sim.ports.filter(x => x !== old);
+    if (!o.senzaEvento) (listeners.disconnect || []).forEach(f => f({ target: old }));
+  };
+  /* Il dongle riattaccato: una porta nuova, stesso VID/PID, già concessa al sito
+     (il dongle ha un numero di serie), e l'evento `connect`. */
+  sim.attacca = function () {
+    const np = makePort();
+    sim.ports.push(np); sim.clean = true;
+    sim.events.push('attacco');
+    (listeners.connect || []).forEach(f => f({ target: np }));
+  };
   /* DONGLEDFU: il dongle passa in aggiornamento. Come il riavvio la porta cade, ma
      il dongle NON ricompare come 1fee:0002 (si ripresenta come un altro dispositivo
      USB): niente porta nuova da ritrovare. */
@@ -209,6 +261,7 @@ function dongleStub(opts) {
   function handle(b) {
     const s = String.fromCharCode(...b);
     sim.sent.push(hex(b)); sim.events.push('w:' + label(b));
+    if (sim.staccaSu && hex(b) === sim.staccaSu) { sim.staccaSu = null; setTimeout(() => sim.stacca(), 5); return; }
     if (pending > 0) sim.overlap.push(hex(b));
     else if (lastReplyAt && performance.now() - lastReplyAt < 10) sim.tooSoon.push(hex(b));
     const first = sim.onlyBoot05;
@@ -335,7 +388,10 @@ function dongleStub(opts) {
   Object.defineProperty(navigator, 'serial', {
     configurable: true,
     value: {
-      async requestPort() { return sim.ports[0]; },
+      async requestPort() {
+        if (!sim.ports.length) throw new DOMException('No port selected by the user.', 'NotFoundError');
+        return sim.ports[0];
+      },
       async getPorts() { return sim.ports.slice(); },
       addEventListener(t, f) { (listeners[t] = listeners[t] || []).push(f); },
       removeEventListener() {},
@@ -1461,6 +1517,189 @@ if (require.main === module) (async () => {
     ok(st.dfuCmd.length === 0 && !st.sent.includes(DFUBYTES), 'conferma annullata: nessun DONGLEDFU');
     ok((await p.locator('#btnConn').isDisabled()) && !(await p.locator('#btnDfu').isDisabled()),
        'il dongle resta collegato e in boot');
+    await p.close();
+  }
+
+  // ===================================================================
+  /* Il dongle staccato a mano (utente, 01/01/2027: «quando il dongle si scollega la
+     pagina non lo capisce e devo premere prima Disconnetti»). Fino alla 2.1.0 ogni
+     caduta della porta passava per un riavvio: dieci secondi di «riapro la porta…»
+     con «Connetti» spento, poi «non connesso» senza dire perché. Ora una caduta
+     che la pagina non ha chiesto è uno stacco: subito scollegata, lo dice, e
+     «Connetti dongle» funziona senza altri gesti. Ogni caso su una pagina nuova. */
+  console.log('\n== DONGLE STACCATO A MANO ==');
+  const stacca = (p, o) => p.evaluate(o => __sim.stacca(o), o || {});
+  /* entro mezzo secondo dallo stacco */
+  const eStaccato = async (p, nome) => {
+    await p.waitForTimeout(500);
+    const st = await txt(p, '#st');
+    ok(/staccato/.test(st), nome + ': la targhetta dice «dongle staccato»: ' + st);
+    ok(!(await p.locator('#btnConn').isDisabled()) && (await p.locator('#btnDisc').isDisabled()),
+       nome + ': «Connetti dongle» è acceso e «Disconnetti» spento, senza altri gesti');
+    const vis = await p.locator('#connMsg').count() && await p.locator('#connMsg').isVisible();
+    const msg = vis ? await txt(p, '#connMsg') : '(niente)';
+    ok(vis && /staccato/.test(msg) && /Connetti dongle/.test(msg), nome + ': e accanto ai pulsanti c\'è scritto cosa è successo: ' + msg);
+    ok((await p.evaluate(() => document.body.dataset.busy)) === 'false' && !(await p.locator('#bootSt').isVisible()),
+       nome + ': la pagina non è occupata e non si dice più in boot');
+    ok(/staccato/.test(await logTxt(p)), nome + ': anche il registro lo dice');
+  };
+  /* il dongle riattaccato non si apre da solo; «Connetti» lo apre, e il boot va */
+  const eRicollega = async (p, nome, tgt) => {
+    await pulisci(p);
+    await p.evaluate(() => __sim.attacca());
+    await p.waitForTimeout(700);
+    let st = await sim(p);
+    ok(!st.events.includes('open') && /staccato/.test(await txt(p, '#st')),
+       nome + ': il dongle riattaccato non viene aperto da solo: ' + st.events.join(' '));
+    st = await act(p, '#btnConn');
+    ok(st.events.includes('open') && (await txt(p, '#st')) === 'connesso' && !(await p.locator('#connMsg').isVisible()),
+       nome + ': «Connetti dongle» lo riapre, e l\'avviso dello stacco sparisce: ' + await txt(p, '#st'));
+    if (!tgt) return;
+    await p.selectOption('#tgt', tgt);
+    st = await act(p, '#btnBoot');
+    ok(/in boot/.test(await txt(p, '#bootSt')) && st.dangerous.length === 0, nome + ': e si rientra in boot: ' + await txt(p, '#bootSt'));
+  };
+
+  /* 1) fermo, fuori dal boot: come Chrome (read rifiutata, readable nullo, evento) */
+  {
+    const p = await apri(ctx, {}, errors);
+    await act(p, '#btnConn');
+    await stacca(p);
+    await eStaccato(p, 'fuori dal boot');
+    await eRicollega(p, 'fuori dal boot', 'dongle');
+    await p.close();
+  }
+  /* 2) fermo, in boot sul dongle */
+  {
+    const p = await apri(ctx, {}, errors);
+    await bootSulDongle(p);
+    await stacca(p);
+    await eStaccato(p, 'in boot sul dongle');
+    await eRicollega(p, 'in boot sul dongle', 'dongle');
+    await p.close();
+  }
+  /* 3) fermo, in boot su un controller: i valori letti non restano a video */
+  {
+    const p = await apri(ctx, {}, errors);
+    await act(p, '#btnConn');
+    await p.selectOption('#tgt', 'controller');
+    await act(p, '#btnBoot');
+    await stacca(p);
+    await eStaccato(p, 'in boot sul controller');
+    ok((await txt(p, '#curMacNow')) === '—' && (await txt(p, '#curFab')) === '—' && await p.locator('#btnReadAll').isDisabled(),
+       'in boot sul controller: i valori letti dal dispositivo spariscono e i comandi si spengono: ' + await txt(p, '#curMacNow'));
+    await eRicollega(p, 'in boot sul controller', 'controller');
+    ok((await txt(p, '#curMacNow')) === 'a1:b2' && /letto tutto/.test(await txt(p, '#rdStato')),
+       'in boot sul controller: e la lettura automatica riparte: ' + await txt(p, '#rdStato'));
+    await p.close();
+  }
+  /* 4) arriva SOLO l'evento: la read in corso non viene rifiutata */
+  {
+    const p = await apri(ctx, {}, errors);
+    await bootSulDongle(p);
+    await stacca(p, { soloEvento: true });
+    await eStaccato(p, 'solo l\'evento disconnect');
+    await eRicollega(p, 'solo l\'evento disconnect', 'dongle');
+    await p.close();
+  }
+  /* 5) SOLO la read rifiutata, senza evento */
+  {
+    const p = await apri(ctx, {}, errors);
+    await act(p, '#btnConn');
+    await stacca(p, { senzaEvento: true });
+    await eStaccato(p, 'solo la read rifiutata');
+    await eRicollega(p, 'solo la read rifiutata', null);
+    await p.close();
+  }
+  /* 6) durante la lettura automatica: l'operazione si ferma e la pagina si libera */
+  {
+    const p = await apri(ctx, { staccaSu: '09 12 00 20 05' }, errors);
+    await act(p, '#btnConn');
+    await p.selectOption('#tgt', 'controller');
+    await pulisci(p);
+    await p.click('#btnBoot');
+    await p.waitForFunction(() => __sim.events.includes('stacco'), null, { timeout: 15000 });
+    await eStaccato(p, 'durante la lettura automatica');
+    ok(/interrotta/.test(await txt(p, '#rdStato')), 'durante la lettura automatica: la lettura dice di essersi interrotta: ' + await txt(p, '#rdStato'));
+    await eRicollega(p, 'durante la lettura automatica', 'controller');
+    await p.close();
+  }
+  /* 7) nessuna read in corso: lo stacco arriva mentre la pagina tiene la porta chiusa
+        per riaprirla (STOPBOOT deve essere il primo messaggio). Prima restava
+        «connesso» senza porta, e l'unica uscita era «Disconnetti». */
+  {
+    const p = await apri(ctx, {}, errors);
+    await act(p, '#btnConn');
+    await act(p, '#btnActRead');                    // un messaggio dopo l'apertura: il boot dopo riapre la porta
+    ok(/già attivato/.test(await txt(p, '#actOut')), 'nessuna read in corso: prima un READACTIV (dongle già attivato)');
+    await setSim(p, { staccaAllaChiusura: true });
+    await pulisci(p);
+    await p.click('#btnBoot');
+    await p.waitForFunction(() => __sim.events.includes('stacco'), null, { timeout: 15000 });
+    const st = await sim(p);
+    ok(prima(st.events, 'close', 'stacco') && !st.events.includes('w:STOPBOOT'), 'nessuna read in corso: staccato a porta chiusa, prima di STOPBOOT: ' + st.events.join(' '));
+    await eStaccato(p, 'nessuna read in corso');
+    await eRicollega(p, 'nessuna read in corso', 'dongle');
+    await p.close();
+  }
+  /* 8) una scrittura fallita non lascia un'attesa di riavvio appesa: lo stacco dopo
+        resta uno stacco, non dieci secondi di «riapro la porta…» */
+  {
+    const p = await apri(ctx, {}, errors);
+    await bootSulDongle(p);
+    await setSim(p, { scritturaFallisce: 1 });
+    await act(p, '#btnStop');
+    ok(/scrittura fallita/.test(await logTxt(p)) && (await txt(p, '#st')) === 'connesso',
+       'scrittura fallita: l\'errore va nel registro e la porta resta aperta');
+    await stacca(p);
+    await eStaccato(p, 'dopo una scrittura fallita');
+    await p.close();
+  }
+
+  // ===================================================================
+  /* Il riavvio che la pagina ha chiesto resta un riavvio: lo si aspetta e si riapre
+     (i casi lunghi stanno sopra: STOPBOOT prima di ogni boot, BOOT senza risposta).
+     Qui l'attesa vista da chi guarda: «Disconnetti» la annulla, e se scade la
+     pagina torna scollegata e lo dice. */
+  console.log('\n== RIAVVIO CHIESTO DALLA PAGINA: ATTESA, ANNULLO, SCADENZA ==');
+  {
+    const p = await apri(ctx, { reappearMs: 3000 }, errors);
+    await act(p, '#btnConn');
+    await pulisci(p);
+    await p.click('#btnBoot');
+    await p.waitForFunction(() => __sim.events.includes('reset'), null, { timeout: 15000 });
+    await p.waitForTimeout(400);
+    ok(/riapro/.test(await txt(p, '#st')) && await p.locator('#btnConn').isDisabled(),
+       'durante l\'attesa: «riapro la porta…» e «Connetti» spento: ' + await txt(p, '#st'));
+    ok(await p.locator('#bootHint').isVisible() && /Disconnetti/.test(await txt(p, '#bootHint')),
+       'la riga dice che «Disconnetti» annulla l\'attesa: ' + await txt(p, '#bootHint'));
+    ok(!(await p.locator('#btnDisc').isDisabled()), '«Disconnetti» è acceso durante l\'attesa (prima era spento: la pagina era occupata)');
+    if (!(await p.locator('#btnDisc').isDisabled())) await p.click('#btnDisc');
+    await p.waitForTimeout(400);
+    ok((await txt(p, '#st')) === 'non connesso' && !(await p.locator('#btnConn').isDisabled()) &&
+       (await p.evaluate(() => document.body.dataset.busy)) === 'false',
+       'annullata: subito «non connesso», «Connetti» acceso, pagina libera: ' + await txt(p, '#st'));
+    await p.waitForFunction(() => __sim.events.includes('ricompare'), null, { timeout: 15000 });
+    await p.waitForTimeout(600);
+    const st = await sim(p);
+    ok(!st.events.slice(st.events.indexOf('ricompare')).includes('open') && (await txt(p, '#st')) === 'non connesso',
+       'e quando il dongle ricompare non viene riaperto: ' + st.events.join(' '));
+    const st2 = await act(p, '#btnConn');
+    ok(st2.events.includes('open') && (await txt(p, '#st')) === 'connesso', 'poi «Connetti dongle» funziona');
+    await p.close();
+  }
+  {
+    const p = await apri(ctx, { nonRicompare: true }, errors);
+    await act(p, '#btnConn');
+    const t0 = Date.now();
+    await act(p, '#btnBoot');                       // STOPBOOT, la porta cade, il dongle non torna: l'attesa scade
+    const sec = (Date.now() - t0) / 1000;
+    ok(sec > 9 && sec < 14, 'il dongle non ricompare: l\'attesa dura i suoi 10 s (' + sec.toFixed(1) + ' s)');
+    const vis = await p.locator('#connMsg').count() && await p.locator('#connMsg').isVisible();
+    const msg = vis ? await txt(p, '#connMsg') : '(niente)';
+    ok(vis && /non è ricomparso/.test(msg) && /10 s/.test(msg), 'scaduta: a video c\'è scritto che non è ricomparso: ' + msg);
+    ok((await txt(p, '#st')) === 'non connesso' && !(await p.locator('#btnConn').isDisabled()) && (await p.locator('#btnDisc').isDisabled()),
+       'e la pagina è tornata scollegata, con «Connetti» acceso: ' + await txt(p, '#st'));
     await p.close();
   }
 

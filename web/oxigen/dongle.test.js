@@ -244,6 +244,48 @@ ok(OX.fattore.salva(97.7) === 97.7 && OX.fattore.leggi() === 97.7, "97,7 sì, e 
   ok(s3.fase === "notact", "«04 0F» e poi più niente: dongle non attivato (fase: " + s3.fase + ")");
   await s3.chiudi();
 
+  /* ---- dongle staccato ----
+   * La porta caduta da sola si viene a sapere da due strade: la lettura in corso
+   * rifiutata e l'evento `disconnect` del browser. Arrivano tutte e due, in un
+   * ordine che non è promesso, e la seconda può cadere mentre la prima sta ancora
+   * aspettando la close() della porta: la sessione si chiude una volta sola. */
+  console.log("\n== DONGLE STACCATO: DUE STRADE, UNA CHIUSURA SOLA ==");
+  const ascoltiS = {};
+  globalThis.window = { addEventListener() {} };
+  globalThis.Seriale = { on(ev, fn) { (ascoltiS[ev] = ascoltiS[ev] || []).push(fn); } };
+  const portaCheCade = () => {
+    const p = { chiuse: 0, ctl: null, persa: false };
+    const flusso = new ReadableStream({ start(c) { p.ctl = c; } });
+    p.porta = {
+      async open() {}, async setSignals() {},
+      async close() { p.chiuse++; await new Promise(r => setTimeout(r, 5)); },
+      getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
+      writable: { getWriter: () => ({ async write() {}, releaseLock() {} }) },
+      get readable() { return p.persa ? null : flusso; }
+    };
+    /* come il browser: la lettura in corso rifiutata e `readable` nullo… */
+    p.rifiuta = () => { p.persa = true; try { p.ctl.error(new Error("The device has been lost.")); } catch (e) {} };
+    /* …e l'evento */
+    p.evento = () => { p.persa = true; (ascoltiS.disconnect || []).forEach(f => f(p.porta)); };
+    return p;
+  };
+  const staccato = async (nome, come) => {
+    const p = portaCheCade(), s = new OX.Sessione({}), chiuse = [], righe = [];
+    s.on("chiusa", c => chiuse.push(c)); s.on("log", l => righe.push(l));
+    await s.apri(p.porta);
+    await come(p);
+    await new Promise(r => setTimeout(r, 40));
+    ok(chiuse.length === 1 && chiuse[0].persa === true && !s.connesso && s.porta === null,
+       nome + ": la sessione si chiude da sola, una volta, e dice che la porta è caduta (chiusa × " + chiuse.length + ")");
+    const perse = righe.filter(l => l === "logLost").length;
+    ok(perse === 1 && p.chiuse === 1, nome + ": una riga sola nel registro e una close() sola (righe " + perse + ", close " + p.chiuse + ")");
+  };
+  await staccato("lettura rifiutata, poi l'evento mentre la porta si chiude", async p => { p.rifiuta(); await new Promise(r => setTimeout(r, 2)); p.evento(); });
+  await staccato("l'evento, poi la lettura rifiutata", async p => { p.evento(); p.rifiuta(); });
+  await staccato("solo l'evento (la lettura resta in attesa)", async p => { p.evento(); });
+  await staccato("solo la lettura rifiutata", async p => { p.rifiuta(); });
+  delete globalThis.window; delete globalThis.Seriale;
+
   Date.now = DateNow;
   console.log(fail ? `\n❌ ${fail} su ${n} controlli falliti` : `\n✅ ${n} controlli, tutto ok`);
   process.exit(fail ? 1 : 0);

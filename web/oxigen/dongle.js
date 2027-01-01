@@ -272,9 +272,7 @@
     ascolti = true;
     if (global.Seriale && global.Seriale.on) {
       global.Seriale.on("disconnect", function (p) {
-        attive.forEach(function (s) {
-          if (s.porta && p === s.porta && s.connesso) { s._chiudoIo = true; s._log(s.t("logLost")); s._chiudiPorta(true); }
-        });
+        attive.forEach(function (s) { if (s.porta && p === s.porta) s._persa(); });
       });
     }
     /* Pagina chiusa durante una gara: tentativo di Stop, senza garanzie. */
@@ -396,6 +394,20 @@
     return fermate;
   };
 
+  /* La porta è caduta da sola (dongle staccato). Lo si viene a sapere da due
+     strade, la lettura in corso rifiutata e l'evento `disconnect` del browser:
+     arrivano tutte e due, in un ordine che non è promesso, e la seconda può
+     cadere mentre la prima sta ancora aspettando la close() della porta. Vale la
+     prima: una riga nel registro e una chiusura sola (prima, con la lettura
+     rifiutata per prima, il registro lo diceva due volte e la porta veniva
+     chiusa due volte). */
+  Sessione.prototype._persa = function () {
+    if (this._chiudoIo || !this.connesso) return Promise.resolve();
+    this._chiudoIo = true;
+    this._log(this.t("logLost"));
+    return this._chiudiPorta(true);
+  };
+
   Sessione.prototype._chiudiPorta = async function (persa) {
     this._leggo = false; this._fermaTimer();
     try { if (this._reader) await this._reader.cancel().catch(function () {}); } catch (e) {}
@@ -426,7 +438,7 @@
         }
       } catch (e) {} finally { try { this._reader.releaseLock(); } catch (e2) {} }
     }
-    if (!this._chiudoIo && this.connesso) { this._log(this.t("logLost")); await this._chiudiPorta(true); }
+    await this._persa();      // il ciclo è finito senza che la porta l'abbiamo chiusa noi
   };
 
   /* Al massimo 32 byte per scrittura: oltre, il dongle smette di seguire il PC
