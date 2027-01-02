@@ -2,9 +2,10 @@
    ⭐ La pagina è un TABELLONE DA BOX: si legge a due o tre metri, con lo schermo
    appoggiato su un tavolo accanto alla pista, anche in pieno sole. Quindi poche
    cose, enormi, ad alto contrasto: il tempo di gara e la classifica (posizione,
-   nome, giri, ultimo giro, migliore). Tutto il resto — intestazione,
-   impostazioni, registro — è sottile, oppure sta sotto la piega; i comandi
-   stanno in una barra in fondo che non esce mai dallo schermo.
+   nome, giri, ultimo giro, migliore). L'intestazione è una riga sottile, i
+   comandi stanno in una barra in fondo che non esce mai dallo schermo; tutto
+   il resto — pista, gara, guidatori, voce e suoni, registro, piè — sta in
+   un'altra vista, le IMPOSTAZIONI (in fondo al foglio, «le due viste»).
 
    La misura della classifica non è scritta qui: la misura app.js sullo spazio
    che c'è davvero (finestra, intestazione, striscia, barra dei comandi, avvisi)
@@ -25,31 +26,63 @@
    convinto di averlo tolto. È la stessa trappola delle fasce in ui.css, vista
    dall'altro lato. Qui la si chiude una volta per tutte. */
 [hidden]{display:none !important}
-html{scroll-behavior:smooth}
+/* ⭐ DUE VISTE nella stessa pagina: il tabellone, a tutto schermo, e le
+   impostazioni (app.js le accende e le spegne con `hidden`, e mette `body.vt`
+   col tabellone). Il corpo è una colonna: col tabellone è alta quanto lo
+   schermo, la classifica prende tutto lo spazio che resta e, se le righe non
+   ci stanno, scorre lei, non il documento. Con le impostazioni scorre il
+   documento, come una pagina.
+   ⚠️ Col tabellone il corpo NON ha `overflow:hidden`, e la vista non si
+   restringe sotto il suo contenuto (`flex:1 0 auto`): su uno schermo molto
+   basso (un telefono in orizzontale con la fascia «Aggiorna» e una riga di
+   avviso sotto la classifica) striscia, avvisi e comandi da soli possono
+   essere più alti della finestra. Lì la classifica tiene il suo minimo
+   (`.tbwrap`), la vista esce dal corpo, il documento scorre e la barra dei
+   comandi resta appiccicata in fondo: «Stop» si raggiunge sempre. Col corpo
+   chiuso (`overflow:hidden`) i comandi finivano fuori dalla finestra, senza
+   modo di arrivarci.
+   svh è l'altezza con le barre del browser aperte, quella che si vede davvero
+   su iPhone e iPad: con vh, quando le barre ci sono, i comandi finirebbero
+   sotto. */
 body{
-  margin:0 auto;max-width:1680px;padding:8px 16px 24px;
+  margin:0;padding:0;min-height:100vh;display:flex;flex-direction:column;
   font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;
   background:var(--bg);color:var(--fg);
 }
+body.vt{height:100vh}
+@supports (height:1svh){ body{min-height:100svh} body.vt{height:100svh} }
+body > .banner{margin:8px 16px 0;flex:none}
+.vista{width:100%;margin:0 auto;padding:8px 16px 6px;min-width:0}
+/* Il titolo di una vista prende il fuoco quando la vista cambia (app.js): chi
+   usa la tastiera vede dov'è (`:focus-visible`), col dito non compare niente. */
+.vista [tabindex="-1"]:focus:not(:focus-visible){outline:0}
+/* Il tabellone: la riga in alto, e sotto il tabellone vero, che prende tutto il
+   resto. I 6 px in fondo sono quelli che la barra dei comandi tiene dal bordo
+   dello schermo (`bottom:6px`). */
+.vista.tab{max-width:1680px;flex:1 0 auto;display:flex;flex-direction:column}
 a{color:var(--acc)}
 
 /* ---- intestazione: una riga sottile ------------------------------------- */
 /* Il selettore della lingua ha l'aspetto comune (`.langsel` in ui.css), come
    su tutte le altre pagine. Qui l'intestazione è UNA riga: in gara non serve, e
    ogni pixel in altezza lo perdono i numeri. */
-.testata{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:44px;margin-bottom:8px}
-.topline{display:flex;align-items:center;gap:10px;min-width:0}
-.back{display:inline-block;text-decoration:none;font-size:13px;color:var(--mut)}
+/* Una riga sola, alta 44 px come prima (ma senza lingua e tema, che stanno
+   nell'intestazione delle impostazioni): ritorno al sito, titolo, voce, suoni,
+   impostazioni. Ogni bersaglio è alto 44 px: sull'iPad si tocca col dito. */
+.testata{display:flex;flex-wrap:nowrap;align-items:center;gap:6px 14px;min-height:44px;margin-bottom:8px;flex:none}
+.back{display:inline-flex;align-items:center;min-height:44px;flex:none;text-decoration:none;font-size:13px;color:var(--mut);white-space:pre}
 .back:hover{color:var(--acc)}
-.testata h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.01em}
-.tools{display:flex;align-items:center;gap:8px 14px;margin-left:auto;flex-wrap:wrap}
-.tog{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);cursor:pointer;min-height:36px}
+.testata h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tools{display:flex;align-items:center;gap:6px 12px;margin-left:auto;flex:none}
+.tog{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--mut);cursor:pointer;
+     min-height:44px;min-width:44px}
 .togtxt{margin-left:-2px}
 /* Il passaggio fra tabellone e impostazioni: un link che sembra un pulsante,
-   perché è un salto nella pagina, non un comando. */
-.navbtn{display:inline-flex;align-items:center;min-height:36px;padding:5px 12px;border:1px solid var(--bd);
+   perché è un salto di vista, non un comando. */
+.navbtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:5px 12px;border:1px solid var(--bd);
         border-radius:9px;background:var(--card);color:var(--fg);text-decoration:none;font-weight:600;
         font-size:14px;white-space:nowrap}
+.navbtn.forte{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
 .navbtn:hover{border-color:var(--acc)}
 .navbtn .navtxt{margin-left:.4em}
 
@@ -63,22 +96,13 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
       padding:10px 13px;margin:14px 0 0;font-size:13px;line-height:1.5}
 
 /* ---- il tabellone ----------------------------------------------------------
-   Una colonna alta quanto lo schermo sotto l'intestazione (`--sopra`, la misura
-   app.js): la striscia, la classifica, che prende lo spazio che avanza, e i
-   comandi in fondo. svh è l'altezza con le barre del browser aperte, quella che
-   si vede davvero su iPhone e iPad: con vh, quando le barre ci sono, i comandi
-   finirebbero sotto. */
+   Una colonna che prende lo schermo sotto l'intestazione: la striscia, la
+   classifica, che prende lo spazio che avanza, e i comandi in fondo. */
 .tabellone{
   --fs:32px;
   display:flex;flex-direction:column;gap:12px;
-  min-height:calc(100vh - var(--sopra,60px));
-  scroll-margin-top:8px;
+  flex:1 0 auto;min-width:0;
 }
-@supports (height:1svh){ .tabellone{min-height:calc(100svh - var(--sopra,60px))} }
-/* La sonda dell'altezza «piccola» della finestra (100svh): app.js la legge per
-   non fare i conti su un'altezza che le barre di Safari si riprendono. */
-.sonda-svh{position:fixed;top:0;left:-10px;width:1px;height:100vh;visibility:hidden;pointer-events:none}
-@supports (height:1svh){ .sonda-svh{height:100svh} }
 
 /* ---- la testa: una striscia su una riga ----------------------------------
    Tre celle: la GUIDA (quanto manca: «MANCANO · su 30 · 6 giri», «TRAGUARDO ·
@@ -240,7 +264,13 @@ h3{font-size:14px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;le
    colonna e si confrontano a colpo d'occhio. Ogni riga ha a sinistra il COLORE
    DEL POSTO (`--posto1..8` di ui.css, dal nono si ricomincia): la propria auto
    si trova senza leggere il nome. */
-.tbwrap{flex:1 0 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* ⭐ La classifica prende tutto lo spazio fra la striscia e la barra dei comandi
+   (`flex:1 1 0`: quello spazio, qualunque cosa contenga; app.js lo misura per
+   scegliere la misura dei numeri), e se le righe non ci stanno nemmeno al
+   minimo scorre LEI, non il documento: la barra dei comandi resta dov'è.
+   `--tbmin` è il suo minimo (due righe al minimo, con l'intestazione): sotto,
+   su uno schermo troppo basso, è il documento a scorrere (vedi `body`). */
+.tbwrap{flex:1 1 0;min-height:var(--tbmin,104px);min-width:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 table.board{width:100%;font-size:var(--fs);font-variant-numeric:tabular-nums}
 #board>tr{--c:var(--bd)}
 #board>tr[data-c="1"]{--c:var(--posto1)}
@@ -571,7 +601,7 @@ body.has-fuel .tabellone[data-righe="doppia"][data-vista="esito"] .board tr{grid
    auto, un telefono), la barra resta attaccata in basso e la classifica le
    scorre sotto. L'ombra del colore del fondo copre lo spiraglio fra la barra e
    il bordo dello schermo, dove altrimenti si vedrebbero le righe passare. */
-.ctrl{position:sticky;bottom:6px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;
+.ctrl{flex:none;position:sticky;bottom:6px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;
       background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 6px 0 6px var(--bg)}
 .ctrl button{min-height:48px;padding:10px 18px;font-size:17px}
 .ctrl #start{min-width:6.5em}
@@ -584,12 +614,9 @@ body.has-fuel .tabellone[data-righe="doppia"][data-vista="esito"] .board tr{grid
    restringimento non arrivava mai. Crescita 100: lo spazio che avanza va prima
    a lui, fino a `max-width` (il testo intero), poi ai pulsanti. */
 .ctrl #sysState{flex:100 1 0;min-width:0;max-width:max-content;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.csvbreve{display:none}
-.spacer{flex:1}
 
 /* ---- controlli ---------------------------------------------------------- */
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
-.sub-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--bd)}
 /* ⚠️ `min-width:0` non è decorazione: un elemento flex non si restringe sotto il
    proprio contenuto finché non glielo dici, e un <select> è largo quanto la sua
    OPZIONE PIU' LUNGA. Aggiungere un sistema con un nome lungo bastava a far
@@ -610,16 +637,6 @@ button:hover:not(:disabled){border-color:var(--acc)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.primary{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
 button.ghost{font-weight:500;color:var(--mut)}
-
-/* ---- sotto la piega: impostazioni, registro, piè ------------------------- */
-/* Testo da leggere da vicino: torna una colonna di larghezza comoda. */
-.piega,body > footer{max-width:980px;margin-left:auto;margin-right:auto}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;
-      padding:16px;margin-top:16px;scroll-margin-top:8px}
-.cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#setup #wip{margin-top:12px}
-#setup > .row{margin-top:14px}
-details.card > summary{cursor:pointer;font-weight:600;font-size:14px}
 
 /* Un valore che arriva dalla pista, non un campo da riempire: si legge come un
    dato, non come un controllo. */
@@ -670,13 +687,10 @@ details.syshelp > summary{font-size:13px;font-weight:600;color:var(--fg)}
    ⚠️ `min(100%,260px)` e `min-width:0` sul fieldset: un fieldset è largo
    almeno quanto il suo contenuto (min-width:min-content di serie), e una voce
    lunga in tedesco a 320 px faceva scorrere di lato la pagina, come i select. */
-details.annunci{margin-top:16px}
-details.annunci > summary{font-size:13px;font-weight:600;color:var(--fg)}
 .annGrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .annGrid fieldset{border:1px solid var(--bd);border-radius:10px;padding:6px 12px 12px;margin:0;
                   min-width:0;background:var(--bg)}
 .annGrid legend{font-size:13px;font-weight:600;color:var(--fg);padding:0 4px}
-details.annunci .fld{display:flex;margin:0 0 6px}
 /* Caselle grandi da toccare: su iPad si usano col dito. */
 .chk{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--fg);padding:7px 0;
      cursor:pointer;min-width:0}
@@ -776,15 +790,12 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella.guida.valcede>small,.cella.guida.valcede>span.muta~small{min-width:0}
   .cella.guida.valcede>b{min-width:min-content;font-size:min(calc(var(--str)*1.5),15cqi)}
   .ctrl button{flex:1 1 auto}
-  .ctrl .sep,.ctrl .spacer{display:none}
-  /* l'esportazione col solo simbolo: intera andava su una riga sua */
-  .ctrl #csv{flex:0 0 auto}
-  .ctrl #csv .csvtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-  .ctrl #csv .csvbreve{display:inline}
+  .ctrl .sep{display:none}
 }
 
 @media (max-width:560px){
-  body{padding:6px 10px 20px}
+  .vista{padding:6px 10px 6px}
+  body > .banner{margin:6px 10px 0}
   /* La guida prende la prima riga, su una riga sola come in orizzontale; stato e
      giro veloce stanno sotto, affiancati. */
   .striscia{gap:6px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
@@ -807,7 +818,6 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .ctrl > *{order:4}
   .ctrl #connect,.ctrl #sysState{order:1}
   .ctrl #connect{flex:none}
-  .ctrl #csv{order:2;flex:none;margin-left:auto}
   .ctrl .sep{order:3;display:block;flex-basis:100%;width:auto;height:0;margin:0}
   /* I quattro comandi di gara stanno su una riga: se il nome non ci sta
      («Réinitialiser», «Zurücksetzen») va a capo dentro il pulsante, sillabato
@@ -815,28 +825,30 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .ctrl #start,.ctrl #pause,.ctrl #stop,.ctrl #reset{flex:1 1 auto;min-width:0;white-space:normal;line-height:1.15;
           overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
   .testata h1{font-size:15px}
-  /* L'intestazione su due righe: link e lingua, poi titolo e interruttori. Il
-     pulsante delle impostazioni resta l'ingranaggio, col nome per il lettore
-     di schermo e nel suggerimento. */
-  .topline{width:100%}
-  .tools{gap:6px 12px}
-  .navbtn .navtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-  .cardhead .navbtn .navtxt{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+  /* L'intestazione resta su UNA riga (senza lingua e tema ci sta): del ritorno
+     al sito resta la freccia, e del pulsante delle impostazioni l'ingranaggio,
+     coi nomi per il lettore di schermo e nel suggerimento. */
+  .testata{gap:6px 8px}
+  .testata .backtxt,
+  .testata .navbtn .navtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .testata .back{min-width:36px;justify-content:center;font-size:18px}
+  .tools{gap:4px 6px}
 }
 
 @media (max-width:420px){
   /* Gli interruttori e l'esportazione col solo simbolo: il nome resta per il
      lettore di schermo (e, per gli interruttori, nel suggerimento). Così
      l'intestazione sta in due righe e la barra dei comandi pure. */
-  .togtxt,.ctrl #csv .csvtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-  .ctrl #csv .csvbreve{display:inline}
-  .ctrl #csv{flex:0 0 auto;padding:8px 12px}
-  .back{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .topline{gap:8px}
+  .togtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 }
 @media (max-width:360px){
   /* A 320 px i quattro comandi di gara stanno ancora su una riga. */
   .ctrl button{padding:8px 5px;font-size:14px}
+  /* …e il titolo intero nella riga in alto, in tutte e cinque le lingue. */
+  .testata{gap:4px}
+  .testata h1{font-size:14px}
+  .testata .back{min-width:28px}
+  .tools{gap:2px}
 }
 
 /* Telefono in orizzontale stretto (fino a 760 px: iPhone SE e 8, molti
@@ -877,15 +889,217 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
 @media (max-height:480px) and (min-aspect-ratio:1/1){
   .ctrl{padding:5px;gap:6px}
   .ctrl button{min-height:40px;padding:6px 12px;font-size:15px}
-  .ctrl #csv .csvtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-  .ctrl #csv .csvbreve{display:inline}
 }
+
+/* ==========================================================================
+   LE DUE VISTE: l'invito sul tabellone, e le impostazioni
+   ========================================================================== */
+
+/* ---- l'invito: pista scollegata, nessuna gara a video ---------------------
+   Al posto della classifica vuota (prende lo stesso spazio, `flex:1 1 0`, e se
+   non ci sta scorre lui): tre passi — scegli la pista, «Connetti», «Via!» — e
+   sotto il riassunto di com'è impostata la gara, ogni riga un rimando alla sua
+   sezione delle impostazioni. Con poca altezza (telefono) i passi sono righe,
+   con tanta (iPad, computer) tre riquadri affiancati. */
+.invito{flex:1 1 0;min-height:var(--tbmin,104px);min-width:0;overflow:auto;-webkit-overflow-scrolling:touch;
+        background:var(--card);border:1px solid var(--bd);border-radius:14px;
+        padding:clamp(10px,2.4svh,26px) clamp(10px,2.2vw,30px);
+        /* al centro dello spazio che c'è, ma se non ci sta si parte dalla cima
+           (`safe`: senza, la cima finirebbe fuori e non ci si arriverebbe) */
+        display:flex;flex-direction:column;justify-content:safe center;gap:clamp(8px,1.8svh,18px)}
+.invito > h2{font-size:clamp(17px,3.6svh,34px);font-weight:800;margin:0;letter-spacing:-.01em}
+.invito > h3{margin:clamp(2px,1svh,10px) 0 0;font-size:12px}
+.passi{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.passi > li{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;
+            background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:clamp(10px,2svh,18px)}
+.passi .num{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;
+            background:var(--fg);color:var(--bg);font-weight:900;font-size:18px;font-variant-numeric:tabular-nums}
+.passi .tx{min-width:0;max-width:100%}
+.passi .tx b{display:block;font-size:clamp(17px,3.2svh,30px);line-height:1.2}
+.passi .tx small{display:block;color:var(--mut);font-size:clamp(13px,2svh,17px);line-height:1.35;margin-top:2px;overflow-wrap:anywhere}
+.passi > li > .navbtn,.passi > li > button{margin-top:auto;min-height:48px;padding:8px 18px;font-size:16px}
+.passi .giu{margin-top:auto;font-size:26px;line-height:1;color:var(--mut);align-self:center}
+.riass{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.riass > a{display:grid;grid-template-columns:minmax(5.5em,auto) minmax(0,1fr) auto;align-items:center;column-gap:12px;
+           min-height:clamp(48px,6.4svh,60px);padding:6px 12px;text-decoration:none;color:var(--fg);
+           background:var(--bg);border:1px solid var(--bd);border-radius:10px}
+.riass > a:hover{border-color:var(--acc)}
+.riass > a > span{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.riass > a > b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(15px,2.2svh,19px)}
+.riass > a > i{font-style:normal;color:var(--mut);font-size:20px;line-height:1}
+/* Finestra più alta che larga, o stretta: i passi diventano righe (numero,
+   testo, azione a destra) e il riassunto una colonna. */
+@media (max-aspect-ratio:1/1),(max-width:700px){
+  .passi{grid-template-columns:minmax(0,1fr);gap:8px}
+  .passi > li{flex-direction:row;align-items:center;gap:12px;padding:8px 12px}
+  .passi .tx{flex:1 1 0}
+  .passi > li > .navbtn,.passi > li > button{margin-top:0;flex:none}
+  .passi .giu{margin:0 12px 0 0;align-self:center}
+  .riass{grid-template-columns:minmax(0,1fr)}
+}
+/* Telefono in verticale: tutto più fitto, perché passi e riassunto stiano nello
+   schermo senza scorrere (390×844); su quelli bassi (320×568) spariscono il
+   titolo e le righe piccole dei passi, e il riassunto scorre sotto. */
+@media (max-width:560px){
+  .invito{padding:10px;gap:8px}
+  .invito > h2{font-size:18px}
+  .passi{gap:6px}
+  .passi > li{padding:6px 10px;gap:10px}
+  .passi .num{width:30px;height:30px;font-size:15px}
+  .passi .tx b{font-size:17px}
+  .passi .tx small{font-size:13px}
+  .passi > li > .navbtn,.passi > li > button{min-height:44px;padding:6px 14px;font-size:15px}
+  .passi .giu{font-size:20px;margin-right:8px}
+  .riass{gap:6px}
+  .riass > a{min-height:44px;padding:4px 10px;column-gap:8px}
+  .riass > a > b{font-size:15px}
+}
+@media (max-width:560px) and (max-height:640px){
+  .invito > h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .passi .tx small{display:none}
+  .passi > li{padding:3px 8px}
+}
+/* Poca altezza (telefono in orizzontale): tutto più fitto. */
+@media (max-height:480px) and (min-aspect-ratio:1/1){
+  .invito{gap:6px;padding:8px 12px}
+  .passi > li{flex-direction:row;align-items:center;gap:10px;padding:6px 10px}
+  .passi .tx{flex:1 1 0}
+  .passi .tx small{display:none}
+  .passi > li > .navbtn,.passi > li > button{margin-top:0;min-height:44px;padding:6px 12px}
+  .passi .giu{margin:0}
+  .passi .num{width:28px;height:28px;font-size:15px}
+  /* il titolo e «Com'è impostata la gara» restano per il lettore di schermo:
+     le righe del riassunto hanno già la loro etichetta */
+  .invito > h2,.invito > h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .riass{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .riass > a{min-height:44px;padding:4px 10px}
+}
+
+/* ---- le impostazioni -------------------------------------------------------
+   Una vista a sé: si apre con ⚙, si chiude con «← Tabellone» o col tasto
+   indietro. Qui il documento scorre, come una pagina da leggere da vicino. */
+.vista.imp{max-width:1180px;padding-bottom:32px}
+/* L'intestazione: ritorno, titolo, e LINGUA e TEMA, visibili da ogni sezione. */
+.impTesta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:44px;margin-bottom:10px}
+.impTitolo{font-size:20px;font-weight:800;margin:0;letter-spacing:-.01em;flex:1 1 auto;min-width:0}
+.linguaTema{display:inline-flex;align-items:center;gap:8px;margin-left:auto;min-width:0}
+.linguaTema .langsel{min-height:44px;font-size:15px;padding:6px 10px;min-width:0}
+.linguaTema .themebtn{min-height:44px;min-width:44px;margin-left:0;font-size:18px;border-radius:9px}
+
+/* ⭐ Gara in corso: la riga in cima, sempre visibile (`sticky`), col colore
+   dello stato (verde in gara, ambra al semaforo, in pausa e fra le manche)
+   anche nel bordo, mai solo nel testo. */
+.garabar{position:sticky;top:0;z-index:8;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;
+         padding:6px 8px 6px 14px;margin-bottom:10px;background:var(--card);border:1px solid var(--bd);
+         border-left:8px solid var(--mut);border-radius:12px;box-shadow:0 -8px 0 0 var(--bg),0 4px 14px rgba(0,0,0,.18)}
+.garabar.on{border-left-color:var(--ok)}
+.garabar.warn{border-left-color:var(--warn)}
+.gbStato{font-size:17px;font-weight:800;white-space:nowrap}
+.garabar.on .gbStato{color:var(--ok)}
+.garabar.warn .gbStato{color:var(--warn)}
+.gbTempo{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gbGuida{flex:1 1 8em;min-width:0;color:var(--mut);font-weight:600;font-variant-numeric:tabular-nums;
+         overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gbGuida.allarme{color:var(--warn)}
+.gbComandi{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.gbComandi button,.gbComandi .navbtn{min-height:44px;padding:8px 16px;font-size:15px}
+/* «Torna al tabellone» per esteso dove c'è posto, «← Tabellone» sul telefono. */
+.gbComandi .corto{display:none}
+/* Perché la gara è in pausa, quando l'ha messa la pagina: una riga sua, sotto. */
+.gbNota{flex:1 1 100%;margin:0 0 2px;font-size:13px;line-height:1.4;color:var(--mut)}
+
+/* L'elenco delle sezioni e la sezione: affiancati da 700 px (iPad, computer),
+   uno alla volta sotto (telefono). ⚠️ `minmax(0,…)`: una colonna di griglia non
+   si restringe sotto il suo contenuto, e il foglio della serie o un menu lungo
+   farebbero scorrere di lato tutta la pagina. */
+.impCorpo{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.impNav{display:flex;flex-direction:column;min-width:0;background:var(--card);border:1px solid var(--bd);
+        border-radius:14px;overflow:hidden}
+.impNav > a{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 12px;text-decoration:none;
+            color:var(--fg);border-bottom:1px solid var(--bd);min-width:0}
+.impNav > a:last-child{border-bottom:0}
+.impNav > a:hover{background:var(--chip)}
+.impNav .ic{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:9px;background:var(--chip);font-size:19px}
+.impNav .tx{display:flex;flex-direction:column;min-width:0;flex:1 1 0}
+.impNav .tx b{font-size:16px;line-height:1.25}
+.impNav .tx small{color:var(--mut);font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.impNav > a > i{font-style:normal;color:var(--mut);font-size:22px;line-height:1;flex:none}
+/* La sezione aperta: la voce piena, del colore d'accento (e `aria-current`). */
+.impNav > a[aria-current="page"]{background:var(--acc);color:var(--accfg)}
+.impNav > a[aria-current="page"] .tx small,.impNav > a[aria-current="page"] > i{color:inherit;opacity:.85}
+.impNav > a[aria-current="page"] .ic{background:var(--card)}
+.impPannelli{min-width:0}
+.impIndietro{margin-bottom:10px}
+.impIndietro .navtxt{margin-left:.4em}
+.sez{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;min-width:0}
+.sez > h2{font-size:20px;font-weight:800;margin:0 0 2px}
+.sez > .row{margin-top:14px}
+.sez .gruppo{margin-top:16px;padding-top:12px;border-top:1px solid var(--bd);min-width:0}
+.sez .gruppo > h3{margin:0 0 8px}
+.sez .gruppo > .hint:first-of-type{margin-top:0}
+.fld.largo{max-width:460px}
+.fld.largo select{width:100%}
+@media (min-width:700px){
+  .impCorpo{grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:16px}
+  .impNav{position:sticky;top:8px}
+  .vista.imp.ingara .impNav{top:calc(var(--gb,58px) + 18px)}
+  .impIndietro{display:none}
+}
+@media (max-width:699.98px){
+  .vista.imp[data-sez=""] .impPannelli{display:none}
+  .vista.imp:not([data-sez=""]) .impNav{display:none}
+  /* l'intestazione su una riga: ritorno a sinistra, lingua e tema a destra; il
+     titolo va sotto, sopra l'elenco, e dentro una sezione lascia il posto a
+     «← Impostazioni» (resta per il lettore di schermo) */
+  .impTitolo{order:3;flex:1 1 100%}
+  .vista.imp:not([data-sez=""]) .impTitolo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .linguaTema .langsel{padding:6px 6px}
+  /* sul telefono la riga della gara sta su due righe: stato e tempo, poi i comandi */
+  .gbComandi{flex:1 1 100%;flex-wrap:nowrap;gap:6px}
+  .gbComandi > *{flex:1 1 auto;padding:8px 10px !important}
+  .gbComandi .lungo{display:none}
+  .gbComandi .corto{display:inline}
+  .garabar{padding:6px 8px 8px 10px;gap:2px 12px}
+  .sez{padding:12px}
+}
+/* ⭐ Nelle impostazioni tutto quello che si tocca è alto almeno 44 px (sull'iPad
+   si usa col dito), e i campi hanno il testo a 16 px (sotto, Safari su iPhone
+   ingrandisce la pagina quando ci entri). Il foglio della serie resta fitto: è
+   una tabella. */
+.vista.imp select,.vista.imp input[type=number],.vista.imp input[type=text]{min-height:44px;font-size:16px}
+.vista.imp table.foglio input{min-height:0;font-size:13px}
+.vista.imp button{min-height:44px}
+.vista.imp .chk{min-height:44px;padding:4px 0}
+.vista.imp .chk input{width:22px;height:22px}
+.vista.imp button.prova{min-width:44px}
+.vista.imp .chkrow{padding:3px 0}
+.vista.imp details.adv > summary{padding:12px 0;font-size:14px}
+.vista.imp .slotrow{padding:4px 6px 4px 10px}
+.vista.imp .slotrow .num{font-size:13px;min-width:72px}
+.vista.imp .slotrow .pallino{width:14px;height:14px}
+.vista.imp .slotrow input{min-height:44px;border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:4px 10px}
+.vista.imp .slotrow input:focus{outline:2px solid var(--acc);outline-offset:1px;border-bottom:1px solid var(--bd)}
+.vista.imp .slotrow .del{min-height:44px;min-width:44px;font-size:13px}
+.vista.imp .roster{margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.vista.imp #garaOpts .fld select,.vista.imp #sysOpts .fld select{min-width:160px}
+.vista.imp pre#log{max-height:min(52vh,460px)}
+.vista.imp pre#log:empty::before{content:attr(data-vuoto);color:var(--mut);font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:13px}
+.sez .gruppo > .row{align-items:center}
+.vista.imp footer{margin-top:0;padding-top:0;border-top:0}
+/* 🔊 e 🔔, gli stessi della riga in alto del tabellone, da grandi. */
+.interruttori{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:14px 0}
+.chk.grande{border:1px solid var(--bd);border-radius:12px;padding:10px 12px !important;background:var(--bg);min-height:60px;gap:12px}
+.chk.grande > span[aria-hidden]{font-size:20px}
+.chk.grande .tx{display:flex;flex-direction:column;min-width:0}
+.chk.grande .tx b{font-size:16px}
+.chk.grande .tx small{color:var(--mut);font-size:13px;line-height:1.3}
+.annunci{margin-top:4px}
+.vista.imp .annunci .fld{display:flex;margin:0 0 6px}
 
 /* Movimento ridotto: niente ingrandimenti, dissolvenze né lampeggi; tutto
    cambia di colpo, e il verde del via resta fisso finché c'è. I suoni restano:
    li governa l'interruttore «Suoni». */
 @media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
   #clock,.lamp,.lamp.on,.banda.ann .lamp,.banda.go .luci,.banda.go ~ .striscia #clock{animation:none;transition:none}
 }
 /* Colori forzati (i temi a contrasto elevato di Windows): il browser darebbe a

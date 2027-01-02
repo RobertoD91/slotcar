@@ -23,6 +23,10 @@
  * chi è arrivato prima. Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
@@ -101,6 +105,7 @@ function finti(cfg) {
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const errors = [];
   const CFG = { sys: 'oxigen', mode: 'gp', laps: 4, tts: true, slots: [1, 2], opts: { oxigen: { semaforo: 2 } } };
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 900 } });
@@ -136,10 +141,16 @@ function finti(cfg) {
   const suonoBox = (k) => page.locator(`#annunci input[data-suono="${k}"]`);
 
   console.log('\n== IL RIQUADRO «VOCE E SUONI» ==');
-  ok(await page.locator('#annunci').count() === 1 && !(await page.locator('#annunci').evaluate(d => d.open)),
-     'c\'è, in «Prima della gara», chiuso di serie');
-  ok(/Voce e suoni/.test(await page.locator('#annunci > summary').innerText()), 'col suo titolo: ' + await page.locator('#annunci > summary').innerText());
-  await page.click('#annunci > summary');
+  /* Dalla 0.11.0 il riquadro è una sezione delle impostazioni (prima era un
+     `details` chiuso sotto il tabellone): c'è, ma dal tabellone non si vede
+     finché non si apre la sua sezione. */
+  await V.tabellone(page);
+  ok(await page.locator('#annunci').count() === 1 &&
+     await page.evaluate(() => { const a = document.querySelector('#annunci'); return !!a.closest('section[data-sez="voce"]') && !a.getClientRects().length; }),
+     'c\'è, nella sezione «Voce e suoni» delle impostazioni, e dal tabellone non si vede');
+  await V.impostazioni(page, 'voce');
+  ok(/Voce e suoni/.test(await page.locator('section[data-sez="voce"] > h2').innerText()) && await page.locator('#annunci').isVisible(),
+     'la sezione col suo titolo: ' + await page.locator('section[data-sez="voce"] > h2').innerText());
   const predVoce = {};
   for (const k of ['chi', 'giro', 'tempo', 'veloce', 'testa', 'ultimo', 'gara']) predVoce[k] = await casella(k).isChecked();
   /* Dalla 0.8.1 «Ultimo giro» a voce è acceso di serie: succede una volta per
@@ -356,7 +367,7 @@ function finti(cfg) {
 
   console.log('\n== LE SCELTE RESTANO DOPO LA RICARICA ==');
   await page.reload({ waitUntil: 'networkidle' });
-  await page.click('#annunci > summary');
+  await V.impostazioni(page, 'voce');
   const dopo = {};
   for (const k of ['chi', 'giro', 'tempo', 'veloce', 'testa', 'ultimo', 'gara']) dopo[k] = await casella(k).isChecked();
   ok(JSON.stringify(dopo) === JSON.stringify({ chi: false, giro: false, tempo: false, veloce: false, testa: false, ultimo: true, gara: false }),
@@ -398,9 +409,10 @@ function finti(cfg) {
   const RAW = /\b(ann|tts|snd)\.[a-zA-Z]/;
   for (const lingua of ['en', 'es', 'fr', 'de', 'it']) {
     await page.selectOption('#lang', lingua);
+    await V.impostazioni(page, 'voce');
     const testo = await page.locator('#annunci').innerText();
     const aria = await page.getAttribute('#annunci button[data-prova="bandiera"]', 'aria-label');
-    ok(!RAW.test(testo + ' ' + aria) && testo.length > 200, `${lingua}: «${(await page.locator('#annunci > summary').innerText())}» · ${aria}`);
+    ok(!RAW.test(testo + ' ' + aria) && testo.length > 200, `${lingua}: «${(await page.locator('section[data-sez="voce"] > h2').innerText())}» · ${aria}`);
   }
   for (const [w, h] of [[320, 700], [375, 667], [820, 1180], [1180, 820]]) {
     await page.setViewportSize({ width: w, height: h });
@@ -479,7 +491,7 @@ function finti(cfg) {
     ps.on('pageerror', e => errors.push(String(e)));
     await ps.addInitScript(finti, Object.assign({}, CFG, { voce: { ultimo: false } }));
     await ps.goto(BASE + '/cronometro/?sistemi=oxigen', { waitUntil: 'networkidle' });
-    await ps.click('#annunci > summary');
+    await V.impostazioni(ps, 'voce');
     const v = {};
     for (const k of ['chi', 'giro', 'ultimo', 'gara']) v[k] = await ps.locator(`#annunci input[data-voce="${k}"]`).isChecked();
     ok(v.ultimo === false && v.chi && v.giro && v.gara, 'la scelta salvata resta, le altre parti prendono il predefinito: ' + JSON.stringify(v));

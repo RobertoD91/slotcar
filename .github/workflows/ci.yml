@@ -191,6 +191,11 @@ jobs:
       # registro dice quale campo, e le preferenze buone restano com'erano.
       - name: Le preferenze salvate storte non fermano il cronometro
         run: node tools/test-cronometro-preferenze.js
+      # 0.11.0: le due viste del cronometro, il tabellone e le impostazioni, con
+      # la navigazione vera (tocchi, indietro e avanti, ricarica, tastiera). Gli
+      # altri test del cronometro cambiano vista con tools/cronometro-viste.js.
+      - name: Le due viste del cronometro (indirizzi, sezioni, invito, riga della gara in corso, eventi stando nelle impostazioni, fuoco, misure, Stop sugli schermi bassi, 5 lingue)
+        run: node tools/test-cronometro-viste.js
       # 0.10.1 (sito 2.48.0): il cambio di lingua a pagina aperta lascia ogni
       # testo giusto per lo stato in cui è («Disconnetti» col sistema collegato,
       # la riga di avviso, il collegamento del DS200, il selettore della lingua),

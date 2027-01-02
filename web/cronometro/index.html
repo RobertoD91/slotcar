@@ -21,286 +21,346 @@
 <link rel="stylesheet" href="../ui.css?v=0.10.3">
 <link rel="stylesheet" href="styles.css?v=0.10.3">
 </head>
-<body class="crono">
+<body class="crono vt">
 <!-- La fascia «Aggiorna» di tutte le pagine (ui.css). La riempie ../aggiorna.js:
      testo, pulsante e riga di stato. Qui il pulsante fa scaricare la versione
      nuova al service worker e ricarica solo quando c'è (vedi app.js): con la
      cache-first ricaricare e basta ridarebbe la copia vecchia. -->
 <div id="upd" class="banner upd" hidden></div>
 
-<!-- ⭐ La pagina è un TABELLONE DA BOX: in gara a video ci sono solo il tempo e
-     la classifica, a numeri enormi, da leggere a due o tre metri. Intestazione,
-     impostazioni, registro e piè stanno sopra in una riga sottile o sotto la
-     piega, e ci si arriva con «⚙ Impostazioni». Niente si nasconde da solo: è
-     l'ordine della pagina a mettere in primo piano quello che conta in gara. -->
+<!-- Le righe di avviso («Partenza annullata.», il programma letto dalla
+     centralina): in alto, sopra tutto, in TUTTE E DUE le viste (chi sta nelle
+     impostazioni deve sapere che la partenza è stata annullata). -->
+<p class="note toast" id="raceNote" role="status" hidden></p>
+
+<!-- ⭐ DUE VISTE nella stessa pagina: il TABELLONE, a tutto schermo, e le
+     IMPOSTAZIONI. Si accendono e si spengono con `hidden` (app.js, «le due
+     viste»): niente ricarica, la gara continua mentre si guardano le
+     impostazioni. L'indirizzo le distingue (#impostazioni,
+     #impostazioni/guidatori): il tasto indietro riporta al tabellone, una
+     ricarica resta dov'era. Il titolo di ogni vista e di ogni sezione ha
+     `tabindex="-1"`: al cambio di vista il fuoco va lì. -->
+
+<!-- ============================== TABELLONE ============================== -->
+<div class="vista tab" id="vistaTab" tabindex="-1">
 <header class="testata" id="cima">
-  <!-- Link di ritorno e selettore lingua stanno insieme in alto a SINISTRA, come
-       su tutte le altre pagine (vedi ../i18n.js). Voce, suoni e il passaggio
-       alle impostazioni sono funzioni dell'app: a destra. -->
-  <div class="topline">
-    <a class="back" href="../" data-i18n="back">← Slot Car Web Tools</a>
-    <select id="lang" class="langsel" data-i18n-title="lang_title"></select>
-  </div>
-  <h1 data-i18n="app.title">Cronometro web</h1>
+  <!-- Nella riga in alto restano il ritorno al sito, il titolo, voce, suoni e
+       le impostazioni. Lingua e tema stanno nell'intestazione delle
+       impostazioni: qui ogni pixel in altezza lo perdono i numeri. -->
+  <a class="back" href="../" aria-label="Slot Car Web Tools"><span aria-hidden="true">←</span><span class="backtxt"> Slot Car Web Tools</span></a>
+  <h1 id="titoloTab" tabindex="-1" data-i18n="app.title">Cronometro web</h1>
   <div class="tools">
     <label class="tog" data-i18n-title="voice_title">
       <input type="checkbox" id="tts"> <span aria-hidden="true">🔊</span><span class="togtxt" data-i18n="voice">Voce</span>
     </label>
-    <!-- I bip del semaforo e i suoni di gara (suoni.js). Accesi di serie: si
-         spengono qui; quali suoni di gara, nel riquadro «Voce e suoni». -->
     <label class="tog" data-i18n-title="sound_title">
       <input type="checkbox" id="snd"> <span aria-hidden="true">🔔</span><span class="togtxt" data-i18n="sound">Suoni</span>
     </label>
-    <a class="navbtn" href="#setup" data-i18n-title="nav.setupTitle"><span aria-hidden="true">⚙</span><span class="navtxt" data-i18n="nav.setup">Impostazioni</span></a>
+    <a class="navbtn" id="apriImp" href="#impostazioni" data-vai="imp" data-i18n-title="nav.setupTitle"><span aria-hidden="true">⚙</span><span class="navtxt" data-i18n="nav.setup">Impostazioni</span></a>
   </div>
 </header>
 
-<!-- ------------------------------ tabellone -------------------------------- -->
-<!-- La misura della classifica (`--fs`), come vanno le righe (`data-righe`:
-     una riga per guidatore, oppure due) e quale vista (`data-vista`) le scrive
-     app.js, che misura lo spazio che c'è davvero: vedi «il tabellone: le
-     misure». La striscia in alto ha misure sue, solo CSS. -->
+<!-- La misura della classifica (`--fs`), come vanno le righe (`data-righe`) e
+     quale vista (`data-vista`) le scrive app.js, che misura lo spazio che c'è
+     davvero. Il documento non scorre: scorre solo la classifica (.tbwrap). -->
 <main id="race" class="tabellone">
-  <!-- Le righe di avviso («Partenza annullata.», il programma letto dalla
-       centralina) compaiono SOPRA tutto, in alto, senza spostare il tabellone. -->
-  <p class="note toast" id="raceNote" role="status" hidden></p>
-
-  <!-- ⭐ La testa del tabellone: una STRISCIA bassa, su una riga, con quanto
-       manca, lo stato (col tempo trascorso, piccolo) e il giro veloce. A due
-       metri si leggono la classifica, i giri e l'ultimo giro: il tempo
-       trascorso è l'ultima cosa che serve, e non ha più la misura del primo. -->
   <div class="testa">
-    <!-- Il semaforo: una BANDA sopra striscia e prime righe, in posizione
-         assoluta, così non sposta niente né quando compare né quando se ne va.
-         Sta prima della striscia perché il foglio di stile, durante le luci,
-         rende trasparenti le cifre del tempo (`.banda.sem ~ .striscia #clock`).
-         Le classi del semaforo (sem, go, ann) stanno su #clockFace. -->
     <div class="banda" id="clockFace">
       <div id="luci" class="luci" role="img" hidden><b class="semvia" data-i18n="sem.go"></b></div>
-      <!-- L'etichetta, e col DS200/DS300 il programma della centralina
-           («25 giri (individuali)»): arriva con la fase 1, quando la banda
-           copre già la cella guida. -->
       <span class="semlbl" id="semLbl" hidden><span data-i18n="sem.label"></span><span id="semProg"></span></span>
     </div>
-    <!-- Per il lettore di schermo: quante luci, e il via. -->
     <span id="semSr" class="sr" aria-live="polite"></span>
-    <!-- La striscia e la banda si chiamano ancora #clockPanel e #clockFace,
-         come il pannello dell'orologio che hanno preso il posto: test e
-         classi del semaforo li cercano con quei nomi. -->
     <div class="striscia" id="clockPanel">
-      <!-- La cella guida: quanto manca. La disegna app.js dal tipo del
-           traguardo che dice il motore (race.traguardo()), mai dalla modalità. -->
       <div class="cella guida" id="guida"><span id="targetLbl"></span><b id="targetVal">—</b><small id="toGo"></small></div>
-      <!-- Lo stato, e accanto, piccolo, il tempo trascorso. -->
-      <!-- Nella gara a manche l'etichetta dice quale manche («Manche 2 di 4»):
-           la scrive app.js da race.infoManche(). -->
       <div class="cella stato" id="stateBox"><span data-i18n="info.state"></span><b id="stateVal">—</b><small><span id="clockLbl" class="sr" data-i18n="info.clock"></span><span id="clock">0:00.00</span></small></div>
-      <!-- Il giro veloce della gara, con chi l'ha fatto. -->
       <div class="cella sbest" id="bestBox"><span data-i18n="info.best"></span><b id="bestVal">—</b><small id="bestWho"></small></div>
     </div>
   </div>
 
-  <!-- La classifica: poche colonne, numeri grandi. Con pochi guidatori, o sugli
-       schermi stretti, ogni riga va su due linee (nome e distacco sopra, giri,
-       ultimo giro e migliore sotto): lo decide app.js, lo disegna il CSS,
-       l'ordine delle celle non cambia. I `role` tengono la tabella una tabella anche quando il
-       CSS ne cambia il `display`. Scorre da sola se non ci sta: senza .tbwrap era
-       la PAGINA a scorrere di lato, e si spostava tutto il resto con lei. -->
   <div class="tbwrap" id="tbwrap"><table class="board" role="table">
-    <!-- L'intestazione la scrive app.js, con le stesse colonne delle righe
-         (quelle della modalità, più la benzina se il sistema ce l'ha). -->
     <thead role="rowgroup"><tr role="row" id="boardHead"></tr></thead>
     <tbody id="board" role="rowgroup"></tbody>
   </table></div>
+
+  <!-- ⭐ PISTA SCOLLEGATA, senza una gara a video: al posto della classifica
+       vuota, un invito in tre passi col riassunto di com'è impostata la gara
+       e i rimandi alla sezione giusta delle impostazioni. Non copre MAI una
+       classifica vera (app.js, `invitoVisibile`). -->
+  <section class="invito" id="invito" hidden aria-labelledby="invTitolo">
+    <h2 id="invTitolo" data-i18n="inv.title"></h2>
+    <ol class="passi">
+      <li><span class="num" aria-hidden="true">1</span>
+        <div class="tx"><b data-i18n="inv.s1"></b><small id="invPista"></small></div>
+        <a class="navbtn" href="#impostazioni/pista" data-vai="imp/pista" data-i18n="inv.change"></a></li>
+      <li><span class="num" aria-hidden="true">2</span>
+        <div class="tx"><b data-i18n="inv.s2"></b><small id="invConn"></small></div>
+        <button type="button" class="primary" id="invConnetti" data-i18n="btn.connect"></button></li>
+      <li><span class="num" aria-hidden="true">3</span>
+        <div class="tx"><b data-i18n="inv.s3"></b><small id="invVia"></small></div>
+        <span class="giu" aria-hidden="true">↓</span></li>
+    </ol>
+    <h3 data-i18n="inv.sumTitle"></h3>
+    <div class="riass">
+      <a href="#impostazioni/pista" data-vai="imp/pista"><span data-i18n="sez.pista"></span><b id="invRPista"></b><i aria-hidden="true">›</i></a>
+      <a href="#impostazioni/gara" data-vai="imp/gara"><span data-i18n="sez.gara"></span><b id="invRGara"></b><i aria-hidden="true">›</i></a>
+      <a href="#impostazioni/gara" data-vai="imp/gara" id="invRSemRiga"><span data-i18n="sem.label"></span><b id="invRSem"></b><i aria-hidden="true">›</i></a>
+      <a href="#impostazioni/guidatori" data-vai="imp/guidatori"><span data-i18n="sez.guidatori"></span><b id="invRDrv"></b><i aria-hidden="true">›</i></a>
+    </div>
+  </section>
+
   <p class="hint" id="boardEmpty" data-i18n="tbl.empty"></p>
-  <!-- La gara a manche: perché la manche è in pausa (la pagina è andata in
-       secondo piano), cosa fare fra una manche e l'altra (lasciare le auto dove
-       sono), e perché dei totali hanno «~». Resta finché vale, non sparisce da
-       sola come le righe in alto: chi torna alla pagina deve trovarla. -->
   <p class="note" id="mancheNote" role="status" hidden></p>
-  <!-- Avviso lungo del sistema (dongle non attivato, nessuna versione…): sopra
-       i comandi, dove lo si vede subito dopo aver premuto «Connetti». -->
   <p class="note" id="sysNote" hidden></p>
 
-  <!-- ⭐ I comandi: una barra in fondo allo schermo, che resta lì anche quando
-       la classifica scorre (`position:sticky`), così «Stop» si raggiunge sempre,
-       anche con venti auto o su un telefono. Anche «Connetti» sta qui: in gara
-       serve sapere se il sistema è collegato senza andarlo a cercare sotto. -->
+  <!-- ⭐ I comandi: la barra in fondo allo schermo, con «Connetti» e lo stato
+       del collegamento. L'esportazione CSV sta nelle impostazioni («Registro e
+       informazioni»). -->
   <div class="ctrl" id="dock">
     <button id="connect" data-i18n="btn.connect"></button>
-    <!-- Lo stato del collegamento: lo scrive il sistema («dongle v4.15 ·
-         agganciato», «nessuna risposta»…). -->
     <span id="sysState" class="syspill" hidden></span>
     <span class="sep" aria-hidden="true"></span>
     <button id="start" class="primary" data-i18n="btn.start"></button>
     <button id="pause" data-i18n="btn.pause"></button>
     <button id="stop" data-i18n="btn.stop"></button>
     <button id="reset" data-i18n="btn.reset"></button>
-    <span class="spacer"></span>
-    <!-- Sugli schermi stretti resta «↓ CSV»: il nome intero c'è sempre, per il
-         lettore di schermo. -->
-    <button id="csv" class="ghost"><span class="csvtxt" data-i18n="btn.csv"></span><span class="csvbreve" aria-hidden="true">↓ CSV</span></button>
   </div>
-  <!-- Perché i comandi sono spenti, o cosa fanno in pista: lo dice l'app, non lo
-       deve indovinare l'utente. -->
-  <p class="hint" id="ctrlNote" hidden></p>
 </main>
+</div>
 
-<!-- ------------------------------- prima ---------------------------------- -->
-<section class="card piega" id="setup">
-  <div class="cardhead">
-    <h2 data-i18n="setup.title"></h2>
-    <a class="navbtn" href="#cima"><span aria-hidden="true">↑</span><span class="navtxt" data-i18n="nav.board">Tabellone</span></a>
+<!-- ============================= IMPOSTAZIONI ============================= -->
+<div class="vista imp" id="vistaImp" data-sez="" tabindex="-1" hidden>
+  <!-- L'intestazione: il ritorno al tabellone, e LINGUA e TEMA, visibili da
+       ogni sezione: chi apre la pagina nella lingua sbagliata li trova subito
+       dopo ⚙, senza dover leggere le etichette. (Il pulsante del tema lo
+       mette ../tema.js accanto a #lang.) -->
+  <header class="impTesta">
+    <a class="navbtn" id="tornaTab" href="#" data-vai="tab"><span aria-hidden="true">←</span><span class="navtxt" data-i18n="nav.board">Tabellone</span></a>
+    <h1 class="impTitolo" id="impTitolo" tabindex="-1" data-i18n="nav.setup">Impostazioni</h1>
+    <span class="linguaTema"><select id="lang" class="langsel" data-i18n-title="lang_title"></select></span>
+  </header>
+
+  <!-- ⭐ GARA IN CORSO (al semaforo, in gara, in pausa, fra le manche): una riga
+       sottile sempre visibile, con lo stato coi suoi colori, il tempo, quanto
+       manca (durante le luci, quante sono accese), «Stop» (e «Pausa»/«Riprendi»
+       dove ci sono) e il ritorno; sotto, se la pausa l'ha messa la pagina
+       andata in secondo piano, il perché. -->
+  <div class="garabar" id="garaBar" hidden>
+    <b class="gbStato" id="gbStato"></b>
+    <span class="gbTempo" id="gbTempo"></span>
+    <span class="gbGuida" id="gbGuida"></span>
+    <span class="gbComandi">
+      <button type="button" id="gbPause" data-i18n="btn.pause"></button>
+      <button type="button" id="gbStop" data-i18n="btn.stop"></button>
+      <a class="navbtn forte" href="#" data-vai="tab"><span class="lungo" data-i18n="gb.back"></span><span class="corto"><span aria-hidden="true">← </span><span data-i18n="nav.board"></span></span></a>
+    </span>
+    <p class="gbNota" id="gbNota" role="status" hidden></p>
   </div>
-  <p class="sub" data-i18n="app.sub"></p>
-  <p class="note" id="wip" data-i18n-html="wip"></p>
 
-  <div class="row">
-    <label class="fld">
-      <span data-i18n="setup.system"></span>
-      <select id="sys"></select>
-    </label>
-    <label class="fld" id="modeFld">
-      <!-- Col DS200/DS300 la modalità NON si sceglie: la gara è programmata
-           sulla centralina (a giri, a tempo, F1) e l'app riporta la sua. Al
-           posto del menu compare quello che ha detto lei, e il "da dove arriva"
-           sta NELL'ETICHETTA: una riga in più sotto il campo sfalsava tutta la
-           fila, perché i campi si allineano in fondo. -->
-      <span><span data-i18n="setup.mode"></span><i id="modeHint" hidden></i></span>
-      <select id="mode"></select>
-      <b id="progVal" class="fromBox" hidden>—</b>
-    </label>
-    <!-- ⭐ I campi della modalità: ognuno dice di quale opzione è
-         (`data-opzione`), e app.js mostra quelli che la definizione della
-         modalità elenca in `opzioni` (race.js, manche.js). Niente nomi di
-         modalità qui né in app.js. -->
-    <label class="fld" id="lapsFld" data-opzione="laps">
-      <span data-i18n="setup.laps"></span>
-      <input id="laps" type="number" min="1" max="999" step="1" value="20" autocomplete="off">
-    </label>
-    <label class="fld" data-opzione="mancheN" hidden>
-      <span data-i18n="setup.manche"></span>
-      <input id="mancheN" type="number" min="1" max="12" step="1" value="4" autocomplete="off">
-    </label>
-    <label class="fld" data-opzione="mancheMin" hidden>
-      <span data-i18n="setup.mancheMin"></span>
-      <input id="mancheMin" type="number" min="0.5" max="60" step="0.5" value="4" autocomplete="off">
-    </label>
-    <!-- Con una manche sola l'intervallo non c'è: app.js lo nasconde. -->
-    <label class="fld" id="intervalloFld" data-opzione="intervalloMin" hidden>
-      <span data-i18n="setup.breakMin"></span>
-      <input id="intervalloMin" type="number" min="0" max="10" step="0.5" value="1" autocomplete="off">
-    </label>
+  <div class="impCorpo">
+    <!-- L'elenco delle sezioni: ogni voce con una riga di riassunto. Su iPad in
+         orizzontale e su computer sta a sinistra, col contenuto a destra; sul
+         telefono viene prima, e la sezione dopo. -->
+    <nav class="impNav" id="impNav">
+      <a href="#impostazioni/pista" data-vai="imp/pista" data-sez="pista"><span class="ic" aria-hidden="true">🔌</span><span class="tx"><b data-i18n="sez.pista"></b><small id="sumPista"></small></span><i aria-hidden="true">›</i></a>
+      <a href="#impostazioni/gara" data-vai="imp/gara" data-sez="gara"><span class="ic" aria-hidden="true">🏁</span><span class="tx"><b data-i18n="sez.gara"></b><small id="sumGara"></small></span><i aria-hidden="true">›</i></a>
+      <a href="#impostazioni/guidatori" data-vai="imp/guidatori" data-sez="guidatori"><span class="ic" aria-hidden="true">👥</span><span class="tx"><b data-i18n="sez.guidatori"></b><small id="sumGuidatori"></small></span><i aria-hidden="true">›</i></a>
+      <a href="#impostazioni/voce" data-vai="imp/voce" data-sez="voce"><span class="ic" aria-hidden="true">🔊</span><span class="tx"><b data-i18n="sez.voce"></b><small id="sumVoce"></small></span><i aria-hidden="true">›</i></a>
+      <a href="#impostazioni/registro" data-vai="imp/registro" data-sez="registro"><span class="ic" aria-hidden="true">📋</span><span class="tx"><b data-i18n="sez.registro"></b><small id="sumRegistro"></small></span><i aria-hidden="true">›</i></a>
+    </nav>
+
+    <div class="impPannelli" id="impPannelli">
+      <a class="navbtn impIndietro" href="#impostazioni" data-vai="imp"><span aria-hidden="true">←</span><span class="navtxt" data-i18n="nav.setup">Impostazioni</span></a>
+
+      <!-- ------------------------------ Pista ------------------------------ -->
+      <section class="sez" data-sez="pista" hidden>
+        <h2 tabindex="-1" data-i18n="sez.pista"></h2>
+        <p class="sub" data-i18n="app.sub"></p>
+        <div class="gruppo">
+          <label class="fld largo">
+            <span data-i18n="setup.system"></span>
+            <select id="sys"></select>
+          </label>
+          <!-- Quanto ci si può fidare del sistema scelto (targhette di ui.css). -->
+          <p class="sysbadge"><span id="sysBadge" class="badge" hidden></span></p>
+          <p class="hint" id="sysDesc"></p>
+          <!-- Perché il sistema non si può cambiare adesso. -->
+          <p class="hint warn" id="sysLock" hidden></p>
+        </div>
+        <div class="gruppo">
+          <h3 data-i18n="pista.conn"></h3>
+          <div class="row">
+            <button type="button" id="connect2" class="primary" data-i18n="btn.connect"></button>
+            <span id="sysState2" class="syspill" hidden></span>
+          </div>
+          <p class="note" id="sysNote2" hidden></p>
+        </div>
+        <!-- Le opzioni del sistema scelto le disegna app.js da `def.options`
+             (il semaforo va nella sezione «Gara»). -->
+        <div class="gruppo" id="sysOptsBox" hidden>
+          <h3 data-i18n="pista.opts"></h3>
+          <div class="row" id="sysOpts" hidden></div>
+        </div>
+        <!-- Cosa serve perché il sistema funzioni: lo dichiara lui (`def.help`). -->
+        <div id="sysHelp" hidden></div>
+        <!-- Cosa fanno i comandi di gara con questo sistema, o perché sono spenti. -->
+        <p class="hint" id="ctrlNote" hidden></p>
+        <p class="note" id="wip" data-i18n-html="wip"></p>
+      </section>
+
+      <!-- ------------------------------- Gara ------------------------------ -->
+      <section class="sez" data-sez="gara" hidden>
+        <h2 tabindex="-1" data-i18n="sez.gara"></h2>
+        <div class="row">
+          <label class="fld" id="modeFld">
+            <span><span data-i18n="setup.mode"></span><i id="modeHint" hidden></i></span>
+            <select id="mode"></select>
+            <b id="progVal" class="fromBox" hidden>—</b>
+          </label>
+          <label class="fld" id="lapsFld" data-opzione="laps">
+            <span data-i18n="setup.laps"></span>
+            <input id="laps" type="number" min="1" max="999" step="1" value="20" autocomplete="off">
+          </label>
+          <label class="fld" data-opzione="mancheN" hidden>
+            <span data-i18n="setup.manche"></span>
+            <input id="mancheN" type="number" min="1" max="12" step="1" value="4" autocomplete="off">
+          </label>
+          <label class="fld" data-opzione="mancheMin" hidden>
+            <span data-i18n="setup.mancheMin"></span>
+            <input id="mancheMin" type="number" min="0.5" max="60" step="0.5" value="4" autocomplete="off">
+          </label>
+          <label class="fld" id="intervalloFld" data-opzione="intervalloMin" hidden>
+            <span data-i18n="setup.breakMin"></span>
+            <input id="intervalloMin" type="number" min="0" max="10" step="0.5" value="1" autocomplete="off">
+          </label>
+        </div>
+        <p class="hint" id="modeDesc"></p>
+        <p class="hint" id="mancheSum" data-opzione="mancheN" hidden></p>
+        <p class="hint warn" data-opzione="mancheN" data-i18n="setup.mancheLock" hidden></p>
+        <!-- Perché modalità e manche non si possono cambiare adesso. -->
+        <p class="hint warn" id="garaLock" hidden></p>
+        <!-- Il semaforo: un'opzione del sistema (`def.options`, id «semaforo»),
+             disegnata qui perché è una scelta di gara. -->
+        <div class="gruppo" id="garaSem">
+          <h3 data-i18n="sem.label"></h3>
+          <div class="row" id="garaOpts" hidden></div>
+          <p class="hint" id="semBox" data-i18n="gara.semBox" hidden></p>
+        </div>
+
+        <fieldset class="serieBox" id="serieBox" hidden>
+          <legend><span data-i18n="serie.title"></span> <span class="badge untested" data-i18n="badge.untested"></span></legend>
+          <label class="chk"><input type="checkbox" id="serieOn"> <span data-i18n="serie.on"></span></label>
+          <div class="row">
+            <label class="fld"><span data-i18n="serie.corsie"></span>
+              <input id="serieCorsie" type="number" min="2" max="8" step="1" autocomplete="off"></label>
+            <label class="fld"><span data-i18n="serie.manche"></span>
+              <input id="serieManche" type="number" min="1" max="16" step="1" autocomplete="off"></label>
+          </div>
+          <p class="hint" id="serieSum"></p>
+          <p class="hint serieStato" id="serieStato" hidden></p>
+          <p class="hint warn serieAvvisi" id="serieAvvisi" hidden></p>
+          <div class="foglioWrap"><table class="foglio" id="serieFoglio"></table></div>
+          <div class="row">
+            <button type="button" id="serieNuova" data-i18n="serie.nuova"></button>
+            <button type="button" id="serieScarta" data-i18n="serie.scarta"></button>
+            <button type="button" id="serieAggiungi" data-i18n="serie.aggiungi"></button>
+            <button type="button" id="serieCsv" class="ghost" data-i18n="serie.csv"></button>
+          </div>
+          <p class="hint" data-i18n="serie.hintNomi"></p>
+          <p class="hint" data-i18n="serie.origine"></p>
+        </fieldset>
+      </section>
+
+      <!-- ----------------------------- Guidatori --------------------------- -->
+      <section class="sez" data-sez="guidatori" hidden>
+        <h2 tabindex="-1" data-i18n="sez.guidatori"></h2>
+        <p class="hint"><span data-i18n="setup.driversHint"></span> <span data-i18n="drv.only"></span></p>
+        <p class="hint warn" id="serieRosa" hidden></p>
+        <div id="roster" class="roster"></div>
+        <div class="row">
+          <button id="addDriver" data-i18n="setup.addDriver"></button>
+        </div>
+        <p class="hint" id="postiNota" hidden></p>
+        <p class="hint warn" id="slotNote" hidden></p>
+      </section>
+
+      <!-- ---------------------------- Voce e suoni ------------------------- -->
+      <section class="sez" data-sez="voce" hidden>
+        <h2 tabindex="-1" data-i18n="sez.voce"></h2>
+        <!-- Gli stessi due interruttori della riga in alto del tabellone. -->
+        <div class="interruttori">
+          <label class="chk grande" id="tts2Box"><input type="checkbox" id="tts2"> <span aria-hidden="true">🔊</span>
+            <span class="tx"><b data-i18n="voice"></b><small data-i18n="voice_title"></small></span></label>
+          <label class="chk grande" id="snd2Box"><input type="checkbox" id="snd2"> <span aria-hidden="true">🔔</span>
+            <span class="tx"><b data-i18n="sound"></b><small data-i18n="sound_title"></small></span></label>
+        </div>
+        <div class="annunci" id="annunci">
+          <div class="annGrid">
+            <fieldset id="voceBox">
+              <legend data-i18n="ann.voice"></legend>
+              <label class="fld"><span data-i18n="ann.which"></span>
+                <select id="voceQuali">
+                  <option value="tutti" data-i18n="ann.which.all"></option>
+                  <option value="veloci" data-i18n="ann.which.best"></option>
+                </select>
+              </label>
+              <label class="chk"><input type="checkbox" data-voce="chi"> <span data-i18n="ann.who"></span></label>
+              <label class="chk"><input type="checkbox" data-voce="giro"> <span data-i18n="ann.lapN"></span></label>
+              <label class="chk"><input type="checkbox" data-voce="tempo"> <span data-i18n="ann.time"></span></label>
+              <label class="chk"><input type="checkbox" data-voce="veloce"> <span data-i18n="ann.best"></span></label>
+              <label class="chk"><input type="checkbox" data-voce="testa"> <span data-i18n="ann.lead"></span></label>
+              <label class="chk"><input type="checkbox" data-voce="ultimo"> <span data-i18n="ann.last"></span></label>
+              <label class="chk"><input type="checkbox" data-voce="minuto"> <span data-i18n="ann.remaining"></span></label>
+              <label class="chk"><input type="checkbox" data-voce="gara"> <span data-i18n="ann.race"></span></label>
+              <button type="button" id="voceProva" data-i18n="ann.try"></button>
+              <p class="hint" data-i18n="ann.voiceHint"></p>
+            </fieldset>
+            <fieldset id="suoniBox">
+              <legend data-i18n="ann.sounds"></legend>
+              <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="passaggio"> <span data-i18n="ann.sPass"></span></label><button type="button" class="prova" data-prova="passaggio">&#9654;&#xFE0E;</button></div>
+              <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="personale"> <span data-i18n="ann.sBest"></span></label><button type="button" class="prova" data-prova="personale">&#9654;&#xFE0E;</button></div>
+              <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="record"> <span data-i18n="ann.sRecord"></span></label><button type="button" class="prova" data-prova="record">&#9654;&#xFE0E;</button></div>
+              <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="ultimo"> <span data-i18n="ann.sLast"></span></label><button type="button" class="prova" data-prova="ultimo">&#9654;&#xFE0E;</button></div>
+              <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="bandiera"> <span data-i18n="ann.sFlag"></span></label><button type="button" class="prova" data-prova="bandiera">&#9654;&#xFE0E;</button></div>
+              <p class="hint" data-i18n="ann.soundHint"></p>
+            </fieldset>
+          </div>
+        </div>
+      </section>
+
+      <!-- ----------------------- Registro e informazioni -------------------- -->
+      <section class="sez" data-sez="registro" hidden>
+        <h2 tabindex="-1" data-i18n="sez.registro"></h2>
+        <div class="gruppo">
+          <h3 data-i18n="log.title"></h3>
+          <p class="hint" data-i18n="log.hint"></p>
+          <div class="row">
+            <button type="button" id="copyLog" data-i18n="log.copy"></button>
+            <button type="button" id="saveLog" data-i18n="log.download"></button>
+            <button type="button" id="clearLog" class="ghost" data-i18n="btn.clear"></button>
+            <span class="hint" id="logEsito" role="status"></span>
+          </div>
+          <pre id="log"></pre>
+        </div>
+        <div class="gruppo">
+          <h3 data-i18n="info.csvTitle"></h3>
+          <div class="row">
+            <button type="button" id="csv"><span class="csvtxt" data-i18n="btn.csv"></span></button>
+            <span class="hint" data-i18n="info.csvHint"></span>
+          </div>
+        </div>
+        <div class="gruppo">
+          <h3 data-i18n="info.title"></h3>
+          <footer>
+            <p class="ver"><span data-i18n="info.version"></span> <span id="appver">0.10.3</span></p>
+            <p><button id="install" class="ghost" hidden data-i18n="install"></button></p>
+            <p data-i18n="foot.text"></p>
+            <p class="disc" data-i18n="foot.disc"></p>
+          </footer>
+        </div>
+      </section>
+    </div>
   </div>
-  <p class="hint" id="modeDesc"></p>
-  <!-- Sotto i campi delle manche: quanto dura tutto, e lo schermo che non si
-       deve spegnere. -->
-  <p class="hint" id="mancheSum" data-opzione="mancheN" hidden></p>
-  <p class="hint warn" data-opzione="mancheN" data-i18n="setup.mancheLock" hidden></p>
-  <p class="hint" id="sysDesc"></p>
-  <!-- Quanto ci si può fidare del sistema scelto (targhette di ui.css). -->
-  <p class="sysbadge"><span id="sysBadge" class="badge" hidden></span></p>
-
-  <!-- Le opzioni del sistema scelto le disegna app.js da `def.options`: ogni
-       sistema dichiara le sue e qui non c'è niente di cablato. -->
-  <div class="row sub-row" id="sysOpts" hidden></div>
-  <!-- Cosa serve perché il sistema funzioni: lo dichiara lui (`def.help`). Dopo
-       le opzioni, che sono corte: il riquadro è lungo e le spingerebbe giù. -->
-  <div id="sysHelp" hidden></div>
-
-  <!-- ⭐ La serie a manche con la centralina DS200/DS300 (serie-ds.js), come la
-       fanno nei club: ogni gara della centralina è una manche, e a ogni manche
-       ognuno cambia corsia. Solo quando comanda la centralina (lo mostra
-       app.js); il foglio, i suoi testi e lo stato li scrive app.js. -->
-  <fieldset class="serieBox" id="serieBox" hidden>
-    <legend><span data-i18n="serie.title"></span> <span class="badge untested" data-i18n="badge.untested"></span></legend>
-    <label class="chk"><input type="checkbox" id="serieOn"> <span data-i18n="serie.on"></span></label>
-    <div class="row">
-      <label class="fld"><span data-i18n="serie.corsie"></span>
-        <input id="serieCorsie" type="number" min="2" max="8" step="1" autocomplete="off"></label>
-      <label class="fld"><span data-i18n="serie.manche"></span>
-        <input id="serieManche" type="number" min="1" max="16" step="1" autocomplete="off"></label>
-    </div>
-    <p class="hint" id="serieSum"></p>
-    <p class="hint serieStato" id="serieStato" hidden></p>
-    <p class="hint warn serieAvvisi" id="serieAvvisi" hidden></p>
-    <!-- Il foglio scorre da solo di lato, mai la pagina. -->
-    <div class="foglioWrap"><table class="foglio" id="serieFoglio"></table></div>
-    <div class="row">
-      <button type="button" id="serieNuova" data-i18n="serie.nuova"></button>
-      <button type="button" id="serieScarta" data-i18n="serie.scarta"></button>
-      <button type="button" id="serieAggiungi" data-i18n="serie.aggiungi"></button>
-      <button type="button" id="serieCsv" class="ghost" data-i18n="serie.csv"></button>
-    </div>
-    <p class="hint" data-i18n="serie.hintNomi"></p>
-    <p class="hint" data-i18n="serie.origine"></p>
-  </fieldset>
-
-  <h3 data-i18n="setup.drivers"></h3>
-  <!-- A serie della centralina cominciata: qui ci sono i posti di PARTENZA. -->
-  <p class="hint warn" id="serieRosa" hidden></p>
-  <div id="roster" class="roster"></div>
-  <div class="row">
-    <button id="addDriver" data-i18n="setup.addDriver"></button>
-    <span class="hint" data-i18n="setup.driversHint"></span>
-  </div>
-  <!-- Se il sistema ne ha una (`postiNotaKey`): da quando vale un guidatore
-       aggiunto o tolto a sistema collegato. La scrive app.js. -->
-  <p class="hint" id="postiNota" hidden></p>
-  <p class="hint warn" id="slotNote" hidden></p>
-
-  <!-- ⭐ Cosa dice la voce e cosa suona, parte per parte (app.js, «il riquadro
-       Voce e suoni»). Chiuso di serie: si sistema una volta, prima della gara.
-       Le caselle portano la chiave della preferenza (`data-voce`, `data-suono`);
-       i ▶ fanno sentire un suono, «Prova» una frase con le parti accese. -->
-  <details class="adv annunci" id="annunci">
-    <summary data-i18n="ann.title"></summary>
-    <div class="annGrid">
-      <fieldset id="voceBox">
-        <legend data-i18n="ann.voice"></legend>
-        <label class="fld"><span data-i18n="ann.which"></span>
-          <select id="voceQuali">
-            <option value="tutti" data-i18n="ann.which.all"></option>
-            <option value="veloci" data-i18n="ann.which.best"></option>
-          </select>
-        </label>
-        <label class="chk"><input type="checkbox" data-voce="chi"> <span data-i18n="ann.who"></span></label>
-        <label class="chk"><input type="checkbox" data-voce="giro"> <span data-i18n="ann.lapN"></span></label>
-        <label class="chk"><input type="checkbox" data-voce="tempo"> <span data-i18n="ann.time"></span></label>
-        <label class="chk"><input type="checkbox" data-voce="veloce"> <span data-i18n="ann.best"></span></label>
-        <label class="chk"><input type="checkbox" data-voce="testa"> <span data-i18n="ann.lead"></span></label>
-        <label class="chk"><input type="checkbox" data-voce="ultimo"> <span data-i18n="ann.last"></span></label>
-        <label class="chk"><input type="checkbox" data-voce="minuto"> <span data-i18n="ann.remaining"></span></label>
-        <label class="chk"><input type="checkbox" data-voce="gara"> <span data-i18n="ann.race"></span></label>
-        <button type="button" id="voceProva" data-i18n="ann.try"></button>
-        <p class="hint" data-i18n="ann.voiceHint"></p>
-      </fieldset>
-      <fieldset id="suoniBox">
-        <legend data-i18n="ann.sounds"></legend>
-        <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="passaggio"> <span data-i18n="ann.sPass"></span></label><button type="button" class="prova" data-prova="passaggio">&#9654;&#xFE0E;</button></div>
-        <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="personale"> <span data-i18n="ann.sBest"></span></label><button type="button" class="prova" data-prova="personale">&#9654;&#xFE0E;</button></div>
-        <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="record"> <span data-i18n="ann.sRecord"></span></label><button type="button" class="prova" data-prova="record">&#9654;&#xFE0E;</button></div>
-        <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="ultimo"> <span data-i18n="ann.sLast"></span></label><button type="button" class="prova" data-prova="ultimo">&#9654;&#xFE0E;</button></div>
-        <div class="chkrow"><label class="chk"><input type="checkbox" data-suono="bandiera"> <span data-i18n="ann.sFlag"></span></label><button type="button" class="prova" data-prova="bandiera">&#9654;&#xFE0E;</button></div>
-        <p class="hint" data-i18n="ann.soundHint"></p>
-      </fieldset>
-    </div>
-  </details>
-</section>
-
-<details class="card piega">
-  <summary data-i18n="log.title"></summary>
-  <p class="hint" data-i18n="log.hint"></p>
-  <div class="row"><button id="clearLog" class="ghost" data-i18n="btn.clear"></button></div>
-  <pre id="log"></pre>
-</details>
-
-<footer>
-  <p><button id="install" class="ghost" hidden data-i18n="install"></button></p>
-  <p data-i18n="foot.text"></p>
-  <p class="disc" data-i18n="foot.disc"></p>
-  <p class="ver">v<span id="appver">0.10.3</span></p>
-</footer>
+</div>
 
 <script src="i18n.js?v=0.10.3"></script>
 <script src="race.js?v=0.10.3"></script>

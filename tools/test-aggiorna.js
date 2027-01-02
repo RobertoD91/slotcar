@@ -39,6 +39,10 @@
  * in cui un aggiornamento può andare, con quello che deve vedere chi preme.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -140,6 +144,7 @@ const dice = (testo, voce, lingua) => !!(voce && voce[lingua] && testo != null &
 (async () => {
   await new Promise((r) => server.listen(PORTA, r));
   const browser = await chromium.launch();
+  V.segui(browser);
   const errori = [];
   const aperti = [];
 
@@ -194,7 +199,12 @@ const dice = (testo, voce, lingua) => !!(voce && voce[lingua] && testo != null &
   const foto = (page) => page.evaluate(() => {
     const f = document.getElementById('upd');
     const b = f && f.querySelector('button'), s = f && f.querySelector('[role=status]'), p = f && f.querySelector('progress');
-    const ver = document.querySelector('body > footer .ver');
+    /* Nel cronometro (0.11.0) il piè sta nella sezione «Registro e informazioni»
+       delle impostazioni, e la versione è scritta «Versione N» nella lingua
+       della pagina: qui si legge il numero (`#appver`) e lo si scrive «vN»,
+       come nelle altre pagine. */
+    const nelleImp = document.querySelector('#vistaImp footer #appver');
+    const ver = nelleImp ? { textContent: 'v' + nelleImp.textContent.trim() } : document.querySelector('body > footer .ver');
     const prima = b ? getComputedStyle(b, '::before') : null;
     return {
       visibile: !!(f && f.offsetParent), testo: f ? f.innerText.replace(/\s+/g, ' ').trim() : '',
@@ -234,7 +244,7 @@ const dice = (testo, voce, lingua) => !!(voce && voce[lingua] && testo != null &
     return !!(b && b.disabled && b.getAttribute('aria-busy') === 'true' && s && s.textContent.trim() && s.offsetParent);
   }, null, 400);
   const arrivata = (page, ms) => aspetta(page, (v) => {
-    const e = document.querySelector('body > footer .ver');
+    const e = document.querySelector('body > footer .ver, #vistaImp footer .ver');
     return !!(e && e.textContent.indexOf(v) >= 0);
   }, NUOVA, ms);
   /* L'errore a video: la riga lo dice, e il pulsante è tornato premibile. */

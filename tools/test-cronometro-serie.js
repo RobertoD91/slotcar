@@ -26,6 +26,10 @@
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const fs = require('fs');
 const path = require('path');
 const BASE = process.env.BASE || 'http://localhost:8099';
@@ -168,13 +172,29 @@ const board = (page) => page.evaluate(() => [...document.querySelectorAll('#boar
   nome: (tr.querySelector('.nome') || {}).textContent
 })));
 const testo = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
-const visibile = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.offsetParent !== null; }, sel);
+/* si vede? Prima si apre la vista che lo contiene (il tabellone, o la sua
+   sezione delle impostazioni), come fa chi usa la pagina. */
+const visibile = async (page, sel) => {
+  await V.mostra(page, sel);
+  return page.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.offsetParent !== null; }, sel);
+};
 
 /* Le misure del tabellone (come in test-cronometro-tabellone.js): niente
    scorrimento di lato, numeri della serie ≥ 24 px (≥ 20 se la riga riempie già
    la classifica), nome ≥ 16, celle che non si toccano, barra dei comandi nella
    finestra, il foglio che scorre da solo. */
 async function misure(page, etichetta) {
+  /* le misure sono del tabellone; il foglio della serie sta nella sezione «Gara»
+     delle impostazioni e si guarda lì (in una vista nascosta le sue larghezze
+     sarebbero zero, e il controllo passerebbe a vuoto); lo scorrimento di lato
+     si misura in ogni vista */
+  await V.impostazioni(page, 'gara');
+  const foglio = await page.evaluate(() => {
+    const f = document.querySelector('.foglioWrap'), doc = document.documentElement;
+    return { visibile: !!f && f.getClientRects().length > 0, largo: f ? f.scrollWidth : 0, finestra: f ? f.clientWidth : 0, doc: doc.clientWidth };
+  });
+  const largoMax = await V.largo(page);
+  await V.tabellone(page);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.waitForTimeout(250);
   const m = await page.evaluate(() => {
@@ -192,16 +212,16 @@ async function misure(page, etichetta) {
     const tr = righe[0];
     const tot = tr && tr.querySelector('td.tot'), prox = tr && (tr.querySelector('td.prox') || tr.querySelector('td.sett'));
     const dock = document.getElementById('dock').getBoundingClientRect();
-    const foglio = document.querySelector('.foglioWrap');
     return {
       doc: doc.scrollWidth, cli: doc.clientWidth, vista: document.getElementById('race').getAttribute('data-vista'),
       righe: righe.length, tot: px(tot), prox: px(prox), nome: Math.min(...righe.map((r) => px(r.querySelector('.nome')))),
       piena: wrap.scrollWidth >= wrap.clientWidth - 2, tocca,
-      dock: dock.bottom <= window.innerHeight + 1 && dock.top >= 0,
-      foglio: foglio ? foglio.scrollWidth > foglio.clientWidth + 1 || foglio.scrollWidth <= doc.clientWidth : true
+      dock: dock.bottom <= window.innerHeight + 1 && dock.top >= 0
     };
   });
-  ok(m.doc <= m.cli, etichetta + ': la pagina non scorre di lato (' + m.doc + ' su ' + m.cli + ')');
+  m.foglio = foglio.visibile && (foglio.largo > foglio.finestra + 1 || foglio.largo <= foglio.doc);
+  ok(m.doc <= m.cli && largoMax.doc <= largoMax.cli, etichetta + ': la pagina non scorre di lato, in nessuna vista (' + m.doc + ' su ' + m.cli +
+     '; la più larga, ' + largoMax.dove + ': ' + largoMax.doc + ')');
   const minimo = m.piena ? 20 : 24;
   ok(m.tot >= minimo && m.prox >= minimo, etichetta + ': totale e ' + (m.vista === 'serieFine' ? 'settore' : 'prossima corsia') +
      ' a ' + m.tot + ' e ' + m.prox + ' px (≥ ' + minimo + ')');
@@ -214,6 +234,7 @@ async function misure(page, etichetta) {
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const ctx = await browser.newContext({ deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
 
   /* ======================================================================== */
@@ -497,7 +518,7 @@ E0 2D 15 02 00 00 00 00 A4 00 00 00 00 00 00 00 00 00 E8 00 EB
   const nq = Object.fromEntries((await board(q)).map((r) => [(r.celle[1].match(/Corsia (\d)/) || [])[1], r.nome]));
   ok(nq['1'] === 'Davide' && nq['5'] === 'Anna' && nq['3'] === 'Bruno', 'coi nomi della manche 3: corsia 1 Davide, 3 Bruno, 5 Anna (' + JSON.stringify(nq) + ')');
   if (process.env.SHOTS) {
-    await q.goto(BASE + '/cronometro/#setup');
+    await q.goto(BASE + '/cronometro/#impostazioni/gara');
     await attendi(q, 400);
     await fotoRiquadro(q, 'impostazioni-serie.png');
   }
@@ -566,8 +587,8 @@ E0 2D 15 02 00 00 00 00 A4 00 00 00 00 00 00 00 00 00 E8 00 EB
   for (const vp of [[320, 640], [1366, 768]]) {
     await d8.setViewportSize({ width: vp[0], height: vp[1] });
     await d8.waitForTimeout(250);
-    const mv = await d8.evaluate(() => ({ doc: document.documentElement.scrollWidth, cli: document.documentElement.clientWidth }));
-    ok(mv.doc <= mv.cli, '8 persone, ' + vp.join('×') + ' durante la manche: la pagina non scorre di lato');
+    const mv = await V.largo(d8);
+    ok(mv.doc <= mv.cli, '8 persone, ' + vp.join('×') + ' durante la manche: la pagina non scorre di lato, in nessuna vista');
   }
   await dai(d8, [E.A4()]);
   for (const vp of [[320, 640], [360, 740], [768, 1024], [1024, 768], [1366, 768]]) {
@@ -595,7 +616,7 @@ E0 2D 15 02 00 00 00 00 A4 00 00 00 00 00 00 00 00 00 E8 00 EB
     await attendi(d8, 300);
     await d8.evaluate(() => { document.getElementById('raceNote').hidden = true; });
     await d8.screenshot({ path: path.join(process.env.SHOTS, 'fine-serie.png') });
-    await d8.goto(BASE + '/cronometro/#setup');
+    await d8.goto(BASE + '/cronometro/#impostazioni/gara');
     await attendi(d8, 400);
     await fotoRiquadro(d8, 'fine-serie-foglio.png');
   }

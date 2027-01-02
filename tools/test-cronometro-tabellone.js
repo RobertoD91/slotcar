@@ -55,6 +55,10 @@
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
@@ -317,6 +321,7 @@ function targhette() {
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const errors = [];
   const visti = { ob: 0, pb: 0 };
 

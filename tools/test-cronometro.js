@@ -9,12 +9,17 @@
  * cronometro che gira davvero, colonne che compaiono solo se il sistema le ha.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const ctx = await browser.newContext();
   const errors = [];
   ctx.on('weberror', e => errors.push(String(e.error())));
@@ -25,8 +30,10 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   await page.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
 
   console.log('\n== CARICAMENTO ==');
-  ok((await page.locator('h1').innerText()).length > 3, 'h1: ' + await page.locator('h1').innerText());
-  const body = await page.locator('body').innerText();
+  ok((await page.locator('#vistaTab h1').innerText()).length > 3, 'h1: ' + await page.locator('#vistaTab h1').innerText());
+  /* il testo a video di tutte e due le viste (il tabellone e le cinque sezioni
+     delle impostazioni): prima la pagina era una sola */
+  const body = await V.tuttoIlTesto(page);
   ok(!/\b(app|setup|btn|hdr|state|info|tbl|mode|sys|foot|log|gap|slot|tts|time)\.[a-zA-Z]/.test(body),
      'nessuna chiave i18n grezza a video');
   ok(body.includes('Slot Car Web Tools'), 'link di ritorno presente');
@@ -120,7 +127,8 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
         striscia: c.length === 3 && c[1].top >= c[0].bottom - 1 && Math.abs(c[1].top - c[2].top) < 1 && c[2].left >= c[1].right - 1
       };
     });
-    ok(m.doc <= m.cli, w + 'px: la pagina non scorre di lato (documento ' + m.doc + ')');
+    const lm = await V.largo(page);
+    ok(m.doc <= m.cli && lm.doc <= lm.cli, w + 'px: la pagina non scorre di lato, in nessuna vista (tabellone ' + m.doc + '; la più larga, ' + lm.dove + ': ' + lm.doc + ')');
     ok(m.striscia, w + 'px: la striscia: la guida su una riga, stato e giro veloce affiancati sotto');
   }
   await page.setViewportSize({ width: 1280, height: 720 });

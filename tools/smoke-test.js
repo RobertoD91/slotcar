@@ -1,10 +1,15 @@
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const ctx = await browser.newContext();
   const errors = [];
   ctx.on('weberror', e => errors.push(String(e.error())));
@@ -255,9 +260,10 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   await stretta.setViewportSize({ width: 320, height: 700 });
   for (const [path] of apps.concat([['', 'indice']])) {
     await stretta.goto(BASE + '/' + path, { waitUntil: 'networkidle' });
-    const m = await stretta.evaluate(() => ({
-      sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,
-    }));
+    /* nel cronometro in ogni vista (il tabellone e le sezioni delle impostazioni):
+       la più larga */
+    const lm = await V.largo(stretta);
+    const m = { sw: lm.doc, cw: lm.cli };
     ok(m.sw <= m.cw + 1, `${(path || 'indice/').padEnd(18)} non sborda (documento ${m.sw}, finestra ${m.cw})`);
   }
   /* Il semaforo del cronometro a 320 px, ACCESO: a pagina appena aperta è
@@ -302,7 +308,11 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
   const leggiCornice = () => cornice2.evaluate(() => {
     const h1 = document.querySelector('h1');
     const nome = h1 ? (h1.querySelector('[data-i18n]') || h1).textContent.trim() : '';
-    const ver = document.querySelector('body > footer .ver');
+    /* Nel cronometro (0.11.0) il piè sta nella sezione «Registro e informazioni»
+       delle impostazioni, non in fondo alla pagina: sul tabellone non resta
+       niente che non serva in gara. Lì la versione è scritta «Versione N». */
+    const ver = document.querySelector('body > footer .ver') ||
+                document.querySelector('#vistaImp section[data-sez="registro"] footer .ver');
     const upd = document.getElementById('upd');
     const bottone = upd && upd.querySelector('button');
     return { titolo: document.title, h1: nome, ver: ver ? ver.textContent.trim() : null,
@@ -325,7 +335,7 @@ const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail+
       ok(c.titolo === c.h1 + ' — Slot Car Web Tools' && c.h1 === titoli[p],
         `${lingua} ${p.padEnd(17)} titolo «${c.titolo}», card «${titoli[p]}»`);
       if (lingua !== 'it') continue;
-      const attesa = 'v' + versioni.apps[p.replace(/\/$/, '')];
+      const attesa = (p === 'cronometro/' ? 'Versione ' : 'v') + versioni.apps[p.replace(/\/$/, '')];
       ok(c.ver === attesa && c.upd && !c.updVisibile,
         `${p.padEnd(18)} piè «${c.ver}» (atteso ${attesa}), fascia «Aggiorna» presente e spenta`);
     }

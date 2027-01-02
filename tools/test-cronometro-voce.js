@@ -20,6 +20,10 @@
  * voci nessuna voce (solo `lang`, e sceglie il browser). Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
@@ -99,6 +103,7 @@ function frame({ device = 0x02, dataType = 0x00, fn = 0x00, lane = 0x00, time = 
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const errors = [];
   /* Il cronometro con la simulazione e il semaforo «Subito»: «Via!» parla subito. */
   const CRONO = { sys: 'sim', mode: 'gp', laps: 3, tts: true, slots: [1, 2], opts: { sim: { semaforo: 0, speed: 1 } } };

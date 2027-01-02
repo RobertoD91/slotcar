@@ -36,7 +36,18 @@
     clockFace: $("clockFace"), luci: $("luci"),
     clockLbl: $("clockLbl"), semLbl: $("semLbl"), semProg: $("semProg"), semSr: $("semSr"),
     log: $("log"), clearLog: $("clearLog"), install: $("install"), appver: $("appver"),
-    upd: $("upd")
+    upd: $("upd"),
+    /* le due viste: tabellone e impostazioni (vedi «le due viste», più sotto) */
+    vistaTab: $("vistaTab"), vistaImp: $("vistaImp"), impNav: $("impNav"), impPannelli: $("impPannelli"),
+    titoloTab: $("titoloTab"), impTitolo: $("impTitolo"),
+    garaBar: $("garaBar"), gbStato: $("gbStato"), gbTempo: $("gbTempo"), gbGuida: $("gbGuida"),
+    gbPause: $("gbPause"), gbStop: $("gbStop"), gbNota: $("gbNota"),
+    invito: $("invito"), invConnetti: $("invConnetti"), invPista: $("invPista"), invConn: $("invConn"), invVia: $("invVia"),
+    invRPista: $("invRPista"), invRGara: $("invRGara"), invRSem: $("invRSem"), invRSemRiga: $("invRSemRiga"), invRDrv: $("invRDrv"),
+    sumPista: $("sumPista"), sumGara: $("sumGara"), sumGuidatori: $("sumGuidatori"), sumVoce: $("sumVoce"), sumRegistro: $("sumRegistro"),
+    connect2: $("connect2"), sysState2: $("sysState2"), sysNote2: $("sysNote2"), sysLock: $("sysLock"), garaLock: $("garaLock"),
+    sysOptsBox: $("sysOptsBox"), garaOpts: $("garaOpts"), garaSem: $("garaSem"), semBox: $("semBox"),
+    tts2: $("tts2"), snd2: $("snd2"), copyLog: $("copyLog"), saveLog: $("saveLog"), logEsito: $("logEsito")
   };
 
   /* ---- memoria locale ------------------------------------------------------ */
@@ -175,7 +186,7 @@
   } else cfg.serieDs = null;
 
   /* ⭐ Cosa dice la voce e cosa suona, parte per parte (il riquadro «Voce e
-     suoni» in «Prima della gara»). I predefiniti della voce sono gli annunci di
+     suoni» nelle impostazioni). I predefiniti della voce sono gli annunci di
      prima, nome, giro, tempo, «giro veloce», chi passa in testa, via e fine, più
      «Ultimo giro» (dalla 0.8.1 acceso di serie: succede una volta per gara, e i
      due rintocchi della campana da soli non dicono di chi è) e, nella gara a
@@ -413,6 +424,15 @@
     if (logLines.length > 400) logLines = logLines.slice(-300);
     els.log.textContent = logLines.join("\n");
     els.log.scrollTop = els.log.scrollHeight;
+    riassuntoRegistro();
+  }
+  /* La riga di riassunto del registro nell'elenco delle sezioni. */
+  function riassuntoRegistro() {
+    var x = t(logLines.length === 1 ? "sum.log1" : "sum.log", { n: logLines.length, v: APP_VERSION });
+    if (els.sumRegistro.textContent !== x) els.sumRegistro.textContent = x;
+    /* il registro vuoto lo dice (il CSS lo scrive dove starebbero le righe) */
+    els.log.setAttribute("data-vuoto", t("log.empty"));
+    els.copyLog.disabled = els.saveLog.disabled = els.clearLog.disabled = !logLines.length;
   }
 
   /* ---- elenchi a tendina --------------------------------------------------- */
@@ -564,6 +584,7 @@
         save(LS.nomi, nomi);
         renderBoard();
         renderSerieDs();          // i nomi del foglio della serie (il piano)
+        renderRiassunti();
       });
 
       var del = document.createElement("button");
@@ -580,6 +601,7 @@
       els.roster.appendChild(row);
     });
     renderLimite();
+    renderRiassunti();
 
     if (slotAttivo != null) {
       var tornato = els.roster.querySelector('input[data-slot="' + slotAttivo + '"]');
@@ -944,7 +966,10 @@
        misure delle colonne e per la griglia delle righe doppie. */
     els.race.setAttribute("data-vista", v.nome);
     els.board.innerHTML = "";
-    els.boardEmpty.hidden = v.righe.length > 0;
+    /* L'invito (pista scollegata, nessuna gara a video) prende il posto della
+       classifica vuota; mai di una classifica vera (`invitoVisibile`). */
+    renderInvito(v);
+    els.boardEmpty.hidden = v.righe.length > 0 || !els.invito.hidden;
 
     v.righe.forEach(function (riga, i) {
       var g = riga.g;
@@ -1168,6 +1193,7 @@
   /* Quello che la cella guida mostra adesso: si riscrive solo se cambia (il
      disegno la chiede a ogni fotogramma, quando il valore è `vivo`). */
   var chiaveGuida = null, guidaViva = false;
+  var ultimaGuida = null;      // etichetta, valore e nota di adesso (anche per la riga «gara in corso»)
   function renderTesta(opts) {
     var trg = race.traguardo(opts || preferenza());
     /* Col DS la cella riporta il programma DELLA CENTRALINA, non il nostro
@@ -1191,6 +1217,8 @@
     else c = (GUIDA[trg.tipo] || guidaIgnota)(trg, ds);
     guidaViva = !!c.vivo;
     var etichetta = t(c.lbl, c.lblArgs);
+    ultimaGuida = { lbl: etichetta, val: c.val, sub: c.sub || "", cls: c.cls || "" };
+    scriviGuidaBar();
     var chiave = [etichetta, c.val, c.sub || "", c.cls || "", c.intera ? 1 : 0, c.adatta ? 1 : 0, c.prog || "", ds && programma ? ds.testo : "", I18N.current, c.progSerie || "", c.valcede ? 1 : 0].join("|");
     if (chiave === chiaveGuida) return trg;
     chiaveGuida = chiave;
@@ -1225,7 +1253,7 @@
      eventi del sistema e non scrive né nel motore né nella rosa; qui ci sono solo
      gli agganci, tutti neutri a funzione spenta o senza il file (il nome a video,
      la vista fra le manche, la cella guida, le righe sotto la classifica, il CSV),
-     il riquadro in «Prima della gara» col foglio della serie, e la voce a fine
+     il riquadro nelle impostazioni («Gara») col foglio della serie, e la voce a fine
      manche. Durante una manche il tabellone è quello di sempre, coi nomi della
      rotazione.
      ⭐ La guardia: ogni chiamata alla serie passa di qui, e un difetto del modulo
@@ -1341,7 +1369,7 @@
     dp: { larga: function (fs, m, lab) { return Math.max(fs * 2 * CIFRA, lab); }, alta: altaPiena },
     cella: function (g, colori, r) { return { html: r.settore == null ? "—" : String(r.settore) }; } };
 
-  /* Il riquadro in «Prima della gara» (solo quando comanda la centralina): la
+  /* Il riquadro nella sezione «Gara» (solo quando comanda la centralina): la
      casella, corsie e manche (spenti a serie cominciata: la serie va avanti con
      le regole con cui è nata), lo stato, gli avvisi, il foglio e i pulsanti. */
   var sb = {
@@ -1658,6 +1686,9 @@
      tempo di 49,05 px in una nota di 49 «0:06.…». */
   var chiaveEtichette = null;
   function etichetteIntere(forza) {
+    /* A tabellone nascosto (si è nelle impostazioni) le celle non hanno
+       dimensioni: si rifà tornando (`mostraVista`). */
+    if (els.vistaTab.hidden) { chiaveEtichette = null; return; }
     var celle = [els.guida, els.stateBox, els.bestBox];
     var chiave = celle.map(function (c) {
       return c.className + "|" + c.textContent.replace(/\d/g, "0");
@@ -1722,13 +1753,14 @@
 
   /* ---- il tabellone: le misure ------------------------------------------------
      ⭐ Quanto possono essere grandi i numeri lo dice lo SPAZIO CHE C'È, misurato
-     sulla pagina, non una costante: l'altezza della finestra (la più piccola fra
-     quella di adesso e 100svh, così le barre di Safari non spingono i comandi
-     fuori), meno quello che sta sopra la classifica (intestazione e striscia: si
-     parte dalla cima vera della tabella) e sotto (avvisi, barra dei comandi). Si
-     rifanno quando cambia uno di quei pezzi (ResizeObserver), la finestra, il
-     numero di righe, le colonne o i decimali. La striscia ha misure sue, solo
-     CSS.
+     sulla pagina, non una costante: il riquadro della classifica (`.tbwrap`),
+     che nella vista del tabellone prende tutto quello che resta della finestra
+     (alta 100svh, così le barre di Safari non spingono i comandi fuori) tolti
+     l'intestazione, la striscia, gli avvisi e la barra dei comandi. Si rifanno
+     quando quel riquadro cambia (ResizeObserver: un avviso che compare, la
+     fascia «Aggiorna», la finestra girata), quando cambiano il numero di righe,
+     le colonne o i decimali, e tornando dalle impostazioni (a tabellone
+     nascosto non c'è niente da misurare). La striscia ha misure sue, solo CSS.
 
      La classifica, nelle due disposizioni: per ognuna la misura più grande che
      fa stare tutte le righe in altezza e la riga in larghezza (le larghezze delle
@@ -1758,11 +1790,7 @@
 
   var chiaveMisure = null, misuraChiesta = false, altezzaTesta = 22;
   var daMisurare = { colonne: ["giri", "ultimo", "migliore"], vista: "giri", cifre: 2, varia: 0, circa: false, posCifre: 1, gapDec: false, box: false };
-  var sondaSvh = document.createElement("div");
-  sondaSvh.className = "sonda-svh";
-  sondaSvh.setAttribute("aria-hidden", "true");
-  document.body.appendChild(sondaSvh);
-  var misure = { fs: null, righe: null, sopra: null, acapo: null, cede: null };
+  var misure = { fs: null, righe: null, acapo: null, cede: null };
 
   function chiediMisura() {
     if (misuraChiesta) return;
@@ -1909,27 +1937,29 @@
   }
 
   function misura() {
+    /* ⭐ Le due viste: a tabellone nascosto (si è nelle impostazioni), o con
+       l'invito al posto della classifica, non c'è niente da misurare: un
+       elemento nascosto non ha dimensioni. Si rifà tornando al tabellone
+       (`mostraVista`) e quando la classifica ricompare (`renderInvito`). */
+    if (els.vistaTab.hidden || els.tbwrap.hidden) return;
     var n = els.board.children.length;
-    var vh = Math.min(window.innerHeight, sondaSvh.offsetHeight || window.innerHeight);
     var d = dec();
-
-    /* Quanto sta sopra il tabellone: l'altezza minima del tabellone è il resto
-       dello schermo, così i comandi stanno in fondo come una barra. */
-    scrivi("sopra", Math.round(els.race.getBoundingClientRect().top + window.scrollY));
 
     if (!n) return;
 
-    /* lo spazio della classifica: dalla sua cima alla barra dei comandi,
-       appiccicata in fondo allo schermo (6 px dal bordo). */
-    var cimaWrap = els.tbwrap.getBoundingClientRect().top + window.scrollY;
-    var sotto = els.dock.offsetHeight + 6 + 12;
-    [els.boardEmpty, els.mancheNote, els.sysNote].forEach(function (el) { if (!el.hidden) sotto += el.offsetHeight + 12; });
+    /* ⭐ Lo spazio della classifica è quello del suo riquadro: nella vista a
+       tutto schermo `.tbwrap` prende tutto quello che resta fra la striscia e la
+       barra dei comandi (flex: 1 1 0), qualunque cosa contenga. È lo stesso
+       numero che fino alla 0.10.3 si calcolava a pezzi (altezza della finestra,
+       meno la barra dei comandi coi suoi 6 + 12 px, meno gli avvisi, meno la
+       cima della classifica): a parità di spazio le misure sono le stesse. */
+    var altoWrap = els.tbwrap.getBoundingClientRect().height;
     /* l'intestazione delle colonne, che si vede solo con una riga per guidatore */
     if (misure.righe !== "doppia" && els.boardHead.offsetHeight > 4) altezzaTesta = els.boardHead.offsetHeight;
     var testa = altezzaTesta;
     var largo = els.tbwrap.clientWidth;
-    var altoRiga = vh - sotto - cimaWrap - testa;
-    var altoDoppia = vh - sotto - cimaWrap;
+    var altoRiga = altoWrap - testa;
+    var altoDoppia = altoWrap;
 
     function stima(alta, larga, alto, max) {
       var w = cerca(function (fs) { return larga(fs, d) <= largo; }, 8, max);
@@ -2026,6 +2056,11 @@
     var osservatore = new ResizeObserver(chiediMisura);
     [els.testata, els.testa, els.dock, els.sysNote, els.mancheNote, els.boardEmpty]
       .forEach(function (el) { if (el) osservatore.observe(el); });
+    /* …e il riquadro della classifica, che è lo spazio che si misura: cambia
+       anche per quello che sta FUORI dal tabellone (la fascia «Aggiorna» che
+       compare, la vista che torna a video dopo le impostazioni). Il bordo, non
+       il contenuto: una barra di scorrimento che compare non è un cambio. */
+    try { osservatore.observe(els.tbwrap, { box: "border-box" }); } catch (e) { osservatore.observe(els.tbwrap); }
   }
 
   /* Una gara a manche è aperta dal via della prima manche alla fine della
@@ -2094,6 +2129,21 @@
     var chiave = comandaSistema ? "ctrl.systemRuns" : (defSel && defSel.ctrlKey) || null;
     els.ctrlNote.hidden = !chiave;
     if (chiave) els.ctrlNote.textContent = t(chiave);
+    /* La nota sta nelle impostazioni («Pista»): sul tabellone, perché i comandi
+       sono spenti lo dice il loro suggerimento. */
+    [els.start, els.pause, els.stop].forEach(function (b) { b.title = comandaSistema ? t("ctrl.systemRuns") : ""; });
+
+    /* ---- le due viste ---- */
+    /* «Connetti» c'è anche nelle impostazioni («Pista») e nell'invito. */
+    els.connect2.disabled = els.invConnetti.disabled = els.connect.disabled;
+    /* Le impostazioni spente a gara aperta, col loro perché. */
+    els.sysLock.hidden = !els.sys.disabled;
+    if (els.sys.disabled) testo(els.sysLock, t(aperta ? "pista.lockSerie" : "pista.lock"));
+    els.garaLock.hidden = !aperta;
+    if (aperta) testo(els.garaLock, t("gara.lock"));
+    renderGaraBar();
+    renderInvito();
+    renderRiassunti();
   }
 
   /* Quanti posti gestisce la pista collegata: 2 corsie sul DS200, 8 sul DS300 e
@@ -2204,6 +2254,7 @@
     els.modeDesc.textContent = suo ? "" : t("mode." + race.mode + ".desc");
     renderCampiManche();
     renderSerieDs(suo);
+    renderRiassunti();
   }
 
   /* I campi della gara a manche, dalla configurazione del motore (race.manche,
@@ -2256,6 +2307,9 @@
     /* dopo dieci minuti, o un'ora, il tempo trascorso si allunga: l'etichetta
        dello stato può non starci più */
     if (s.length !== cifreOrologio) { cifreOrologio = s.length; etichetteIntere(); }
+    /* la riga «gara in corso» delle impostazioni: il tempo senza i centesimi
+       (lì serve sapere a che punto è la gara, non leggerla) */
+    if (!els.vistaImp.hidden && !els.garaBar.hidden) testo(els.gbTempo, s.replace(/\.\d+$/, ""));
     requestAnimationFrame(renderClock);
   }
 
@@ -2324,9 +2378,31 @@
     if (sistema && sistema.aggiorna && sistema.def) sistema.aggiorna(opzioniSistema(sistema.def));
   }
 
+  /* ⭐ Dove si disegna un'opzione del sistema: tutte nella sezione «Pista» delle
+     impostazioni, col sistema che le dichiara (le avanzate nel loro riquadro
+     chiuso: il baud, «A fine gara» e «Fra le manche» di oXigen, il fattore),
+     tranne quelle elencate qui, che sono scelte di gara e stanno nella sezione
+     «Gara». Oggi una sola: il semaforo. L'elenco sta qui e non nelle
+     definizioni dei sistemi, che dicono che cosa sa fare una pista, non come è
+     fatta questa pagina. */
+  var OPZIONI_DI_GARA = { semaforo: true };
+  function opzioneSemaforo(def) {
+    return (def && (def.options || []).filter(function (o) { return o.id === "semaforo"; })[0]) || null;
+  }
+
   function renderOpzioni() {
     var def = SISTEMI.get(els.sys.value);
     els.sysOpts.innerHTML = "";
+    /* ⭐ Il semaforo è un'opzione del sistema, ma è una scelta di GARA: si
+       disegna nella sezione «Gara» (`OPZIONI_DI_GARA`). Se il sistema non ce
+       l'ha e la gara la comanda la centralina, lì c'è scritto che il semaforo
+       è il suo; altrimenti il riquadro non c'è. */
+    els.garaOpts.innerHTML = "";
+    var haSem = !!opzioneSemaforo(def);
+    var semSuo = !haSem && !!def && SISTEMI.authority(def.caps) === "sistema";
+    els.garaOpts.hidden = !haSem;
+    els.semBox.hidden = !semSuo;
+    els.garaSem.hidden = !haSem && !semSuo;
     els.sysDesc.textContent = def ? t(def.descKey) : "";
     /* La targhetta di stato del sistema (le classi di ui.css): quanto ci si può
        fidare. Gialla «mai provato» finché nessuno l'ha provato su hardware;
@@ -2341,7 +2417,7 @@
        a gara iniziata chi togli esce subito, chi aggiungi corre dalla gara dopo). */
     els.postiNota.hidden = !(def && def.postiNotaKey);
     els.postiNota.textContent = def && def.postiNotaKey ? t(def.postiNotaKey) : "";
-    if (!def || !def.options || !def.options.length) { els.sysOpts.hidden = true; return; }
+    if (!def || !def.options || !def.options.length) { els.sysOpts.hidden = els.sysOptsBox.hidden = true; renderRiassunti(); return; }
     els.sysOpts.hidden = false;
 
     var valori = valoriOpzioni(def);
@@ -2351,6 +2427,10 @@
       lab.className = "fld";
       var sp = document.createElement("span");
       sp.textContent = t(o.labelKey);
+      /* nella sezione «Gara» il titolo del riquadro dice già «Semaforo»:
+         l'etichetta resta per il lettore di schermo */
+      var diGara = OPZIONI_DI_GARA[o.id] === true;
+      if (diGara && !(o.vale || o.valeKey)) sp.className = "sr";
       /* Da quando vale, se non vale subito: nell'etichetta, non sotto il campo
          (una riga in più sotto un campo sfalsa la fila: i campi si allineano in
          fondo), come «la decide la centralina» accanto alla modalità. */
@@ -2409,9 +2489,10 @@
           save(LS.cfg, cfg);
         }
         if (sistema && sistema.id === def.id) aggiornaSistema();
+        renderRiassunti();
       });
       lab.appendChild(ctl);
-      (o.advanced ? avanzate() : els.sysOpts).appendChild(lab);
+      (diGara ? els.garaOpts : o.advanced ? avanzate() : els.sysOpts).appendChild(lab);
     });
 
     /* La spiegazione delle opzioni: fra le avanzate se ce ne sono (il baud),
@@ -2425,7 +2506,8 @@
       h.innerHTML = t(def.optionsHintKey);
       (dettagli || els.sysOpts).appendChild(h);
     }
-    els.sysOpts.hidden = !els.sysOpts.children.length;
+    els.sysOpts.hidden = els.sysOptsBox.hidden = !els.sysOpts.children.length;
+    renderRiassunti();
 
     /* Le opzioni "avanzate" esistono ma non stanno addosso: il baud non si
        sceglie piu' — lo porta il sistema — e serve solo se stai provando
@@ -2437,7 +2519,7 @@
       var sum = document.createElement("summary");
       sum.textContent = t("setup.advanced");
       dettagli.appendChild(sum);
-      els.sysOpts.hidden = false;
+      els.sysOpts.hidden = els.sysOptsBox.hidden = false;
       els.sysOpts.appendChild(dettagli);
       return dettagli;
     }
@@ -2505,6 +2587,14 @@
     }
     els.sysNote.hidden = !ultimaNota;
     els.sysNote.innerHTML = ultimaNota ? t(ultimaNota.k, ultimaNota.p) : "";
+    /* Lo stesso stato (e lo stesso avviso) accanto al «Connetti» della sezione
+       «Pista» delle impostazioni. */
+    els.sysState2.hidden = els.sysState.hidden;
+    els.sysState2.textContent = els.sysState.textContent;
+    els.sysState2.className = els.sysState.className;
+    els.sysNote2.hidden = els.sysNote.hidden;
+    els.sysNote2.innerHTML = els.sysNote.innerHTML;
+    renderRiassunti();
   }
 
   /* ---- semaforo --------------------------------------------------------------- */
@@ -2541,6 +2631,7 @@
     if (acceso) els.luci.setAttribute("aria-label", testo);
     else els.luci.removeAttribute("aria-label");
     if (els.semSr.textContent !== testo) els.semSr.textContent = testo;
+    scriviGuidaBar();                    // la riga «gara in corso» delle impostazioni
   }
 
   function semPulisci() {
@@ -2695,6 +2786,328 @@
     el.setAttribute("data-i18n", k);
     el.textContent = t(k);
   }
+  /* «Connetti» o «Disconnetti»: sulla barra del tabellone e nella sezione
+     «Pista» delle impostazioni (quello dell'invito c'è solo da scollegati). */
+  function scriviConnetti(k) { scriviChiave(els.connect, k); scriviChiave(els.connect2, k); }
+  function testo(el, s) { if (el.textContent !== s) el.textContent = s; }
+
+  /* ---- le due viste: tabellone e impostazioni --------------------------------
+     ⭐ La pagina ha due viste, accese e spente con `hidden`: il TABELLONE, a tutto
+     schermo (riga in alto, striscia, classifica, barra dei comandi: il documento
+     non scorre, scorre solo la classifica), e le IMPOSTAZIONI (cinque sezioni:
+     pista, gara, guidatori, voce e suoni, registro e informazioni). Niente
+     ricarica: la gara continua mentre si guardano le impostazioni, e la vista
+     non cambia MAI da sola (qualcuno può star scrivendo un nome): quello che
+     succede in gara mentre si è nelle impostazioni lo dice la riga in cima
+     (`renderGaraBar`), e le righe di avviso e la fascia «Aggiorna» stanno
+     fuori dalle viste, sopra tutte e due.
+     Quale vista lo dice l'INDIRIZZO (`#impostazioni`, `#impostazioni/guidatori`):
+     così il tasto indietro del browser e il gesto dell'iPad riportano al
+     tabellone, e una ricarica resta dov'era. La query (`?sistemi=`) non si
+     tocca. Un'ancora che non è nessuna delle due viste (`#pippo`) è il
+     tabellone; una sezione che non c'è (`#impostazioni/pippo`) sono le
+     impostazioni, e l'indirizzo si corregge.
+     Su uno schermo largo (da 700 px: iPad, computer) l'elenco delle sezioni sta a
+     sinistra e la sezione a destra; passare da una sezione all'altra NON
+     aggiunge passi alla cronologia (indietro = tabellone). Su uno schermo
+     stretto prima l'elenco, poi la sezione: lì la sezione è un passo in più, e
+     indietro torna all'elenco. */
+  var SEZIONI = ["pista", "gara", "guidatori", "voce", "registro"];
+  var mqLargo = window.matchMedia ? window.matchMedia("(min-width:700px)") : null;
+  function schermoLargo() { return !mqLargo || mqLargo.matches; }
+  var ultimaSezione = "pista";
+  var sezioni = Array.prototype.slice.call(els.impPannelli.querySelectorAll("section[data-sez]"));
+  var vociNav = Array.prototype.slice.call(els.impNav.querySelectorAll("a[data-sez]"));
+
+  /* `storta`: l'ancora dice «impostazioni» ma non è scritta come la scrive la
+     pagina (una sezione che non c'è; «#setup», l'ancora delle impostazioni fino
+     alla 0.10.3, che qualcuno può avere fra i segnalibri). */
+  function leggiIndirizzo() {
+    var h = "";
+    try { h = decodeURIComponent((location.hash || "").replace(/^#/, "")); } catch (e) {}
+    if (h === "setup") return { vista: "imp", sez: "", storta: true };
+    var m = /^impostazioni(?:\/(.*))?$/.exec(h);
+    if (!m) return { vista: "tab", sez: "" };
+    var nota = m[1] === undefined || SEZIONI.indexOf(m[1]) >= 0;
+    return { vista: "imp", sez: nota ? m[1] || "" : "", storta: !nota };
+  }
+  var vistaDi = null, sezDi = null, primaVista = false;
+  /* Il fuoco l'ha chiesto chi ha cambiato vista con un gesto (`vai`): allora va
+     al titolo anche se il collegamento premuto è ancora a video. */
+  var fuocoChiesto = false;
+  var giriVista = 0;               // quante volte la vista è stata ridisegnata (vedi `seNonTorna`)
+  function mostraVista() {
+    giriVista++;
+    var dove = leggiIndirizzo();
+    var imp = dove.vista === "imp";
+    if (dove.storta) {
+      try { history.replaceState(history.state, "", location.pathname + location.search + "#impostazioni"); } catch (e) {}
+    }
+    /* su uno schermo largo una sezione c'è sempre: l'ultima guardata */
+    var sez = !imp ? "" : dove.sez || (schermoLargo() ? ultimaSezione : "");
+    if (sez) ultimaSezione = sez;
+    var cambiaVista = vistaDi !== dove.vista;
+    var cambia = cambiaVista || sezDi !== sez;
+    vistaDi = dove.vista; sezDi = sez;
+    els.vistaTab.hidden = imp;
+    els.vistaImp.hidden = !imp;
+    document.body.classList.toggle("vt", !imp);
+    els.vistaImp.setAttribute("data-sez", sez);
+    var aperta = null;
+    sezioni.forEach(function (x) {
+      x.hidden = x.getAttribute("data-sez") !== sez;
+      if (!x.hidden) aperta = x;
+    });
+    vociNav.forEach(function (a) {
+      if (a.getAttribute("data-sez") === sez) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    var chiesto = fuocoChiesto;
+    fuocoChiesto = false;
+    /* `instant`: la pagina ha lo scorrimento animato, e una vista nuova deve
+       cominciare dalla cima, non arrivarci */
+    if (cambia) {
+      try { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); } catch (e) { window.scrollTo(0, 0); }
+      /* ⭐ Il fuoco segue la vista: va al TITOLO di quello che è appena comparso
+         (il tabellone, le impostazioni, la sezione), così chi usa la tastiera
+         riparte da lì e il lettore di schermo dice dov'è. Quando la vista
+         cambia senza un gesto (la finestra girata passa i 700 px mentre si
+         scrive un nome) il fuoco resta dov'è, se quello che lo tiene è ancora a
+         video. Mai all'apertura della pagina. */
+      var att = document.activeElement;
+      var sparito = !att || att === document.body || !att.getClientRects().length;
+      if (primaVista && (chiesto || sparito)) {
+        /* sul telefono, dentro una sezione, il titolo «Impostazioni» non si
+           vede (resta per il lettore di schermo): il titolo è quello della
+           sezione, anche arrivandoci dal tabellone */
+        var titolo = !imp ? els.titoloTab
+          : aperta && (!cambiaVista || !schermoLargo()) ? aperta.querySelector("h2")
+          : els.impTitolo;
+        try { (titolo || (imp ? els.vistaImp : els.vistaTab)).focus({ preventScroll: true }); } catch (e) {}
+      }
+    }
+    primaVista = true;
+    if (imp) { renderGaraBar(); renderRiassunti(); }
+    else {
+      /* ⭐ Tornati al tabellone le misure si rifanno: mentre era nascosto non
+         aveva dimensioni (e intanto possono essere cambiati guidatori, lingua,
+         sistema, finestra). Subito, e di nuovo al prossimo fotogramma. */
+      misura(); etichetteIntere(true); chiediMisura();
+    }
+  }
+  /* Quanti passi della cronologia ci sono fra qui e il tabellone (lo ricorda
+     lo stato della cronologia, che resiste alla ricarica): 0 se la pagina è
+     stata aperta direttamente sulle impostazioni. */
+  function passi() { var x = history.state; return x && typeof x.imp === "number" ? x.imp : 0; }
+  /* Un passo indietro nella cronologia arriva dopo, con `popstate`. Se non
+     arriva (i passi che lo stato ricorda non ci sono più: una scheda
+     ripristinata dal browser, per esempio) non si resta chiusi nelle
+     impostazioni: dopo un momento la vista si cambia sul posto. */
+  function seNonTorna(rimedio) {
+    var giro = giriVista;
+    setTimeout(function () {
+      if (giro !== giriVista) return;          // `popstate` è arrivato, o si è già andati altrove
+      rimedio(); fuocoChiesto = true; mostraVista();
+    }, 400);
+  }
+  /* `dove`: "tab", "imp" (l'elenco) o "imp/<sezione>". */
+  function vai(dove) {
+    var base = location.pathname + location.search;
+    var d = passi();
+    fuocoChiesto = true;
+    if (dove === "tab") {
+      if (leggiIndirizzo().vista !== "imp") { fuocoChiesto = false; return; }
+      if (d > 0) {
+        history.go(-d);                                 // come il tasto indietro: ridisegna `popstate`
+        seNonTorna(function () { history.replaceState(null, "", base); });
+        return;
+      }
+      history.replaceState(null, "", base);
+      mostraVista();
+      return;
+    }
+    var hash = "#impostazioni" + dove.slice(3);
+    var ora = leggiIndirizzo();
+    if (ora.vista !== "imp") history.pushState({ imp: 1 }, "", base + hash);
+    else if (dove === "imp") {
+      /* «← Impostazioni», sul telefono: dalla sezione all'elenco */
+      if (d >= 2) {
+        history.back();
+        seNonTorna(function () { history.replaceState({ imp: 1 }, "", base + hash); });
+        return;
+      }
+      history.replaceState({ imp: d }, "", base + hash);
+    }
+    else if (schermoLargo() || ora.sez) history.replaceState({ imp: d }, "", base + hash);
+    else history.pushState({ imp: d + 1 }, "", base + hash);
+    mostraVista();
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("[data-vai]") : null;
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    vai(a.getAttribute("data-vai"));
+  });
+  window.addEventListener("popstate", mostraVista);
+  window.addEventListener("hashchange", mostraVista);
+  if (mqLargo) {
+    if (mqLargo.addEventListener) mqLargo.addEventListener("change", mostraVista);
+    else if (mqLargo.addListener) mqLargo.addListener(mostraVista);
+  }
+  /* Esc dalle impostazioni riporta al tabellone (non mentre si scrive in un campo). */
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || els.vistaImp.hidden) return;
+    var a = document.activeElement;
+    if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    vai("tab");
+  });
+
+  /* ⭐ GARA IN CORSO (al semaforo, in gara, in pausa, fra le manche): in cima alle
+     impostazioni una riga sempre visibile con lo stato coi suoi colori, il
+     tempo, quanto manca (la cella guida del tabellone, a parole), «Stop» e
+     «Pausa»/«Riprendi» dove la barra del tabellone li ha accesi, e il ritorno.
+     È quello che resta a video della gara quando il tabellone non si vede,
+     perché la vista non cambia da sola:
+       - il semaforo che parte (il via della centralina, o «Via!» premuto un
+         attimo prima di aprire le impostazioni): «Pronti…», quante luci sono
+         accese al posto di quanto manca, e «Stop», che annulla il via;
+       - lo scadere di una manche: «Intervallo», col conto verso la manche dopo;
+       - la pausa messa dalla pagina andata in secondo piano: «In pausa» con
+         «Riprendi», e sotto, finché vale, il perché (la stessa frase che sul
+         tabellone sta sotto la classifica);
+       - il collegamento che cade: la gara è interrotta e la riga se ne va; lo
+         dice una riga di avviso in alto (vedi `connetti`).
+     «Stop» qui è lo stesso del tabellone, con la stessa conferma fra una manche
+     e l'altra. «Via!» e «Azzera» non ci sono: si danno guardando la pista. */
+  function renderGaraBar() {
+    /* (non `race.inCorso()`: al semaforo di partenza la gara non è ancora
+       «aperta», ma la riga serve proprio lì, con «Stop» che annulla il via) */
+    var st = race.state;
+    var viva = st === "countdown" || st === "running" || st === "paused" || st === "break";
+    els.garaBar.hidden = !viva;
+    els.vistaImp.classList.toggle("ingara", viva);
+    if (!viva) return;
+    testo(els.gbStato, t("state." + race.state));
+    var cls = "garabar " + (race.state === "running" ? "on" : "warn");
+    if (els.garaBar.className !== cls) els.garaBar.className = cls;
+    /* i comandi: gli stessi della barra del tabellone, e solo dove lì sono accesi */
+    els.gbPause.hidden = els.pause.disabled;
+    scriviChiave(els.gbPause, race.state === "paused" ? "btn.resume" : "btn.pause");
+    els.gbStop.hidden = els.stop.disabled;
+    testo(els.gbTempo, RACE.formatClock(race.elapsedMs()).replace(/\.\d+$/, ""));
+    /* perché è in pausa, se l'ha messa la pagina (vedi `renderNotaManche`) */
+    var perche = race.state === "paused" && pausaDaNascosta && !!race.infoManche();
+    els.gbNota.hidden = !perche;
+    if (perche) scriviChiave(els.gbNota, "note.autoPause");
+    scriviGuidaBar();
+  }
+  function scriviGuidaBar() {
+    if (els.garaBar.hidden) return;
+    /* durante le luci, il semaforo a parole (le stesse del lettore di schermo) */
+    if (sem.fase !== "spento" && els.semSr.textContent) {
+      testo(els.gbGuida, els.semSr.textContent);
+      els.gbGuida.classList.toggle("allarme", sem.fase === "ann");
+      return;
+    }
+    if (!ultimaGuida) return;
+    var g = ultimaGuida;
+    testo(els.gbGuida, g.lbl + ": " + g.val + (g.sub ? " · " + g.sub : ""));
+    els.gbGuida.classList.toggle("allarme", g.cls === "dieci" || g.cls === "minuto" || g.cls === "ultimo");
+  }
+  /* L'elenco delle sezioni, appiccicato in alto sugli schermi larghi, sta sotto
+     la riga della gara, che è alta una o due righe: la sua altezza la dice lei. */
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(function () {
+      els.vistaImp.style.setProperty("--gb", els.garaBar.offsetHeight + "px");
+    }).observe(els.garaBar);
+  }
+
+  /* ⭐ I RIASSUNTI: una riga per sezione nell'elenco delle impostazioni («oXigen ·
+     agganciato», «GP a giri · 25 giri», «4 guidatori»…), e gli stessi dati
+     nell'invito del tabellone. Nessun nome di modalità: la gara si descrive con
+     le opzioni che la sua definizione elenca (i giri, le manche). */
+  function riassunti() {
+    var def = (sistema && sistema.def) || SISTEMI.get(els.sys.value);
+    var r = { pistaNome: def ? t(def.labelKey) : "—" };
+    var collegata = !!(ultimoStato && ultimoStato.state && ultimoStato.state !== SISTEMI.STATUS.OFF);
+    r.pista = r.pistaNome + " · " + (collegata ? els.sysState.textContent : t("sum.off"));
+    /* la gara: col DS il programma della centralina, se l'ha detto */
+    if (traguardoDelSistema()) r.gara = programma ? testoProgramma() : t("setup.modeFromBox");
+    else {
+      var md = RACE.MODES[race.mode], op = (md && md.opzioni) || [], pezzi = [t("mode." + race.mode)];
+      if (op.indexOf("laps") >= 0 && giriNoti()) pezzi.push(t("info.targetLaps", { n: race.targetLaps }));
+      if (op.indexOf("mancheN") >= 0 && race.manche) {
+        var ms = race.manche.durataMs;
+        pezzi.push(t("sum.manche", { n: race.manche.n, d: numero(ms / 60000, ms % 60000 ? 1 : 0) }));
+      }
+      r.gara = pezzi.join(" · ");
+    }
+    /* il semaforo: l'opzione del sistema, o quello della centralina */
+    var os = opzioneSemaforo(def);
+    if (os) {
+      var val = valoriOpzioni(def).semaforo;
+      var voce = (os.values || []).filter(function (x) { return String(x.v) === String(val); })[0];
+      r.semaforo = voce ? (voce.labelKey ? t(voce.labelKey) : voce.label) : String(val);
+    } else { r.semaforo = traguardoDelSistema() ? t("sem.ofBox") : null; r.semSuo = true; }
+    var n = race.guidatori.length;
+    r.guidatori = t(n === 1 ? "sum.drivers1" : "sum.drivers", { n: n });
+    r.guidatoriLungo = n ? r.guidatori + " · " + race.guidatori.map(nomeDi).join(", ") : r.guidatori;
+    var vs = [];
+    if (ttsOk) vs.push(t(els.tts.checked ? "sum.voiceOn" : "sum.voiceOff"));
+    if (suoniOk) vs.push(t(els.snd.checked ? "sum.soundOn" : "sum.soundOff"));
+    r.voce = vs.join(" · ");
+    return r;
+  }
+  function renderRiassunti() {
+    var r = riassunti();
+    testo(els.sumPista, r.pista);
+    testo(els.sumGara, r.gara + (r.semaforo && !r.semSuo ? " · " + r.semaforo : ""));
+    testo(els.sumGuidatori, r.guidatoriLungo);
+    testo(els.sumVoce, r.voce);
+    if (!els.invito.hidden) scriviInvito(r);
+  }
+
+  /* ⭐ L'INVITO: a pista scollegata e senza una gara a video, al posto della
+     classifica vuota, tre passi (scegli la pista → «Connetti» → «Via!») col
+     riassunto di com'è impostata la gara e i rimandi alla sezione giusta. Non
+     copre MAI una classifica vera: dopo una gara finita o interrotta (lo stato
+     non è «In attesa»), dopo «Disconnetti» con dei giri a video, o con la
+     classifica della serie della centralina, resta la classifica. */
+  var vistaDisegnata = null, chiaveInvito = null;
+  function invitoVisibile() {
+    if (sistema) return false;
+    if (race.state !== "idle") return false;
+    if (vistaDisegnata && /^serie/.test(vistaDisegnata)) return false;
+    return !race.guidatori.some(function (g) { return g.laps > 0 || g.finished; });
+  }
+  function renderInvito(v) {
+    if (v) vistaDisegnata = v.nome;
+    var si = invitoVisibile();
+    if (els.invito.hidden === si) {
+      els.invito.hidden = !si;
+      els.tbwrap.hidden = si;
+      els.boardEmpty.hidden = si || els.board.children.length > 0;
+      /* la classifica ricompare: mentre era nascosta non aveva dimensioni */
+      if (!si) chiediMisura();
+    }
+    if (si) scriviInvito();
+  }
+  function scriviInvito(r) {
+    r = r || riassunti();
+    var usabile = sceltoUsabile();
+    var suo = traguardoDelSistema();
+    var chiave = [r.pistaNome, r.gara, r.semaforo, r.guidatoriLungo, usabile, suo, I18N.current].join("|");
+    if (chiave === chiaveInvito) return;
+    chiaveInvito = chiave;
+    testo(els.invPista, r.pistaNome);
+    testo(els.invConn, usabile ? t("inv.s2d", { c: t("btn.connect") }) : t("sys.noBus"));
+    testo(els.invVia, suo ? t("inv.s3ds") : t("inv.s3d", { via: t("btn.start") }));
+    testo(els.invRPista, r.pistaNome);
+    testo(els.invRGara, r.gara);
+    els.invRSemRiga.hidden = !r.semaforo;
+    testo(els.invRSem, r.semaforo || "");
+    testo(els.invRDrv, r.guidatoriLungo);
+  }
 
   /* ---- collegamento del sistema -------------------------------------------- */
 
@@ -2705,6 +3118,7 @@
     if (!d || !SISTEMI.available(d)) return;
 
     sistema = SISTEMI.create(id, opzioniSistema(d));
+    renderInvito();            // la classifica al posto dell'invito, da subito
     /* Chi comanda: col DS200 la gara la fa partire la centralina, e il motore
        non deve nemmeno chiudere la gara per conto suo. Vedi registry.authority. */
     applicaCaps(sistema.caps);
@@ -2741,19 +3155,24 @@
         /* Il collegamento è caduto da solo: il sistema si è già chiuso. Si torna
            a poter scegliere, come dopo «Disconnetti». */
         sistema = null;
-        scriviChiave(els.connect, "btn.connect");
+        scriviConnetti("btn.connect");
         /* Una gara a manche aperta: senza dongle le auto possono essersi mosse
            (a metà manche la manche l'ha già chiusa il motore, `perso`; fra le
            manche no, e lo si dice qui): da lì i totali sono una stima. */
         race.segnaIncerta("perso");
         renderState();
+        /* Nelle impostazioni lo stato del collegamento si vede solo nella
+           sezione «Pista»: da lì il collegamento caduto lo dice una riga in
+           alto (sul tabellone c'è già la targhetta rossa accanto a «Connetti»).
+           Non al posto di un'altra riga: «Partenza annullata.» resta. */
+        if (!els.vistaImp.hidden && !notaChiave) nota("note.lost");
       }
       tentaHalt();
     });
 
     try {
       await sistema.connect();
-      scriviChiave(els.connect, "btn.disconnect");
+      scriviConnetti("btn.disconnect");
       /* Ricollegati fra una manche e l'altra: la simulazione è un'istanza nuova
          (le auto finte ripartono dalla griglia) e oXigen riparte in gara libera
          (le auto si possono guidare). Le auto si fermano appena il sistema è
@@ -2769,6 +3188,7 @@
       logga("errore: " + (e && e.message ? e.message : e));
       sistema = null;
       renderStatoSistema({ state: SISTEMI.STATUS.OFF });
+      renderState();
     }
   }
 
@@ -2776,7 +3196,7 @@
     if (!sistema) return;
     try { await sistema.disconnect(); } catch (e) {}
     sistema = null;
-    scriviChiave(els.connect, "btn.connect");
+    scriviConnetti("btn.connect");
     renderState();
   }
 
@@ -2832,20 +3252,22 @@
     if (!sistema) { connetti().then(function () { if (sistema) comando("start"); }); return; }
     comando("start");
   });
-  els.pause.addEventListener("click", function () {
-    comando(race.state === "paused" ? "resume" : "pause");
-  });
+  function premiPausa() { comando(race.state === "paused" ? "resume" : "pause"); }
+  els.pause.addEventListener("click", premiPausa);
+  els.gbPause.addEventListener("click", premiPausa);
   /* Stop fra una manche e l'altra chiude la gara con le manche corse, e le
      altre non si corrono più: si chiede prima, come per Azzera. Durante una
      manche no: lì Stop deve fermare le auto subito (e nel secondo di
      tolleranza una finestra bloccherebbe la pagina proprio mentre arriva
      l'ultimo giro). */
-  els.stop.addEventListener("click", function () {
+  function premiStop() {
     var im = race.infoManche();
     if (im && race.traguardo().tipo === "intervallo" && im.chiuse.length < im.di &&
         !window.confirm(t("confirm.stopManche", { n: im.di - im.chiuse.length }))) return;
     comando("stop");
-  });
+  }
+  els.stop.addEventListener("click", premiStop);
+  els.gbStop.addEventListener("click", premiStop);
   /* Azzera a gara a manche aperta, con almeno una manche corsa: si chiede
      prima, perché le manche già corse si perdono. */
   els.reset.addEventListener("click", function () {
@@ -2854,7 +3276,47 @@
     comando("reset");
   });
   els.connect.addEventListener("click", function () { connetti(); });
-  els.clearLog.addEventListener("click", function () { logLines = []; els.log.textContent = ""; });
+  els.connect2.addEventListener("click", function () { connetti(); });
+  els.invConnetti.addEventListener("click", function () { connetti(); });
+  els.clearLog.addEventListener("click", function () { logLines = []; els.log.textContent = ""; riassuntoRegistro(); });
+  /* ⭐ Il registro si copia o si scarica con un tocco (prima bisognava
+     selezionarlo col dito). Gli appunti del browser vogliono una pagina sicura
+     (https): sull'iPad servito in http si ripiega sulla selezione. */
+  var esitoTimer = null;
+  function esitoRegistro(k) {
+    scriviChiave(els.logEsito, k);       // con la chiave: un cambio di lingua lo riscrive
+    if (esitoTimer) clearTimeout(esitoTimer);
+    esitoTimer = setTimeout(function () {
+      els.logEsito.removeAttribute("data-i18n");
+      els.logEsito.textContent = "";
+    }, 4000);
+  }
+  function copiaConSelezione() {
+    try {
+      var r = document.createRange();
+      r.selectNodeContents(els.log);
+      var sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(r);
+      var ok = document.execCommand("copy");
+      sel.removeAllRanges();
+      return ok;
+    } catch (e) { return false; }
+  }
+  els.copyLog.addEventListener("click", function () {
+    var tutto = logLines.join("\n");
+    var fatto = function (ok) { esitoRegistro(ok ? "log.copied" : "log.copyFail"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(tutto).then(function () { fatto(true); }, function () { fatto(copiaConSelezione()); });
+    } else fatto(copiaConSelezione());
+  });
+  els.saveLog.addEventListener("click", function () {
+    var blob = new Blob([logLines.join("\n") + "\n"], { type: "text/plain" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "registro-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".txt";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
 
   els.mode.addEventListener("change", function () {
     race.mode = els.mode.value;
@@ -2897,17 +3359,25 @@
     anteprimaSistema();
   });
 
-  els.tts.addEventListener("change", function () {
+  /* 🔊 e 🔔 stanno nella riga in alto del tabellone e, uguali, nella sezione
+     «Voce e suoni» delle impostazioni: i secondi (`tts2`, `snd2`) scrivono sui
+     primi e chiamano la stessa funzione, DENTRO il loro tocco (la voce e
+     l'audio si accendono solo dentro un tocco vero). */
+  function cambiaVoce() {
     cfg.tts = els.tts.checked; save(LS.cfg, cfg);
     if (els.tts.checked) speak(t("tts.on"), true);
     else { svuotaVoce(); if (ttsOk) speechSynthesis.cancel(); }
     renderAnnunci();
-  });
-  els.snd.addEventListener("change", function (e) {
+  }
+  function cambiaSuoni(e) {
     cfg.suoni = els.snd.checked; save(LS.cfg, cfg);
     if (els.snd.checked) sbloccaSuoni(e);
     renderAnnunci();
-  });
+  }
+  els.tts.addEventListener("change", cambiaVoce);
+  els.snd.addEventListener("change", cambiaSuoni);
+  els.tts2.addEventListener("change", function () { els.tts.checked = els.tts2.checked; cambiaVoce(); });
+  els.snd2.addEventListener("change", function (e) { els.snd.checked = els.snd2.checked; cambiaSuoni(e); });
 
   /* ---- il riquadro «Voce e suoni» ------------------------------------------- */
   /* Le caselle sono nel markup (index.html), con `data-voce` o `data-suono` = la
@@ -2919,6 +3389,9 @@
     caselle("data-voce").forEach(function (c) { c.checked = !!cfg.voce[c.getAttribute("data-voce")]; });
     caselle("data-suono").forEach(function (c) { c.checked = !!cfg.suoniGara[c.getAttribute("data-suono")]; });
     els.voceQuali.value = cfg.voce.quali;
+    els.tts2.checked = els.tts.checked;
+    els.snd2.checked = els.snd.checked;
+    renderRiassunti();
     els.voceBox.hidden = !ttsOk;
     els.suoniBox.hidden = !suoniOk;
     els.voceProva.disabled = !els.tts.checked;
@@ -2998,6 +3471,7 @@
       if (sistema && caps.control && sistema.subito) sistema.subito();
     } else race.segnaIncerta("nonFermate");
     renderNotaManche();
+    renderGaraBar();             // il perché della pausa, anche nella riga delle impostazioni
   }
 
   /* ---- la gara a manche: lo scadere ------------------------------------------
@@ -3059,6 +3533,9 @@
     renderRoster(); renderBoard(); renderState();
     scriviSem();                           // etichetta e lettore di schermo; le luci restano
     scriviNota();                          // la riga di avviso, se c'è, nella lingua nuova
+    chiaveInvito = null;                   // l'invito e i riassunti, nella lingua nuova
+    renderGaraBar(); renderInvito(); renderRiassunti(); riassuntoRegistro();
+    els.impNav.setAttribute("aria-label", t("nav.setup"));
     chiediMisura();                        // intestazioni e targhette cambiano larghezza
   });
 
@@ -3405,9 +3882,9 @@
 
     els.laps.value = cfg.laps;
     els.tts.checked = !!cfg.tts && ttsOk;
-    if (!ttsOk) els.tts.parentElement.hidden = true;
+    if (!ttsOk) els.tts.parentElement.hidden = els.tts2.parentElement.hidden = true;
     els.snd.checked = cfg.suoni !== false && suoniOk;
-    if (!suoniOk) els.snd.parentElement.hidden = true;
+    if (!suoniOk) els.snd.parentElement.hidden = els.snd2.parentElement.hidden = true;
     renderAnnunci();
     if (!ttsOk && !suoniOk) els.annunci.hidden = true;   // niente voce e niente audio: niente riquadro
     els.appver.textContent = APP_VERSION;
@@ -3422,7 +3899,11 @@
     renderBoard();
     renderState();
     renderClock();
-    misura();                    // la prima volta subito: i valori del CSS sono solo un ripiego
+    els.impNav.setAttribute("aria-label", t("nav.setup"));
+    riassuntoRegistro();
+    /* ⭐ Quale vista: la dice l'indirizzo (#impostazioni, #impostazioni/gara). Sul
+       tabellone misura subito: i valori del CSS sono solo un ripiego. */
+    mostraVista();
     /* la serie salvata che il modulo ha buttato (JSON rotto, un'altra versione) */
     if (serieDs && serieDs.scartata) logga(t("log.serieScartata", { p: serieDs.scartata }));
     if (serieGuastaAllAvvio) logga(t("log.serieGuasta", { e: serieGuastaAllAvvio }));

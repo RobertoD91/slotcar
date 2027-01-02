@@ -48,6 +48,10 @@
  */
 const path = require('path');
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
@@ -187,7 +191,8 @@ function strumenti(page) {
     for (let i = 0; i < 20 && !(await page.evaluate(() => window.__csv)); i++) await run(20);
     return page.evaluate(() => window.__csv);
   };
-  const largo = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  /* in ogni vista: il tabellone e le sezioni delle impostazioni */
+  const largo = async () => { const m = await V.largo(page); return m.doc <= m.cli; };
   /* Cambiare la finestra e aspettare che la classifica si rimisuri. ⚠️ Le misure le rifà
      un requestAnimationFrame chiesto dal `resize` e dal ResizeObserver, che arrivano col
      tempo VERO, mentre page.clock ferma anche requestAnimationFrame: aspettare il tempo
@@ -206,6 +211,7 @@ function strumenti(page) {
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const errors = [];
   const nuovaPagina = async (cfg, viewport, pista) => {
     const ctx = await browser.newContext({ viewport: viewport || { width: 1180, height: 820 } });

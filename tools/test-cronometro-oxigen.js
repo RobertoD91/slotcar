@@ -28,6 +28,10 @@
  * Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
@@ -48,6 +52,7 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const ctx = await browser.newContext();
   const errors = [];
   const page = await ctx.newPage();
@@ -156,8 +161,8 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok((await page.inputValue('#opt-oxigen-fine')) === 'stop', 'a fine gara: Stop, auto ferme');
   await page.setViewportSize({ width: 320, height: 720 });
   await wait(120);
-  let m = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, cli: document.documentElement.clientWidth }));
-  ok(m.doc <= m.cli, '320 px col riquadro aperto: la pagina non scorre di lato (' + m.doc + ')');
+  let m = await V.largo(page);
+  ok(m.doc <= m.cli, '320 px col riquadro aperto: la pagina non scorre di lato, in nessuna vista (' + m.doc + ', ' + m.dove + ')');
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.selectOption('#mode', 'gp');
   await page.fill('#laps', '3');
@@ -687,8 +692,8 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   console.log('\n== SCHERMO STRETTO, CLASSIFICA PIENA ==');
   await page.setViewportSize({ width: 320, height: 720 });
   await wait(150);
-  m = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, cli: document.documentElement.clientWidth }));
-  ok(m.doc <= m.cli, '320 px: la pagina non scorre di lato (' + m.doc + ')');
+  m = await V.largo(page);
+  ok(m.doc <= m.cli, '320 px: la pagina non scorre di lato, in nessuna vista (' + m.doc + ', ' + m.dove + ')');
 
   console.log('\n== LINGUA ==');
   await page.selectOption('#lang', 'de');

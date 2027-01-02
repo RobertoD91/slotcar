@@ -22,6 +22,10 @@
  * Il tempo lo comanda `page.clock`. Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; };
@@ -54,6 +58,7 @@ const VALE = {
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 900 } });
   ctx.setDefaultTimeout(5000);                       // un elemento che manca fallisce presto
@@ -112,8 +117,8 @@ const VALE = {
   for (const w of [320, 360]) {
     await p.setViewportSize({ width: w, height: 760 });
     await p.clock.runFor(100);
-    const m = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, cli: document.documentElement.clientWidth }));
-    ok(m.doc <= m.cli, `${w} px: la pagina non scorre di lato con le note (${m.doc}/${m.cli})`);
+    const m = await V.largo(p);
+    ok(m.doc <= m.cli, `${w} px: la pagina non scorre di lato con le note, in nessuna vista (${m.doc}/${m.cli}, ${m.dove})`);
   }
   await p.setViewportSize({ width: 1024, height: 900 });
   await p.close();

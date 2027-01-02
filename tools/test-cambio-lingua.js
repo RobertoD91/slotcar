@@ -24,6 +24,10 @@
  * contagiri DS200; il suggerimento del selettore della lingua. Nessun hardware.
  */
 const { chromium } = require('playwright');
+/* Le due viste del cronometro: ogni azione su un controllo apre prima la vista
+   (tabellone o sezione delle impostazioni) che lo contiene. Chi LEGGE la pagina
+   dice da quale vista: V.tabellone(page), V.impostazioni(page, sezione). */
+const V = require('./cronometro-viste');
 /* il dongle simulato del configuratore dongle, per il boot sul dongle */
 const { dongleStub } = require('./test-o2bootloader.js');
 const BASE = process.env.BASE || 'http://localhost:8099';
@@ -188,7 +192,12 @@ async function controlla(page, cosa, prima) {
   const c = await page.evaluate(() => window.__chiavi());
   ok(!c.length, cosa + ': ogni testo con la sua chiave dice il testo della chiave' + (c.length ? ' — ' + c.slice(0, 4).join(' · ') : ''));
   if (prima) {
-    const v = await page.evaluate((p) => window.__vecchie(p), prima);
+    /* ⭐ «A video» vuol dire in OGNI vista: nel cronometro il tabellone e le
+       impostazioni (l'elenco e le cinque sezioni) non si vedono mai insieme, e
+       la lingua si cambia dalle impostazioni, col tabellone nascosto. Le altre
+       pagine hanno una vista sola. */
+    const perVista = await V.inOgniVista(page, () => page.evaluate((p) => window.__vecchie(p), prima));
+    const v = [...new Set([].concat(...perVista))];
     ok(!v.length, cosa + ': niente rimasto nella lingua di prima (' + prima + ')' + (v.length ? ' — ' + v.slice(0, 4).join(' · ') : ''));
   }
 }
@@ -203,6 +212,7 @@ async function giroLingue(page, cosa, dopo) {
 
 (async () => {
   const browser = await chromium.launch();
+  V.segui(browser);
 
   /* ================================================================ */
   console.log('\n== CRONOMETRO, SIMULAZIONE: COLLEGATA, IN GARA, IN PAUSA ==');

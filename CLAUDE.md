@@ -1656,7 +1656,14 @@ silenzio e pretende che il numero non si sia mosso.
   «Fork me on GitHub» dell'indice: stando a destra il selettore doveva schivarlo con
   un'eccezione, e il risultato era che cambiava lato fra l'indice e le app. A sinistra il
   margine è libero ovunque, perché il link di ritorno sta nella colonna centrata.
-- **Link di ritorno: in alto a sinistra**, `<a class="back" href="../">`.
+  ⭐ **Un'eccezione, voluta dall'utente (02/01/2027): nel cronometro lingua e tema stanno
+  nelle IMPOSTAZIONI**, nell'intestazione di quella vista (a destra, visibili da ogni
+  sezione), non sul tabellone: lì ogni pixel in altezza lo perdono i numeri, e senza lingua
+  e tema la riga in alto sul telefono è scesa da 70 a 44 px. Il selettore è sempre `#lang`
+  con l'aspetto comune (`.langsel`), e il pulsante del tema lo mette `tema.js` accanto a
+  lui, come ovunque. Vedi «Le due viste».
+- **Link di ritorno: in alto a sinistra**, `<a class="back" href="../">`. (Nel cronometro,
+  sul telefono, ne resta la freccia; il nome c'è per il lettore di schermo.)
 - ⭐ **Interruttore chiaro/scuro accanto al selettore lingua, su tutte le pagine**
   (`web/tema.js`, caricato da ogni `index.html`). **Tre** stati, non due: *auto* (segue il
   sistema, ed è il predefinito), *chiaro*, *scuro* — un interruttore a due posizioni
@@ -1806,6 +1813,7 @@ node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4
 node tools/test-cronometro-manche.js          # la gara a manche nella pagina, con page.clock: impostazioni, scadere e tolleranza, esito, intervallo, pausa a pagina nascosta, luci della manche dopo, simulazione e dongle finto (con «Stop (come prima)»: STOP allo scadere, giri rinumerati), CSV, 5 lingue; e con la pista finta a tempo nella pagina: «Fra le manche: Pausa», il primo passaggio dopo il verde che si vede (cella dei giri accesa, «senza tempo»), il registro, l'opzione in 5 lingue, il giro dopo «Riprendi» nel GP, il giro arrivato a gara in pausa che si vede a «Riprendi», il passaggio in frenata dopo la pausa a pagina nascosta
 node tools/test-cronometro-voce.js            # la lingua della voce: voci pronte subito senza evento, dopo, cambiate a pagina aperta, nessuna voce della lingua (e la riga nel registro), la regione della pagina, la frase in coda al cambio di lingua; anche il contagiri DS200
 node tools/test-cronometro-serie.js           # la serie della centralina nella pagina: frame tripli, rotazione, nomi per corsia, A7 (e i passaggi dopo), ricarica, settori, CSV, spenta = identica (cattura vera), la guardia (anche con risposte storte e un modulo rotto alla nascita), la cella guida in 5 lingue su 5 schermi, le corsie di nessuno, il piano che segue la rosa, misure con 2, 6 e 8 persone
+node tools/test-cronometro-viste.js           # le due viste, con la navigazione vera (tocchi, indietro e avanti, ricarica, tastiera): indirizzi e ancore (sconosciute, «#setup», con ?sistemi=), le cinque sezioni e cosa sta dove, l'invito col suo «Connetti», la riga della gara in corso coi suoi comandi (e la conferma di Stop fra le manche), quello che succede stando nelle impostazioni (semaforo, via, scadere, pausa a pagina nascosta, dongle finto che si stacca, riga di avviso, fascia «Aggiorna»), il fuoco, le misure tornando (finestra girata, lingua cambiata, guidatori aggiunti lì), «Stop» raggiungibile sugli schermi bassi con fascia e avvisi, 5 lingue × 4 schermi × chiaro e scuro, bersagli di 44 px sul telefono
 node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, la riga del seme, seme, velocità e guidatori aggiunti della simulazione dalla gara dopo (non fra le manche), chi si toglie esce subito (anche fra le manche)
 node tools/test-cronometro-preferenze.js     # le preferenze salvate storte, campo per campo: la pagina parte, una gara corre, il registro dice quale campo (una volta); quelle buone restano
 node tools/test-cambio-lingua.js             # il cambio di lingua a pagina aperta: ogni data-i18n dice la sua chiave, niente di visibile nella lingua di prima; «Disconnetti» con simulazione, DS300 e oXigen, la riga di avviso, il contagiri DS200 (anche gli eventi), chron02 agganciato (l'esito dei comandi, la porta), o2-bootloader (l'avviso sulla porta, in boot sul dongle), le pagine di i18n.js
@@ -1869,6 +1877,8 @@ Tre pezzi, e la separazione è il punto:
   normalizzati: `lap`, `state`, `presence`, `telemetry`. Contratto e classe base in
   `sistemi/registry.js`; `sistemi/sim.js` è la pista finta.
 - **`app.js` = solo interfaccia.** Una regola di gara scritta lì è nel posto sbagliato.
+  Dalla 0.11.0 l'interfaccia ha **due viste**, il tabellone e le impostazioni: vedi «Le due
+  viste».
 - (0.10.0) **`serie-ds.js` = la serie della centralina**, un modulo ACCANTO al motore: ascolta gli
   eventi del sistema DS e risponde a poche domande dell'interfaccia; il motore non sa che esiste.
   Vedi «Le manche col DS200/DS300».
@@ -1878,6 +1888,85 @@ Tre pezzi, e la separazione è il punto:
 - **posto** (`slot` nel codice) = la corsia o il numero dell'auto. A video diventa
   "Corsia N" o "Auto N" a seconda di `caps.slotLabel`.
 - **sistema** = l'adattatore verso una pista. Non "driver": si confonderebbe con chi guida.
+
+⭐ **Le due viste** (cronometro 0.11.0; proposta, bozza e tavole approvate dall'utente il
+02/01/2027: sotto il tabellone restava, «come ricordo di quando era un'app di debug», tutto
+l'elenco delle impostazioni). La pagina ha due viste, accese e spente con `hidden`
+(`mostraVista` in `app.js`): il **tabellone** (riga in alto, striscia, classifica, barra dei
+comandi, righe sotto la classifica) e le **impostazioni**. Niente ricarica: motore, sistema e
+timer sono gli stessi, la gara continua. Le scelte dell'utente, che non si ridiscutono:
+- **Sul tabellone non resta niente delle impostazioni.** Nella riga in alto: ritorno al sito,
+  titolo, 🔊, 🔔 e «⚙ Impostazioni». Il documento non scorre: scorre solo la classifica.
+- **Cinque sezioni** (`SEZIONI`): **Pista** (sistema, targhetta, collegamento con un
+  secondo «Connetti», opzioni del sistema con le avanzate, «Perché il dongle veda il
+  controller», cosa fanno i comandi, la nota «in costruzione»), **Gara** (modalità, giri,
+  manche, semaforo, serie della centralina), **Guidatori**, **Voce e suoni** (🔊 e 🔔 da
+  grandi, gli stessi della riga in alto, e le caselle), **Registro e informazioni** (registro
+  con «Copia», «Scarica» e «Svuota», CSV, piè con versione e nota legale). Da 700 px elenco e
+  sezione stanno affiancati (iPad in verticale compreso); sotto, prima l'elenco e poi la
+  sezione, con «← Impostazioni». Ogni voce dell'elenco ha una riga di riassunto
+  (`riassunti`: «oXigen · agganciato», «GP a giri · 20 giri · F1…», i nomi).
+- **Le opzioni di un sistema stanno in Pista**, tranne quelle che sono scelte di gara
+  (`OPZIONI_DI_GARA` in `app.js`: oggi solo il semaforo), che si disegnano in Gara. L'elenco
+  sta in `app.js` e non nelle definizioni dei sistemi, che non sanno com'è fatta la pagina.
+  «A fine gara» e «Fra le manche» di oXigen restano fra le avanzate del sistema, in Pista.
+- **Lingua e tema stanno nelle impostazioni** (nell'intestazione della vista), i guidatori si
+  rinominano **solo** lì, il registro e il **CSV** stanno solo lì (via dalla barra dei comandi).
+- **L'indirizzo dice la vista**: `#impostazioni`, `#impostazioni/<sezione>` (`leggiIndirizzo`,
+  `vai`). Indietro e avanti del browser funzionano, una ricarica resta dov'era, la query
+  (`?sistemi=`) non si tocca. Sugli schermi larghi passare da una sezione all'altra non
+  aggiunge passi alla cronologia (indietro = tabellone); sul telefono la sezione è un passo
+  in più (indietro = elenco). Quanti passi ci sono fra qui e il tabellone lo ricorda lo stato
+  della cronologia (`history.state.imp`), che resiste alla ricarica. Un'ancora che non è
+  nessuna vista è il tabellone; una sezione che non c'è, o «#setup» (l'ancora di prima), sono
+  le impostazioni, e l'indirizzo si corregge. Esc fuori da un campo riporta al tabellone.
+- **L'invito** (`renderInvito`): a pista scollegata e senza una gara a video, al posto della
+  classifica vuota, «Per cominciare» in tre passi (scegli la pista, un «Connetti» **vero**,
+  «Via!») e il riassunto di com'è impostata la gara, ogni riga un rimando alla sua sezione.
+  Non copre mai una classifica: dopo una gara finita o interrotta, dopo «Disconnetti» con dei
+  giri a video, o con la classifica della serie della centralina, resta la classifica.
+- **La riga della gara in corso** (`renderGaraBar`, `#garaBar`): al semaforo, in gara, in
+  pausa e fra le manche, in cima alle impostazioni e appiccicata in alto, con lo stato coi
+  suoi colori (anche nel bordo), il tempo, quanto manca (la cella guida, a parole), «Pausa» o
+  «Riprendi» e «Stop» dove la barra del tabellone li ha accesi, e il ritorno. «Stop» è lo
+  stesso del tabellone, con la stessa conferma fra una manche e l'altra. «Via!» e «Azzera»
+  non ci sono: si danno guardando la pista.
+- ⭐ **La vista non cambia mai da sola** (qualcuno può star scrivendo un nome). Quello che
+  succede mentre si è nelle impostazioni non si perde, e ognuna di queste cose ha il suo
+  posto: il **semaforo** che parte (il via della centralina) fa comparire la riga con
+  «Pronti…», quante luci sono accese e «Stop», che annulla; i bip si sentono; al verde «In
+  gara»; lo **scadere di una manche** «Intervallo», col conto verso la manche dopo (l'alt
+  alle auto parte comunque: non dipende dalla vista); la **pausa a pagina nascosta** «In
+  pausa» con «Riprendi» e, sotto, il perché finché vale (`#gbNota`, la stessa frase che sul
+  tabellone sta sotto la classifica); il **collegamento che cade** interrompe la gara, la
+  riga se ne va, e lo dice una riga di avviso in alto (`note.lost`: sul tabellone c'è già
+  la targhetta rossa accanto a «Connetti»; nelle impostazioni lo stato della pista si vede
+  solo nella sezione Pista e nel riassunto dell'elenco); le **righe di avviso** (`#raceNote`:
+  «Partenza annullata.», il programma della centralina, gli avvisi della serie) e la **fascia
+  «Aggiorna»** stanno fuori dalle viste, sopra tutte e due; gli eventi della **serie della
+  centralina** aggiornano il suo riquadro in Gara. Le righe che restano sotto la classifica
+  (`#mancheNote`, `#sysNote`) sono del tabellone; l'avviso del sistema è ripetuto in Pista.
+- **Il fuoco segue la vista**: al cambio va al titolo di quello che è comparso (`#titoloTab`,
+  `#impTitolo`, l'`h2` della sezione: hanno `tabindex="-1"`), la sezione aperta è segnata
+  nell'elenco con `aria-current="page"`, e tutto si usa da tastiera. Se la vista cambia
+  senza un gesto (la finestra girata passa i 700 px) il fuoco resta dov'è, se quello che lo
+  tiene è ancora a video; all'apertura della pagina non si sposta.
+- **Le misure del tabellone non cambiano** (stessa `--fs`, stesse disposizioni): a tabellone
+  nascosto non c'è niente da misurare (`misura` ed `etichetteIntere` escono subito), e
+  tornando si rifanno, subito e al fotogramma dopo; in più il riquadro della classifica è
+  osservato (vedi «Il tabellone», le misure), quindi una finestra girata, una lingua cambiata
+  o dei guidatori aggiunti nelle impostazioni danno, tornando, le misure di una pagina aperta
+  così.
+- Un controllo che ha un gemello nell'altra vista scrive sullo stesso stato: `#connect2` e il
+  «Connetti» dell'invito chiamano `connetti()` (`scriviConnetti` scrive la chiave su tutti e
+  due), `#tts2` e `#snd2` scrivono su `#tts` e `#snd` dentro il loro tocco (voce e audio si
+  accendono solo dentro un tocco vero), `#sysState2` e `#sysNote2` copiano stato e avviso.
+- Nelle impostazioni tutto quello che si tocca è alto almeno 44 px e i campi hanno il testo a
+  16 px (sotto, Safari su iPhone ingrandisce la pagina entrando in un campo).
+Lo tiene fermo `tools/test-cronometro-viste.js`, con la navigazione vera. Gli altri test del
+browser passano dall'aiutante `tools/cronometro-viste.js` (`V.segui(browser)`: un'azione o
+uno sguardo a un elemento apre prima la vista che lo contiene; chi legge la pagina con una
+funzione sua dice da quale vista, `V.tabellone(page)`, `V.impostazioni(page, sezione)`).
 
 ⭐ **Solo alcuni sistemi: `?sistemi=`.** `cronometro/?sistemi=oxigen` (più nomi con la
 virgola, gli id del registro: `sim`, `ds200`, `ds300`, `esp32`, `ble`, `oxigen`) lascia nel
@@ -2024,9 +2113,10 @@ pausa passa da «Pronti…», e prima la voce ridiceva «Via!» a metà gara.
 
 ⭐ **Il tabellone** (cronometro 0.8.0, la proposta «C» scelta dall'utente il 26/12/2026; dalla
 0.8.1 con le richieste di chi fa le gare). La pagina si legge a due o tre metri: in alto una
-riga sottile (ritorno, lingua, tema, titolo, 🔊, 🔔, «⚙ Impostazioni»), poi la **striscia**, la
-classifica e la barra dei comandi, «Connetti» compreso; impostazioni («Prima della gara»),
-registro e piè sotto la piega. L'ordine di importanza, a 2 m: posizione e colore del posto;
+riga sottile (ritorno, titolo, 🔊, 🔔, «⚙ Impostazioni»), poi la **striscia**, la
+classifica e la barra dei comandi, «Connetti» compreso; dalla 0.11.0 tutto il resto (pista,
+gara, guidatori, voce e suoni, registro, piè, lingua e tema) sta in un'altra vista, le
+impostazioni: vedi «Le due viste». L'ordine di importanza, a 2 m: posizione e colore del posto;
 **giri e ultimo giro**; quanto manca; nome; distacco e migliore; stato e tempo trascorso. Il
 grande orologio della 0.8.0 aveva la misura del primo dato, ed era l'ultimo: chi fa le gare
 l'ha notato subito. Le regole:
@@ -2141,10 +2231,13 @@ l'ha notato subito. Le regole:
   indicizzata con la modalità e `indexOf/includes/test(….mode)`; è un allarme, non una
   prova).
 - **Le misure della classifica le prende la pagina, non una costante** (`misura` in
-  `app.js`, «il tabellone: le misure»): l'altezza della finestra (la minore fra `innerHeight`
-  e una sonda alta `100svh`, così le barre di Safari non spingono i comandi fuori) meno
-  intestazione, striscia, avvisi e barra dei comandi; la classifica si misura dalla cima vera
-  di `.tbwrap`. Si rifà con un `ResizeObserver` su quei pezzi, al `resize` e quando cambiano
+  `app.js`, «il tabellone: le misure»): lo spazio è il riquadro della classifica (`.tbwrap`),
+  che dalla 0.11.0 prende tutto quello che resta della vista (alta `100svh`, così le barre
+  di Safari non spingono i comandi fuori) tolti intestazione, striscia, avvisi e barra dei
+  comandi: lo stesso numero che prima si calcolava a pezzi dall'altezza della finestra. Si
+  rifà con un `ResizeObserver` su quei pezzi e sul riquadro stesso (sul bordo: così la
+  fascia «Aggiorna» che compare, che sta fuori dal tabellone, fa rimisurare), al `resize`,
+  tornando dalle impostazioni e quando cambiano
   righe, decimali, colonne o le cifre dei giri (a 100 la colonna si allarga). Scrive `--fs`,
   `data-righe` e `data-acapo` su `#race`. `RIGA` e `DOPPIA` sono proporzioni del foglio di
   stile in `--fs`; le scritte (etichette, targhette, intestazioni, distacco) si **misurano**
@@ -2197,11 +2290,17 @@ l'ha notato subito. Le regole:
   stare la stima, il numero meno importante della riga. Senza proiezione tedesco, francese e
   italiano stanno a 24 px, lo spagnolo a 23. Il test del tabellone ammette l'eccezione solo se
   la riga riempie già la larghezza della classifica, e mai sotto i 20 px, in cinque lingue.
-- **«Stop» sempre raggiungibile**: la barra dei comandi è `position:sticky; bottom:6px`
-  dentro `#race`, e la classifica le scorre sotto. In verticale l'esportazione diventa
-  «↓ CSV», sotto i 420 px voce e suoni solo 🔊 e 🔔, e lo stato del collegamento si
-  accorcia coi puntini: sul telefono intestazione e barra stanno in due righe, in tutte le
-  lingue.
+- **«Stop» sempre raggiungibile**: la classifica scorre dentro il suo riquadro (`.tbwrap`,
+  `flex:1 1 0`), e la barra dei comandi resta in fondo alla finestra. Il riquadro ha un
+  minimo (`--tbmin`, 104 px): su uno schermo così basso che striscia, avvisi, fascia
+  «Aggiorna» e comandi da soli non ci stanno (un telefono in orizzontale fra le manche), la
+  vista esce dal corpo (`flex:1 0 auto`, e il corpo NON ha `overflow:hidden`), il documento
+  scorre e la barra, `position:sticky; bottom:6px`, resta appiccicata in basso. Nella bozza
+  delle due viste il corpo era chiuso, e lì «Stop» finiva fuori dalla finestra senza modo di
+  arrivarci (568×320 con fascia e intervallo). Sotto i 420 px voce e suoni sono solo 🔊 e 🔔,
+  e lo stato del collegamento si accorcia coi puntini: sul telefono l'intestazione sta in
+  una riga e la barra in due, in tutte le lingue. (L'esportazione CSV non è più nella barra:
+  sta nelle impostazioni.)
 - **Colore del posto più parole**: `--posto1..8` (ui.css, nei quattro blocchi del tema) è
   la striscia a sinistra della riga (fra 10 e 24 px) e il pallino fra i guidatori; `--best`
   è il viola del giro più veloce. L'ordine dei colori è scelto per i daltonici: le prime
@@ -2230,8 +2329,8 @@ striscia nelle cinque lingue su iPad e telefono (dopo un'ora tempo e stato inter
 lungo del vincitore intero, niente fuori dalla sua cella) e larghezza per larghezza (telefono e
 computer in orizzontale, prima del via e in gara: niente coi puntini, al centesimo di pixel).
 
-⭐ **Voce e suoni di gara** (cronometro 0.8.0). Il riquadro «Voce e suoni» in «Prima della
-gara»: le caselle nel markup (`data-voce`, `data-suono` = la chiave della preferenza),
+⭐ **Voce e suoni di gara** (cronometro 0.8.0). Il riquadro «Voce e suoni» (dalla 0.11.0 una
+sezione delle impostazioni, sempre aperta, con sopra 🔊 e 🔔 da grandi): le caselle nel markup (`data-voce`, `data-suono` = la chiave della preferenza),
 salvate in `cfg.voce` e `cfg.suoniGara`; una chiave che manca prende il predefinito
 (`VOCE_DFLT`, `SUONI_DFLT` in `app.js`). Di serie la voce dice le frasi di prima più
 «Ultimo giro» (dalla 0.8.1), e suonano tutti i suoni di gara tranne il passaggio: scelte
@@ -2608,7 +2707,7 @@ deve rompere il cronometro. Le regole, e il perché:
   la manche, il settore) e «VINCE · 🏁 …» (`serieFine`, «🏁» a pari totale). Il riferimento dei
   nomi: la manche che corre; fra le manche l'ultima chiusa (la prossima col motore in gara); a
   serie finita l'ultima.
-- **Il riquadro** in «Prima della gara», solo quando comanda la centralina, con la targhetta
+- **Il riquadro** nella sezione «Gara» delle impostazioni, solo quando comanda la centralina, con la targhetta
   «mai provato»: la casella, corsie e manche (spenti a serie cominciata), lo stato, gli avvisi, il
   **foglio** (persone × manche: corsia e giri, correggibili ✎; il settore a serie finita; prima
   della prima manche è il piano) e i pulsanti «Nuova serie», «Scarta l'ultima manche», «Aggiungi
@@ -2870,6 +2969,28 @@ rumore.
 
 ## Trappole già pagate
 
+- ⭐ **Una pagina a tutto schermo che non scorre, e un comando che resta fuori.** Nella bozza
+  delle due viste il corpo col tabellone era alto quanto la finestra e chiuso
+  (`height:100svh; overflow:hidden`), e la classifica prendeva «quello che resta». Ma quello
+  che resta può essere meno di niente: su un telefono in orizzontale (568×320), fra le
+  manche, con la riga sotto la classifica e la fascia «Aggiorna», striscia, avvisi e comandi
+  da soli erano più alti della finestra, la classifica scendeva a zero e «Stop» finiva sotto
+  il bordo, senza modo di arrivarci (visto con le misure, non sulle tavole: a 1180×820 e a
+  390×844 tornava tutto). Rimedio: il pezzo che scorre ha un minimo, la vista non si
+  restringe sotto il suo contenuto, il corpo non è chiuso (lì il documento scorre) e la barra
+  dei comandi è appiccicata in basso. «Sempre raggiungibile» si prova sullo schermo più basso
+  con tutto acceso insieme, e guardando che sotto il dito ci sia proprio il pulsante
+  (`elementFromPoint`), non solo che stia nella finestra.
+- ⭐ **Un controllo su un elemento nascosto passa a vuoto.** Con due viste nella stessa
+  pagina una delle due è sempre `display:none`: lì le misure sono zero, `offsetParent` è
+  nullo e `innerText` è il testo grezzo (senza le maiuscole e gli a capo del foglio di
+  stile). Un test scritto per la pagina unica non fallisce per forza: «il foglio della serie
+  scorre da solo» confrontava due larghezze, e con zero contro zero passava; «la pagina non
+  scorre di lato» e «niente rimasto nella lingua di prima» guardavano solo la vista aperta
+  in quel momento, cioè metà pagina. Nei test del cronometro un'azione o uno sguardo a un
+  elemento apre prima la sua vista (`tools/cronometro-viste.js`), e i controlli su «quello
+  che si vede» girano in ogni vista (`V.inOgniVista`, `V.largo`, `V.tuttoIlTesto`). Un test
+  che passa dopo un cambio di struttura va riletto: bisogna sapere che cosa sta misurando.
 - ⭐ **Un modulo che conta un giro, e un motore che in quel momento non ascolta.** Il modulo
   del dongle ha una tolleranza dopo la Pausa (il giro chiuso poco prima conta), e il registro
   scriveva «giro N». Ma il motore in pausa non conta: quel giro lo buttava, e tornava solo
@@ -3457,8 +3578,9 @@ rumore.
 - **Un campo `undefined` sparisce da `JSON.stringify`.** Il registratore del GP diceva
   «identici» anche con `manche: undefined` aggiunto allo stato del GP, cioè proprio
   l'errore che doveva prendere: ora ogni campo `undefined` si scrive con un segno.
-- **Uno scorrimento animato non è finito quando lo misuri.** Il cronometro ha
-  `html{scroll-behavior:smooth}` (per «⚙ Impostazioni» e «↑ Tabellone»), e allora anche
+- **Uno scorrimento animato non è finito quando lo misuri.** Il cronometro aveva
+  `html{scroll-behavior:smooth}` (per «⚙ Impostazioni» e «↑ Tabellone», quando erano salti
+  nella stessa pagina; tolto nella 0.11.0, con le due viste), e allora anche
   `scrollIntoView()` e `scrollTo()` dei test diventano animati: misurare 150 ms dopo voleva
   dire misurare a metà strada. Nei test si scrive `behavior:'instant'`.
 - ⭐ **Una regola di disposizione riaccende quello che un'altra aveva spento.** Nel tabellone
