@@ -2893,13 +2893,28 @@ rumore.
   la Pausa, nel GP). Quel test fissa una regola del GP: non si tocca per far passare la
   correzione. La correzione si è fermata dove la regola non c'era (la gara a manche, detta
   al sistema dall'interfaccia), e il GP è diventato una domanda per l'utente.
+- ⭐ **Uno script iniettato gira PRIMA dell'orologio finto.** Nei test del browser lo script
+  di `addInitScript` (le porte finte, la sintesi finta) parte prima che `page.clock.install()`
+  metta i suoi timer: un `setInterval` o un `Date.now()` chiamati lì, subito, sono quelli
+  **veri**. La pista finta a tempo di `test-cronometro-manche.js` nasceva lì, col suo
+  intervallo da 5 ms: andava avanti col tempo vero, mentre la pagina andava col tempo finto
+  di `runFor`. Con Playwright 1.63 tornava lo stesso per caso (ogni timer finto costava a
+  `runFor` qualche millisecondo vero, e il tempo vero gli stava dietro). Con la 1.66, che la
+  CI installa da sé (`npm i -D playwright`: l'ultima), `runFor` è dieci volte più svelto: i
+  dati della pista arrivavano alla pagina a blocchi, con secondi di ritardo, e le regole a
+  tempo (tolleranze, ripresa) li giudicavano con l'ora sbagliata. In locale tutto verde,
+  nella CI 23 controlli rossi. Rimedio: quello che usa il tempo nasce **dopo**, dentro un
+  gesto della pagina (qui all'apertura della porta), quando timer e orologio sono quelli
+  finti. Per rifare in locale quello che vede la CI: la stessa versione di Playwright in una
+  cartella a parte (`npm i -D playwright`, `npx playwright install chromium`, poi
+  `NODE_PATH` e `PLAYWRIGHT_BROWSERS_PATH` verso quella cartella).
 - **`page.clock.install()` non ferma il tempo.** Fra un comando e l'altro del test l'orologio
   della pagina scorre col tempo vero: pochi millisecondi, diversi a ogni giro. Un controllo
   su un confine esatto (un giro da 3000 ms atteso come «0:03.xx» esce anche «0:02.99»; due
-  giri da 4000 ms hanno lo stesso conteggio una volta sì e una no) fallisce una volta su
-  quattro. Nei test col tempo finto i numeri si scelgono lontani dai confini (3200 ms, giri
-  di durata diversa), e il caso del confine si prova da riga di comando, dove l'orologio è
-  finto davvero.
+  giri da 4000 ms hanno lo stesso conteggio una volta sì e una no) fallisce ogni tanto. Nei
+  test col tempo finto i numeri si scelgono lontani dai confini (3200 ms, giri di durata
+  diversa, una Pausa 0,7 s prima di un passaggio e non 0,5), e il caso del confine si prova
+  da riga di comando, dove l'orologio è finto davvero.
 - ⭐ **Un finto dispositivo che tiene i byte ma non i tempi.** I finti dongle dei test erano
   copioni a mano: dopo il verde il test spingeva «0 giri», e poi «1 giro» quando gli pareva.
   Rispetto a quello vero erano più educati in cinque modi: riportavano ogni passaggio, e

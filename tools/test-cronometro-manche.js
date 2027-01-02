@@ -114,21 +114,34 @@ function finti(cfg) {
   /* La pista finta che tiene i tempi (tools/oxigen-finto.js, caricato prima di
      questo script quando il test la chiede con window.__PISTA): i frame che la
      pagina scrive vanno ai controller finti, e i loro dati tornano alla pagina
-     ogni ~300 ms per auto, come dal dongle vero. */
+     ogni ~300 ms per auto, come dal dongle vero.
+     ⭐ La pista nasce all'APERTURA della porta, non qui. Questo script gira
+     prima che page.clock metta i suoi timer: un setInterval creato qui è quello
+     VERO, e la pista andava avanti col tempo vero mentre la pagina andava col
+     tempo finto. Con Playwright 1.63 tornava lo stesso per caso (runFor
+     costava qualche millisecondo vero per timer, e il tempo vero gli stava
+     dietro); dalla 1.66 runFor è dieci volte più svelto, i dati della pista
+     arrivavano alla pagina a blocchi, con secondi di ritardo, e nella CI 23
+     controlli fallivano. All'apertura della porta `setInterval` e `Date.now`
+     sono quelli finti: la pista segue l'orologio della pagina, al millisecondo. */
   if (window.__PISTA && window.OXFINTO) {
-    const pista = window.OXFINTO.pista(Object.assign({ t0: Date.now() }, window.__PISTA));
-    (window.__PISTA.auto || [1]).forEach((id) => pista.auto(id, {}));
-    window.__pista = pista;
+    let pista = null;
+    const avvia = () => {
+      if (pista) return;
+      pista = window.OXFINTO.pista(Object.assign({ t0: Date.now() }, window.__PISTA));
+      (window.__PISTA.auto || [1]).forEach((id) => pista.auto(id, {}));
+      window.__pista = pista;
+      setInterval(() => { if (!ctrl) return; pista.fino(Date.now()).forEach((d) => ctrl.enqueue(new Uint8Array(d.bytes))); }, 5);
+    };
     window.__passa = (id, fra) => pista.passaggio(id, Date.now() + fra);
-    const scrivi = fake.writable;
+    const apri = fake.open.bind(fake);
+    fake.open = async function () { avvia(); return apri(); };
     Object.defineProperty(fake, 'writable', { get: () => ({ getWriter: () => ({
       async write(b) {
         window.__sent.push([...b]);
         if (b[0] === 0x06) { if (ctrl) ctrl.enqueue(new Uint8Array(window.OXFINTO.VERSIONE[window.__PISTA.variante || '4.15'])); return; }
         pista.frame([...b], Date.now());
       }, releaseLock() {} }) }) });
-    void scrivi;
-    setInterval(() => { if (!ctrl) return; pista.fino(Date.now()).forEach((d) => ctrl.enqueue(new Uint8Array(d.bytes))); }, 5);
   }
   Object.defineProperty(navigator, 'serial', { configurable: true, value: { async requestPort() { return fake; }, addEventListener() {} } });
   const crea = URL.createObjectURL.bind(URL);
