@@ -1062,7 +1062,11 @@ function colla(race, sistema, o) {
   const arriva = async (b) => { ctl.enqueue(new Uint8Array(b)); for (let i = 0; i < 4; i++) await asp(); };
   globalThis.Seriale = { via: "serial", richiedi: async () => porta };
 
-  const s = OXS.def.create({ values: { semaforo: 2, fine: "free" } });
+  /* ⚠️ I casi di questo blocco sono quelli della 0.10.1, così come sono: lì fra le
+     manche si usava STOP, che dalla versione dopo è l'opzione «Fra le manche:
+     Stop (come prima)». L'unica cosa aggiunta è l'opzione. La strada di serie,
+     la PAUSA, ha il suo blocco più sotto (36c). */
+  const s = OXS.def.create({ values: { semaforo: 2, fine: "free", fraManche: "stop" } });
   const raw = [];
   s.on("raw", (x) => raw.push(x));
   const pronto = s.connect();
@@ -1134,7 +1138,7 @@ function colla(race, sistema, o) {
 
   /* oXigen, sessione finta: l'alt col dongle non agganciato non parte */
   {
-    const x = OXS.def.create({ values: { semaforo: 2 } });
+    const x = OXS.def.create({ values: { semaforo: 2, fraManche: "stop" } });
     const k = [];
     x.sess = { fase: "version", stato(q) { k.push(q); return true; } };
     x.inGara = true;
@@ -1149,10 +1153,412 @@ function colla(race, sistema, o) {
     eq(ev.pop(), { type: "state", state: "aborted", perso: true }, "il dongle perso a metà manche: aborted, «perso»");
   }
 
+  await pausaFraLeManche(OX, OXS);
+
   /* ---------- 37. duemila gare a manche a caso ---------- */
   fuzz(2000);
   console.log("manche.js: all assertions passed");
 })().catch((e) => { console.error(e); process.exit(1); });
+
+/* ---------- 36c. oXigen, fra le manche la PAUSA: contro una pista che tiene i tempi ----------
+   tools/oxigen-finto.js: controller e dongle finti che contano un passaggio
+   mezzo secondo dopo, tolgono il primo giro sotto il secondo, azzerano in Stop,
+   in Pausa continuano a contare, e (variante 4.15) in pausa trattengono il
+   numero dei giri. È la prova in pista del 01/01/2027 rifatta a tavolino:
+   un'auto ferma poco prima della linea allo scadere, che alla manche dopo taglia
+   il traguardo T ms dopo il verde. */
+async function pausaFraLeManche(OX, OXS) {
+  const FINTO = require("../../tools/oxigen-finto.js");
+  const asp = () => new Promise((r) => setImmediate(r));
+  const VARIANTI = [["4.14", false], ["4.15", false], ["4.14", true], ["4.15", true]];
+  const ASCOLTI = [10, 60, 130, "giro"];
+  const nomeV = (v, pa) => "dongle " + v + (pa ? " col modulo PA" : "");
+  /* Il sistema vero, il modulo del dongle vero, la pista finta, l'orologio finto. */
+  async function banco(o) {
+    const K = FINTO.orologio(7e8);
+    const pista = FINTO.pista({ variante: o.variante, pa: o.pa, fase: o.fase, ascolto: o.ascolto, perse: o.perse, t0: K.ora });
+    (o.auto || [1]).forEach((id) => pista.auto(id, {}));
+    const porta = () => ({
+      async open() {}, async close() {}, async setSignals() {},
+      getInfo() { return { usbVendorId: OX.VID, usbProductId: OX.PID }; },
+      writable: { getWriter: () => ({ async write() {}, releaseLock() {} }) },
+      readable: new ReadableStream({ start() {} })
+    });
+    globalThis.Seriale = { via: "serial", richiedi: async () => porta() };
+    const B = { K, pista, raw: [], ev: [], tx: [] };
+    B.collega = async (valori) => {
+      const sis = OXS.def.create({ values: Object.assign({ semaforo: 2 }, valori) });
+      sis.on("raw", (x) => B.raw.push(x));
+      sis.on("event", (ev) => { if (ev.type === "lap" || ev.type === "state") B.ev.push(Object.assign({ t: K.ora }, ev)); });
+      const pronto = sis.connect();
+      for (let i = 0; i < 6; i++) await asp();
+      sis.sess.on("tx", (b) => { B.tx.push({ t: K.ora, st: b[0] & 0x1f }); pista.frame(b, K.ora); });
+      sis.sess._ricevi(FINTO.VERSIONE[o.variante || "4.15"]);
+      await pronto;
+      B.sis = sis;
+      return sis;
+    };
+    await B.collega(o.valori);
+    K.ogniMs = (ora) => { if (B.sis && B.sis.sess) pista.fino(ora).forEach((d) => B.sis.sess._ricevi(d.bytes)); else pista.fino(ora); };
+    B.avanza = (ms) => K.avanza(ms);
+    B.passa = (id, fra) => pista.passaggio(id, K.ora + fra);
+    B.giriDa = (t, id) => B.ev.filter((e) => e.type === "lap" && e.t >= t && e.slot === (id || 1));
+    B.stati = (da) => B.tx.filter((x) => x.t >= da).map((x) => x.st).filter((x, i, a) => x !== a[i - 1]);
+    B.chiudi = () => { K.ripristina(); if (B.sis && B.sis.sess) B.sis.sess._fermaTimer(); };
+    return B;
+  }
+  const ST = OX.ST;
+
+  /* --- la spazzata sul sistema: K giri nella manche di prima, alt, luci, verde, e
+     il passaggio T ms dopo il verde, da 0 a 3000 a passi di 10 --- */
+  async function spazzata(fra, giudica) {
+    const esiti = [];
+    for (const [v, pa] of VARIANTI) {
+      const male = []; let n = 0, persi = 0, ultimoPerso = -1;
+      for (const K of [0, 1, 7]) {
+        for (let T = 0; T <= 3000; T += 10) {
+          const b = await banco({ variante: v, pa, fase: (T * 7 + K * 31) % 300, ascolto: ASCOLTI[(T / 10 + K) % ASCOLTI.length], valori: { fraManche: fra } });
+          b.sis.command("start"); b.avanza(2000);                 // STOP, luci, GARA
+          for (let k = 0; k < K; k++) b.passa(1, 1200 + k * 1300);
+          b.avanza(1200 + K * 1300 + 400);
+          b.sis.command("halt"); b.avanza(2500);                   // lo scadere e l'intervallo
+          b.sis.command("start"); b.avanza(2000);                  // le luci della manche dopo, e il verde
+          const verde = b.K.ora;
+          b.passa(1, T); b.avanza(T + 1600);
+          const giri = b.giriDa(verde);
+          const uno = giri.length === 1 && giri[0].laps === 1;
+          const nessuno = giri.length === 0;
+          if (!giudica(T, uno, nessuno)) male.push("K=" + K + " T=" + T + ": " + JSON.stringify(giri.map((g) => [g.t - verde, g.laps])));
+          if (nessuno) { persi++; ultimoPerso = Math.max(ultimoPerso, T); }
+          n++;
+          b.chiudi();
+        }
+      }
+      esiti.push({ nome: nomeV(v, pa), n, male, persi, ultimoPerso });
+    }
+    return esiti;
+  }
+  /* PAUSA fra le manche (di serie): il giro conta SEMPRE, una volta sola */
+  for (const e of await spazzata("pausa", (T, uno) => uno)) {
+    eq([e.male.length, e.persi], [0, 0], "«Fra le manche: Pausa», " + e.nome + ": " + e.n + " passaggi da 0 a 3 s dopo il verde della manche dopo, contati tutti, una volta" +
+       (e.male.length ? " — " + e.male.slice(0, 4).join(" | ") : ""));
+  }
+  /* STOP fra le manche (come prima, il ripiego): il controller toglie il primo
+     passaggio se cade entro circa mezzo secondo dal verde. È il difetto visto a
+     tavolino, scritto qui perché resti chiaro cosa costa il ripiego: conta da
+     0,8 s, sotto 0,4 s si perde, mai un giro in più. */
+  for (const e of await spazzata("stop", (T, uno, nessuno) => (T >= 800 ? uno : T <= 400 ? nessuno : uno || nessuno))) {
+    eq(e.male.length, 0, "«Fra le manche: Stop», " + e.nome + ": mai un giro in più" + (e.male.length ? " — " + e.male.slice(0, 4).join(" | ") : ""));
+    eq(e.persi > 100 && e.ultimoPerso >= 400 && e.ultimoPerso < 800, true,
+       "«Fra le manche: Stop», " + e.nome + ": il passaggio entro circa mezzo secondo dal verde si perde (" + e.persi + " su " + e.n + ", l'ultimo a " + e.ultimoPerso + " ms)");
+  }
+
+  /* --- la gara intera, col motore: 2 manche da 30 s --- */
+  async function gara(o) {
+    const b = await banco(o);
+    const race = new RACE.Race({ now: () => Date.now(), mode: "manche", manche: { n: o.n || 2, durataMs: 30000, intervalloMs: 5000 } });
+    b.race = race;
+    b.riallinei = 0; b.lap = [];
+    race.on("riallineo", () => { b.riallinei++; });
+    race.on("lap", (e) => b.lap.push({ t: b.K.ora, laps: e.laps, lapMs: e.lapMs }));
+    colla(race, b.sis, { timer: true });
+    b.ricolla = () => colla(race, b.sis, { timer: true });
+    return b;
+  }
+  /* la prova dell'utente: la manche 1 con 7 giri, l'auto si ferma poco prima
+     della linea, e alla manche 2 taglia il traguardo T ms dopo il verde */
+  for (const [v, pa] of VARIANTI) {
+    const male = [];
+    for (const K of [0, 1, 7]) {
+      for (let T = 0; T <= 3000; T += 100) {
+        const b = await gara({ variante: v, pa, fase: (T * 3 + K * 31) % 300, ascolto: ASCOLTI[(T / 100 + K) % ASCOLTI.length] });
+        b.sis.command("start"); b.avanza(2000);
+        for (let k = 0; k < K; k++) b.passa(1, 2500 + k * 3900);
+        b.avanza(30000 + 1100 + 1500);
+        const g = b.race.guidatore(1);
+        const prima = [b.race.state, g.laps, b.sis.sess.st];
+        b.sis.command("start"); b.avanza(2000);
+        const verde = b.K.ora;
+        b.passa(1, T); b.avanza(T + 1600);
+        const vista = b.race.vista().righe[0];
+        const esito = [b.race.state, g.laps, vista.giriManche, b.lap.filter((x) => x.t >= verde).length, b.riallinei];
+        if (JSON.stringify(prima) !== JSON.stringify([S.BREAK, K, ST.PAUSE]) || JSON.stringify(esito) !== JSON.stringify([S.RUNNING, K + 1, 1, 1, 0])) {
+          male.push("K=" + K + " T=" + T + ": prima " + JSON.stringify(prima) + " dopo " + JSON.stringify(esito));
+        }
+        b.chiudi();
+      }
+    }
+    eq(male.length, 0, nomeV(v, pa) + ", la gara intera: il primo passaggio dopo il verde della manche 2 è il giro 1 della manche, K+1 in tutto, una volta, senza riallineo" +
+       (male.length ? " — " + male.slice(0, 3).join(" | ") : ""));
+  }
+
+  /* lo scadere: il passaggio degli ultimi decimi conta nella manche scaduta
+     (con la 4.15, che in pausa trattiene il numero, dal tempo nuovo), e alla
+     manche dopo non conta una seconda volta */
+  for (const [v, pa] of VARIANTI) {
+    for (const prima of [900, 600, 300, 100]) {
+      const b = await gara({ variante: v, pa, fase: 40 });
+      b.sis.command("start"); b.avanza(2000);
+      const verde1 = b.K.ora;
+      for (let k = 0; k < 5; k++) b.passa(1, 3000 + k * 5000);
+      b.passa(1, 30000 - prima);
+      b.avanza(30000 + 1100 + 1500);
+      const g = b.race.guidatore(1);
+      eq([b.race.state, g.laps, b.race.infoManche().fase], [S.BREAK, 6, "chiusa"],
+         nomeV(v, pa) + ": il passaggio di " + prima + " ms prima dello scadere conta nella manche scaduta (6 giri)");
+      const fra = b.K.ora;
+      b.sis.command("start"); b.avanza(2000);
+      b.avanza(1500);
+      eq([g.laps, b.giriDa(fra).length], [6, 0], nomeV(v, pa) + ": e dopo il verde della manche 2 non conta una seconda volta");
+      b.passa(1, 0); b.avanza(1500);
+      eq([g.laps, b.race.vista().righe[0].giriManche], [7, 1], nomeV(v, pa) + ": il passaggio vero dopo è il giro 1 della manche 2");
+      void verde1;
+      b.chiudi();
+    }
+  }
+  /* ⭐ il passaggio IN FRENATA, dopo lo scadere: entro il secondo di tolleranza
+     conta nella manche scaduta; più tardi (il dato arriva fino a 0,9 s dopo il
+     passaggio) la manche è già chiusa, ma l'auto è oltre la linea: quel giro
+     conta col primo passaggio della manche dopo (che vale due giri). Mai perso,
+     mai contato due volte: a ogni istante da 0 a 0,9 s dopo lo scadere il totale
+     dopo il primo passaggio della manche 2 è lo stesso. */
+  for (const [v, pa] of VARIANTI) {
+    const male = []; let inManche = 0, riportati = 0;
+    for (let d = 0; d <= 900; d += 25) {
+      const b = await gara({ variante: v, pa, fase: (d * 7) % 300, ascolto: ASCOLTI[(d / 25) % ASCOLTI.length] });
+      b.sis.command("start"); b.avanza(2000);
+      for (let k = 0; k < 5; k++) b.passa(1, 3000 + k * 5000);
+      b.passa(1, 30000 + d);
+      b.avanza(30000 + 1100 + 1900);
+      const g = b.race.guidatore(1);
+      const dopoM1 = g.laps, frenata = b.raw.filter((x) => /lapBraking/.test(x)).length;
+      b.sis.command("start"); b.avanza(2000);
+      const alVerde = g.laps;
+      b.passa(1, 300); b.avanza(2000);
+      const fine = g.laps, m2 = b.race.vista().righe[0].giriManche;
+      if (dopoM1 === 6 && frenata === 0) inManche++; else if (dopoM1 === 5 && frenata === 1) riportati++;
+      if (!(fine === 7 && alVerde === dopoM1 && ((dopoM1 === 6 && frenata === 0 && m2 === 1) || (dopoM1 === 5 && frenata === 1 && m2 === 2)))) {
+        male.push("d=" + d + ": manche 1 " + dopoM1 + ", frenata " + frenata + ", al verde " + alVerde + ", dopo il primo passaggio " + fine + " (manche 2: " + m2 + ")");
+      }
+      b.chiudi();
+    }
+    eq(male.length, 0, nomeV(v, pa) + ": il passaggio in frenata da 0 a 0,9 s dopo lo scadere conta una volta (" + inManche + " nella manche scaduta, " + riportati +
+       " col primo passaggio della manche dopo)" + (male.length ? " — " + male.slice(0, 3).join(" | ") : ""));
+    eq(inManche > 0 && riportati > 0, true, nomeV(v, pa) + ": tutti e due i casi provati");
+  }
+  /* …ma un passaggio più di due secondi dopo lo scadere è di un'auto spostata a
+     mano: non conta, e non si riporta */
+  {
+    const b = await gara({ variante: "4.15" });
+    b.sis.command("start"); b.avanza(2000);
+    b.passa(1, 5000);
+    b.avanza(30000);
+    b.passa(1, 1600); b.avanza(4000);
+    b.sis.command("start"); b.avanza(2000);
+    b.passa(1, 300); b.avanza(2000);
+    eq([b.race.guidatore(1).laps, b.raw.filter((x) => /lapBraking/.test(x)).length, b.raw.filter((x) => /lapDrop/.test(x)).length], [2, 0, 1],
+       "un passaggio 1,6 s dopo lo scadere (il dato arriva dopo i 2 s): scartato, non riportato");
+    b.chiudi();
+  }
+
+  /* un'auto spinta a mano sul traguardo durante l'intervallo, o durante le
+     luci: non conta, né subito né al verde */
+  for (const [v, pa] of VARIANTI) {
+    const b = await gara({ variante: v, pa, fase: 200 });
+    b.sis.command("start"); b.avanza(2000);
+    b.passa(1, 5000); b.passa(1, 10000);
+    b.avanza(30000 + 1100);
+    b.passa(1, 800);                                    // a mano, nell'intervallo
+    b.avanza(3000);
+    b.sis.command("start"); b.avanza(300);
+    b.passa(1, 0);                                      // a mano, durante le luci
+    b.avanza(1700);
+    const verde = b.K.ora;
+    b.avanza(1500);
+    const g = b.race.guidatore(1);
+    eq([g.laps, b.giriDa(verde).length], [2, 0], nomeV(v, pa) + ": i passaggi fatti da fermi (intervallo, luci) non contano, nemmeno al verde");
+    eq(b.raw.filter((x) => /lapDrop/.test(x)).length >= 2, true, nomeV(v, pa) + ": e il registro dice che sono stati scartati");
+    b.passa(1, 0); b.avanza(1500);
+    eq([g.laps, b.race.vista().righe[0].giriManche], [3, 1], nomeV(v, pa) + ": poi il primo passaggio vero conta");
+    b.chiudi();
+  }
+
+  /* gli stati mandati al dongle: mai STOP fra le manche; STOP solo per chiudere */
+  {
+    const b = await gara({ variante: "4.15", valori: { fine: "stop" } });
+    b.sis.command("start"); b.avanza(2000);
+    eq(b.stati(0).slice(-2), [ST.STOP, ST.RUN], "il primo «Via!» resta quello di sempre: STOP, luci, GARA");
+    let t = b.K.ora;
+    b.avanza(30000 + 200);
+    eq([b.stati(t), b.sis.sess.st, b.sis.inGara, b.sis._alt], [[ST.RUN, ST.PAUSE], ST.PAUSE, false, true], "allo scadere PAUSA, non STOP");
+    eq([b.sis.command("pause"), b.sis.command("resume"), b.sis.sess.st], [false, false, ST.PAUSE], "fra le manche Pausa e Riprendi non partono");
+    b.avanza(2000);
+    t = b.K.ora;
+    b.sis.command("start"); b.avanza(500);
+    b.avanza(700);
+    eq([b.race.state, b.stati(t), b.sis.sess.st], [S.COUNTDOWN, [ST.PAUSE], ST.PAUSE], "«Via!» della manche 2: le luci, e il dongle resta in PAUSA (niente STOP)");
+    /* Stop durante le luci: si annulla solo la partenza, e si resta in PAUSA */
+    b.sis.command("stop"); b.avanza(1200);
+    eq([b.race.state, b.stati(t), b.sis._alt, b.sis.inGara], [S.BREAK, [ST.PAUSE], true, false], "Stop durante le luci della manche 2: di nuovo fra le manche, ancora in PAUSA");
+    eq([b.sis.command("pause"), b.sis.command("resume")], [false, false], "e Pausa e Riprendi restano spenti");
+    b.sis.command("start"); b.avanza(2000);
+    const verde = b.K.ora;
+    b.avanza(60);                                     // il frame di GARA parte al più 50 ms dopo il verde (la pompa)
+    eq([b.race.state, b.race.infoManche().indice, b.stati(t)], [S.RUNNING, 2, [ST.PAUSE, ST.RUN]], "«Via!» di nuovo: le luci, e al verde GARA");
+    eq(b.raw.filter((x) => /greenPause/.test(x)).length, 1, "nel registro: al verde il dongle non azzera, e da dove si conta");
+    b.passa(1, 0); b.avanza(1500);
+    eq([b.race.guidatore(1).laps, b.giriDa(verde).length], [1, 1], "un passaggio 60 ms dopo il verde conta");
+    /* la pausa a metà manche (la pagina nascosta) e la ripresa: come sempre */
+    eq([b.sis.command("pause"), b.sis.sess.st], [true, ST.PAUSE]); b.race.command("pause");
+    b.avanza(3000);
+    eq([b.sis.command("resume"), b.sis.sess.st], [true, ST.RUN]); b.race.command("resume");
+    b.passa(1, 200); b.avanza(1500);
+    eq(b.race.guidatore(1).laps, 2, "Pausa e Riprendi dentro la manche: il passaggio dopo la ripresa conta");
+    /* l'ultima manche: PAUSA allo scadere, e STOP quando la gara è chiusa */
+    t = b.K.ora;
+    b.avanza(30000);
+    eq([b.race.state, b.stati(t), b.sis.sess.st], [S.FINISHED, [ST.RUN, ST.PAUSE, ST.STOP], ST.STOP], "allo scadere dell'ultima: PAUSA, e a gara chiusa STOP");
+    b.chiudi();
+  }
+  {
+    /* «A fine gara: Gara libera»: PAUSA allo scadere dell'ultima, poi la gara libera */
+    const b = await gara({ variante: "4.14", n: 1, valori: { fine: "free" } });
+    b.sis.command("start"); b.avanza(2000);
+    const t = b.K.ora;
+    b.avanza(30000 + 1100 + 1000);
+    eq([b.race.state, b.stati(t), b.sis.sess.st], [S.FINISHED, [ST.RUN, ST.PAUSE, ST.PACE, ST.FREE], ST.FREE], "con «Gara libera»: PAUSA allo scadere, poi (a gara chiusa) la gara libera");
+    b.chiudi();
+  }
+  {
+    /* il passaggio nel secondo di tolleranza dell'ULTIMA manche: conta prima dello STOP */
+    for (const v of ["4.14", "4.15"]) {
+      const b = await gara({ variante: v, n: 1 });
+      b.sis.command("start"); b.avanza(2000);
+      for (let k = 0; k < 5; k++) b.passa(1, 3000 + k * 5000);
+      b.passa(1, 30000 - 250);
+      b.avanza(30000 + 1100 + 1500);
+      eq([b.race.state, b.race.guidatore(1).laps], [S.FINISHED, 6], "dongle " + v + ", ultima manche: il passaggio di 0,25 s prima dello scadere conta (6 giri), poi STOP");
+      b.chiudi();
+    }
+  }
+  {
+    /* «Fra le manche» si legge quando serve (allo scadere e al «Via!» dopo), e
+       cambiarla a serie aperta non rompe il conto */
+    const b = await gara({ variante: "4.15", n: 3 });
+    b.sis.command("start"); b.avanza(2000);
+    b.passa(1, 3000); b.passa(1, 8000);
+    let t = b.K.ora;
+    b.avanza(30000 + 1100 + 500);
+    eq([b.sis.sess.st, b.race.guidatore(1).laps], [ST.PAUSE, 2], "manche 1 con «Pausa»: PAUSA allo scadere");
+    /* cambiata durante l'intervallo, col dongle in PAUSA: il «Via!» dopo è quello
+       di sempre (STOP, luci, GARA), e si riconta da zero */
+    b.sis.aggiorna({ values: { semaforo: 2, fraManche: "stop" } });
+    t = b.K.ora;
+    b.sis.command("start"); b.avanza(2060);           // il frame di GARA parte al più 50 ms dopo il verde (la pompa)
+    eq(b.stati(t).filter((x) => x !== ST.PAUSE), [ST.STOP, ST.RUN], "«Stop» scelto nell'intervallo: il «Via!» della manche 2 fa STOP, luci, GARA");
+    b.passa(1, 1500); b.avanza(3000);
+    eq([b.race.guidatore(1).laps, b.race.vista().righe[0].giriManche, b.riallinei], [3, 1, 0], "e il primo passaggio (1,5 s dopo il verde) è il giro 1 della manche 2");
+    t = b.K.ora;
+    b.avanza(30000);
+    eq(b.sis.sess.st, ST.STOP, "allo scadere della manche 2: STOP");
+    /* rimessa «Pausa» durante l'intervallo, col dongle in STOP: il «Via!» dopo
+       è ancora quello con lo STOP (il dongle non è in PAUSA), e lo scadere
+       dopo torna in PAUSA */
+    b.sis.aggiorna({ values: { semaforo: 2, fraManche: "pausa" } });
+    b.avanza(1500);
+    t = b.K.ora;
+    b.sis.command("start"); b.avanza(2060);
+    eq(b.stati(t).slice(-2), [ST.STOP, ST.RUN], "«Pausa» rimessa col dongle in STOP: il «Via!» della manche 3 resta quello di sempre");
+    b.passa(1, 2000); b.avanza(4000);
+    eq([b.race.guidatore(1).laps, b.race.vista().righe[0].giriManche], [4, 1]);
+    b.chiudi();
+  }
+  {
+    /* Disconnetti e Connetti fra le manche: la sessione nuova non è in PAUSA (il
+       dongle riparte in gara libera). L'alt la mette in PAUSA, «Via!» fa le luci
+       da lì, e al verde il dongle azzera (è il suo primo GARA): il primo dato fa
+       da punto di partenza, e il primo passaggio conta. */
+    const b = await gara({ variante: "4.15", fase: 100 });
+    b.sis.command("start"); b.avanza(2000);
+    b.passa(1, 4000); b.passa(1, 9000);
+    b.avanza(30000 + 1100 + 500);
+    eq([b.race.state, b.race.guidatore(1).laps], [S.BREAK, 2]);
+    const vecchio = b.sis;
+    b.K.ripristina();
+    await vecchio.disconnect();
+    /* il dongle staccato e riattaccato: un dongle nuovo, in gara libera, coi
+       controller che hanno ancora i loro giri */
+    const K2 = FINTO.orologio(9e8);
+    b.K = K2;
+    const pista2 = FINTO.pista({ variante: "4.15", fase: 100, t0: K2.ora });
+    pista2.auto(1, { giri: 2 });
+    b.pista = pista2;
+    globalThis.Seriale = { via: "serial", richiedi: async () => ({ async open() {}, async close() {}, async setSignals() {}, getInfo() { return {}; },
+      writable: { getWriter: () => ({ async write() {}, releaseLock() {} }) }, readable: new ReadableStream({ start() {} }) }) };
+    const sis = OXS.def.create({ values: { semaforo: 2 } });
+    const pronto = sis.connect();
+    for (let i = 0; i < 6; i++) await asp();
+    const tx = [];
+    sis.sess.on("tx", (x) => { tx.push(x[0] & 0x1f); pista2.frame(x, K2.ora); });
+    sis.sess._ricevi(FINTO.VERSIONE["4.15"]);
+    await pronto;
+    const giri = [];
+    sis.on("event", (ev) => { if (ev.type === "lap") giri.push(ev); if (ev.type !== "semaforo") b.race.feed(ev); });
+    K2.ogniMs = (ora) => pista2.fino(ora).forEach((d) => sis.sess._ricevi(d.bytes));
+    /* la colla di app.js: ricollegati fra le manche, l'alt appena il sistema è pronto */
+    b.race.segnaIncerta("ricollegato");
+    eq(sis.command("halt"), true);
+    K2.avanza(2000);
+    eq([sis.sess.st, tx.filter((x, i, a) => x !== a[i - 1])], [ST.PAUSE, [ST.FREE, ST.PAUSE]], "ricollegati fra le manche: l'alt mette il dongle nuovo in PAUSA");
+    sis.command("start"); K2.avanza(2000);
+    eq([b.race.state, b.race.infoManche().indice, sis.sess.st], [S.RUNNING, 2, ST.RUN], "«Via!»: le luci dalla PAUSA, e al verde GARA");
+    pista2.passaggio(1, K2.ora + 150); K2.avanza(1500);
+    eq([b.race.guidatore(1).laps, giri.length, giri[0] && giri[0].laps], [3, 1, 1], "il primo passaggio dopo il verde conta (il dongle nuovo ha azzerato: il primo dato fa da punto di partenza)");
+    eq(b.race.infoManche().incerta, { motivo: "ricollegato", indice: 2 }, "e i totali da lì restano una stima («~»)");
+    K2.ripristina(); sis.sess._fermaTimer();
+  }
+
+  /* --- il primo giro dopo «Riprendi» conta ma non ha tempo (GP, pratica, manche) --- */
+  for (const mode of ["gp", "pratica", "manche"]) {
+    const b = await banco({ variante: "4.15", auto: [1, 2] });
+    const race = new RACE.Race({ now: () => Date.now(), mode, targetLaps: 50, manche: { n: 1, durataMs: 120000 } });
+    const lap = [];
+    race.on("lap", (e) => lap.push({ slot: e.slot, laps: e.laps, lapMs: e.lapMs, best: e.best, record: e.record }));
+    colla(race, b.sis, { timer: true });
+    b.sis.command("start"); b.avanza(2000);
+    /* auto 1: giri da 4 s; auto 2: da 5 s */
+    for (let k = 0; k < 4; k++) { b.passa(1, 3000 + k * 4000); b.passa(2, 3500 + k * 5000); }
+    b.avanza(19500);                                 // auto 1 a 3 (4 con quello delle 15 s), auto 2 a 4? no: a 18,5 s il quarto
+    const g1 = race.guidatore(1), g2 = race.guidatore(2);
+    const prima = [g1.laps, g2.laps, g1.lastLapMs, g1.bestLapMs];
+    race.command("pause"); b.sis.command("pause");
+    b.avanza(20000);                                 // 20 s di pausa
+    race.command("resume"); b.sis.command("resume");
+    const ripresa = lap.length;
+    b.passa(1, 1000); b.avanza(3000);                // l'auto 1 chiude il giro a cavallo della pausa
+    eq([g1.laps, lap[ripresa] && lap[ripresa].slot, lap[ripresa] && lap[ripresa].lapMs], [prima[0] + 1, 1, null],
+       mode + ": il primo giro dell'auto 1 dopo «Riprendi» conta, e non ha tempo");
+    eq([g1.lastLapMs, g1.bestLapMs], [prima[2], prima[3]], mode + ": ultimo giro e migliore restano quelli di prima (niente 26 secondi)");
+    eq(b.raw.filter((x) => /lapNoTime/.test(x)).length, 1, mode + ": il registro lo dice, una volta");
+    b.passa(1, 1000); b.avanza(3000);                // il giro dopo: 3 s, col suo tempo
+    const dopo = lap[lap.length - 1];
+    eq([dopo.slot, dopo.laps, dopo.lapMs > 2900 && dopo.lapMs < 3100], [1, prima[0] + 2, true], mode + ": il giro dopo ha il suo tempo (" + Math.round(dopo.lapMs) + " ms)");
+    /* l'auto 2 non è ancora passata dopo la ripresa: anche il suo primo giro è senza tempo */
+    b.passa(2, 0); b.avanza(1500);
+    const l2 = lap[lap.length - 1];
+    eq([l2.slot, l2.laps, l2.lapMs], [2, prima[1] + 1, null], mode + ": anche l'auto 2, al suo primo giro dopo la ripresa");
+    /* due pause di fila */
+    race.command("pause"); b.sis.command("pause"); b.avanza(3000);
+    race.command("resume"); b.sis.command("resume"); b.avanza(300);
+    race.command("pause"); b.sis.command("pause"); b.avanza(3000);
+    race.command("resume"); b.sis.command("resume");
+    b.passa(1, 900); b.avanza(2500); b.passa(1, 1500); b.avanza(3000);
+    const ultimi = lap.filter((x) => x.slot === 1).slice(-2);
+    eq([ultimi[0].lapMs, ultimi[1].lapMs != null], [null, true], mode + ": dopo due pause di fila, un giro solo senza tempo, poi di nuovo un tempo");
+    eq(race.bestLap() && race.bestLap().bestLapMs < 6000, true, mode + ": il giro veloce della gara non è mai un giro con la sosta");
+    b.chiudi();
+  }
+}
 
 /* Le invarianti, su gare a caso con solo quello che mandano i sistemi che l'app
    comanda: 'newrace' al tocco, 'running' allo spegnimento delle luci,

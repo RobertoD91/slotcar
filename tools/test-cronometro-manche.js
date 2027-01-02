@@ -31,9 +31,22 @@
  *     (PAUSA) e la ripresa solo con «Riprendi», alla fine STOP e poi lo stato di
  *     «A fine gara», Stop durante le luci della manche dopo, il dongle staccato
  *     a metà manche;
- *   - cinque lingue e 320 px senza scorrere di lato.
+ *   - cinque lingue e 320 px senza scorrere di lato;
+ *   - ⭐ «Fra le manche: Pausa» (di serie), contro la pista finta che tiene i
+ *     tempi (tools/oxigen-finto.js, dentro la pagina): la prova in pista del
+ *     01/01/2027 rifatta. Allo scadere PAUSA e mai STOP fra le manche, le luci
+ *     della manche dopo in PAUSA, GARA al verde; un'auto ferma poco prima della
+ *     linea che passa 150 ms dopo il verde ha il giro 1 della manche, e LO SI
+ *     VEDE: la cella dei giri si accende, «ultimo giro» dice «—» con «senza
+ *     tempo» (non il tempo della manche prima), il totale sale di uno, e il
+ *     registro lo dice; Stop durante le luci lascia le auto in PAUSA; STOP solo a
+ *     gara chiusa; l'opzione «Fra le manche» con la sua nota, in cinque lingue; e
+ *     nel GP il primo giro dopo «Riprendi» conta ma non ha tempo.
+ *     La sezione di prima («OXIGEN: SCADERE…») gira con «Fra le manche: Stop
+ *     (come prima)», così com'era.
  * Nessun hardware.
  */
+const path = require('path');
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8099';
 let fail = 0;
@@ -98,6 +111,25 @@ function finti(cfg) {
   };
   window.__push = arr => ctrl && ctrl.enqueue(new Uint8Array(arr));
   window.__stacca = () => { const c = ctrl; fake._rs = null; ctrl = null; c.close(); };
+  /* La pista finta che tiene i tempi (tools/oxigen-finto.js, caricato prima di
+     questo script quando il test la chiede con window.__PISTA): i frame che la
+     pagina scrive vanno ai controller finti, e i loro dati tornano alla pagina
+     ogni ~300 ms per auto, come dal dongle vero. */
+  if (window.__PISTA && window.OXFINTO) {
+    const pista = window.OXFINTO.pista(Object.assign({ t0: Date.now() }, window.__PISTA));
+    (window.__PISTA.auto || [1]).forEach((id) => pista.auto(id, {}));
+    window.__pista = pista;
+    window.__passa = (id, fra) => pista.passaggio(id, Date.now() + fra);
+    const scrivi = fake.writable;
+    Object.defineProperty(fake, 'writable', { get: () => ({ getWriter: () => ({
+      async write(b) {
+        window.__sent.push([...b]);
+        if (b[0] === 0x06) { if (ctrl) ctrl.enqueue(new Uint8Array(window.OXFINTO.VERSIONE[window.__PISTA.variante || '4.15'])); return; }
+        pista.frame([...b], Date.now());
+      }, releaseLock() {} }) }) });
+    void scrivi;
+    setInterval(() => { if (!ctrl) return; pista.fino(Date.now()).forEach((d) => ctrl.enqueue(new Uint8Array(d.bytes))); }, 5);
+  }
   Object.defineProperty(navigator, 'serial', { configurable: true, value: { async requestPort() { return fake; }, addEventListener() {} } });
   const crea = URL.createObjectURL.bind(URL);
   URL.createObjectURL = (b) => { if (b && b.type === 'text/csv') b.text().then((t) => { window.__csv = t; }); return crea(b); };
@@ -162,11 +194,15 @@ function strumenti(page) {
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
-  const nuovaPagina = async (cfg, viewport) => {
+  const nuovaPagina = async (cfg, viewport, pista) => {
     const ctx = await browser.newContext({ viewport: viewport || { width: 1180, height: 820 } });
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    if (pista) {
+      await page.addInitScript({ path: path.join(__dirname, 'oxigen-finto.js') });
+      await page.addInitScript(o => { window.__PISTA = o; }, pista);
+    }
     await page.addInitScript(finti, cfg);
     await page.clock.install();
     await page.goto(BASE + '/cronometro/', { waitUntil: 'networkidle' });
@@ -413,8 +449,11 @@ function strumenti(page) {
      C. OXIGEN COL DONGLE FINTO
      ===================================================================== */
   console.log('\n== OXIGEN: SCADERE, TOLLERANZA, MANCHE DOPO ==');
+  /* Questa sezione è quella della 0.10.1, così com'è: lì fra le manche si usava
+     STOP, che ora è l'opzione «Fra le manche: Stop (come prima)». La strada di
+     serie (la PAUSA) ha la sua sezione più sotto. */
   const CFG_OX = { sys: 'oxigen', mode: 'manche', slots: [1, 2], tts: true,
-                   manche: { n: 2, durataMs: 30000, intervalloMs: 30000 }, opts: { oxigen: { semaforo: 2, fine: 'free' } } };
+                   manche: { n: 2, durataMs: 30000, intervalloMs: 30000 }, opts: { oxigen: { semaforo: 2, fine: 'free', fraManche: 'stop' } } };
   ({ ctx, page } = await nuovaPagina(CFG_OX));
   T = strumenti(page);
   const push = async arr => { await page.evaluate(a => window.__push(a), arr); await T.run(30); };
@@ -518,6 +557,161 @@ function strumenti(page) {
   ok(/Finita/.test(await T.stato()), 'il dongle staccato a metà dell\'ultima manche: la manche si chiude lì, e la gara finisce');
   ok(/il collegamento col dongle si è perso/.test(await T.txt('#mancheNote')), 'e da lì i totali sono una stima: ' + (await T.txt('#mancheNote')).slice(0, 80));
   ok(/Manche 2 chiusa a 0:0\d: il collegamento si è interrotto/.test(await T.logTxt()), 'nel registro: la manche chiusa a metà');
+  await ctx.close();
+
+  /* =====================================================================
+     D. OXIGEN, «FRA LE MANCHE: PAUSA» (di serie), CONTRO LA PISTA FINTA
+     ===================================================================== */
+  console.log('\n== OXIGEN, PAUSA FRA LE MANCHE: LA PROVA IN PISTA DEL 01/01/2027 ==');
+  const CFG_PAUSA = { sys: 'oxigen', mode: 'manche', slots: [2], tts: false,
+                      manche: { n: 3, durataMs: 30000, intervalloMs: 30000 }, opts: { oxigen: { semaforo: 2 } } };
+  for (const variante of ['4.15', '4.14']) {
+    ({ ctx, page } = await nuovaPagina(CFG_PAUSA, null, { variante, auto: [2], fase: 120 }));
+    T = strumenti(page);
+    const sentP = () => page.evaluate(() => window.__sent.slice());
+    const statiDa = async (da) => (await sentP()).slice(da).filter(b => b.length === 11).map(st).filter((x, i, a) => x !== a[i - 1]);
+    const passa = (fra) => page.evaluate(f => window.__passa(2, f), fra);
+    const rigaP = () => page.evaluate(() => {
+      const tr = document.querySelector('#board tr');
+      const c = k => tr.querySelector('td.' + k);
+      return { laps: c('laps').innerText.trim(), tot: c('tot') ? c('tot').innerText.trim() : null, last: c('last').innerText.trim(),
+               lastL: c('last').getAttribute('data-l'), classi: tr.className, etq: (tr.querySelector('.etq') || {}).textContent || '' };
+    });
+    await page.click('#connect'); await T.run(600);
+    ok(/agganciato/.test(await T.txt('#sysState')), 'dongle ' + variante + ' finto agganciato: ' + await T.txt('#sysState'));
+    await page.click('#start'); await T.run(2100);
+    ok(/In gara/.test(await T.stato()), 'manche 1 dopo le luci');
+    /* sette giri da 4 s, poi l'auto si ferma poco prima della linea */
+    for (let k = 0; k < 7; k++) await passa(2900 + k * 4000);
+    let daScadere = (await sentP()).length;
+    await T.run(29000);
+    daScadere = (await sentP()).length;
+    await T.run(1000 + 150);
+    let f = await statiDa(daScadere);
+    ok(/Intervallo/.test(await T.stato()) && f.includes(PAUSE) && !f.includes(STOP),
+       'allo scadere PAUSA, non STOP: ' + f.map(x => x.toString(16)).join(' '));
+    await T.run(1300);
+    es = await T.tabella();
+    ok(es[0].mch.startsWith('7 ') && /^~?7,\d$/.test(es[0].tot), 'fra le manche: 7 giri nella manche 1, e il totale col pezzo di giro stimato → ' + es[0].tot);
+    await T.run(3000);
+    let daVia = (await sentP()).length;
+    await page.click('#start'); await T.run(300);
+    ok(/Pronti/.test(await T.stato()) && await page.locator('#luci').isVisible(), '«Via!» della manche 2: le luci');
+    await T.run(1300);
+    f = await statiDa(daVia);
+    ok(!f.includes(STOP) && !f.includes(RUN) && f.every(x => x === PAUSE), 'durante le luci il dongle resta in PAUSA, niente STOP: ' + f.map(x => x.toString(16)).join(' '));
+    await T.run(500);
+    f = await statiDa(daVia);
+    ok(/In gara/.test(await T.stato()) && f.includes(RUN) && !f.includes(STOP), 'al verde GARA: ' + f.map(x => x.toString(16)).join(' '));
+    await T.run(120);
+    let r0 = await rigaP();
+    ok(r0.laps === '0' && r0.tot === '7', 'dopo il verde, prima del passaggio: 0 giri nella manche, 7 in tutto');
+    /* l'auto taglia il traguardo 150 ms dopo il verde */
+    await passa(0);
+    let r1 = null;
+    for (let k = 0; k < 40; k++) { await T.run(50); r1 = await rigaP(); if (r1.laps === '1') break; }
+    ok(r1.laps === '1' && r1.tot === '8', '⭐ il passaggio di subito dopo il verde È il giro 1 della manche 2: giri manche 1, totale 8 → ' + r1.laps + '/' + r1.tot);
+    ok(/\bnuovo\b/.test(r1.classi) && /\bst\b/.test(r1.classi), 'e lo si vede: la riga si accende sulla cella dei GIRI (`nuovo st`) → ' + r1.classi);
+    const fondo = await page.evaluate(() => {
+      const tr = document.querySelector('#board tr'), cs = e => getComputedStyle(e).backgroundColor;
+      return { laps: cs(tr.querySelector('td.laps')), last: cs(tr.querySelector('td.last')), riga: cs(tr) };
+    });
+    ok(fondo.laps !== fondo.last && fondo.laps !== 'rgba(0, 0, 0, 0)', 'la cella dei giri ha il fondo acceso, quella dell\'ultimo giro no: ' + fondo.laps + ' / ' + fondo.last);
+    ok(r1.last === '—' && /senza tempo/i.test(r1.lastL + ' ' + r1.etq),
+       '«ultimo giro» non resta col tempo della manche prima: «—», con «senza tempo» → ' + r1.last + ' · ' + (r1.lastL || r1.etq));
+    let reg = await T.logTxt();
+    ok(/verde: fra le manche il dongle resta in pausa e non azzera i giri.*2 = 7/.test(reg), 'il registro, al verde: da dove si conta (auto 2 = 7)');
+    ok(/Auto 2: primo passaggio della manche 2: conta come giro 1 della manche \(8 in tutto\), senza tempo/.test(reg),
+       'il registro: il primo passaggio della manche 2 conta come giro 1, senza tempo');
+    ok(!/il primo dato dopo il via/.test(reg), 'e nessuna riga sul «primo dato dopo il via»');
+    /* il giro dopo ha il suo tempo */
+    await passa(4000 - 200); await T.run(4000 + 1200);
+    r1 = await rigaP();
+    ok(r1.laps === '2' && r1.tot === '9' && /^0:0[34]\.\d\d$/.test(r1.last) && !/\bst\b/.test(r1.classi) && !/senza tempo/i.test(r1.lastL + r1.etq),
+       'il giro dopo ha il suo tempo, e «senza tempo» se ne va → ' + r1.last + ' (' + r1.lastL + ')');
+    /* la pagina nascosta: PAUSA al dongle, e alla ripresa il giro conta ma non ha tempo */
+    let da = (await sentP()).length;
+    await T.nascondi(true); await T.run(100);
+    ok(/In pausa/.test(await T.stato()) && (await statiDa(da)).includes(PAUSE), 'pagina nascosta: PAUSA');
+    await T.run(5000);
+    await T.nascondi(false); await T.run(300);
+    await page.click('#pause'); await T.run(200);
+    await passa(800); await T.run(2200);
+    r1 = await rigaP();
+    ok(r1.laps === '3' && r1.last === '—' && /senza tempo/i.test(r1.lastL + ' ' + r1.etq), 'dopo «Riprendi» il primo giro conta (3) e non ha tempo (il controller non ferma il suo cronometro in pausa)');
+    ok(/auto 2: giro 3, \d+ conteggi: conta, ma senza tempo/.test(await T.logTxt()), 'e il registro lo dice, coi conteggi ricevuti');
+    /* lo scadere della manche 2, e Stop durante le luci della manche 3 */
+    for (let k = 0; k < 400 && !/Intervallo/.test(await T.stato()); k++) await T.run(100);
+    await T.run(2500);
+    da = (await sentP()).length;
+    await page.click('#start'); await T.run(400);
+    await page.click('#stop'); await T.run(1500);
+    f = await statiDa(da);
+    ok(/Intervallo/.test(await T.stato()) && f.every(x => x === PAUSE), 'Stop durante le luci della manche 3: si torna all\'intervallo, e le auto restano in PAUSA (niente STOP) → ' + f.map(x => x.toString(16)).join(' '));
+    await page.click('#start'); await T.run(2200);
+    ok(/In gara/.test(await T.stato()) && /Manche 3 di 3/.test(await T.txt('#toGo')), '«Via!» di nuovo: manche 3');
+    await passa(100); await T.run(1500);
+    r1 = await rigaP();
+    ok(r1.laps === '1', 'e il primo passaggio conta');
+    da = (await sentP()).length;
+    for (let k = 0; k < 400 && !/Finita/.test(await T.stato()); k++) await T.run(100);
+    await T.run(500);
+    f = await statiDa(da);
+    ok(f.join() === [RUN, PAUSE, STOP].join(), 'all\'ultima manche: PAUSA allo scadere, e STOP solo a gara chiusa → ' + f.map(x => x.toString(16)).join(' '));
+    ok(!/non è pronto|non arriv/.test(await T.txt('#raceNote').catch(() => '')), 'nessun avviso');
+    await ctx.close();
+  }
+
+  console.log('\n== OXIGEN: L\'OPZIONE «FRA LE MANCHE», IN CINQUE LINGUE ==');
+  ({ ctx, page } = await nuovaPagina(CFG_PAUSA));
+  T = strumenti(page);
+  {
+    const sel = '#opt-oxigen-fraManche';
+    ok((await page.inputValue(sel)) === 'pausa', 'di serie «Pausa»');
+    const attese = { it: [/Fra le manche/, /dal prossimo scadere/, /Pausa/, /Stop \(come prima\)/], en: [/Between heats/, /from the next time-up/, /Pause/, /Stop \(as before\)/],
+                     es: [/Entre mangas/, /desde el próximo fin de tiempo/, /Pausa/, /Stop \(como antes\)/], fr: [/Entre les manches/, /dès la prochaine fin du temps/, /Pause/, /Stop \(comme avant\)/],
+                     de: [/Zwischen den Läufen/, /ab dem nächsten Zeitablauf/, /Pause/, /Stop \(wie bisher\)/] };
+    for (const l of ['it', 'en', 'es', 'fr', 'de']) {
+      await page.selectOption('#lang', l); await T.run(150);
+      const x = await page.evaluate((q) => { const c = document.querySelector(q), lab = c.closest('label');
+        return { et: lab.querySelector('span').textContent, voci: [...c.options].map(o => o.textContent) }; }, sel);
+      ok(attese[l][0].test(x.et) && attese[l][1].test(x.et) && attese[l][2].test(x.voci[0]) && attese[l][3].test(x.voci[1]),
+         l + ': «' + x.et + '» · ' + x.voci.join(' | '));
+    }
+    await page.selectOption('#lang', 'it'); await T.run(150);
+    await page.evaluate((q) => { document.querySelector(q).closest('details').open = true; }, sel);   // sta fra le avanzate
+    await page.selectOption(sel, 'stop'); await T.run(100);
+    ok((await page.evaluate(() => JSON.parse(localStorage.getItem('cronometro.cfg')).opts.oxigen.fraManche)) === 'stop', 'la scelta «Stop (come prima)» si salva');
+  }
+  await ctx.close();
+
+  console.log('\n== OXIGEN, GP: IL PRIMO GIRO DOPO «RIPRENDI» CONTA MA NON HA TEMPO ==');
+  ({ ctx, page } = await nuovaPagina({ sys: 'oxigen', mode: 'gp', laps: 30, slots: [2], tts: true, opts: { oxigen: { semaforo: 2 } } }, null, { variante: '4.15', auto: [2], fase: 120 }));
+  T = strumenti(page);
+  {
+    const passa = (fra) => page.evaluate(f => window.__passa(2, f), fra);
+    const rigaG = () => page.evaluate(() => {
+      const tr = document.querySelector('#board tr'), c = k => tr.querySelector('td.' + k);
+      return { laps: c('laps').innerText.trim(), last: c('last').innerText.trim(), bst: c('bst').innerText.trim(), etq: (tr.querySelector('.etq') || {}).textContent || '', lastL: c('last').getAttribute('data-l') || '' };
+    });
+    await page.click('#connect'); await T.run(600);
+    await page.click('#start'); await T.run(2100);
+    for (let k = 0; k < 3; k++) await passa(3000 + k * 4000);
+    await T.run(12500);
+    const prima = await rigaG();
+    ok(prima.laps === '3' && /^0:0[34]\.\d\d$/.test(prima.last), 'tre giri, l\'ultimo da 4 s: ' + prima.last);
+    await page.click('#pause'); await T.run(20000);
+    await page.click('#pause'); await T.run(200);
+    const nDetto = (await T.detto()).length;
+    await passa(1000); await T.run(2300);
+    let g = await rigaG();
+    ok(g.laps === '4' && g.last === '—' && /senza tempo/i.test(g.etq + ' ' + g.lastL) && g.bst === prima.bst,
+       'il giro a cavallo della pausa conta (4) e non ha tempo: «—», «senza tempo», e il migliore resta ' + g.bst + ' (niente 26 secondi)');
+    ok(!(await T.detto()).slice(nDetto).some(x => /giro 4/.test(x)), 'la voce lo tratta come gli altri giri senza tempo: non lo annuncia');
+    await passa(1700); await T.run(3000);
+    g = await rigaG();
+    ok(g.laps === '5' && /^0:0[34]\.\d\d$/.test(g.last) && !/senza tempo/i.test(g.etq + g.lastL), 'il giro dopo ha di nuovo il suo tempo: ' + g.last);
+  }
   await ctx.close();
 
   console.log('\n== LA VOCE: «UN MINUTO» ==');

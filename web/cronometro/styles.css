@@ -298,10 +298,20 @@ table.board{width:100%;font-size:var(--fs);font-variant-numeric:tabular-nums}
      outline-offset:-1px;padding:0 .45em;margin:0 .45em 0 1px;line-height:inherit;letter-spacing:.01em}
 .etq.ob{color:var(--best)}
 .etq.pb{color:var(--ok)}
+.etq.st{color:var(--mut)}
 /* Il giro appena arrivato: la cella dell'ultimo giro si accende per un attimo
    (testo e fondo si scambiano), così da lontano si vede di chi è il passaggio.
    È un cambio di colore, non un movimento: resta anche col movimento ridotto. */
 .board tr.nuovo td.last{background:var(--fg);color:var(--bg)}
+/* Un passaggio contato senza tempo (`st`: il primo di una manche, il primo giro
+   dopo una pausa con oXigen): si accende la cella dei GIRI, che è il numero
+   cambiato; «ultimo giro» dice «—», e non si accende. */
+.board tr.nuovo.st td.laps{background:var(--fg);color:var(--bg)}
+.board tr.nuovo.st td.last{background:none;color:var(--mut)}
+/* il trattino di un passaggio senza tempo, largo quanto il tempo che c'era */
+.board td.last .nt{position:relative;display:inline-block}
+.board td.last .nt0{visibility:hidden}
+.board td.last .nt1{position:absolute;inset:0;text-align:inherit}
 .board tr.nuovo td.last.pb{background:var(--ok);color:var(--bg)}
 .board tr.nuovo td.last.ob{background:var(--best);color:var(--bg)}
 /* «—»: un tempo che non c'è ancora. Si vede, ma non grida. */
@@ -507,6 +517,7 @@ body.has-fuel .tabellone[data-righe="doppia"] .board tr{grid-template-areas:"pos
 .tabellone[data-righe="doppia"] .board td.last.pb[data-l]::before{color:var(--ok)}
 /* Nella cella accesa l'etichetta prende il colore del testo rovesciato. */
 .tabellone[data-righe="doppia"] .board tr.nuovo td.last[data-l]::before{color:inherit;opacity:.75}
+.tabellone[data-righe="doppia"] .board tr.nuovo.st td.laps[data-l]::before{color:inherit;opacity:.75}
 .tabellone[data-righe="doppia"] .board tr.lead{border-top-color:var(--fg);border-right-color:var(--fg);border-bottom-color:var(--fg)}
 /* La gara a manche, dal vivo:
        [pos]  Nome  +2.3  Auto 3                     TOTALE 48
@@ -894,5 +905,7 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .cella.guida.minuto{outline:2px dashed CanvasText;outline-offset:-3px}
   .board tr.lead td.pos{outline:3px solid CanvasText;outline-offset:-4px}
   .board tr.nuovo td.last{outline:3px solid Highlight;outline-offset:-3px}
+  .board tr.nuovo.st td.laps{outline:3px solid Highlight;outline-offset:-3px}
+  .board tr.nuovo.st td.last{outline:none}
   .board td.bst.ob{box-shadow:none;outline:3px solid CanvasText;outline-offset:-3px}
 }

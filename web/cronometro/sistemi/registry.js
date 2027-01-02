@@ -39,10 +39,11 @@
  *                  (race.segnaIncerta).
  *                  ⭐ A ogni partenza ('start', dopo il verde se c'è il semaforo)
  *                  il sistema riconta i giri da 1: la gara a manche li rinumera
- *                  sulla sua serie (oXigen azzera la base a ogni «Via!», e il
- *                  dongle i suoi contatori; la simulazione conta dall'ultima
- *                  partenza). Un sistema che non lo facesse vedrebbe i giri
- *                  sommati due volte.
+ *                  sulla sua serie (oXigen li conta dal verde: con «Fra le
+ *                  manche: Pausa» il dongle non azzera e il punto di partenza è
+ *                  quello del verde, con «Stop» azzera anche il dongle; la
+ *                  simulazione conta dall'ultima partenza). Un sistema che non
+ *                  lo facesse vedrebbe i giri sommati due volte.
  *   pronto()       facoltativo, solo se caps.control: false quando i comandi
  *                  adesso non arriverebbero alla pista (oXigen: dongle non
  *                  agganciato). Pausa e Riprendi allora non cambiano il motore.
@@ -65,7 +66,13 @@
  *                  la pausa automatica della gara a manche: lì il browser
  *                  rallenta i timer, e la pausa deve arrivare alle auto dentro
  *                  il gestore. Chi manda già tutto dentro command() non ce l'ha.
- *   on/off/emit    'event'  → evento normalizzato per il motore; in più, solo
+ *   on/off/emit    'event'  → evento normalizzato per il motore. Un giro
+ *                             ({type:'lap', slot, laps, lapMs}) può portare
+ *                             `senzaTempo: true`: il giro conta, ma il sistema sa
+ *                             che un tempo che valga non c'è (oXigen, il primo
+ *                             giro dopo una pausa: il tempo del controller
+ *                             contiene la sosta). Il motore allora non gli dà un
+ *                             tempo, nemmeno di ripiego. In più, solo
  *                             per l'interfaccia (il motore lo ignora),
  *                             {type:'semaforo', luci, accese}: quante luci del
  *                             semaforo sono accese. Lo manda chi il via lo dà da
@@ -94,7 +101,10 @@
  *   "collegamento" dal prossimo collegamento (il baud del DS200, l'indirizzo
  *                  del ponte: aprono la porta).
  * Accanto a un'opzione con `vale` l'interfaccia scrive da quando vale
- * (`opt.vale.<vale>`), invece di lasciare l'utente a indovinare.
+ * (`opt.vale.<vale>`), invece di lasciare l'utente a indovinare. Un'opzione
+ * che vale subito ma in un momento che non è ovvio può dirlo con `valeKey`
+ * (una chiave sua, scritta nello stesso posto: oXigen, «Fra le manche», «dal
+ * prossimo scadere»).
  *
  * Nella definizione, oltre a caps e opzioni, un sistema può dichiarare:
  *   postiNotaKey  una riga accanto ai guidatori, quando è il sistema scelto (la

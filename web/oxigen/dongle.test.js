@@ -70,6 +70,208 @@ ok(OX.fattore.leggi() === 99.25, "fattore predefinito 99,25 (senza localStorage)
 ok(OX.fattore.salva(30) === 99.25, "fuori da 50..200 non si salva");
 ok(OX.fattore.salva(97.7) === 97.7 && OX.fattore.leggi() === 97.7, "97,7 sì, e resta");
 
+/* ---- la sessione contro una pista finta che tiene i TEMPI ----
+ * tools/oxigen-finto.js: controller e dongle che contano un passaggio mezzo
+ * secondo dopo, tolgono il primo giro sotto il secondo, azzerano in Stop,
+ * in Pausa continuano a contare, e (variante 4.15) in pausa trattengono il
+ * numero dei giri. Il copione a mano di qui sopra («0 giri dopo il verde, poi
+ * 1») è più educato di un dongle vero, e non vedeva né il giro tolto dal
+ * controller dopo uno Stop né il giro trattenuto dal dongle in pausa. */
+const FINTO = require("../../tools/oxigen-finto.js");
+async function banco(o) {
+  const K = FINTO.orologio(5e8);
+  const pista = FINTO.pista({ variante: o.variante, pa: o.pa, fase: o.fase, perse: o.perse, ascolto: o.ascolto, t0: K.ora });
+  (o.auto || [{ id: 1, giri: o.giri || 0 }]).forEach((a) => pista.auto(a.id, { giri: a.giri || 0 }));
+  const s = new OX.Sessione({});
+  const giri = [], dati = [];
+  s.on("auto", (e) => { dati.push(e); if (e.giro) giri.push(Object.assign({ id: e.d.id, t: K.ora, contati: e.contati }, e.giro)); });
+  s.on("tx", (b) => pista.frame(b, K.ora));
+  const porta = {
+    async open() {}, async close() {}, async setSignals() {},
+    getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
+    writable: { getWriter: () => ({ async write() {}, releaseLock() {} }) },
+    readable: new ReadableStream({ start() {} })
+  };
+  await s.apri(porta);
+  s._ricevi(FINTO.VERSIONE[o.variante || "4.15"]);
+  K.ogniMs = (ora) => pista.fino(ora).forEach((d) => s._ricevi(d.bytes));
+  return {
+    s, pista, giri, dati, K,
+    avanza: (ms) => K.avanza(ms),
+    passa: (id, fra) => pista.passaggio(id, K.ora + fra),
+    contati: (id) => { for (let i = dati.length - 1; i >= 0; i--) if (dati[i].d.id === (id || 1)) return dati[i].contati; return null; },
+    validi: (id) => giri.filter((g) => g.id === (id || 1) && !g.why),
+    async chiudi() { K.ripristina(); s._fermaTimer(); }
+  };
+}
+const VARIANTI = [["4.14", false], ["4.15", false], ["4.14", true], ["4.15", true]];
+/* quanto dopo il frame del PC i controller sentono lo stato: non si sa, e le
+   spazzate lo provano da subito fino al caso peggiore (alla propria interrogazione) */
+const ASCOLTI = [10, 60, 130, "giro"];
+const nomeV = (v, pa) => "dongle " + v + (pa ? ", controller col modulo PA" : "");
+
+async function pistaFinta() {
+  console.log("\n== LA PISTA FINTA: PAUSA → GARA, IL PRIMO PASSAGGIO CONTA SEMPRE ==");
+  /* La spazzata: l'auto ha K giri, la gara va in Pausa (3 s) e riparte; il
+     passaggio cade T ms dopo la ripresa, da 0 a 3000 a passi di 10. Il giro
+     conta sempre, una volta sola. */
+  for (const [v, pa] of VARIANTI) {
+    let runs = 0, male = [];
+    for (const K of [0, 1, 7]) {
+      for (let T = 0; T <= 3000; T += 10) {
+        const b = await banco({ variante: v, pa, giri: K, fase: (T * 7 + K * 31) % 300, ascolto: ASCOLTI[(T / 10 + K) % ASCOLTI.length] });
+        b.s.stato("run"); b.avanza(4200);
+        const prima = b.contati();
+        b.s.stato("pause"); b.avanza(3000);
+        b.s.stato("run"); b.passa(1, T); b.avanza(T + 1500);
+        const val = b.validi(), dopo = b.contati();
+        if (!(val.length === 1 && dopo === prima + 1 && b.giri.length === 1)) male.push("K=" + K + " T=" + T + ": " + JSON.stringify(b.giri) + " contati " + prima + "→" + dopo);
+        runs++;
+        await b.chiudi();
+      }
+    }
+    ok(male.length === 0, nomeV(v, pa) + ": " + runs + " passaggi da 0 a 3 s dopo la ripresa (0, 1 e 7 giri di prima), contati tutti, una volta" +
+       (male.length ? " — " + male.length + " no, per esempio " + male.slice(0, 3).join(" | ") : ""));
+  }
+
+  console.log("\n== LA PISTA FINTA: STOP → GARA (IL VIA DI SEMPRE) ==");
+  /* Dopo uno Stop il controller riparte da zero e toglie da sé il primo giro
+     più corto di ~1 s, cioè un passaggio entro circa mezzo secondo dal verde
+     (fino a 0,8 s se il verde gli arriva tardi): quel giro al PC non arriva.
+     Qui si fissa cosa fa la pagina: da 0,8 s in poi conta sempre, una volta;
+     sotto 0,4 s non può contare (e non inventa niente); in mezzo dipende da
+     quando il controller ha ricevuto il verde. Mai più di un giro, mai un giro
+     coi giri di prima. */
+  for (const [v, pa] of VARIANTI) {
+    let male = [], persi = 0, soglia = [0, 0];
+    for (const K of [0, 1, 7]) {
+      for (let T = 0; T <= 3000; T += 10) {
+        const b = await banco({ variante: v, pa, giri: K, fase: (T * 7 + K * 31) % 300, ascolto: ASCOLTI[(T / 10 + K) % ASCOLTI.length] });
+        b.s.stato("run"); b.avanza(2000);
+        b.s.stato("stop"); b.avanza(2500);
+        b.s.stato("run"); b.passa(1, T); b.avanza(T + 1500);
+        const val = b.validi(), n = b.contati();
+        const giusto = T >= 800 ? (val.length === 1 && n === 1) : T <= 400 ? (val.length === 0 && n === 0) : (val.length <= 1 && n === val.length);
+        if (!giusto || b.giri.some((g) => g.why)) male.push("K=" + K + " T=" + T + ": " + JSON.stringify(b.giri) + " contati " + n);
+        if (!val.length) { persi++; soglia[1] = Math.max(soglia[1], T); } else if (!soglia[0] || T < soglia[0]) soglia[0] = T;
+        await b.chiudi();
+      }
+    }
+    ok(male.length === 0, nomeV(v, pa) + ": dopo uno Stop il passaggio conta da 0,8 s dal verde, una volta; sotto 0,4 s il controller non lo riporta (ultimo perso a " +
+       soglia[1] + " ms, primo contato a " + soglia[0] + " ms); mai un giro in più" + (male.length ? " — " + male.slice(0, 3).join(" | ") : ""));
+  }
+
+  console.log("\n== LA PISTA FINTA: IL GIRO A CAVALLO DELLA PAUSA ==");
+  for (const [v, pa] of VARIANTI) {
+    /* l'auto taglia il traguardo 0,3 s PRIMA della Pausa: è un giro vero */
+    let b = await banco({ variante: v, pa, giri: 3 });
+    b.s.stato("run"); b.avanza(4200);
+    b.passa(1, 0); b.avanza(300);
+    b.s.stato("pause"); b.avanza(3000);
+    const inPausa = b.validi().length, cInPausa = b.contati();
+    b.s.stato("run"); b.avanza(1500);
+    ok(inPausa === 1 && cInPausa === 4 && b.validi().length === 1 && b.contati() === 4 && !b.giri.some((g) => g.why),
+       nomeV(v, pa) + ": il passaggio di 0,3 s prima della Pausa conta in pausa, una volta, e alla ripresa non conta di nuovo → " + JSON.stringify(b.giri.map((g) => [g.t - b.K.ora, g.n, g.why, !!g.trattenuto])));
+    if (v === "4.15") {
+      ok(b.validi()[0].trattenuto === true && b.dati.some((e) => e.rientrati && e.rientrati.contati === 1),
+         nomeV(v, pa) + ": lì il dongle tratteneva il numero (contato dal tempo nuovo), e alla ripresa lo consegna («rientrati»)");
+    }
+    await b.chiudi();
+    /* un'auto spinta a mano sul traguardo a metà pausa: non conta */
+    b = await banco({ variante: v, pa, giri: 3 });
+    b.s.stato("run"); b.avanza(4200);
+    b.s.stato("pause"); b.avanza(1500);
+    b.passa(1, 0); b.avanza(2500);
+    b.s.stato("run"); b.avanza(1500);
+    ok(b.validi().length === 0 && b.contati() === 3 && b.giri.length === 1 && b.giri[0].why === "Pause",
+       nomeV(v, pa) + ": un passaggio fatto da fermi, a metà pausa, è scartato (una volta: «Pause») e alla ripresa non conta → " + JSON.stringify(b.giri.map((g) => [g.n, g.why])));
+    /* …e il giro dopo conta, ed è quello che contiene la sosta */
+    b.passa(1, 0); b.avanza(1500);
+    ok(b.validi().length === 1 && b.contati() === 4 && b.validi()[0].sosta === true, nomeV(v, pa) + ": il giro vero dopo conta (e porta `sosta`)");
+    await b.chiudi();
+  }
+
+  console.log("\n== LA PISTA FINTA: IL PRIMO GIRO DOPO LA RIPRESA CONTIENE LA SOSTA ==");
+  {
+    /* due auto: la 1 gira da prima della pausa, la 2 si accende dopo la ripresa */
+    const b = await banco({ variante: "4.15", auto: [{ id: 1, giri: 2 }] });
+    b.s.stato("run"); b.avanza(4200);
+    b.passa(1, 0); b.avanza(4000);                 // giro 3, 4 s prima della pausa
+    b.s.stato("pause"); b.avanza(20000);           // 20 s di pausa
+    b.s.stato("run");
+    b.pista.auto(2, {});                            // un controller acceso adesso
+    b.passa(1, 1000); b.passa(2, 1200); b.avanza(3000);
+    b.passa(1, 3000); b.passa(2, 3200); b.avanza(5000);
+    const g1 = b.validi(1), g2 = b.validi(2);
+    ok(g1.length === 3 && g1[1].sosta === true && !g1[0].sosta && !g1[2].sosta,
+       "auto 1: il primo giro dopo la ripresa porta `sosta`, quello dopo no → " + JSON.stringify(g1.map((g) => [g.n, g.cnt, !!g.sosta])));
+    ok(g1[1].cnt > 2400 && g1[2].cnt > 480 && g1[2].cnt < 510,
+       "e i conteggi restano quelli arrivati: " + g1[1].cnt + " (4 s di giro + 20 s di pausa + 1 s) poi " + g1[2].cnt + " (5 s)");
+    ok(g2.length >= 1 && g2.every((g) => !g.sosta), "auto 2, comparsa dopo la ripresa: i suoi giri non hanno la sosta → " + JSON.stringify(g2.map((g) => [g.n, g.cnt, !!g.sosta])));
+    /* Pausa e Riprendi ripetuti: ogni ripresa segna il giro dopo */
+    b.s.stato("pause"); b.avanza(2000); b.s.stato("run"); b.avanza(200);
+    b.s.stato("pause"); b.avanza(2000); b.s.stato("run");
+    b.passa(1, 800); b.avanza(2500); b.passa(1, 0); b.avanza(1500);
+    const g = b.validi(1);
+    ok(g.length === 5 && g[3].sosta === true && !g[4].sosta, "due pause di fila: il primo giro dopo ha la sosta, una volta; poi di nuovo un tempo vero");
+    await b.chiudi();
+  }
+
+  console.log("\n== LA PISTA FINTA: IL PRIMO DATO DOPO IL VIA, E I DATI VECCHI ==");
+  for (const v of ["4.14", "4.15"]) {
+    /* le interrogazioni dell'auto perse per 1,4 s dopo il verde: il primo dato
+       porta già il giro fatto dopo il verde */
+    let verde = 0;
+    const b = await banco({ variante: v, giri: 7, perse: (id, t) => verde && t >= verde && t < verde + 1400 });
+    b.s.stato("run"); b.avanza(2000);
+    b.s.stato("stop"); b.avanza(2500);
+    verde = b.K.ora; b.s.stato("run");
+    b.passa(1, 700); b.avanza(3000);
+    const val = b.validi();
+    ok(val.length === 1 && val[0].dopoZero === true && b.contati() === 1 && b.dati.some((e) => e.nuovoRif && e.base === 0 && e.giro),
+       "dongle " + v + ": il primo dato arriva 1,4 s dopo il verde e porta già 1 giro da " + (val[0] && val[0].cnt) + " conteggi: è il giro fatto dopo il verde, e conta (`dopoZero`)");
+    await b.chiudi();
+  }
+  {
+    /* dati vecchi dopo il verde: il numero di prima, ripetuto, non è un giro */
+    const K = FINTO.orologio(6e8);
+    const s = new OX.Sessione({});
+    const ev = [];
+    s.on("auto", (e) => ev.push(e));
+    await s.apri({ async open() {}, async close() {}, async setSignals() {}, getInfo() { return {}; },
+                   writable: { getWriter: () => ({ async write() {}, releaseLock() {} }) }, readable: new ReadableStream({ start() {} }) });
+    s._ricevi([4, 15, 0, 0, 0]);
+    const arriva = (o) => s._ricevi(rec(Object.assign({ id: 1 }, o)));
+    s.stato("run"); K.avanza(300); arriva({ laps: 0 }); K.avanza(5000);
+    for (let k = 1; k <= 7; k++) { arriva({ laps: k, cnt: 400 }); K.avanza(1000); }
+    s.stato("stop"); K.avanza(3000); arriva({ laps: 7, cnt: 0 });
+    s.stato("run");
+    const n0 = ev.length;
+    K.avanza(20); arriva({ laps: 7, cnt: 0 });          // era già in viaggio
+    K.avanza(300); arriva({ laps: 7, cnt: 0 });         // e ancora (il controller non ha ancora il verde)
+    K.avanza(300); arriva({ laps: 7, cnt: 0 });
+    ok(ev.slice(n0).every((e) => !e.giro) && ev[ev.length - 1].contati - ev[ev.length - 1].base === 0 || ev.slice(n0).every((e) => !e.giro),
+       "dopo il verde il numero di prima (7), ripetuto tre volte: nessun giro");
+    K.avanza(300); arriva({ laps: 0, cnt: 0 });
+    K.avanza(900); arriva({ laps: 1, cnt: 150 });
+    const ultimi = ev.slice(n0);
+    ok(ultimi.filter((e) => e.giro).length === 1 && ultimi[ultimi.length - 1].giro.n === 1 && ultimi[ultimi.length - 1].contati === 1,
+       "poi cala a 0 (nuovo punto di partenza) e il giro 1 conta, una volta");
+    /* il primo dato dopo il verde ha già 1 giro, ma arriva SUBITO (o con un
+       tempo che non può essere di dopo il verde): è un dato di prima */
+    s.stato("stop"); K.avanza(3000); arriva({ laps: 1, cnt: 0 });
+    s.stato("run"); K.avanza(50); arriva({ laps: 1, cnt: 150 });
+    ok(!ev[ev.length - 1].giro && ev[ev.length - 1].nuovoRif && ev[ev.length - 1].base === 1, "un «1 giro» arrivato 50 ms dopo il verde è il numero di prima: punto di partenza, nessun giro");
+    s.stato("stop"); K.avanza(3000);
+    s.stato("run"); K.avanza(1500); arriva({ laps: 1, cnt: 900 });
+    ok(!ev[ev.length - 1].giro, "e nemmeno un «1 giro» da 9 s arrivato 1,5 s dopo il verde (non può essere di dopo il verde)");
+    s.stato("stop"); K.avanza(3000);
+    s.stato("run"); K.avanza(1500); arriva({ laps: 2, cnt: 120 });
+    ok(!ev[ev.length - 1].giro, "né un primo dato con 2 giri: solo il caso certo conta");
+    K.ripristina(); s._fermaTimer();
+  }
+}
+
 /* ---- la sessione, con una porta e un orologio finti ---- */
 (async () => {
   console.log("\n== LA SESSIONE ==");
@@ -125,10 +327,13 @@ ok(OX.fattore.salva(97.7) === 97.7 && OX.fattore.leggi() === 97.7, "97,7 sì, e 
   ok(auto[auto.length - 1].nuovoRif && auto[auto.length - 1].contati === 0, "e si riparte da zero");
   await arriva(rec({ id: 2, laps: 1, cnt: 4100 }));
 
+  /* La tolleranza dopo la Pausa è di 1 s (era 0,6 come dopo lo Stop): in pausa il
+     controller continua a contare, e un passaggio di poco prima arriva fino a
+     0,9 s dopo. */
   ora += 1000; await stato("pause");
-  ora += 700;
+  ora += 1100;
   await arriva(rec({ id: 2, laps: 2, cnt: 9000 }));
-  ok(giro().why === "Pause", "giro in pausa: scartato");
+  ok(giro().why === "Pause", "giro arrivato 1,1 s dopo la Pausa: scartato");
   ora += 100; await stato("run");
   ora += 50;
   await arriva(rec({ id: 2, laps: 3, cnt: 9500 }));
@@ -285,6 +490,8 @@ ok(OX.fattore.salva(97.7) === 97.7 && OX.fattore.leggi() === 97.7, "97,7 sì, e 
   await staccato("solo l'evento (la lettura resta in attesa)", async p => { p.evento(); });
   await staccato("solo la lettura rifiutata", async p => { p.rifiuta(); });
   delete globalThis.window; delete globalThis.Seriale;
+
+  await pistaFinta();
 
   Date.now = DateNow;
   console.log(fail ? `\n❌ ${fail} su ${n} controlli falliti` : `\n✅ ${n} controlli, tutto ok`);

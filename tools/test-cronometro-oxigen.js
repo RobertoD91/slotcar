@@ -266,12 +266,15 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   nuovi = await since(m);
   ok(nuovi.some(b => st(b) === PAUSE), 'Pausa → PAUSA: ' + hex(nuovi[0] || []));
   ok(/In pausa/.test(await stato()), 'stato: ' + await stato());
-  await wait(600);
+  /* La tolleranza dopo la Pausa è di 1 s (era 0,6 s, come dopo lo Stop): in pausa
+     il controller continua a contare, e un passaggio di poco prima arriva fino a
+     0,9 s dopo. Un giro arrivato dopo è stato fatto da fermi. */
+  await wait(1100);
   await push(rec({ id: 1, laps: 2, cnt: 9000 }));
   await wait(200);
   ok((await riga(1))[2] === '1', 'giro arrivato in pausa: scartato');
   ok(!/non sta fermando/.test(await logTxt()), 'a meno di 1,5 s dalla Pausa un controller che manda ancora potenza non è un problema');
-  await wait(800);
+  await wait(300);
   await push(rec({ id: 2, laps: 1, cnt: 4100 }));
   await wait(150);
   ok(/controller 2: .*non sta fermando l'auto/.test(await logTxt()),
@@ -287,7 +290,11 @@ const STOP = 0x01, RUN = 0x03, PAUSE = 0x04, PACE = 0x05, FREE = 0x0f;
   ok((await riga(1))[2] === '1', 'il giro fatto in pausa e consegnato alla ripresa: scartato');
   await push(rec({ id: 1, laps: 4, cnt: 4200 }));
   await wait(250);
-  ok((await riga(1))[2] === '2' && (await riga(1))[3] === '0:42.31', 'poi si conta di nuovo: 2 giri, 0:42.31 → ' + (await riga(1)).slice(2, 4).join(' '));
+  /* Il primo giro dopo «Riprendi» conta, ma non ha tempo: il controller non ferma
+     il suo cronometro del giro in pausa, e i conteggi contengono la sosta (deciso
+     il 01/01/2027; prima qui compariva 0:42.31). */
+  ok((await riga(1))[2] === '2' && (await riga(1))[3] === '—', 'poi si conta di nuovo: 2 giri, e il primo dopo la ripresa è senza tempo → ' + (await riga(1)).slice(2, 4).join(' '));
+  ok(/auto 1: giro 2, 4200 conteggi: conta, ma senza tempo/.test(await logTxt()), 'il registro lo dice, coi conteggi ricevuti');
 
   console.log('\n== TRAGUARDO (GP a 3 giri): STOP ==');
   m = await count();

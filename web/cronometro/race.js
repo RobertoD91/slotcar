@@ -498,7 +498,7 @@
   /* -- eventi dal sistema ---------------------------------------------------- */
 
   /* Un evento normalizzato. Tipi accettati:
-       {type:'lap', slot, laps?, lapMs?, totalMs?, t?}
+       {type:'lap', slot, laps?, lapMs?, totalMs?, senzaTempo?, t?}
        {type:'state', state:'countdown|running|paused|finished|aborted', t?}
        {type:'presence', slot, present?}
        {type:'telemetry', slot, fuel?, reserve?, pit?, battery?, position?}
@@ -647,8 +647,16 @@
     /* Tempo sul giro: prima quello del sistema, poi la differenza fra due
        totali (Ninco fa cosi'), infine la distanza fra due passaggi (l'ultima
        spiaggia: e' il nostro orologio, non quello della pista). */
+    /* ⭐ `senzaTempo`: il sistema dice in modo esplicito che questo giro CONTA ma
+       non ha un tempo che valga (oXigen, il primo giro dopo una pausa: il tempo
+       del controller contiene la sosta). Allora niente tempo, e niente ripieghi:
+       senza questo, un giro arrivato senza tempo del sistema prendeva la
+       distanza fra due passaggi, cioè di nuovo la sosta. Conta come giro, non
+       entra in ultimo giro, migliore, giro veloce, record né ritmo. */
     var lapMs = null;
-    if (ev.lapMs != null && ev.lapMs > 0) {
+    if (ev.senzaTempo) {
+      lapMs = null;
+    } else if (ev.lapMs != null && ev.lapMs > 0) {
       lapMs = ev.lapMs;
     } else if (ev.totalMs != null && g.totalMs != null && ev.totalMs > g.totalMs) {
       lapMs = ev.totalMs - g.totalMs;

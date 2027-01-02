@@ -688,6 +688,19 @@
      un Azzera i giri ripartono da zero, e il giro 3 della gara nuova non è il
      record del giro 3 di quella di prima. */
   var recordDi = Object.create(null);     // posto → {laps, ms}
+  /* ⭐ L'ultimo passaggio di un posto è stato contato SENZA tempo (il primo di
+     ogni manche, che è un pezzo di giro; con oXigen il primo giro dopo una
+     pausa, che contiene la sosta): il posto e i suoi giri in quel momento, come
+     li dice il motore (`lapMs` nullo nell'evento del giro). Serve al tabellone:
+     il motore non tocca «ultimo giro» per un giro senza tempo, e la cella
+     restava col tempo del giro PRIMA. Nella prova in pista del 01/01/2027 il
+     primo passaggio della manche 2 era stato contato (giri della manche da 0 a
+     1, totale da 9 a 10), ma il lampo si accendeva sul tempo vecchio, identico
+     a prima: «non mi sembra abbia preso il giro». Ora quel passaggio accende
+     la cella dei GIRI, e «ultimo giro» dice «—» con «senza tempo» finché non
+     arriva un giro col suo tempo. */
+  var senzaTempoDi = Object.create(null); // posto → giri
+  function senzaTempo(g) { return senzaTempoDi[g.slot] === g.laps && g.laps > 0; }
 
   /* ⭐ Le colonne della classifica, scritte una volta: l'intestazione (`h`, o
      `titolo()` se dipende dalla gara: «Manche 2»), la classe della cella (che il
@@ -772,6 +785,17 @@
          numero grande dice già che cos'è (la targhetta sotto il nome, con le
          righe doppie, non si vede). */
       cella: function (g, colori) {
+        /* l'ultimo passaggio non ha tempo: «—», e al posto di «ULTIMO GIRO» la
+           ragione (vedi `senzaTempoDi`) */
+        if (colori.st) {
+          /* Se prima c'era un tempo, il trattino ne tiene la larghezza (il tempo
+             resta sotto, invisibile: `innerText` non lo legge): con le righe
+             doppie le celle sono larghe quanto il contenuto, e la stima accanto
+             saltava a sinistra per un giro e poi tornava. */
+          var segno = g.lastLapMs == null ? "—"
+            : '<span class="nt"><span class="nt0" aria-hidden="true">' + cifre(tempo(g.lastLapMs)) + '</span><span class="nt1">—</span></span>';
+          return { html: segno, cls: "vuoto", etichetta: t("tbl.noTime") };
+        }
         return { html: cifre(tempo(g.lastLapMs)), cls: colori.ob ? "ob" : colori.pb ? "pb" : "",
                  etichetta: colori.ob ? t("tbl.fast") : colori.pb ? t("tbl.pb") : null };
       } },
@@ -934,9 +958,13 @@
 
       /* Giri cresciuti dall'ultimo ridisegno, con un tempo: è un passaggio. Se
          calano (Azzera, gara nuova) si riparte da lì, senza accendere niente. */
+      /* Un passaggio contato senza tempo si accende lo stesso, sulla cella dei
+         giri (`st`): è il numero che è cambiato. */
+      var st = senzaTempo(g);
       var prima = giriVisti[g.slot];
-      if (prima != null && g.laps > prima && g.lastLapMs != null) lampoFino[g.slot] = ora + LAMPO_MS;
+      if (prima != null && g.laps > prima && (g.lastLapMs != null || st)) lampoFino[g.slot] = ora + LAMPO_MS;
       giriVisti[g.slot] = g.laps;
+      if (st) tr.classList.add("st");
       if (lampoFino[g.slot] > ora) {
         tr.classList.add("nuovo");
         var resta = lampoFino[g.slot] - ora;
@@ -960,9 +988,9 @@
          viola dal verde (o guarda in pieno sole) legge la targhetta a parole
          sotto il nome, «giro veloce» o «record personale». */
       var suoMigliore = !!migliore && migliore.slot === g.slot && g.bestLapMs != null;
-      var ob = suoMigliore && g.lastLapMs != null && g.lastLapMs === g.bestLapMs;
+      var ob = !st && suoMigliore && g.lastLapMs != null && g.lastLapMs === g.bestLapMs;
       var r = recordDi[g.slot];
-      var pb = !ob && g.lastLapMs != null && !!r && r.laps === g.laps && r.ms === g.lastLapMs;
+      var pb = !st && !ob && g.lastLapMs != null && !!r && r.laps === g.laps && r.ms === g.lastLapMs;
 
       /* Sulla riga del nome, dopo il nome e il box, il DISTACCO dal primo: a
          0,8 del nome e mai sotto i 16 px, intero (i puntini li prende il
@@ -974,7 +1002,8 @@
          numeri), ma nemmeno la misura della riga piccola: lì, con le righe
          singole, era il numero più piccolo del tabellone. */
       var etq = ob ? '<b class="etq ob">' + esc(t("tbl.fast")) + "</b>"
-              : pb ? '<b class="etq pb">' + esc(t("tbl.pb")) + "</b>" : "";
+              : pb ? '<b class="etq pb">' + esc(t("tbl.pb")) + "</b>"
+              : st ? '<b class="etq st">' + esc(t("tbl.noTime")) + "</b>" : "";
       var gap = testoDistacco(riga.distacco, riga, v.righe[0]);
       var posto = nomeProprio(g) ? t("slot." + (caps.slotLabel || "car")) + " " + g.slot : "";
       /* Il box sta accanto al nome, con tutti i sistemi. I puntini li prende il
@@ -995,7 +1024,7 @@
            cambiano quando cambia chi è in testa */
         "<small>" + etq + '<span class="resto">' + esc(posto) + "</span></small>", "who"));
 
-      var colori = { ob: ob, pb: pb, suoMigliore: suoMigliore };
+      var colori = { ob: ob, pb: pb, st: st, suoMigliore: suoMigliore };
       cols.forEach(function (col) {
         var c = col.cella(g, colori, riga);
         tr.appendChild(td(c.html, col.cls + " num" + (col.cede ? " cede" : "") + (c.cls ? " " + c.cls : ""), c.etichetta || titolo(col)));
@@ -2325,10 +2354,10 @@
       /* Da quando vale, se non vale subito: nell'etichetta, non sotto il campo
          (una riga in più sotto un campo sfalsa la fila: i campi si allineano in
          fondo), come «la decide la centralina» accanto alla modalità. */
-      if (o.vale) {
+      if (o.vale || o.valeKey) {
         var vale = document.createElement("i");
         vale.className = "vale";
-        vale.textContent = " — " + t("opt.vale." + o.vale);
+        vale.textContent = " — " + t(o.valeKey || "opt.vale." + o.vale);
         sp.appendChild(vale);
       }
       lab.appendChild(sp);
@@ -3195,6 +3224,19 @@
   /* Per il tabellone: il giro che ha fatto il record personale (vedi `recordDi`). */
   race.on("lap", function (e) {
     recordDi[e.slot] = e.best ? { laps: e.laps, ms: e.lapMs } : recordDi[e.slot] || null;
+  });
+  /* Per il tabellone: l'ultimo passaggio di questo posto è senza tempo (vedi
+     `senzaTempoDi`). E nel registro, per il primo passaggio di una manche (la
+     riga della vista porta i giri della manche solo nella gara a manche): è la
+     riga da copiare per sapere se quel passaggio è stato contato, e come. */
+  race.on("lap", function (e) {
+    if (e.lapMs != null) { delete senzaTempoDi[e.slot]; return; }
+    senzaTempoDi[e.slot] = e.laps;
+    var im = race.infoManche();
+    var riga = im ? race.vista(preferenza()).righe.filter(function (r) { return r.g.slot === e.slot; })[0] : null;
+    if (riga && riga.giriManche === 1) {
+      logga(t("log.firstPass", { who: nomeDi(e.guidatore), i: im.indice, n: 1, tot: e.laps }));
+    }
   });
 
   race.on("lap", function (e) {

@@ -271,7 +271,7 @@ async function openPage(ctx, errors) {
 
   console.log('\n== PAUSA: I GIRI FATTI IN PAUSA NON RICOMPAIONO ALLA RIPRESA ==');
   await page.click('.rs[data-st="pause"]');
-  await wait(700);
+  await wait(1100);                           // la tolleranza dopo la Pausa è di 1 s (era 0,6 s, come dopo lo Stop)
   await push(rec({ id: 2, laps: 2, cnt: 9000 }));
   await wait(100);
   m = await count();
