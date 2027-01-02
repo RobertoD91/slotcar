@@ -166,11 +166,17 @@ const cfgDi = (o) => Object.assign({ sys: 'ds300', mode: 'gp', slots: [1, 2, 3, 
   serieDs: { on: false, corsie: null, manche: null } }, o);
 const attendi = (page, ms = 220) => page.waitForTimeout(ms);
 async function dai(page, lista) { await page.evaluate((l) => window.__feed(l), lista); await attendi(page); }
-const board = (page) => page.evaluate(() => [...document.querySelectorAll('#board tr')].map((tr) => ({
-  c: tr.getAttribute('data-c'),
-  celle: [...tr.children].map((td) => td.innerText.replace(/\s+/g, ' ').trim()),
-  nome: (tr.querySelector('.nome') || {}).textContent
-})));
+/* La classifica si legge dal tabellone a video: `innerText` di una vista
+   nascosta è il testo grezzo (dopo un'azione sulle impostazioni la pagina
+   resta lì, e le celle si leggevano senza il foglio di stile). */
+const board = async (page) => {
+  await V.tabellone(page);
+  return page.evaluate(() => [...document.querySelectorAll('#board tr')].map((tr) => ({
+    c: tr.getAttribute('data-c'),
+    celle: [...tr.children].map((td) => td.innerText.replace(/\s+/g, ' ').trim()),
+    nome: (tr.querySelector('.nome') || {}).textContent
+  })));
+};
 const testo = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
 /* si vede? Prima si apre la vista che lo contiene (il tabellone, o la sua
    sezione delle impostazioni), come fa chi usa la pagina. */

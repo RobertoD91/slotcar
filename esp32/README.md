@@ -59,6 +59,16 @@ copiando `web/cronometro/` ad ogni build. Un'immagine senza `littlefs.bin` insta
 ponte che alla radice dice «pagine non caricate» — funziona (i frame escono lo stesso),
 ma senza interfaccia. Da riga di comando serve **`pio run -t uploadfs`** dopo l'upload.
 
+⚠️ **La copia è alleggerita.** La partizione LittleFS è di 896 KB (224 blocchi da 4 KB, e
+ogni file occupa blocchi interi). Col cronometro 0.11.0 le pagine sono arrivate a 839 KB e
+non entravano più (la 0.10.3, 775 KB, occupava 219 blocchi su 224). Più di metà di quei
+byte sono commenti: lo script copia i `.js` e i `.css` **senza commenti, senza rientri e
+senza righe vuote** (490 KB, 147 blocchi), e nient'altro cambia. Che il codice sia lo stesso
+lo controlla `tools/check-ponte.js` (gli stessi token, uno per uno), che la pagina così
+servita funzioni `tools/test-ponte-pagine.js`; se un giorno non entrasse più, lo script si
+ferma con un errore che lo dice. Sul dispositivo i numeri di riga di un errore non sono
+quelli dei sorgenti di `web/`.
+
 ## Provisioning WiFi: Improv + portale + .env/config.h
 
 Quattro modi, tutti attivi quando il dispositivo non è ancora connesso:

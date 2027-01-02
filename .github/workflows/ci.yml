@@ -223,6 +223,24 @@ jobs:
       # mostrava niente e poi ricaricava comunque, anche sulla versione vecchia.
       - name: La fascia «Aggiorna» (riscontro al tocco, fasi e conto dei file, nessuna ricarica a vuoto, errori e «Riprova», 5 lingue)
         run: node tools/test-aggiorna.js
+      # Il ponte ESP32 serve il cronometro da LittleFS, e dalla 0.11.0 la copia è
+      # ALLEGGERITA (esp32/scripts/copy_webapp.py toglie commenti e rientri:
+      # interi i file non entravano più nei 224 blocchi della partizione, e
+      # `pio run -t buildfs` qui sotto sarebbe fallito). Gli altri test girano
+      # sui sorgenti di web/: questi due guardano la copia. Il primo la rifà e la
+      # confronta coi sorgenti token per token, con un analizzatore vero
+      # (acorn); il secondo apre la pagina servita da esp32/data/ e ci fa correre
+      # una gara. Un errore nel togliere i commenti darebbe al ponte una pagina
+      # rotta che nessun altro controllo apre.
+      - name: Le pagine del ponte ESP32 sono lo stesso codice di web/ (copia alleggerita, token per token)
+        run: |
+          npm i -D acorn >/dev/null
+          node tools/check-ponte.js
+      - name: Il cronometro come lo serve il ponte ESP32 (file alleggeriti, una gara, le impostazioni, i frame dal WebSocket)
+        run: |
+          (cd esp32/data && python3 -m http.server 8097 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:8097/cronometro/ >/dev/null && break; sleep 1; done
+          node tools/test-ponte-pagine.js
 
   firmware:
     runs-on: ubuntu-latest
@@ -259,6 +277,12 @@ jobs:
           test -f data/seriale.js
           test -f data/oxigen/dongle.js
           test ! -f data/cronometro/sw.js      # la cache-first non va sul dispositivo
+          # la copia è alleggerita (senza commenti): intera non entra più nella
+          # partizione. Se un file è tornato intero, lo script lo dice qui sopra.
+          if grep -q "^ *//" data/cronometro/app.js; then
+            echo "data/cronometro/app.js ha ancora i commenti: la copia non è alleggerita"
+            exit 1
+          fi
 
       - name: Build firmware ESP32
         run: |

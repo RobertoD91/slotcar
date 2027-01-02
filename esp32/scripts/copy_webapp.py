@@ -60,6 +60,220 @@ CARTELLE = [
 # girano da riga di comando, non sul dispositivo.
 SALTA = {"sw.js"}
 
+# ⭐ I FILE SI COPIANO ALLEGGERITI: senza commenti e senza rientri.
+#
+# La partizione LittleFS di huge_app.csv e' 0xE0000 = 896 KB, cioe' 224 blocchi
+# da 4 KB, e ogni file occupa blocchi interi. Con le due viste del cronometro
+# (0.11.0) le pagine sono arrivate a 839 KB: non entravano piu' (provato
+# costruendo l'immagine con la stessa libreria del dispositivo: la 0.10.3, 775
+# KB, occupava 219 blocchi su 224; la 0.11.0 finiva lo spazio), e `pio run -t
+# buildfs` sarebbe fallito. Piu' di meta' di quei byte sono COMMENTI: il
+# perche' di ogni regola sta scritto accanto al codice, ed e' giusto che resti
+# li', in `web/`. Sul dispositivo non li legge nessuno.
+#
+# Quindi qui i .js e i .css perdono i commenti, i rientri e le righe vuote, e
+# nient'altro: nessun nome cambia, nessuna riga di codice si sposta rispetto
+# alle altre. La sorgente resta una sola, `web/`, e questo resta un passo di
+# build deterministico: niente da tenere allineato a mano.
+#
+# ⚠️ Togliere i commenti da un file JavaScript senza un analizzatore vero e'
+# delicato: `//` e `/*` compaiono anche dentro le stringhe ("https://...") e
+# dentro le espressioni regolari. Le regole, prudenti:
+#   - stringhe ('...' e "...") ed espressioni regolari si copiano come sono;
+#   - un commento su una riga sola diventa uno spazio, uno su piu' righe un a
+#     capo (per JavaScript un commento che contiene un a capo VALE un a capo,
+#     e conta per il punto e virgola automatico);
+#   - al primo dubbio (un accento grave nel codice, cioe' una stringa che puo'
+#     andare a capo; una stringa o un commento che non si chiude) il file si
+#     copia INTERO, com'e', e lo si dice.
+# Nei CSS un commento si toglie solo se sta a inizio o a fine riga: in mezzo a
+# una riga separa due pezzi senza essere uno spazio, e toglierlo li cambierebbe.
+#
+# Che il risultato sia lo stesso codice lo controlla `tools/check-ponte.js`
+# (gli stessi token, uno per uno, con un analizzatore vero) e che la pagina
+# cosi' servita funzioni `tools/test-ponte-pagine.js`: tutti e due nella CI.
+_PRIMA_DI_UNA_REGEX = set("(,=:[!&|?{};+-*%<>~^")
+_PAROLE_PRIMA_DI_UNA_REGEX = {
+    "return", "typeof", "instanceof", "in", "of", "new", "delete", "void",
+    "throw", "case", "do", "else", "yield", "await",
+}
+
+
+def _righe(pezzi):
+    out = []
+    for r in "".join(pezzi).split("\n"):
+        r = r.strip()
+        if r:
+            out.append(r)
+    return "\n".join(out) + "\n"
+
+
+def _fine_stringa(s, i):
+    """L'indice dopo la stringa che comincia in s[i], o -1 se non si chiude
+    sulla sua riga."""
+    c = s[i]
+    j = i + 1
+    n = len(s)
+    while j < n and s[j] != c:
+        if s[j] == "\\":
+            j += 1
+        elif s[j] == "\n":
+            return -1
+        j += 1
+    return j + 1 if j < n else -1
+
+
+def leggero_js(s):
+    """Il file senza commenti, rientri e righe vuote; None al primo dubbio."""
+    out = []
+    i = 0
+    n = len(s)
+    ultimo = ""  # l'ultima cosa che conta: un segno, "w" + una parola, "s", "r"
+    while i < n:
+        c = s[i]
+        if c == '"' or c == "'":
+            j = _fine_stringa(s, i)
+            if j < 0:
+                return None
+            out.append(s[i:j])
+            i = j
+            ultimo = "s"
+        elif c == "`":
+            return None
+        elif c == "/" and s[i + 1:i + 2] == "/":
+            j = s.find("\n", i)
+            i = n if j < 0 else j
+        elif c == "/" and s[i + 1:i + 2] == "*":
+            j = s.find("*/", i + 2)
+            if j < 0:
+                return None
+            out.append("\n" if "\n" in s[i:j] else " ")
+            i = j + 2
+        elif c == "/":
+            # divisione o espressione regolare? Lo dice quello che c'e' prima.
+            regex = (
+                ultimo == ""
+                or (len(ultimo) == 1 and ultimo in _PRIMA_DI_UNA_REGEX)
+                or (ultimo[:1] == "w" and ultimo[1:] in _PAROLE_PRIMA_DI_UNA_REGEX)
+            )
+            if not regex:
+                out.append(c)
+                i += 1
+                ultimo = "/"
+                continue
+            j = i + 1
+            classe = False
+            while j < n:
+                ch = s[j]
+                if ch == "\\":
+                    j += 2
+                    continue
+                if ch == "\n":
+                    return None
+                if ch == "[":
+                    classe = True
+                elif ch == "]":
+                    classe = False
+                elif ch == "/" and not classe:
+                    break
+                j += 1
+            if j >= n:
+                return None
+            j += 1
+            while j < n and (s[j].isalnum() or s[j] in "_$"):
+                j += 1
+            out.append(s[i:j])
+            i = j
+            ultimo = "r"
+        elif c.isalnum() or c == "_" or c == "$":
+            j = i
+            while j < n and (s[j].isalnum() or s[j] in "_$"):
+                j += 1
+            out.append(s[i:j])
+            ultimo = "w" + s[i:j]
+            i = j
+        elif c.isspace():
+            out.append(c)
+            i += 1
+        else:
+            out.append(c)
+            i += 1
+            ultimo = c
+    return _righe(out)
+
+
+def leggero_css(s):
+    """Il foglio senza i commenti a inizio o a fine riga, senza rientri e senza
+    righe vuote; None al primo dubbio."""
+    out = []
+    i = 0
+    n = len(s)
+    inizio_riga = True
+    while i < n:
+        c = s[i]
+        if c == '"' or c == "'":
+            j = _fine_stringa(s, i)
+            if j < 0:
+                return None
+            out.append(s[i:j])
+            i = j
+            inizio_riga = False
+        elif c == "/" and s[i + 1:i + 2] == "*":
+            j = s.find("*/", i + 2)
+            if j < 0:
+                return None
+            k = s.find("\n", j + 2)
+            k = n if k < 0 else k
+            fine_riga = s[j + 2:k].strip() == ""
+            if inizio_riga or fine_riga:
+                i = j + 2  # via: resta l'a capo che c'era
+            else:
+                out.append(s[i:j + 2])  # in mezzo a una riga: resta com'e'
+                i = j + 2
+        else:
+            out.append(c)
+            i += 1
+            if c == "\n":
+                inizio_riga = True
+            elif not c.isspace():
+                inizio_riga = False
+    return _righe(out)
+
+
+_LEGGERI = {".js": leggero_js, ".css": leggero_css}
+_interi = []
+
+
+def copia_file(src, dest):
+    """Copia un file; i .js e i .css alleggeriti, gli altri come sono."""
+    leggero = _LEGGERI.get(os.path.splitext(src)[1])
+    if leggero is not None:
+        with open(src, "r", encoding="utf-8", newline="") as h:
+            testo = h.read()
+        nuovo = leggero(testo)
+        if nuovo is not None:
+            with open(dest, "w", encoding="utf-8", newline="") as h:
+                h.write(nuovo)
+            return
+        _interi.append(os.path.relpath(src, WEB))
+    shutil.copy2(src, dest)
+
+
+# LittleFS: blocchi da 4 KB, un file occupa blocchi interi (8 byte di ogni
+# blocco sono suoi), ogni cartella due blocchi. Con questi conti la 0.10.3
+# dava 219 blocchi, e l'immagine vera ne occupava 219.
+_BLOCCO = 4096
+_BLOCCHI = 0xE0000 // _BLOCCO
+
+
+def blocchi_littlefs():
+    usati = 0
+    for r, _, fs in os.walk(DATA):
+        usati += 2
+        for f in fs:
+            usati += -(-os.path.getsize(os.path.join(r, f)) // (_BLOCCO - 8))
+    return usati
+
 
 def copia():
     if os.path.isdir(DATA):
@@ -71,7 +285,7 @@ def copia():
         src = os.path.join(WEB, f)
         if not os.path.isfile(src):
             raise SystemExit("copy_webapp: manca %s" % src)
-        shutil.copy2(src, os.path.join(DATA, f))
+        copia_file(src, os.path.join(DATA, f))
         n += 1
 
     for nome, soltanto in CARTELLE:
@@ -88,7 +302,7 @@ def copia():
                 rel = os.path.relpath(pieno, WEB)
                 dest = os.path.join(DATA, rel)
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
-                shutil.copy2(pieno, dest)
+                copia_file(pieno, dest)
                 n += 1
 
     peso = sum(
@@ -96,11 +310,20 @@ def copia():
         for r, _, fs in os.walk(DATA)
         for f in fs
     )
-    print("copy_webapp: %d file, %.0f KB -> esp32/data/" % (n, peso / 1024.0))
-    # La partizione LittleFS di huge_app.csv e' 0xE0000 = 896 KB. Se un giorno
-    # l'app crescesse fino a non entrarci, meglio saperlo qui che davanti a un
-    # `uploadfs` che fallisce a meta'.
-    if peso > 800 * 1024:
+    usati = blocchi_littlefs()
+    print("copy_webapp: %d file, %.0f KB -> esp32/data/ (alleggeriti: senza commenti; "
+          "%d blocchi LittleFS su %d)" % (n, peso / 1024.0, usati, _BLOCCHI))
+    for f in _interi:
+        print("copy_webapp: ⚠ %s copiato intero (non so togliergli i commenti senza rischi)" % f)
+    # La partizione LittleFS di huge_app.csv e' 0xE0000 = 896 KB. Se l'app
+    # cresce fino a non entrarci, meglio saperlo qui, con un errore che si
+    # legge, che davanti a un `buildfs` o a un `uploadfs` che fallisce a meta'.
+    if usati > _BLOCCHI:
+        raise SystemExit(
+            "copy_webapp: le pagine non entrano nella partizione LittleFS "
+            "(%d blocchi su %d): vedi «I FILE SI COPIANO ALLEGGERITI» in questo file"
+            % (usati, _BLOCCHI))
+    if usati > _BLOCCHI * 0.9:
         print("copy_webapp: ⚠ vicino al limite della partizione (896 KB)")
 
 

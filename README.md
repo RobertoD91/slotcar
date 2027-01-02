@@ -75,6 +75,17 @@ strumenti di servizio e diagnostica: i contagiri per singolo sistema restano, ma
 - `app.js` — **solo interfaccia**. Se ti trovi a scrivere lì una regola di gara, è nel
   posto sbagliato.
 
+**Due viste** (dalla 0.11.0). La pagina si apre sul **tabellone**, a tutto schermo: la
+striscia con quanto manca, la classifica e la barra dei comandi, da leggere a due metri. Con
+⚙ si passa alle **impostazioni**, in cinque sezioni: Pista (il sistema, le sue opzioni, il
+collegamento), Gara (modalità, giri, manche, semaforo, serie della centralina), Guidatori,
+Voce e suoni, Registro e informazioni (registro, CSV, versione); lingua e tema stanno lì.
+Le viste hanno un indirizzo (`#impostazioni`, `#impostazioni/guidatori`): indietro e avanti
+del browser funzionano, e una ricarica resta dov'era. A pista scollegata il tabellone mostra
+un invito in tre passi col suo «Connetti»; a gara in corso, in cima alle impostazioni, una
+riga resta attaccata in alto con lo stato, «Pausa», «Stop» e il ritorno. La gara continua
+mentre si guardano le impostazioni, e la vista non cambia mai da sola.
+
 I tre sistemi veri **non sono simmetrici**, e le `caps` esistono per questo:
 
 | | DS200/DS300 | Ninco | oXigen | simulazione |
@@ -256,8 +267,11 @@ tools/
   check-versions.js        versioni nel codice == web/version.json
   check-style.js           i colori vengono tutti da web/ui.css
   check-i18n.js            traduzioni complete, niente testo non tradotto
+  check-ponte.js           le pagine copiate per il ponte ESP32 (senza commenti) sono lo stesso codice
   smoke-test.js            apre tutte le app in un browser headless
   test-cronometro.js       fa correre una gara simulata nel cronometro
+  test-cronometro-viste.js le due viste del cronometro, con la navigazione vera
+  test-ponte-pagine.js     il cronometro come lo serve il ponte ESP32 (file alleggeriti)
   test-ninco-ui.js         contagiri Ninco con una seriale simulata
   test-o2bootloader.js     configuratore dongle con una seriale simulata
 ```

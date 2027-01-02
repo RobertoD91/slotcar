@@ -19,6 +19,104 @@ L'utente è italiano: **rispondere in italiano**.
 > cancella); quando ne nasce una nuova, si **aggiunge qui subito**, nello stesso commit del
 > codice che l'ha resa necessaria.
 
+**Cronometro 0.11.0 e sito 2.52.0: le due viste** (02/01/2027, cronometro **0.11.0**. È il
+riordino che hai approvato il 02/01/2027 sulle tavole: «Mi trovo con tutto quello che hai
+detto, approvo le tavole». ⚠️ Provato solo coi test, in Chromium: su Safari (iPhone, iPad) e
+in pista non l'ha ancora visto nessuno. Le regole di gara, il motore e i sistemi non sono
+cambiati di una riga)
+- [ ] ⭐ **Le due viste, passo per passo** (prima con la simulazione, che va su ogni
+      dispositivo; poi con oXigen da computer). La pagina ora ha due viste: il **tabellone**
+      (striscia, classifica, comandi) e le **impostazioni** (⚙ in alto a destra), in cinque
+      sezioni: Pista, Gara, Guidatori, Voce e suoni, Registro e informazioni.
+      1. **A pista scollegata** (telefono, iPad nei due versi, computer): apri il cronometro.
+         Al posto della classifica vuota c'è «Per cominciare», in tre passi, e sotto com'è
+         impostata la gara. Tocca «Cambia», o una riga del riassunto: deve aprire la sezione
+         giusta delle impostazioni. Torna e premi il «Connetti» dell'invito: deve collegare
+         (con la simulazione compare subito la classifica; con oXigen la finestra delle
+         porte, come sempre). Sul telefono in orizzontale il riassunto scorre dentro
+         l'invito: dimmi se si legge.
+      2. **Il giro delle impostazioni**: ⚙. Sul telefono compare prima l'elenco delle cinque
+         sezioni, ognuna con una riga che dice cosa c'è scelto, poi la sezione, con «←
+         Impostazioni»; sull'iPad (anche in verticale) e sul computer elenco a sinistra e
+         sezione a destra. Lingua e tema sono in alto in questa vista, non più sul
+         tabellone: cambiali. «← Tabellone» riporta al tabellone. Prova anche il **tasto
+         indietro** del browser e il gesto dell'iPad (devono fare lo stesso), e una
+         **ricarica** stando in una sezione: deve restare lì.
+      3. **Dove sono finite le cose**: i guidatori si aggiungono, si tolgono e si rinominano
+         solo in «Guidatori» (sul tabellone un nome non si tocca più); il registro, con
+         «Copia» e «Scarica», e il CSV stanno in «Registro e informazioni» (il CSV non è più
+         nella barra dei comandi), con la versione e la nota legale; il semaforo si sceglie
+         in «Gara», le altre opzioni della pista in «Pista» (per oXigen «A fine gara» e «Fra
+         le manche» sono lì, fra le avanzate). Ti manca qualcosa a portata di mano sul
+         tabellone?
+      4. **In gara** (simulazione, GP a giri): «Via!», poi ⚙. In cima alle impostazioni c'è
+         una riga che resta attaccata in alto anche scorrendo: lo stato («In gara», verde),
+         il tempo, quanto manca, «Pausa», «Stop» e «Torna al tabellone». Premi «Pausa» e
+         «Riprendi» da lì; rinomina un guidatore mentre le auto girano (lettera per lettera,
+         senza dover ritoccare il campo); cambia lingua. Torna al tabellone: i numeri
+         devono essere **grandi come prima**, senza un salto. Poi di nuovo ⚙ e «Stop» dalla
+         riga: la gara si chiude, la riga sparisce, e tornando c'è la classifica finale.
+      5. **Il semaforo visto dalle impostazioni**: «Via!» e subito ⚙, mentre le luci si
+         accendono: la riga dice «Pronti…» e quante luci sono accese, i bip si sentono, al
+         verde diventa «In gara». La vista non deve mai cambiare da sola. Rifallo, e premi
+         «Stop» dalla riga durante le luci: la partenza si annulla, e in alto compare
+         «Partenza annullata.».
+      6. **Fra le manche** (gara a manche, 2 manche da 1 minuto, con la simulazione): stando
+         nelle impostazioni aspetta lo scadere. La riga passa a «Intervallo», col conto verso
+         la manche dopo; «Stop» c'è e «Pausa» no; «Stop» chiede conferma come sul tabellone.
+         Poi, a metà di una manche e sempre dalle impostazioni, blocca lo schermo (o cambia
+         app) e torna: la riga dice «In pausa», con «Riprendi» e sotto il perché; in alto
+         non deve comparire nessun avviso sopra la riga.
+      7. **Con oXigen, da computer**: scegli oXigen in «Pista» (sotto il sistema la targhetta
+         verde e «Perché il dongle veda il controller»), poi «Connetti»: dall'invito, dalla
+         barra del tabellone o da «Pista», è lo stesso pulsante. In gara, stando nelle
+         impostazioni, stacca il dongle: la gara è «Interrotta», la riga se ne va, in alto
+         compare per qualche secondo «Il collegamento con la pista è caduto.», e nell'elenco,
+         accanto a «Pista», lo stato dice che il dongle è staccato. Tornando al tabellone
+         resta la classifica, con «Connetti» di nuovo premibile.
+      8. **Due tocchi di fila**: nelle impostazioni, a gara in corso, tocca due volte di
+         seguito «← Tabellone» (sta dove, sul tabellone, c'è «← Slot Car Web Tools»): devi
+         restare sul tabellone, non uscire dal cronometro. Lo stesso su ⚙: il secondo tocco
+         non deve cambiare il tema né aprire il menu della lingua. Col dito, su telefono e
+         iPad, è la prova che conta: qui è provato solo col puntatore finto dei test.
+      9. **Telefono in orizzontale** (un iPhone SE o 8, o un Android stretto), fra le manche,
+         meglio se con la fascia «Aggiorna» a video: «Stop» deve restare raggiungibile in
+         basso; se la pagina non sta nello schermo si scorre, e la barra dei comandi resta
+         attaccata in fondo. Con 10 guidatori sul telefono la classifica scorre nel suo
+         riquadro, sopra i comandi (a 320×568 si vedono tre o quattro righe): dimmi se ti
+         va bene così.
+      10. **Tastiera** (computer): Tab, Invio ed Esc. Esc fuori da un campo riporta al
+         tabellone; dopo ⚙ o «← Tabellone» il fuoco è sul titolo di quello che è comparso;
+         risalendo coi campi (Maiusc+Tab) a gara in corso nessun campo deve finire sotto la
+         riga della gara.
+      11. **Safari su iPhone e iPad**: guarda che il tabellone stia nello schermo con le
+         barre di Safari aperte, che la riga della gara resti attaccata in alto scorrendo le
+         impostazioni, e che entrando in un campo (un nome) la pagina non si ingrandisca.
+      12. **Il tasto «Aggiorna»**: chi ha aperta la 0.10.3 vede la fascia «Nuova versione
+         disponibile»; «Aggiorna» deve portare alla 0.11.0 (la versione si legge in ⚙ →
+         «Registro e informazioni»). ⚠️ Sull'iPad servito dal dispositivo collegato via USB
+         le due viste arrivano quando gli carichi le pagine nuove.
+- [ ] **Da decidere: le due viste** (quello che ho lasciato com'era, o che ho scelto io):
+      a. **Uscire dal cronometro a gara in corso**: un tocco su «← Slot Car Web Tools» esce
+         senza chiedere niente, com'è sempre stato, e la gara a video si perde. Da questa
+         versione un secondo tocco nello stesso punto entro 0,7 s da «← Tabellone» non vale;
+         un tocco dato dopo sì. Vuoi una conferma («C'è una gara in corso: esco?») quando la
+         gara è aperta?
+      b. **Due cose che dalle impostazioni non si leggono**: fra le manche «Lascia le auto
+         dove si sono fermate…» (sta sotto la classifica, sul tabellone); e sul telefono,
+         dentro una sezione, passati i dodici secondi dell'avviso niente dice più che il
+         collegamento è caduto (lo dicono l'elenco, la sezione «Pista» e il tabellone). Le
+         vuoi nella riga in cima alle impostazioni? La riga diventerebbe più alta.
+      c. **La versione nel piè** è scritta «Versione 0.11.0» (prima «v0.10.3»).
+      d. **Le misure del tabellone**: la riga in alto sul telefono è scesa da 70 a 44 px, e
+         lì la classifica ha più spazio: su 112 casi confrontati con la 0.10.3 i numeri sono
+         identici in 107 e più grandi in 5 (da 2 a 7 px; in due cambia la disposizione, da
+         una riga a due: 667×375 con 2 auto nella gara a manche). Venivano così dalla bozza
+         che hai approvato.
+      e. **Sul telefono in verticale la riga della gara ha una riga in più** (quanto manca
+         e quale manche stanno sotto stato e tempo): accanto non ci stavano, e il numero
+         della manche finiva coi puntini. L'ho deciso io.
+
 **Cronometro 0.10.3 e sito 2.51.0: con oXigen, i giri attorno a Pausa, Stop e scadere**
 (02/01/2027, cronometro **0.10.3**, `chron02` 1.9.3. Viene dalla tua prova del 01/01/2027 con
 la gara a manche: l'auto ferma poco prima del traguardo, «non mi sembra abbia preso il giro».
@@ -53,7 +151,8 @@ ancora misurato niente**)
         2 s: dopo lo scadere col primo passaggio della manche dopo, dopo una Pausa a metà
         manche a «Riprendi». Nel GP e in pratica no: lì è una scelta tua («Da decidere»).
 - [ ] ⭐ **GP e pratica con oXigen: i giri attorno alla Pausa, e il via dalla griglia** (da
-      computer, col dongle; le righe fra «» sono quelle del registro in fondo alla pagina):
+      computer, col dongle; le righe fra «» sono quelle del registro, in ⚙ → «Registro e
+      informazioni»):
       1. **Il giro dopo «Riprendi» conta ma non ha tempo**: GP, tre o quattro giri, «Pausa»,
          aspetta una ventina di secondi, «Riprendi», fai un giro. Sul tabellone i giri salgono
          di uno e la cella dei giri si accende, «ultimo giro» dice «—» con «senza tempo», e il
@@ -135,8 +234,8 @@ coi test. Sono i due difetti che hai trovato il 01/01/2027; le tue prove di quel
          pulsante si spegne, con un segno che gira, e sotto compare una riga: «Cerco la
          versione nuova…», poi «Scarico la versione nuova…» col conto dei file («12 file su
          26») e la barra, poi «Versione nuova scaricata: la attivo…» e «Ricarico la pagina…».
-         La pagina si ricarica una volta sola, nel piè c'è la versione nuova e la fascia non
-         c'è più. Spesso la versione nuova è già arrivata da sola (il browser la cerca quando
+         La pagina si ricarica una volta sola, nel piè c'è la versione nuova (nel cronometro
+         il piè sta in ⚙ → «Registro e informazioni») e la fascia non c'è più. Spesso la versione nuova è già arrivata da sola (il browser la cerca quando
          riapre la pagina): allora la ricarica è immediata, ed è giusto. Dimmi se il riscontro
          basta o se lo vuoi diverso.
       2. **Le altre pagine** (indice, configuratori, debug del dongle, Ninco, guida):
@@ -238,9 +337,10 @@ della 0.10.0, e quelli della stessa famiglia nelle altre pagine)
 cattura vera, ogni frame tre volte. È quella del club del tuo amico; «se ci riusciamo bene, ma
 non rompere il cronometro»: spenta, il cronometro è identico a prima, e lo provano i test)
 - [ ] ⭐ **La serie al club, col DS300 a 6 corsie**, passo per passo:
-      1. **Accenderla**: scegli DS300 (o il ponte ESP32, se lo usi), metti i sei guidatori nei
-         posti 1..6 (il posto è la corsia di PARTENZA: «Corsia 3» è chi parte in 3), poi in «⚙
-         Impostazioni» il riquadro «Serie a manche»: spunta la casella. Corsie e manche di serie
+      1. **Accenderla**: in «⚙ Impostazioni» scegli DS300 (o il ponte ESP32, se lo usi) nella
+         sezione «Pista», metti i sei guidatori nei posti 1..6 nella sezione «Guidatori» (il
+         posto è la corsia di PARTENZA: «Corsia 3» è chi parte in 3), poi nella sezione «Gara»
+         il riquadro «Serie a manche»: spunta la casella. Corsie e manche di serie
          sono 6 e 6 (le dice il segnaposto dei due campi); il foglio sotto è il piano, la corsia
          di ognuno in ogni manche (chi parte in 1: C1, C3, C5, C6, C4, C2; chi parte in 4: C4,
          C2, C1, C3, C5, C6). È la rotazione del club?
@@ -275,7 +375,8 @@ non rompere il cronometro»: spenta, il cronometro è identico a prima, e lo pro
          Scrivi i settori nel foglio (colonna «Settore», 0–99): il totale diventa «152,47», a
          pari giri vince il settore più alto, e nella striscia «VINCE · 🏁 …» (a pari totale solo
          «🏁»). Se il club spareggia in un altro modo, dimmelo.
-      7. **CSV**: «↓ CSV della serie» (o il pulsante CSV del tabellone) in un foglio di calcolo:
+      7. **CSV**: «↓ CSV della serie» (in ⚙ → «Gara», in fondo al riquadro della serie; o il
+         pulsante CSV di ⚙ → «Registro e informazioni») in un foglio di calcolo:
          una coppia giri/corsia per manche, il totale coi decimali della lingua, il settore, e in
          fondo le note («M2 da controllare», «M1 corretta a mano»).
       8. **Le correzioni**: un giro sbagliato si corregge nel foglio (✎); «Scarta l'ultima manche»
@@ -353,7 +454,7 @@ qui sotto quello che resta)
 Pausa; provata in parte il 01/01/2027 con oXigen da computer, vedi la riga in cima alla voce;
 il resto solo con la simulazione, col dongle finto dei test e con la pista finta a tempo. Le
 tue sei risposte del 26-27/12 sono in «Fatto»)
-- [ ] ⭐ **La gara a manche**: in «⚙ Impostazioni» c'è la modalità «Gara a manche», solo coi
+- [ ] ⭐ **La gara a manche**: in «⚙ Impostazioni», sezione «Gara», c'è la modalità «Gara a manche», solo coi
       sistemi che fermano le auto (la simulazione e oXigen; col DS200/DS300 è spenta, col suo
       perché). Si sceglie quante manche, quanto dura ognuna e l'intervallo (di serie 4 da
       4 min, 1 min di intervallo; con una manche sola l'intervallo sparisce ed è la gara a
@@ -376,13 +477,14 @@ tue sei risposte del 26-27/12 sono in «Fatto»)
       la pausa automatica resta da provare sull'iPad (punto 4). L'auto ferma poco prima del
       traguardo, al via della manche dopo: «non mi sembra abbia preso il giro»; il registro
       che hai mandato dice che il sistema il passaggio l'aveva preso (giro 1 subito dopo il
-      GARA della seconda manche). Cosa è cambiato da lì: la voce «Cronometro 0.10.3», in cima.
-      ⚠️ Nei punti 1-3 le righe fra «» sono quelle del registro in fondo alla pagina, e i
+      GARA della seconda manche). Cosa è cambiato da lì: la voce «Cronometro 0.10.3», più su.
+      ⚠️ Nei punti 1-3 le righe fra «» sono quelle del registro (⚙ → «Registro e
+      informazioni»), e i
       frame sono le righe che cominciano con `->`: il primo numero dice lo stato mandato al
       dongle (`61` Stop, `63` Gara, `64` Pausa, `6f` gara libera).
       1. ⭐ **oXigen in pista, l'auto ferma poco prima della linea** (è la prova da cui dipende
          il conto; dalla 0.10.3 fra le manche le auto restano in **Pausa**). In «⚙
-         Impostazioni», sotto oXigen, apri le avanzate: «Fra le manche» dev'essere su «Pausa
+         Impostazioni», sezione «Pista», sotto oXigen, apri le avanzate: «Fra le manche» dev'essere su «Pausa
          fino al verde» (è di serie). Poi 2 manche da 1 minuto:
          a. **Lo scadere**: fai fermare un'auto a un soffio dal traguardo. Nel registro, allo
             scadere, deve comparire un frame che comincia con `64` (`-> 64 ff …`: la Pausa),
@@ -442,7 +544,7 @@ tue sei risposte del 26-27/12 sono in «Fatto»)
          fine gara: Gara libera», al posto dello Stop, un `65 ff` e poi la gara libera, `6f
          ff`); il passaggio degli ultimi decimi prima dello scadere conta. ⚠️ All'ultima manche
          non c'è una manche dopo: un passaggio in frenata arrivato oltre il secondo non si
-         conta (resta la frazione stimata; vedi «Da decidere», in cima). A fine gara confronta a mano la frazione
+         conta (resta la frazione stimata; vedi «Da decidere», nella voce «Cronometro 0.10.3»). A fine gara confronta a mano la frazione
          («48,6») con dove sono davvero le auto. Il resto: «Via!» rifà le luci e le auto
          ripartono da dove sono; la voce «Un minuto», la bandiera allo scadere (una sola anche
          all'ultima manche), «Fine manche 1, in testa …» un secondo dopo, «Vince …» alla fine.
@@ -521,7 +623,7 @@ tue sei risposte del 26-27/12 sono in «Fatto»)
          Fai qualche «Via!» in GP con le auto ferme in griglia e dimmi se compaiono (a ogni via
          e per ogni auto, oppure mai), e con che numeri. Il passaggio fatto subito dopo il
          verde, dopo uno Stop, il controller non lo conta e non lo manda (punto 5 della voce
-         «GP e pratica con oXigen», in cima): nel registro per quel passaggio non c'è nessuna
+         «GP e pratica con oXigen», più su): nel registro per quel passaggio non c'è nessuna
          riga. Fra le manche, con «Pausa fino al verde», queste righe non compaiono: c'è la
          riga «verde: fra le manche il dongle resta in pausa…».
       3. **Le etichette della striscia su due righe** sull'iPad in orizzontale e sul computer
@@ -593,14 +695,14 @@ dice più chi «vince», punto 7).
       misura piena**, il **migliore** piccolo, «in sott'ordine» (mai sotto i 14 px), e sulla
       riga del nome il **distacco** dal primo, «+2.3» quando siete nello stesso giro, «+1 giro»
       quando sei doppiato: con una riga per auto sta a destra, accanto ai giri, in colonna. In fondo la barra dei comandi, «Connetti» compreso; sistema, guidatori,
-      voce e suoni stanno in «⚙ Impostazioni» (si torna con «↑ Tabellone»). Le misure le prende
+      voce e suoni stanno in «⚙ Impostazioni», un'altra vista (si torna con «← Tabellone»). Le misure le prende
       la pagina dallo spazio che c'è: con 2-3 auto sul telefono o sull'iPad in verticale le
       righe vanno su due linee (nome e distacco; sotto giri e ultimo giro affiancati, il
       migliore a destra), con tante una riga per auto; sotto i 24 px per l'ultimo giro (16 per
       il nome) la classifica scorre invece di rimpicciolire. Prove, con la simulazione e poi in
       pista:
       1. **iPad a 2 m**, in orizzontale e in verticale, col tema chiaro e scuro (🌗), con **2, 4
-         e 10 auto** (i guidatori si aggiungono in «⚙ Impostazioni»): si leggono **posizione,
+         e 10 auto** (i guidatori si aggiungono in «⚙ Impostazioni», sezione «Guidatori»): si leggono **posizione,
          giri e ultimo giro**? «Mancano N giri» nella striscia? Il nome? Il migliore, piccolo, si
          legge lo stesso da vicino, e da lontano non disturba? Il distacco, accanto al nome, si
          legge a 2 m anche con 8-10 auto? Il tempo trascorso, piccolo accanto allo stato, ti
@@ -621,7 +723,7 @@ dice più chi «vince», punto 7).
          classifica: la barra dei comandi deve restare in fondo allo schermo, anche con le
          barre di Safari aperte, e «Stop» deve fermare la gara da lì.
       4. **Il colore del posto**: la striscia a sinistra di ogni riga, e lo stesso colore nel
-         pallino accanto ad «Auto N» fra i guidatori. Ognuno trova la sua auto senza leggere il
+         pallino accanto ad «Auto N» fra i guidatori (⚙ → «Guidatori»). Ognuno trova la sua auto senza leggere il
          nome? I colori si distinguono in pieno sole e col tema chiaro? La striscia è larga
          abbastanza? L'ordine (rosso, blu, azzurro, rosa, verde, poi arancio, grigio, ocra) è
          scelto perché le prime cinque auto restino distinguibili anche per chi non vede il
@@ -657,10 +759,11 @@ dice più chi «vince», punto 7).
          giro), e «su 30» sta sotto «MANCANO». Si legge? Con una gara di più di un'ora il tempo
          deve restare intero («1:01:05.80»), anche in tedesco e spagnolo.
       9. **Dove stanno le cose**: «Connetti» e lo stato del collegamento sono nella barra in
-         fondo; la targhetta di oXigen (verde «provato su hardware» dal 01/01/2027) e «Perché il
-         dongle veda il controller» sono in «⚙ Impostazioni», sotto il sistema. Ti manca
-         qualcosa a portata di mano? In
-         verticale (telefono, iPad) l'esportazione è «↓ CSV»; sul telefono voce e suoni sono
+         fondo (e, a pista scollegata, nell'invito «Per cominciare»); la targhetta di oXigen
+         (verde «provato su hardware» dal 01/01/2027) e «Perché il dongle veda il controller»
+         sono in «⚙ Impostazioni», sezione «Pista», sotto il sistema. Ti manca
+         qualcosa a portata di mano? L'esportazione CSV non è più nella barra dei comandi: sta
+         in ⚙ → «Registro e informazioni»; sul telefono voce e suoni sono
          solo 🔊 e 🔔, e la barra dei comandi sta in due righe in tutte le lingue: lo stato del
          collegamento si accorcia coi puntini (intero nel suggerimento), e un nome lungo
          («Zurücksetzen») va a capo dentro il suo pulsante. Con oXigen, «box» sta accanto al nome
@@ -697,8 +800,8 @@ dice più chi «vince», punto 7).
          «TOUR LE PLUS / RAPIDE») e accanto a un nome lungo sparisce ancora. Guarda se il
          disallineamento delle due righe si nota da 2 m. (A capo l'ho deciso io; se le vuoi su
          una riga, più piccole, dimmelo.)
-- [ ] ⭐ **Cosa dice la voce e cosa suona**: in «⚙ Impostazioni» («Prima della gara»), in fondo,
-      c'è il riquadro «Voce e suoni: cosa annunciare» (chiuso di serie). **Voce** (vale con 🔊
+- [ ] ⭐ **Cosa dice la voce e cosa suona**: in «⚙ Impostazioni» c'è la sezione «Voce e
+      suoni», con 🔊 e 🔔 da grandi e, sotto, cosa annunciare. **Voce** (vale con 🔊
       accesa): giri da annunciare (tutti / solo i giri veloci), nome del guidatore, numero del
       giro, tempo sul giro, «giro veloce», chi passa in testa, **ultimo giro** («Ultimo giro»
       quando il primo lo comincia, solo nel GP a giri; **acceso di serie** dalla 0.8.1),
@@ -761,9 +864,10 @@ dice più chi «vince», punto 7).
       in «Fatto». **Annota** se il dongle è quello di fabbrica (4.14) o la pennetta (4.15), il
       sistema operativo, e se eri in «GP a giri» o in «Pratica». Chiudi `chron02` se è aperto:
       la porta del dongle la usa una pagina alla volta. Nel cronometro, in «⚙ Impostazioni»,
-      scegli «oXigen (dongle USB)»: sotto il sistema devono comparire la targhetta verde
-      «provato su hardware» e il riquadro «Perché il dongle veda il controller», con le stesse
-      condizioni di `chron02` («Connetti», dalla 0.8.0, è nella barra in fondo al tabellone).
+      sezione «Pista», scegli «oXigen (dongle USB)»: sotto il sistema devono comparire la
+      targhetta verde «provato su hardware» e il riquadro «Perché il dongle veda il
+      controller», con le stesse condizioni di `chron02` («Connetti» è nella barra in fondo al
+      tabellone, nell'invito a pista scollegata e, dalla 0.11.0, anche lì in «Pista»).
       Poi, passo per passo:
       1. **Connetti**: lo stato accanto al pulsante passa da «attendo la versione…» a
          «dongle v4.15 · agganciato» (o la versione del tuo dongle).
@@ -783,7 +887,7 @@ dice più chi «vince», punto 7).
       6. **Pausa**: ✅ *01/01/2027*: le auto si fermano, e «Riprendi» le fa ripartire coi giri
          di prima. Dalla 0.10.3 il primo giro dopo «Riprendi» conta ma non ha tempo, e il giro
          chiuso poco prima della Pausa arriva a «Riprendi»: i passi sono nella voce «GP e
-         pratica con oXigen: i giri attorno alla Pausa», in cima. Resta da guardare: un
+         pratica con oXigen: i giri attorno alla Pausa», più su. Resta da guardare: un
          passaggio fatto **da fermi, in pausa** (un'auto spostata a mano), non conta e alla ripresa
          non compare; e nel registro non deve comparire «controller N: … non sta fermando
          l'auto»: se compare, copiala, vuol dire che lo stato non è arrivato a quel controller
@@ -1123,6 +1227,14 @@ dice più chi «vince», punto 7).
       lettera.
 
 **Ponte ESP32 (nuovo, mai provato — e ora c'è anche il TLS e il Bluetooth)**
+- [ ] ⭐ **Le pagine sul ponte ora sono alleggerite** (02/01/2027, con la 0.11.0): col
+      cronometro a due viste le pagine non entravano più nel filesystem del ponte (839 KB
+      su 896, e ogni file occupa blocchi interi). Ora la copia che va sul dispositivo è
+      senza commenti (490 KB): è lo stesso codice, controllato token per token, e una gara
+      simulata ci corre nei test. Sul ponte vero non l'ha provata nessuno (come tutto il
+      ponte). Quando lo carichi (`pio run -t upload` e `pio run -t uploadfs`, o
+      l'installer): la pagina deve aprirsi su `http://ds200.local/`, con le due viste, e
+      funzionare come dal sito. Se la build del filesystem fallisce, copia il messaggio.
 - [ ] **Carica firmware E pagine**: dalla cartella `esp32/`, `pio run -t upload` **e poi**
       `pio run -t uploadfs`. Sono due comandi: il primo mette il firmware, il secondo le
       pagine in LittleFS. Se salti il secondo il ponte funziona lo stesso (i frame escono su
@@ -1306,6 +1418,11 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       «Cronometro web — com'è fatto». Dopo la prova al club: la proiezione dentro la manche
       coi programmi a tempo, se la durata del programma si conferma leggibile; due schede
       aperte sulla stessa serie (oggi vince l'ultima che salva).
+- ✅ **le due viste** (cronometro 0.11.0, approvate dall'utente sulle tavole il 02/01/2027;
+      provate solo coi test, in Chromium) — il tabellone a tutto schermo e le impostazioni in
+      cinque sezioni, con l'indirizzo che dice la vista, l'invito a pista scollegata e la
+      riga della gara in corso in cima alle impostazioni. Motore e sistemi a zero righe.
+      Vedi «Le due viste» in «Cronometro web — com'è fatto».
 - [ ] **qualifiche** — dopo la gara a manche. Il **GP a tempo** non serve più come modalità
       a sé: è la gara a manche con una manche sola (il menu la chiama ancora «Gara a manche»;
       la voce al via dice «Via!, gara a tempo»).
@@ -1341,7 +1458,7 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
     2: giro 1, 174 conteggi = 1.75 s» subito dopo il GARA della seconda manche, senza la
     riga sul primo dato dopo il via: il sistema quel passaggio l'aveva preso. Da lì la
     0.10.3 (lo schermo che mostra un giro contato senza tempo, e la Pausa fra le manche): le
-    prove da rifare sono nella voce «Cronometro 0.10.3», in cima;
+    prove da rifare sono nella voce «Cronometro 0.10.3», in «In carico all'utente»;
   - **GP con oXigen**: Pausa ferma le auto e Riprendi riparte coi giri di prima, «anche se
     parto vicino al traguardo»; dopo Stop lo stato resta «agganciato». Erano i due difetti
     visti da computer con la 0.6.0, corretti nella 0.6.1 (le letture spezzate): confermati.
@@ -1508,6 +1625,22 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   **il filesystem fa parte del prodotto**. `pio run -t upload` da solo installa un ponte
   senza interfaccia; serve anche `uploadfs`, e l'immagine unita dell'installer include
   `littlefs.bin`.
+  ⭐ **La copia è ALLEGGERITA** (dalla 0.11.0): i `.js` e i `.css` vanno sul ponte senza
+  commenti, senza rientri e senza righe vuote, e nient'altro cambia (nessun nome, nessuna
+  riga di codice spostata). Il motivo: la partizione LittleFS è di 896 KB, 224 blocchi da
+  4 KB, ogni file occupa blocchi interi, e con le due viste le pagine erano arrivate a 839
+  KB (la 0.10.3, 775 KB, occupava 219 blocchi): non entravano più, e `pio run -t buildfs`
+  sarebbe fallito (provato costruendo l'immagine sul PC con la stessa libreria del
+  filesystem; `pio` qui non c'è). Più di metà di quei byte sono i commenti, che in questa
+  repo sono il posto dove sta scritto il perché di ogni regola: restano in `web/`, e non si
+  accorciano per fare posto al ponte. Ora la copia è di 490 KB (147 blocchi). Le regole per
+  togliere i commenti sono prudenti e stanno nello script (stringhe ed espressioni regolari
+  si copiano come sono; al primo dubbio il file va intero, e lo script lo dice; se la copia
+  non entra si ferma con un errore). Due controlli nella CI guardano la copia, non i
+  sorgenti: `tools/check-ponte.js` la rifà e la confronta con `web/` token per token, con un
+  analizzatore vero (acorn: 87 mila token uguali, e gli stessi a capo fra i token), e
+  `tools/test-ponte-pagine.js` apre la pagina servita da `esp32/data/` e ci fa correre una
+  gara. La pagina resta una sola; sul dispositivo cambiano solo i numeri di riga.
 - ⭐ **Il server dell'ESP32 è `esp_https_server`, non ESPAsyncWebServer.** Quello non sa
   fare TLS e il ponte deve terminare lui l'https (niente proxy davanti: richiesta esplicita
   dell'utente). L'alternativa era tenere l'async su :80 e affiancargli un secondo server
@@ -1801,6 +1934,7 @@ node web/cronometro/serie-ds.test.js          # la serie della centralina DS: ro
 node tools/test-motore-gp.js                  # il GP e la pratica restano identici: 414 gare contro le impronte (della 0.8.0, cambiate apposta nella 0.8.2), senza e con manche.js, e con serie-ds.js e una serie accesa su ogni motore
 # niente rami sulla modalità in web/cronometro/app.js: la riga di grep sta in ci.yml («Il cronometro non ha rami sulla modalità»)
 cd esp32 && pio run && pio run -t buildfs      # firmware + immagine LittleFS
+NODE_PATH=<dove sta acorn> node tools/check-ponte.js   # le pagine del ponte (la copia alleggerita di esp32/data/) sono lo stesso codice di web/: rifà la copia, stessi token uno per uno (acorn) e stessi a capo fra i token, i CSS con le stesse parole, il resto identico, ogni file che la pagina chiede c'è; nella CI acorn lo installa il workflow (`npm i -D acorn`)
 
 # col sito servito in locale (servono Playwright e NODE_PATH=/opt/node22/lib/node_modules)
 cd web && python3 -m http.server 8099 &
@@ -1813,7 +1947,7 @@ node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4
 node tools/test-cronometro-manche.js          # la gara a manche nella pagina, con page.clock: impostazioni, scadere e tolleranza, esito, intervallo, pausa a pagina nascosta, luci della manche dopo, simulazione e dongle finto (con «Stop (come prima)»: STOP allo scadere, giri rinumerati), CSV, 5 lingue; e con la pista finta a tempo nella pagina: «Fra le manche: Pausa», il primo passaggio dopo il verde che si vede (cella dei giri accesa, «senza tempo»), il registro, l'opzione in 5 lingue, il giro dopo «Riprendi» nel GP, il giro arrivato a gara in pausa che si vede a «Riprendi», il passaggio in frenata dopo la pausa a pagina nascosta
 node tools/test-cronometro-voce.js            # la lingua della voce: voci pronte subito senza evento, dopo, cambiate a pagina aperta, nessuna voce della lingua (e la riga nel registro), la regione della pagina, la frase in coda al cambio di lingua; anche il contagiri DS200
 node tools/test-cronometro-serie.js           # la serie della centralina nella pagina: frame tripli, rotazione, nomi per corsia, A7 (e i passaggi dopo), ricarica, settori, CSV, spenta = identica (cattura vera), la guardia (anche con risposte storte e un modulo rotto alla nascita), la cella guida in 5 lingue su 5 schermi, le corsie di nessuno, il piano che segue la rosa, misure con 2, 6 e 8 persone
-node tools/test-cronometro-viste.js           # le due viste, con la navigazione vera (tocchi, indietro e avanti, ricarica, tastiera): indirizzi e ancore (sconosciute, «#setup», con ?sistemi=), le cinque sezioni e cosa sta dove, l'invito col suo «Connetti», la riga della gara in corso coi suoi comandi (e la conferma di Stop fra le manche), quello che succede stando nelle impostazioni (semaforo, via, scadere, pausa a pagina nascosta, dongle finto che si stacca, riga di avviso, fascia «Aggiorna»), il fuoco, le misure tornando (finestra girata, lingua cambiata, guidatori aggiunti lì), «Stop» raggiungibile sugli schermi bassi con fascia e avvisi, 5 lingue × 4 schermi × chiaro e scuro, bersagli di 44 px sul telefono
+node tools/test-cronometro-viste.js           # le due viste, con la navigazione vera (tocchi, indietro e avanti, ricarica, tastiera): indirizzi e ancore (sconosciute, «#setup», con ?sistemi=), le cinque sezioni e cosa sta dove, l'invito col suo «Connetti», la riga della gara in corso coi suoi comandi (e la conferma di Stop fra le manche), quello che succede stando nelle impostazioni (semaforo, via, scadere, pausa a pagina nascosta, dongle finto che si stacca, riga di avviso, fascia «Aggiorna»), il fuoco, le misure tornando (finestra girata, lingua cambiata, guidatori aggiunti lì), «Stop» raggiungibile sugli schermi bassi con fascia e avvisi, 5 lingue × 4 schermi × chiaro e scuro, bersagli di 44 px sul telefono; due tocchi di fila e due click senza pausa, il telefono aperto direttamente sulle impostazioni, il fuoco (mai sotto la riga della gara, mai perso), le misure dopo un'andata e ritorno a gara in corso, i gemelli dall'effetto, la centralina vista dalle impostazioni e la serie salvata, la classifica che tiene il minimo, titolo e riga della gara senza pezzi tagliati
 node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, la riga del seme, seme, velocità e guidatori aggiunti della simulazione dalla gara dopo (non fra le manche), chi si toglie esce subito (anche fra le manche)
 node tools/test-cronometro-preferenze.js     # le preferenze salvate storte, campo per campo: la pagina parte, una gara corre, il registro dice quale campo (una volta); quelle buone restano
 node tools/test-cambio-lingua.js             # il cambio di lingua a pagina aperta: ogni data-i18n dice la sua chiave, niente di visibile nella lingua di prima; «Disconnetti» con simulazione, DS300 e oXigen, la riga di avviso, il contagiri DS200 (anche gli eventi), chron02 agganciato (l'esito dei comandi, la porta), o2-bootloader (l'avviso sulla porta, in boot sul dongle), le pagine di i18n.js
@@ -1824,6 +1958,7 @@ node tools/test-ble-config.js                 # configuratori BLE auto, controll
 node tools/test-lane-config.js                # configuratore scambio: frame, ms ↔ registro, limiti, blocchi, riconnessione (anche a lettura o scrittura in corso)
 node tools/test-ds200-ui.js                   # contagiri DS200: il numero NON avanza da solo
 node tools/test-seriale-usb.js                # dongle via WebUSB (Android): driver CDC, DTR, riavvio
+node tools/test-ponte-pagine.js               # il cronometro come lo serve il ponte ESP32 (NON usa la 8099: `cd esp32/data && python3 -m http.server 8097`, dopo la copia): i file sono quelli alleggeriti, nessun file mancante, una gara simulata fino alla bandiera, le cinque sezioni, la lingua, i frame della centralina dal WebSocket finto
 node tools/test-aggiorna.js                   # la fascia «Aggiorna» (NON usa la 8099: ha un suo server sulla 8123 che cambia versione a comando): riscontro al tocco, fasi e conto vero dei file, versione lenta oltre i 5 s senza ricarica a vuoto, già in scaricamento, già arrivata, errori e «Riprova» (annunciata e non servita, sito irraggiungibile, file che non arrivano, limite, service worker nuovo con la pagina ancora vecchia o di un'altra versione che comincia uguale), i file in ritardo di un'installazione fallita che non gonfiano il conto, lo scaricamento annunciato un attimo dopo la ricerca (browser simulato), il fuoco che torna sul pulsante premuto dalla tastiera, due tocchi, cambio di lingua a metà, movimento ridotto, senza service worker, contagiri DS200, pagine di i18n.js e installer
 ```
 
@@ -1920,6 +2055,25 @@ timer sono gli stessi, la gara continua. Le scelte dell'utente, che non si ridis
   della cronologia (`history.state.imp`), che resiste alla ricarica. Un'ancora che non è
   nessuna vista è il tabellone; una sezione che non c'è, o «#setup» (l'ancora di prima), sono
   le impostazioni, e l'indirizzo si corregge. Esc fuori da un campo riporta al tabellone.
+  «← Tabellone» è il tasto indietro (`history.go`): «avanti» riporta alle impostazioni. Se la
+  pagina è stata aperta direttamente sulle impostazioni (un segnalibro, «#setup») il
+  tabellone nella cronologia non c'è, e sul telefono il passo indietro da una sezione porta
+  all'elenco: lì il tabellone prende il posto dell'elenco, al primo tocco (`popstate`).
+- ⭐ **Un gesto, un cambio di vista** (dalla revisione della 0.11.0):
+  - **un passo indietro alla volta** (`inViaggio`): il passo chiesto da `vai` arriva dopo,
+    con `popstate`, e finché non è arrivato un secondo gesto non ne chiede un altro. Due
+    click di fila su «← Tabellone», o Invio tenuto premuto, facevano due passi indietro, e il
+    secondo portava fuori dal sito;
+  - **un secondo tocco nello stesso punto non vale** (`gesto`, `toccoDoppio`): le viste si
+    danno il cambio nello stesso posto («← Tabellone» sta dove, sul tabellone, c'è il ritorno
+    al sito; ⚙ dove, nelle impostazioni, ci sono lingua e tema; sul telefono una voce
+    dell'elenco dove poi c'è la sezione). Per 700 ms dopo un cambio di vista chiesto con un
+    tocco, un altro tocco entro 40 px da quel punto si butta (il click, e il mousedown, che
+    apre i menu a tendina). Lo decide `pointerdown`, con l'istante degli eventi (`timeStamp`),
+    non quello dell'orologio della pagina. Altrove e dopo tutto risponde («Stop» non è mai
+    sotto un cambio di vista), e da tastiera non serve: il fuoco dopo il cambio è sul titolo.
+    ⚠️ Passati i 700 ms un tocco su «← Slot Car Web Tools» esce dal cronometro, anche a gara
+    in corso, senza domande, com'è sempre stato: se serva una conferma lo decide l'utente.
 - **L'invito** (`renderInvito`): a pista scollegata e senza una gara a video, al posto della
   classifica vuota, «Per cominciare» in tre passi (scegli la pista, un «Connetti» **vero**,
   «Via!») e il riassunto di com'è impostata la gara, ogni riga un rimando alla sua sezione.
@@ -1930,15 +2084,37 @@ timer sono gli stessi, la gara continua. Le scelte dell'utente, che non si ridis
   suoi colori (anche nel bordo), il tempo, quanto manca (la cella guida, a parole), «Pausa» o
   «Riprendi» e «Stop» dove la barra del tabellone li ha accesi, e il ritorno. «Stop» è lo
   stesso del tabellone, con la stessa conferma fra una manche e l'altra. «Via!» e «Azzera»
-  non ci sono: si danno guardando la pista.
+  non ci sono: si danno guardando la pista. Con la centralina (DS200/DS300) i comandi non ci
+  sono nemmeno qui: la gara è sua, e la riga ha solo stato, tempo, quanto manca e il ritorno.
+  Dalla revisione:
+  - **quanto manca sta in due pezzi** che non si spezzano (`#gbG1`, `#gbG2`: «Restano: 0:26»,
+    «· Manche 1 di 2»): dove non stanno su una riga si va a capo fra i due (da 700 px, nello
+    spazio dei pulsanti accanto: la riga non cambia altezza), e sul telefono in verticale
+    (sotto i 480 px) hanno una riga loro, sotto stato e tempo. Prima era una riga coi
+    puntini, e cedeva il numero della manche («Noch: 0:26 · L…»);
+  - **chi non vede**: lo stato è una regione viva (`#gbStato`, `role="status"`), e le luci del
+    semaforo a parole hanno la loro (`#gbSr`: quella del tabellone, `#semSr`, è nascosta con
+    lui). Il tempo e quanto manca no: cambiano ogni secondo. (Mai provato con un lettore di
+    schermo: che basti è un'ipotesi.)
+  - **il fuoco non si perde**: se il comando che lo tiene se ne va («Stop» da tastiera chiude
+    la gara e la riga sparisce; allo scadere «Pausa» sparisce) il fuoco va al ritorno al
+    tabellone, o al titolo di quello che si guarda (`titoloAperto`), non al corpo della pagina;
+  - **il fuoco non finisce sotto la riga**: è appiccicata in alto, e il browser, portando «a
+    video» il campo che prende il fuoco risalendo con Maiusc+Tab, lo lasciava sotto di lei
+    (su un telefono in orizzontale, dieci campi su sedici). Finché la riga si vede `<html>`
+    ha la classe `gbsu`, che tiene libero in alto lo spazio che occupa
+    (`scroll-padding-top`, con `--gb`, la sua altezza misurata).
 - ⭐ **La vista non cambia mai da sola** (qualcuno può star scrivendo un nome). Quello che
   succede mentre si è nelle impostazioni non si perde, e ognuna di queste cose ha il suo
-  posto: il **semaforo** che parte (il via della centralina) fa comparire la riga con
-  «Pronti…», quante luci sono accese e «Stop», che annulla; i bip si sentono; al verde «In
-  gara»; lo **scadere di una manche** «Intervallo», col conto verso la manche dopo (l'alt
+  posto: il **semaforo** che parte («Via!» premuto un attimo prima, o il via della
+  centralina) fa comparire la riga con «Pronti…» e quante luci sono accese; con la
+  simulazione e oXigen c'è «Stop», che annulla il via (con la centralina no: il semaforo è
+  suo); i bip si sentono; al verde «In gara»; lo **scadere di una manche** «Intervallo», col conto verso la manche dopo (l'alt
   alle auto parte comunque: non dipende dalla vista); la **pausa a pagina nascosta** «In
   pausa» con «Riprendi» e, sotto, il perché finché vale (`#gbNota`, la stessa frase che sul
-  tabellone sta sotto la classifica); il **collegamento che cade** interrompe la gara, la
+  tabellone sta sotto la classifica; tornando alla pagina la riga di avviso in alto con
+  quella frase compare solo sul tabellone: nelle impostazioni coprirebbe per dodici secondi
+  proprio la riga della gara, «Riprendi» compreso); il **collegamento che cade** interrompe la gara, la
   riga se ne va, e lo dice una riga di avviso in alto (`note.lost`: sul tabellone c'è già
   la targhetta rossa accanto a «Connetti»; nelle impostazioni lo stato della pista si vede
   solo nella sezione Pista e nel riassunto dell'elenco); le **righe di avviso** (`#raceNote`:
@@ -1956,14 +2132,26 @@ timer sono gli stessi, la gara continua. Le scelte dell'utente, che non si ridis
   tornando si rifanno, subito e al fotogramma dopo; in più il riquadro della classifica è
   osservato (vedi «Il tabellone», le misure), quindi una finestra girata, una lingua cambiata
   o dei guidatori aggiunti nelle impostazioni danno, tornando, le misure di una pagina aperta
-  così.
+  così. ⭐ **Se non è cambiato niente non si rimisura** (`firmaUscita`, `firmaMisure`): la
+  misura si prende quando cambia qualcosa, non a ogni giro, e rifatta più tardi, a gara
+  avviata, può dare un pixel o due in più (è così da prima: succede anche allargando la
+  finestra di un pixel). Tornando dalle impostazioni tutto chiede di rimisurare (la vista
+  che ricompare, il riquadro che torna ad avere un'altezza), e i numeri facevano un salto
+  sotto gli occhi (54 → 55, 84 → 86 px) senza che fosse cambiato niente. Lasciando il
+  tabellone si ricorda con che cosa era misurato (riquadro, righe, colonne, lingua): finché,
+  tornati, è ancora lo stesso, `misura` esce subito. Vale solo per quello che era stato
+  misurato davvero (`firmaFatta`, scritta in fondo a ogni misura, e nessuna misura in
+  attesa): una pagina aperta direttamente sulle impostazioni con una classifica già a
+  video (la serie salvata della centralina), tornando, si misura.
 - Un controllo che ha un gemello nell'altra vista scrive sullo stesso stato: `#connect2` e il
   «Connetti» dell'invito chiamano `connetti()` (`scriviConnetti` scrive la chiave su tutti e
   due), `#tts2` e `#snd2` scrivono su `#tts` e `#snd` dentro il loro tocco (voce e audio si
   accendono solo dentro un tocco vero), `#sysState2` e `#sysNote2` copiano stato e avviso.
 - Nelle impostazioni tutto quello che si tocca è alto almeno 44 px e i campi hanno il testo a
   16 px (sotto, Safari su iPhone ingrandisce la pagina entrando in un campo).
-Lo tiene fermo `tools/test-cronometro-viste.js`, con la navigazione vera. Gli altri test del
+Lo tiene fermo `tools/test-cronometro-viste.js`, con la navigazione vera (e, per la
+revisione, coi doppi tocchi, il fuoco, le misure a gara in corso con l'orologio finto, la
+centralina coi suoi frame, un dongle che si dichiara vecchio). Gli altri test del
 browser passano dall'aiutante `tools/cronometro-viste.js` (`V.segui(browser)`: un'azione o
 uno sguardo a un elemento apre prima la vista che lo contiene; chi legge la pagina con una
 funzione sua dice da quale vista, `V.tabellone(page)`, `V.impostazioni(page, sezione)`).
@@ -2506,7 +2694,7 @@ sempre: `tools/test-motore-gp.js` gira con e senza. Le regole:
       non sa in che modalità si corre). Nel GP e in pratica resta la regola di sempre (un
       giro arrivato più di un secondo dopo la Pausa è scartato), tenuta ferma da
       `tools/test-cronometro-oxigen.js`: cambiarla lì è una scelta dell'utente («Da
-      decidere», in cima alla lista).
+      decidere», nella voce «Cronometro 0.10.3» della lista).
   **Le finestre che restano** (⚠️ tempi letti, non misurati):
   - all'**ultima manche** non c'è un verde dopo: il passaggio in frenata arrivato oltre il
     secondo resta la frazione stimata, e con la 4.15 il giro chiuso nell'ultimo secondo con
@@ -2929,6 +3117,33 @@ rumore.
     hanno un decimale (la frazione sbaglia meno di 0,1 giri nove volte su dieci);
   - **la bandiera allo scadere**, non un secondo dopo a manche definitiva: è il momento in
     cui le auto si fermano. All'ultima manche una sola.
+- ⭐ **Le due viste** (0.11.0; le otto scelte dell'utente del 02/01/2027, sulla proposta e
+  sulle tavole: «Mi trovo con tutto quello che hai detto, approvo le tavole»; come sono
+  fatte sta in «Le due viste», più su):
+  1. **due viste**, il tabellone (striscia, classifica, barra dei comandi, righe sotto la
+     classifica) e le impostazioni; sul tabellone non resta niente delle impostazioni; le
+     viste hanno un indirizzo (`#impostazioni`, `#impostazioni/<sezione>`), indietro e avanti
+     del browser funzionano, una ricarica resta dov'era;
+  2. **cinque sezioni**: Pista (sistema, opzioni, collegamento), Gara (modalità, giri, manche,
+     serie della centralina), Guidatori, Voce e suoni, Registro e informazioni (registro,
+     CSV, piè, versione); da 700 px elenco e sezione affiancati (iPad in verticale compreso),
+     sotto l'elenco e poi la sezione;
+  3. **lingua e tema stanno tutti e due nelle impostazioni** (nell'intestazione della vista),
+     non sul tabellone;
+  4. i **guidatori si rinominano solo dalle impostazioni**;
+  5. il **registro** sta nelle impostazioni, e il **CSV** solo lì (via dalla barra dei comandi);
+  6. a pista scollegata il tabellone mostra l'**invito «Per cominciare»**, con dentro un
+     «Connetti» vero (non un rimando alle impostazioni) e la strada per scegliere il sistema;
+  7. nelle impostazioni, a gara in corso (o in pausa, al semaforo, fra le manche), **in cima
+     c'è una riga che resta attaccata in alto** con lo stato della gara, «Pausa»/«Riprendi»,
+     «Stop» e il ritorno al tabellone;
+  8. **le misure del tabellone non cambiano** (stessa `--fs`, stesse disposizioni riga e
+     doppia, «Stop» sempre raggiungibile); l'intestazione sopra la striscia si è solo
+     abbassata (sul telefono da 70 a 44 px).
+  Decise da Claude nella revisione, da confermare: il secondo tocco nello stesso punto che
+  non vale; quanto manca su una riga sua, nella riga della gara, sul telefono in verticale;
+  niente riga di avviso sopra la riga della gara dopo la pausa a pagina nascosta; tornando
+  senza aver cambiato niente non si rimisura.
 - **La serie della centralina** (0.10.0; comanda la centralina, totale = somma dei giri che dà,
   settore scritto a mano come spareggio, rotazione dispari su / pari giù, una manche per corsia
   di serie e i nomi per corsia senza toccare la rosa sono dell'utente, 30/12/2026; tutto il
@@ -2969,6 +3184,50 @@ rumore.
 
 ## Trappole già pagate
 
+- ⭐ **La pagina cresce, e il posto dove deve stare no.** Il cronometro a due viste ha
+  aggiunto 65 KB di sorgenti (più di metà commenti), e i test erano tutti verdi: ma il ponte
+  ESP32 quelle pagine le tiene in una partizione di 896 KB, dove la 0.10.3 occupava già 219
+  blocchi su 224. Non entravano più, e la build del filesystem sarebbe fallita nella CI
+  (job «firmware») dopo la pubblicazione. In locale non si vedeva: `pio` non c'è, e chi
+  aveva fatto il lavoro l'aveva scritto («non eseguito: build ESP32»). L'ha fatto vedere
+  lo script della copia, che avvisava da 800 KB, e l'ha confermato un'immagine costruita
+  sul PC con la stessa libreria del filesystem. Un controllo che non si può eseguire va
+  sostituito con uno che si può (qui: quanti blocchi servono, contati dallo script, che ora
+  si ferma con un errore), non saltato; e un avviso («vicino al limite») che nessuno legge
+  perché il passo è verde deve diventare un errore un passo prima del limite vero. Rimedio:
+  la copia alleggerita (regole d'oro, «Il firmware NON contiene una copia del sito»).
+- ⭐ **Due viste che si danno il cambio nello stesso posto.** Il ritorno («← Tabellone») sta
+  in alto a sinistra in una vista, e in alto a sinistra nell'altra c'è il ritorno al sito; ⚙
+  sta in alto a destra, e lì nell'altra vista ci sono lingua e tema. Il cambio è immediato,
+  quindi il secondo tocco di un doppio tocco cade su quello che è appena comparso sotto il
+  dito: a gara in corso si usciva dal cronometro, senza nessuna domanda (visto con due
+  tocchi a 0, 60, 250 e 450 ms); su ⚙ cambiava il tema. E due attivazioni senza pausa dello
+  stesso ritorno chiedevano due volte lo stesso passo indietro alla cronologia, che arriva
+  dopo: il secondo portava fuori dal sito. Le tavole non lo mostrano e i test coi click
+  ordinati nemmeno: un comando che fa sparire se stesso va provato **premuto due volte**, col
+  puntatore e senza pausa, e guardando che cosa c'è sotto dopo. Rimedio in «Le due viste»
+  («Un gesto, un cambio di vista»).
+- ⭐ **Una misura che non dà due volte lo stesso numero, e una vista che torna a video.** La
+  misura della classifica si controlla sulla pagina vera, quindi dipende da com'è la
+  classifica in quel momento: presa al collegamento e rifatta a gara avviata dà un pixel o
+  due in più (anche sulla versione di prima, allargando la finestra di un pixel). Finché si
+  rimisurava solo quando cambiava qualcosa non si vedeva. Con due viste il tabellone torna a
+  video da nascosto, e lì tutto chiede una misura: i numeri crescevano sotto gli occhi al
+  primo ritorno, in cinque casi su sei provati a gara in corso. Il test «tornati, le misure
+  di prima» c'era, ma a gara ferma, dove le due misure coincidono. Una cosa che «non deve
+  cambiare» va provata nello stato in cui la pagina vive di più (in gara), non in quello in
+  cui si apre. Rimedio: non rimisurare se non è cambiato niente (`firmaUscita`).
+- **Una riga appiccicata in alto, e il fuoco che risale.** `position:sticky` copre quello che
+  le scorre sotto, e il browser considera «a video» anche quello che sta dietro: risalendo
+  coi campi (Maiusc+Tab) il fuoco finiva su un campo nascosto dalla riga della gara.
+  Scendendo no, e col dito nemmeno: si vede solo da tastiera, al contrario. Il documento deve
+  sapere quanto spazio è occupato in alto (`scroll-padding-top` su `<html>`).
+- **Un controllo che guarda se due gemelli sono uguali non guarda se fanno qualcosa.** «🔊
+  delle impostazioni e della riga in alto vanno insieme» passava anche con un 🔊 che non
+  accendeva niente (le due caselle restavano uguali). Le mutazioni della revisione ne hanno
+  lasciate vive otto così: un gemello si prova dall'effetto (la preferenza salvata, il
+  riassunto, lo stato copiato), e un caso che «non c'è» (i comandi con la centralina, l'invito
+  sopra una serie salvata) va provato mettendo la pagina in quel caso.
 - ⭐ **Una pagina a tutto schermo che non scorre, e un comando che resta fuori.** Nella bozza
   delle due viste il corpo col tabellone era alto quanto la finestra e chiuso
   (`height:100svh; overflow:hidden`), e la classifica prendeva «quello che resta». Ma quello

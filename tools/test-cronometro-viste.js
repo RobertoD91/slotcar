@@ -27,7 +27,20 @@
  *     girato la finestra, cambiato lingua o aggiunto guidatori lì);
  *   - «Stop» raggiungibile anche sugli schermi bassi con fascia e avvisi;
  *   - cinque lingue, telefono e iPad nei due versi, chiaro e scuro, niente
- *     scorrimento di lato a 320 px, bersagli di almeno 44 px sul telefono.
+ *     scorrimento di lato a 320 px, bersagli di almeno 44 px sul telefono;
+ *   - due tocchi di fila che non fanno due cose («← Tabellone» sta dove, sul
+ *     tabellone, c'è il ritorno al sito; ⚙ dove ci sono lingua e tema), due
+ *     click senza pausa che fanno un passo indietro solo, il telefono aperto
+ *     direttamente sulle impostazioni;
+ *   - il fuoco: mai sotto la riga della gara risalendo coi campi, e mai perso
+ *     quando un comando della riga se ne va; lo stato e le luci annunciati;
+ *   - la pausa a pagina nascosta senza niente sopra la riga; le stesse misure
+ *     dopo un'andata e ritorno a gara in corso (orologio finto);
+ *   - i gemelli delle impostazioni (🔊, 🔔, stato e avviso del sistema, il
+ *     semaforo in Gara) che fanno davvero quello che dicono; la centralina
+ *     vista dalle impostazioni (la riga senza comandi) e la serie salvata che
+ *     l'invito non copre; la classifica che tiene il suo minimo sugli schermi
+ *     bassi; il titolo della pagina e quanto manca nella riga, mai tagliati.
  */
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8099';
@@ -94,8 +107,12 @@ const bersagliPiccoli = (p, radice) => p.evaluate((radice) => {
 }, radice);
 
 /* Voce, suoni e Web Serial finti (un dongle che risponde alla richiesta di
-   versione e si può staccare), la pagina nascosta finta, e le preferenze. */
+   versione e si può staccare; `cfg.__finto.ver` è la versione che dichiara, e
+   `__feed` gli fa dire dei frame, tre volte l'uno, come la centralina), la
+   pagina nascosta finta, e le preferenze. */
 function finti(cfg) {
+  const finto = cfg.__finto || {};
+  cfg = Object.assign({}, cfg); delete cfg.__finto;
   window.__dialoghi = [];
   class Param { constructor(v) { this.value = v; } setValueAtTime() {} linearRampToValueAtTime() {} exponentialRampToValueAtTime() {} cancelScheduledValues() {} }
   class Nodo { constructor() { this.gain = new Param(1); this.frequency = new Param(440); } connect() { return this; } disconnect() {} start() {} stop() {} }
@@ -109,10 +126,11 @@ function finti(cfg) {
     async open() { this._rs = new ReadableStream({ start(c) { ctrl = c; } }); },
     async close() {}, async setSignals() {},
     getInfo() { return { usbVendorId: 0x1fee, usbProductId: 0x0002 }; },
-    get writable() { return { getWriter: () => ({ async write(b) { if (b[0] === 0x06 && ctrl) ctrl.enqueue(new Uint8Array([0x04, 0x0f, 0, 0, 0])); }, releaseLock() {} }) }; },
+    get writable() { return { getWriter: () => ({ async write(b) { if (b[0] === 0x06 && ctrl) ctrl.enqueue(new Uint8Array((finto.ver || [0x04, 0x0f]).concat([0, 0, 0]))); }, releaseLock() {} }) }; },
     get readable() { return this._rs; }
   };
   window.__stacca = () => { const c = ctrl; fake._rs = null; ctrl = null; c.close(); };
+  window.__feed = (lista) => { for (const f of lista) for (let k = 0; k < 3; k++) if (ctrl) ctrl.enqueue(new Uint8Array(f)); };
   Object.defineProperty(navigator, 'serial', { configurable: true, value: { async requestPort() { return fake; }, addEventListener() {} } });
   window.__nascondi = (v) => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
@@ -380,7 +398,7 @@ const CFG = { sys: 'sim', mode: 'gp', laps: 60, slots: [1, 2, 3, 4], tts: false,
   s = await stato(p);
   ok(s.imp && /In pausa/.test(s.garabar) && /Riprendi/.test(s.garabar), 'pagina nascosta durante la manche: tornando, nelle impostazioni, «In pausa» con «Riprendi»', s.garabar);
   ok(/secondo piano/.test(s.gbNota || ''), 'e sotto il perché, finché vale: ' + (s.gbNota || '').slice(0, 60) + '…');
-  ok(/secondo piano/.test(s.nota || ''), 'la stessa frase anche nella riga di avviso in alto');
+  ok(s.nota === null, 'la stessa frase NON compare anche nella riga di avviso in alto: lì coprirebbe la riga della gara', s.nota);
   await p.click('#gbPause'); await attesa(p, 200);
   s = await stato(p);
   ok(/In gara/.test(s.garabar) && s.gbNota === null, '«Riprendi» dalla riga: di nuovo in gara, e il perché se ne va', [s.garabar, s.gbNota]);
@@ -639,6 +657,372 @@ const CFG = { sys: 'sim', mode: 'gp', laps: 60, slots: [1, 2, 3, 4], tts: false,
   const diversi = new Set(Object.values(titoli)).size;
   ok(diversi === 5, 'i testi delle impostazioni sono tradotti: cinque lingue, cinque versioni', titoli);
   console.log('     it: ' + titoli.it + '\n     de: ' + titoli.de);
+
+  /* ======================================================================= */
+  console.log('\n== DUE TOCCHI DI FILA NON FANNO DUE COSE ==');
+  /* «← Tabellone» sta dove, sul tabellone, c'è il ritorno al sito, e ⚙ dove,
+     nelle impostazioni, ci sono lingua e tema: un secondo tocco nello stesso
+     punto (un doppio tocco, un dito impaziente) usciva dal cronometro a gara in
+     corso, o cambiava il tema. Il secondo tocco, lì e subito, non vale. */
+  const dueTocchi = async (q, sel, ms, dx) => {
+    const r = await q.evaluate((sel) => { const a = document.querySelector(sel).getBoundingClientRect(); return [a.left, a.top, a.width, a.height]; }, sel);
+    const x = r[0] + (dx === undefined ? r[2] / 2 : dx), y = r[1] + r[3] / 2;
+    await q.mouse.click(x, y);
+    if (ms) await attesa(q, ms);
+    await q.mouse.click(x, y);
+    await attesa(q, 700);
+  };
+  const qui = q => q.url().replace(/[#?].*$/, '') === URL;
+  for (const [w, h, ms, dx] of [[820, 1180, 60], [1180, 820, 250], [820, 1180, 450], [390, 844, 120, 12]]) {
+    p = await nuova(w, h);
+    await p.click('#start'); await statoDi(p, 'In gara', 8000);
+    await p.click('#apriImp'); await attesa(p, 200);
+    await dueTocchi(p, '#tornaTab', ms, dx);
+    s = qui(p) ? await stato(p) : {};
+    ok(qui(p) && s.tab && s.stato === 'In gara', w + '×' + h + ', due tocchi a ' + ms + ' ms su «← Tabellone», a gara in corso: si resta nel cronometro, sul tabellone, in gara', p.url());
+    await p.context().close();
+  }
+  p = await nuova(1180, 820);
+  await p.click('#apriImp'); await attesa(p, 200);
+  await p.click('#tornaTab'); await attesa(p, 1200);
+  await p.click('a.back');
+  await p.waitForURL(BASE + '/', { timeout: 5000 }).catch(() => {});
+  ok(p.url() === BASE + '/', 'passato un momento, il ritorno al sito funziona come sempre', p.url());
+  await p.context().close();
+  for (const [w, h] of [[390, 844], [1180, 820]]) {
+    p = await nuova(w, h);
+    const tema = () => p.evaluate(() => [document.documentElement.getAttribute('data-theme'), localStorage.getItem('slotcar.tema')].join());
+    const prima = await tema();
+    await dueTocchi(p, '#apriImp', 120);
+    s = await stato(p);
+    ok(s.imp && s.fuoco === 'impTitolo' && await tema() === prima, w + '×' + h + ', due tocchi su ⚙: le impostazioni, e il secondo tocco non cambia tema né apre il menu della lingua', [s.fuoco, await tema()]);
+    /* …ma un tocco vero, un momento dopo, sì */
+    await attesa(p, 400);
+    await p.click('.themebtn'); await attesa(p, 100);
+    ok(await tema() !== prima, w + '×' + h + ': passato un momento, il pulsante del tema risponde');
+    await p.context().close();
+  }
+  p = await nuova(390, 844);
+  await p.click('#apriImp'); await attesa(p, 200);
+  await dueTocchi(p, '#impNav a[data-sez="pista"]', 100);
+  s = await stato(p);
+  ok(s.imp && s.sez === 'pista' && /^H2:Pista/.test(s.fuoco), 'telefono, due tocchi su una voce dell\'elenco: la sezione, e il secondo tocco non tocca quello che c\'è sotto', [s.sez, s.fuoco]);
+  await p.context().close();
+  /* due attivazioni senza pausa (un doppio click, Invio tenuto premuto): un
+     solo passo indietro nella cronologia, non due (due portavano fuori dal sito) */
+  p = await nuova(1180, 820);
+  await p.click('#apriImp'); await attesa(p, 200);
+  await p.evaluate(() => { const a = document.querySelector('#tornaTab'); a.click(); a.click(); }).catch(() => {});
+  await attesa(p, 800);
+  ok(qui(p) && (await stato(p)).tab, 'due click senza pausa su «← Tabellone»: un solo passo indietro (si resta nel cronometro)', p.url());
+  if (qui(p)) {
+    await p.click('#apriImp'); await attesa(p, 900);
+    await p.focus('#tornaTab');
+    await p.keyboard.press('Enter'); await p.keyboard.press('Enter');
+    await attesa(p, 800);
+    ok(qui(p) && (await stato(p)).tab, 'Invio due volte su «← Tabellone»: lo stesso', p.url());
+  } else ok(false, 'Invio due volte su «← Tabellone»: non provato (la pagina è uscita dal sito)');
+  await p.context().close();
+  /* telefono, dentro una sezione: i passi indietro sono due, e due click di fila non ne fanno quattro */
+  p = await nuova(390, 844);
+  await p.click('#apriImp'); await attesa(p, 200);
+  await p.click('#impNav a[data-sez="gara"]'); await attesa(p, 200);
+  await p.evaluate(() => { const a = document.querySelector('#tornaTab'); a.click(); a.click(); }).catch(() => {});
+  await attesa(p, 800);
+  ok(qui(p) && (await stato(p)).tab, 'telefono, da una sezione, due click senza pausa su «← Tabellone»: il tabellone', p.url());
+  await p.context().close();
+
+  /* ======================================================================= */
+  console.log('\n== «← TABELLONE» È IL TASTO INDIETRO; TELEFONO APERTO DIRETTAMENTE SULLE IMPOSTAZIONI ==');
+  p = await nuova(1180, 820);
+  await p.click('#apriImp'); await attesa(p, 200);
+  await p.click('#tornaTab'); await attesa(p, 400);
+  await p.goForward(); await attesa(p, 300);
+  s = await stato(p);
+  ok(s.imp && s.hash === '#impostazioni', '«← Tabellone» è un passo indietro nella cronologia: «avanti» riporta alle impostazioni', [s.hash, s.tab]);
+  await p.context().close();
+  for (const anc of ['#impostazioni', '#setup']) {
+    p = await nuova(390, 844, CFG, URL + anc);
+    await p.click('#impNav a[data-sez="gara"]'); await attesa(p, 200);
+    s = await stato(p);
+    ok(s.sez === 'gara', 'telefono aperto su ' + anc + ': dall\'elenco alla sezione «gara»', s.hash);
+    await p.click('#tornaTab'); await attesa(p, 700);
+    s = await stato(p);
+    ok(s.tab && s.hash === '', 'e «← Tabellone» porta al tabellone al primo tocco (non all\'elenco)', [s.hash, s.sez]);
+    await p.context().close();
+  }
+
+  /* ======================================================================= */
+  console.log('\n== IL FUOCO NON FINISCE SOTTO LA RIGA DELLA GARA, E NON SI PERDE ==');
+  /* La riga della gara è appiccicata in alto: risalendo coi campi (Maiusc+Tab)
+     il browser porta il campo «a video», cioè sotto di lei. */
+  const sottoLaRiga = q => q.evaluate(() => {
+    const a = document.activeElement, gb = document.querySelector('#garaBar');
+    if (!a || a === document.body || gb.hidden || gb.contains(a)) return null;
+    const r = a.getBoundingClientRect(), g = gb.getBoundingClientRect();
+    const sovr = Math.min(r.bottom, g.bottom) - Math.max(r.top, g.top);
+    return sovr > 2 ? (a.id || a.getAttribute('data-slot') || a.tagName + ':' + (a.textContent || '').trim().slice(0, 14)) + ' ' + Math.round(sovr) + 'px' : null;
+  });
+  for (const [w, h, sez] of [[568, 320, 'guidatori'], [568, 320, 'voce'], [390, 844, 'voce'], [390, 844, 'pista']]) {
+    p = await nuova(w, h, Object.assign({}, CFG, { laps: 400, slots: [1, 2, 3, 4, 5, 6, 7, 8] }));
+    await p.click('#start'); await statoDi(p, 'In gara', 8000);
+    await p.click('#apriImp'); await attesa(p, 150);
+    await p.click('#impNav a[data-sez="' + sez + '"]'); await attesa(p, 150);
+    const fermi = await p.evaluate((sez) => {
+      const f = Array.from(document.querySelectorAll('section[data-sez="' + sez + '"] :is(input, select, button, summary)')).filter(e => e.getClientRects().length && !e.disabled);
+      f[f.length - 1].focus();
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      return f.length;
+    }, sez);
+    const coperti = [];
+    for (let i = 0; i < fermi + 1; i++) {
+      await p.keyboard.press('Shift+Tab');
+      const c = await sottoLaRiga(p);
+      if (c) coperti.push(c);
+    }
+    ok(coperti.length === 0, w + '×' + h + ' «' + sez + '», risalendo ' + fermi + ' campi con Maiusc+Tab a gara in corso: nessuno sotto la riga della gara', coperti.slice(0, 5));
+    await p.context().close();
+  }
+  p = await nuova(1180, 820);
+  await p.click('#start'); await statoDi(p, 'In gara', 8000);
+  await p.click('#apriImp'); await attesa(p, 150);
+  await p.focus('#gbStop'); await p.keyboard.press('Enter'); await attesa(p, 300);
+  s = await stato(p);
+  ok(s.garabar === null && /^H2:Pista|^impTitolo$/.test(s.fuoco), '«Stop» dalla riga con la tastiera: la riga se ne va, e il fuoco va al titolo (non si perde)', s.fuoco);
+  await p.context().close();
+  /* la riga dice lo stato a chi non vede: lo stato è una regione viva, e le
+     luci a parole hanno la loro (quella del tabellone è nascosta con lui) */
+  p = await nuova(1180, 820);
+  await p.click('#start'); await attesa(p, 400);
+  await p.click('#apriImp'); await attesa(p, 300);
+  const vive = await p.evaluate(() => {
+    const st = document.querySelector('#gbStato'), sr = document.querySelector('#gbSr');
+    return { stato: st.getAttribute('role') || st.getAttribute('aria-live'), sr: sr ? sr.getAttribute('aria-live') : null, luci: sr ? sr.textContent : null,
+             tempo: !!document.querySelector('#gbTempo').closest('[aria-live], [role="status"]') };
+  });
+  ok(/status|polite/.test(vive.stato || '') && vive.sr === 'polite' && /Semaforo: \d luc/.test(vive.luci || '') && !vive.tempo,
+     'nella riga lo stato e le luci a parole sono annunciati (regioni vive); il tempo che scorre no', vive);
+  await p.context().close();
+
+  /* ======================================================================= */
+  console.log('\n== LA PAUSA A PAGINA NASCOSTA, SUL TELEFONO: NIENTE SOPRA LA RIGA ==');
+  const MANCHE2 = Object.assign({}, CFG, { mode: 'manche', manche: { n: 2, durataMs: 60000, intervalloMs: 30000 }, opts: { sim: { seed: 7, speed: 10, semaforo: 0 } } });
+  p = await nuova(320, 568, MANCHE2);
+  await p.click('#start'); await statoDi(p, 'In gara', 8000);
+  await p.click('#apriImp'); await attesa(p, 200);
+  await p.evaluate(() => window.__nascondi(true)); await attesa(p, 150);
+  await p.evaluate(() => window.__nascondi(false)); await attesa(p, 250);
+  s = await stato(p);
+  const sopra = await p.evaluate(() => {
+    const n = document.querySelector('#raceNote'), g = document.querySelector('#garaBar').getBoundingClientRect();
+    if (n.hidden) return 0;
+    const r = n.getBoundingClientRect();
+    return Math.max(0, Math.round(Math.min(r.bottom, g.bottom) - Math.max(r.top, g.top)));
+  });
+  ok(s.imp && /In pausa/.test(s.garabar || '') && /secondo piano/.test(s.gbNota || '') && s.nota === null && sopra === 0,
+     'nelle impostazioni il perché della pausa lo dice la riga della gara, e nessuna riga di avviso la copre («Riprendi» si vede)', [s.nota, sopra]);
+  await p.click('#tornaTab'); await attesa(p, 400);
+  await p.evaluate(() => window.__nascondi(true)); await attesa(p, 100);
+  await p.evaluate(() => window.__nascondi(false)); await attesa(p, 250);
+  s = await stato(p);
+  ok(s.tab && /secondo piano/.test(s.nota || ''), 'sul tabellone, tornando alla pagina, la frase compare in alto come prima', s.nota);
+  await p.context().close();
+
+  /* ======================================================================= */
+  console.log('\n== A GARA IN CORSO, ANDATA E RITORNO SENZA CAMBIARE NIENTE: LE STESSE MISURE ==');
+  /* La misura della classifica si prende quando cambia qualcosa, non a ogni
+     giro; rifatta più tardi, con la classifica piena, può dare un pixel o due
+     in più. Tornando dalle impostazioni senza aver cambiato niente i numeri
+     devono restare quelli che erano: non si rimisura. (Orologio finto: la gara
+     è la stessa a ogni passata.) */
+  const assesta = async q => { for (let i = 0; i < 3; i++) { await attesa(q, 120); await q.clock.runFor(60); } };
+  for (const [w, h, n] of [[844, 390, 2], [1180, 820, 8], [1366, 768, 4], [390, 844, 4]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', colorScheme: 'light' });
+    const q = await ctx.newPage();
+    q.on('pageerror', e => errori.push('pageerror: ' + e.message));
+    await q.addInitScript(finti, Object.assign({}, CFG, { laps: 30, slots: Array.from({ length: n }, (_, i) => i + 1), opts: { sim: { seed: 7, speed: 5, semaforo: 0 } } }));
+    await q.clock.install();
+    await q.goto(URL, { waitUntil: 'load' });
+    await q.clock.runFor(300);
+    await q.click('#connect'); await q.clock.runFor(300);
+    await q.click('#start'); await q.clock.runFor(9000); await assesta(q);
+    const prima = await stato(q);
+    await q.click('#apriImp'); await assesta(q);
+    await q.click('#tornaTab'); await assesta(q);
+    const dopo = await stato(q);
+    ok(prima.stato === 'In gara' && dopo.tab && dopo.fs === prima.fs && dopo.disp === prima.disp,
+       w + '×' + h + ', ' + n + ' guidatori, in gara: andata e ritorno dalle impostazioni, --fs ' + prima.fs + ' ' + prima.disp + ' resta', [prima.fs, dopo.fs, dopo.disp]);
+    /* …e una cosa cambiata davvero (un guidatore in più) si rimisura */
+    if (n === 2) {
+      await q.click('#apriImp'); await assesta(q);
+      await q.click('#impNav a[data-sez="guidatori"]'); await assesta(q);
+      for (let i = 0; i < 4; i++) await q.click('#addDriver');
+      await assesta(q);
+      await q.click('#tornaTab'); await assesta(q); await q.clock.runFor(3000); await assesta(q);
+      const poi = await stato(q);
+      ok(poi.tab && poi.righe === 6 && parseFloat(poi.fs) < parseFloat(prima.fs) && poi.docAlto <= poi.vh,
+         'con quattro guidatori aggiunti nelle impostazioni, tornando, la classifica si rimisura (' + prima.fs + ' → ' + poi.fs + ')', [poi.righe, poi.fs, poi.docAlto, poi.vh]);
+    }
+    await ctx.close();
+  }
+
+  /* ======================================================================= */
+  console.log('\n== I GEMELLI DELLE IMPOSTAZIONI FANNO DAVVERO QUELLO CHE DICONO ==');
+  p = await nuova(1180, 820);                                   // voce spenta, suoni accesi
+  await p.click('#apriImp'); await p.click('#impNav a[data-sez="voce"]'); await attesa(p, 150);
+  const salvato = () => p.evaluate(() => { const c = JSON.parse(localStorage.getItem('cronometro.cfg'));
+    return { tts: c.tts, suoni: c.suoni, su: document.querySelector('#tts').checked, giu: document.querySelector('#snd').checked, riass: document.querySelector('#sumVoce').textContent }; });
+  await p.click('#tts2'); await attesa(p, 150);
+  let sv = await salvato();
+  ok(sv.tts === true && sv.su === true && /voce accesa/.test(sv.riass), '🔊 delle impostazioni accende davvero la voce: salvata, sulla riga in alto e nel riassunto', sv);
+  await p.click('#snd2'); await attesa(p, 150);
+  sv = await salvato();
+  ok(sv.suoni === false && sv.giu === false && /suoni spenti/.test(sv.riass), '🔔 delle impostazioni spegne davvero i suoni', sv);
+  const opz = await p.evaluate(() => ({ gara: !!document.querySelector('#garaOpts #opt-sim-semaforo'), pista: !!document.querySelector('#sysOpts #opt-sim-semaforo'), seme: !!document.querySelector('#sysOpts #opt-sim-seed') }));
+  ok(opz.gara && !opz.pista && opz.seme, 'il semaforo si sceglie nella sezione Gara; le altre opzioni della pista in Pista', opz);
+  await p.context().close();
+  /* lo stato del collegamento e l'avviso del sistema, ripetuti in Pista: un dongle che si dichiara vecchio */
+  p = await nuova(1180, 820, Object.assign({}, CFG, { sys: 'oxigen', opts: { oxigen: { semaforo: 2 } }, __finto: { ver: [0x04, 0x0a] } }));
+  await p.click('#invConnetti');
+  await p.waitForFunction(() => /agganciato/.test(document.querySelector('#sysState').textContent), null, { timeout: 8000 });
+  await p.click('#apriImp'); await p.click('#impNav a[data-sez="pista"]'); await attesa(p, 150);
+  const pista = await p.evaluate(() => {
+    const v = e => (e.getClientRects().length ? e.textContent : null);
+    return { st: v(document.querySelector('#sysState2')), cls: document.querySelector('#sysState2').className, nota: v(document.querySelector('#sysNote2')), nota1: document.querySelector('#sysNote').textContent };
+  });
+  ok(/v4\.10/.test(pista.st || '') && /agganciato/.test(pista.st || '') && /syspill/.test(pista.cls), 'in Pista, accanto a «Disconnetti», lo stato del collegamento: ' + pista.st, pista);
+  ok(!!pista.nota && /4\.13a/.test(pista.nota) && pista.nota === pista.nota1, 'e l\'avviso del sistema (un dongle che si dichiara vecchio), lo stesso che sul tabellone sta sotto la classifica', pista.nota);
+  await p.context().close();
+
+  /* ======================================================================= */
+  console.log('\n== LA CENTRALINA, DALLE IMPOSTAZIONI: LA RIGA SENZA COMANDI; LA SERIE SALVATA ==');
+  /* I frame della centralina, nel formato della cattura vera (come in
+     test-cronometro-serie.js). */
+  const bcd = x => ((Math.floor(x / 10) % 10) << 4) | (x % 10);
+  let conta = 0x20;
+  const chiudi = f => { let somma = 0; for (let i = 1; i <= 17; i++) somma += f[i]; f[18] = (somma + f[19]) & 0xff; return f; };
+  const testaFrame = () => [0xE0, (conta++) & 0xff, 0x15, 0x03, 0, 0, 0];
+  const fase = (code, dt) => chiudi(testaFrame().concat([dt || 0, code, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xEB]));
+  const giro = (corsia, giri, ms) => chiudi(testaFrame().concat([0x1B, 0, 0, 0x80 >> (corsia - 1), bcd(Math.floor(giri / 100)), bcd(giri % 100)],
+    ms == null ? [0, 0xAA, 0xAA, 0xAA, 0xAA] : [0, bcd(Math.floor(ms / 60000)), bcd(Math.floor(ms / 1000) % 60), bcd(Math.floor((ms % 1000) / 10)), bcd((ms % 10) * 10)], [0, 0, 0xEB]));
+  const dai = async (q, lista) => { await q.evaluate(l => window.__feed(l), lista); await attesa(q, 250); };
+  p = await nuova(1180, 820, Object.assign({}, CFG, { sys: 'ds300', slots: [1, 2, 3, 4, 5, 6], serieDs: { on: true, corsie: null, manche: 3 } }));
+  await p.click('#invConnetti'); await attesa(p, 400);
+  await p.click('#apriImp'); await p.click('#impNav a[data-sez="guidatori"]'); await attesa(p, 150);
+  ok((await stato(p)).garabar === null, 'centralina collegata, nessuna gara: la riga non c\'è');
+  await dai(p, [fase(0xA1, 0x3A)]);
+  await dai(p, [fase(0xA2)]);
+  s = await stato(p);
+  const comandi = () => p.evaluate(() => ['#gbPause', '#gbStop'].filter(x => document.querySelector(x).getClientRects().length).join());
+  ok(s.imp && /Pronti/.test(s.garabar || '') && /Semaforo: 5 luci/.test(s.garabar) && /Torna al tabellone/.test(s.garabar) && await comandi() === '',
+     'il semaforo della centralina, visto dalle impostazioni: «Pronti…», le luci, il ritorno; né «Stop» né «Pausa» (la gara è sua)', [s.garabar, await comandi()]);
+  await dai(p, [fase(0xA3), giro(1, 1, null), giro(2, 1, null), giro(1, 2, 7010), giro(2, 2, 7020)]);
+  s = await stato(p);
+  ok(s.imp && /In gara/.test(s.garabar || '') && await comandi() === '', 'in gara: la riga dice «In gara», sempre senza comandi', [s.garabar, await comandi()]);
+  await dai(p, [fase(0xA4)]);
+  await attesa(p, 300);
+  s = await stato(p);
+  ok(s.imp && s.garabar === null, 'la centralina chiude la gara: la riga se ne va', s.garabar);
+  await p.click('#tornaTab'); await attesa(p, 400);
+  const serie = () => p.evaluate(() => ({ vista: document.querySelector('#race').getAttribute('data-vista'), invito: !!document.querySelector('#invito').getClientRects().length,
+    righe: document.querySelectorAll('#board tr').length, wrap: !!document.querySelector('#tbwrap').getClientRects().length }));
+  let sd = await serie();
+  ok(sd.vista === 'serieDs' && !sd.invito && sd.wrap && sd.righe === 6, 'sul tabellone, fra le manche, la classifica della serie', sd);
+  /* la pagina ricaricata: scollegata, ma la serie salvata c'è: l'invito non la copre */
+  await p.reload({ waitUntil: 'load' }); await attesa(p, 400);
+  sd = await serie();
+  s = await stato(p);
+  ok(s.connetti === 'Connetti' && sd.vista === 'serieDs' && !sd.invito && sd.wrap && sd.righe === 6,
+     'dopo una ricarica (scollegati) resta la classifica della serie salvata: l\'invito non la copre', sd);
+  /* …e la pagina aperta direttamente sulle impostazioni, con una classifica che
+     c'è già: tornando al tabellone si misura (non c'è una misura di prima da
+     tenere: «se non è cambiato niente non si rimisura» vale solo per quello
+     che era stato misurato) */
+  const fsSerie = s.fs;
+  await p.evaluate(() => { location.hash = '#impostazioni/gara'; });
+  await p.reload({ waitUntil: 'load' }); await attesa(p, 400);
+  ok((await stato(p)).imp, 'la stessa pagina ricaricata sulle impostazioni');
+  await p.click('#tornaTab'); await attesa(p, 500);
+  s = await stato(p);
+  ok(s.tab && parseFloat(fsSerie) >= 24 && s.fs === fsSerie && s.docAlto <= s.vh,
+     'tornati al tabellone, la classifica della serie è misurata come su una pagina aperta lì (--fs ' + fsSerie + ')', [s.fs, fsSerie]);
+  await p.context().close();
+
+  /* ======================================================================= */
+  console.log('\n== GLI SCHERMI BASSI: LA CLASSIFICA TIENE IL SUO MINIMO, E IL DOCUMENTO SCORRE ==');
+  for (const [w, h] of [[568, 320], [667, 375]]) {
+    p = await conFascia(w, h, BASSA, true);
+    await p.clock.runFor(300);
+    await p.click('#start');
+    await p.clock.runFor(32000);
+    await attesa(p, 200); await p.clock.runFor(200); await attesa(p, 100); await p.clock.runFor(200);
+    const bassa = await p.evaluate(() => {
+      const r = document.querySelector('#tbwrap').getBoundingClientRect();
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      const giu = window.scrollY;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      /* fin dove arriva il tabellone, e fin dove si può scorrere */
+      const fondo = document.querySelector('#vistaTab').getBoundingClientRect().bottom + window.scrollY;
+      return { alta: Math.round(r.height), docAlto: document.documentElement.scrollHeight, vh: innerHeight, giu: Math.round(giu), fondo: Math.round(fondo) };
+    });
+    ok(bassa.alta >= 100, w + '×' + h + ', fascia + intervallo: la classifica non scende sotto il suo minimo (' + bassa.alta + ' px)', bassa);
+    ok(bassa.fondo <= bassa.docAlto + 1 && (bassa.docAlto <= bassa.vh || bassa.giu >= bassa.docAlto - bassa.vh - 1),
+       w + '×' + h + ': niente resta tagliato fuori: il tabellone finisce dentro il documento (' + bassa.fondo + '/' + bassa.docAlto + '), e quello che non sta nella finestra (' + bassa.vh + ') si raggiunge scorrendo (' + bassa.giu + ' px)', bassa);
+    /* …scorrendo davvero, con la rotella (o col dito): un corpo chiuso
+       (`overflow:hidden`) si lascia scorrere da uno script, ma non da chi usa la pagina */
+    if (bassa.docAlto > bassa.vh) {
+      await p.mouse.move(Math.round(w / 2), 30);
+      await p.mouse.wheel(0, 600);
+      await attesa(p, 300);
+      const sceso = await p.evaluate(() => Math.round(window.scrollY));
+      ok(sceso > 0, w + '×' + h + ': il documento scorre con la rotella (' + sceso + ' px)', sceso);
+      await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    }
+    await p.context().close();
+  }
+
+  /* ======================================================================= */
+  console.log('\n== LA RIGA IN ALTO E LA RIGA DELLA GARA, SENZA PEZZI TAGLIATI ==');
+  /* Telefono in orizzontale: il titolo della pagina intero (cede prima il nome
+     del sito accanto alla freccia). */
+  /* (al centesimo di pixel: il testo contro il suo riquadro; un elemento fatto
+     di pezzi si guarda pezzo per pezzo, e un pezzo non deve nemmeno finire
+     sotto il bordo di chi lo contiene) */
+  const tagliato = (q, sel) => q.evaluate((sel) => {
+    const e = document.querySelector(sel);
+    if (!e || !e.getClientRects().length) return null;
+    const fuori = e.getBoundingClientRect();
+    return (e.children.length ? Array.from(e.children) : [e]).some(x => {
+      if (!x.textContent) return false;
+      const r = document.createRange(); r.selectNodeContents(x);
+      const t = r.getBoundingClientRect(), b = x.getBoundingClientRect();
+      return !b.width || t.width - b.width > 0.5 || b.bottom > fuori.bottom + 0.5 || b.right > fuori.right + 0.5;
+    });
+  }, sel);
+  for (const lang of LINGUE) {
+    const tagli = [];
+    for (const [w, h] of [[568, 320], [667, 375], [736, 414], [760, 400]]) {
+      p = await nuova(w, h, Object.assign({}, CFG, { lang }));
+      if (await tagliato(p, '#titoloTab') !== false) tagli.push(w + '×' + h + ' «' + await p.evaluate(() => document.querySelector('#titoloTab').textContent) + '»');
+      await p.context().close();
+    }
+    ok(tagli.length === 0, lang + ', telefono in orizzontale: il titolo della pagina è intero nella riga in alto', tagli);
+  }
+  /* La riga della gara: quanto manca e quale manche, interi, anche a 320 px e in pausa */
+  for (const [w, h, lang] of [[320, 568, 'de'], [320, 568, 'it'], [390, 844, 'fr'], [768, 1024, 'it'], [768, 1024, 'de'], [820, 1180, 'es']]) {
+    p = await nuova(w, h, Object.assign({}, MANCHE2, { lang }));
+    await p.click('#start'); await attesa(p, 1500);
+    await p.click('#apriImp'); await attesa(p, 250);
+    const inGara = await tagliato(p, '#gbGuida');
+    const alta1 = await p.evaluate(() => document.querySelector('#garaBar').offsetHeight);
+    await p.click('#gbPause'); await attesa(p, 250);
+    const inPausa = await tagliato(p, '#gbGuida');
+    const alta2 = await p.evaluate(() => document.querySelector('#garaBar').offsetHeight);
+    const testoGuida = await p.evaluate(() => document.querySelector('#gbGuida').textContent);
+    ok(inGara === false && inPausa === false, w + '×' + h + ' ' + lang + ': nella riga della gara quanto manca e quale manche sono interi, in gara e in pausa («' + testoGuida + '»)', [inGara, inPausa]);
+    ok(alta1 === alta2, w + '×' + h + ' ' + lang + ': e la riga non cambia altezza fra «Pausa» e «Riprendi» (' + alta1 + ' px)', [alta1, alta2]);
+    await p.context().close();
+  }
 
   console.log('\n== ERRORI JS ==');
   ok(errori.length === 0, 'nessun errore JS', errori.slice(0, 5));

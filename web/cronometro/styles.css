@@ -835,6 +835,17 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .tools{gap:4px 6px}
 }
 
+@media (max-width:760px){
+  /* Telefono in orizzontale (fino a 760 px): del ritorno al sito resta la
+     freccia anche qui, come sul telefono in verticale. Col nome per esteso il
+     titolo della pagina restava «W…» («← Slot Car Web Tools» intero accanto). */
+  .testata .backtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .testata .back{min-width:36px;justify-content:center;font-size:18px}
+  /* …e gli spazi stretti come lì: in tedesco («Web-Zeitmessung», con
+     «Einstellungen» accanto) a 568 px mancavano ancora 14 px */
+  .testata{gap:6px 8px}
+  .tools{gap:4px 6px}
+}
 @media (max-width:420px){
   /* Gli interruttori e l'esportazione col solo simbolo: il nome resta per il
      lettore di schermo (e, per gli interruttori, nel suggerimento). Così
@@ -989,6 +1000,11 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
 /* ⭐ Gara in corso: la riga in cima, sempre visibile (`sticky`), col colore
    dello stato (verde in gara, ambra al semaforo, in pausa e fra le manche)
    anche nel bordo, mai solo nel testo. */
+/* Finché la riga si vede (app.js mette `gbsu` su <html>, che è quello che
+   scorre) il documento tiene libero in alto lo spazio che occupa: un campo che
+   prende il fuoco risalendo con Maiusc+Tab si ferma sotto di lei, non dietro.
+   `--gb` è la sua altezza, misurata. */
+html.gbsu{scroll-padding-top:calc(var(--gb,58px) + 12px)}
 .garabar{position:sticky;top:0;z-index:8;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;
          padding:6px 8px 6px 14px;margin-bottom:10px;background:var(--card);border:1px solid var(--bd);
          border-left:8px solid var(--mut);border-radius:12px;box-shadow:0 -8px 0 0 var(--bg),0 4px 14px rgba(0,0,0,.18)}
@@ -998,8 +1014,17 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
 .garabar.on .gbStato{color:var(--ok)}
 .garabar.warn .gbStato{color:var(--warn)}
 .gbTempo{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.gbGuida{flex:1 1 8em;min-width:0;color:var(--mut);font-weight:600;font-variant-numeric:tabular-nums;
-         overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Quanto manca, in due pezzi che non si spezzano («Restano: 0:26», «· Manche 1
+   di 2»): se non stanno su una riga si va a capo fra i due, su due righe al
+   massimo, che stanno nell'altezza dei pulsanti accanto (la riga non cresce).
+   Prima era una riga sola coi puntini, e a cedere era il numero della manche
+   («Noch: 0:26 · L…»). I puntini restano l'ultima risorsa, pezzo per pezzo. */
+.gbGuida{flex:1 1 8em;min-width:0;display:flex;flex-wrap:wrap;align-content:center;column-gap:.35em;
+         max-height:2.5em;overflow:hidden;color:var(--mut);font-weight:600;
+         font-variant-numeric:tabular-nums;line-height:1.25}
+.gbGuida > span{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gbGuida > span:first-child{flex-shrink:0}
+.gbGuida > span:empty{display:none}
 .gbGuida.allarme{color:var(--warn)}
 .gbComandi{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .gbComandi button,.gbComandi .navbtn{min-height:44px;padding:8px 16px;font-size:15px}
@@ -1060,7 +1085,17 @@ pre#log{background:var(--bg);border:1px solid var(--bd);border-radius:10px;paddi
   .gbComandi .lungo{display:none}
   .gbComandi .corto{display:inline}
   .garabar{padding:6px 8px 8px 10px;gap:2px 12px}
+  /* accanto a stato e tempo quanto manca sta su una riga sola (se andasse a
+     capo la riga della gara cambierebbe altezza da uno stato all'altro) */
+  .gbGuida{flex-wrap:nowrap;max-height:1.25em}
   .sez{padding:12px}
+}
+@media (max-width:479.98px){
+  /* telefono in verticale: quanto manca ha una riga sua, fra stato e comandi
+     (accanto a «Intervallo 0:40» non c'è posto per «poi manche 2») */
+  .gbGuida{order:1;flex:1 1 100%;flex-wrap:wrap;max-height:2.5em}
+  .gbComandi{order:2}
+  .gbNota{order:3}
 }
 /* ⭐ Nelle impostazioni tutto quello che si tocca è alto almeno 44 px (sull'iPad
    si usa col dito), e i campi hanno il testo a 16 px (sotto, Safari su iPhone

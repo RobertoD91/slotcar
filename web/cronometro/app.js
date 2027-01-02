@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.10.3";
+  var APP_VERSION = "0.11.0";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg", serieDs: "cronometro.serieDs" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -41,6 +41,7 @@
     vistaTab: $("vistaTab"), vistaImp: $("vistaImp"), impNav: $("impNav"), impPannelli: $("impPannelli"),
     titoloTab: $("titoloTab"), impTitolo: $("impTitolo"),
     garaBar: $("garaBar"), gbStato: $("gbStato"), gbTempo: $("gbTempo"), gbGuida: $("gbGuida"),
+    gbG1: $("gbG1"), gbG2: $("gbG2"), gbSr: $("gbSr"), gbTorna: $("gbTorna"),
     gbPause: $("gbPause"), gbStop: $("gbStop"), gbNota: $("gbNota"),
     invito: $("invito"), invConnetti: $("invConnetti"), invPista: $("invPista"), invConn: $("invConn"), invVia: $("invVia"),
     invRPista: $("invRPista"), invRGara: $("invRGara"), invRSem: $("invRSem"), invRSemRiga: $("invRSemRiga"), invRDrv: $("invRDrv"),
@@ -1936,6 +1937,30 @@
     return lo;
   }
 
+  /* ⭐ Andata e ritorno dalle impostazioni senza cambiare niente: le misure
+     restano quelle che erano. La misura si prende quando cambia qualcosa (la
+     finestra, le righe, le colonne, la lingua), non a ogni giro, e il controllo
+     sulla pagina vera dipende da com'è la classifica in quel momento: rifatta
+     più tardi, a gara avviata, può dare un pixel o due in più (succede anche
+     allargando la finestra di un pixel). Tornando dal tabellone nascosto tutto
+     chiede di rimisurare (la vista che ricompare, il riquadro che torna ad
+     avere un'altezza), e i numeri facevano un salto sotto gli occhi, per
+     niente. `firmaMisure` dice con che cosa è misurata la classifica; quella
+     presa lasciando il tabellone (`firmaUscita`) vale finché, tornati, è
+     ancora la stessa: alla prima cosa cambiata davvero si misura, e da lì
+     come sempre. Vale solo se, lasciando il tabellone, la classifica era
+     davvero misurata così (`firmaFatta`, scritta in fondo a ogni misura) e
+     nessuna misura era in attesa: una pagina aperta direttamente sulle
+     impostazioni, o un cambio arrivato un attimo prima di ⚙, tornando si
+     misurano. */
+  var firmaUscita = null, firmaFatta = null;
+  function firmaMisure() {
+    if (els.vistaTab.hidden || els.tbwrap.hidden || !els.board.children.length) return null;
+    var r = els.tbwrap.getBoundingClientRect();
+    return [Math.round(r.width * 10), Math.round(r.height * 10), els.tbwrap.clientWidth,
+            els.board.children.length, chiaveMisure, I18N.current].join("|");
+  }
+
   function misura() {
     /* ⭐ Le due viste: a tabellone nascosto (si è nelle impostazioni), o con
        l'invito al posto della classifica, non c'è niente da misurare: un
@@ -1946,6 +1971,10 @@
     var d = dec();
 
     if (!n) return;
+    if (firmaUscita) {
+      if (firmaMisure() === firmaUscita) return;
+      firmaUscita = null;
+    }
 
     /* ⭐ Lo spazio della classifica è quello del suo riquadro: nella vista a
        tutto schermo `.tbwrap` prende tutto quello che resta fra la striscia e la
@@ -2045,6 +2074,7 @@
       fs = nuovo;
       scrivi("fs", fs);
     }
+    firmaFatta = firmaMisure();
   }
 
   window.addEventListener("resize", chiediMisura);
@@ -2838,8 +2868,14 @@
   var giriVista = 0;               // quante volte la vista è stata ridisegnata (vedi `seNonTorna`)
   function mostraVista() {
     giriVista++;
+    inViaggio = null;                // il passo indietro chiesto da `vai` è arrivato (o non arriva più)
     var dove = leggiIndirizzo();
     var imp = dove.vista === "imp";
+    /* si lascia il tabellone: con che cosa era misurato (vedi `misura`) */
+    if (imp && !els.vistaTab.hidden) {
+      var firma = firmaMisure();
+      firmaUscita = firma && !misuraChiesta && firma === firmaFatta ? firma : null;
+    }
     if (dove.storta) {
       try { history.replaceState(history.state, "", location.pathname + location.search + "#impostazioni"); } catch (e) {}
     }
@@ -2889,9 +2925,11 @@
     primaVista = true;
     if (imp) { renderGaraBar(); renderRiassunti(); }
     else {
+      segnaRiga();
       /* ⭐ Tornati al tabellone le misure si rifanno: mentre era nascosto non
          aveva dimensioni (e intanto possono essere cambiati guidatori, lingua,
-         sistema, finestra). Subito, e di nuovo al prossimo fotogramma. */
+         sistema, finestra). Subito, e di nuovo al prossimo fotogramma. Se non è
+         cambiato niente restano quelle di prima (`firmaUscita`, in `misura`). */
       misura(); etichetteIntere(true); chiediMisura();
     }
   }
@@ -2910,14 +2948,22 @@
       rimedio(); fuocoChiesto = true; mostraVista();
     }, 400);
   }
+  /* ⭐ Un passo indietro chiesto da `vai` arriva dopo, con `popstate`: finché
+     non è arrivato, un secondo gesto non ne chiede un altro. Due click di fila
+     su «← Tabellone» (o Invio tenuto premuto) facevano due volte lo stesso
+     passo indietro, e il secondo portava fuori dal sito, a gara in corso.
+     `inViaggio` dice verso dove ("tab" o "imp"); lo azzera `mostraVista`. */
+  var inViaggio = null;
   /* `dove`: "tab", "imp" (l'elenco) o "imp/<sezione>". */
   function vai(dove) {
+    if (inViaggio) return;
     var base = location.pathname + location.search;
     var d = passi();
     fuocoChiesto = true;
     if (dove === "tab") {
       if (leggiIndirizzo().vista !== "imp") { fuocoChiesto = false; return; }
       if (d > 0) {
+        inViaggio = "tab";
         history.go(-d);                                 // come il tasto indietro: ridisegna `popstate`
         seNonTorna(function () { history.replaceState(null, "", base); });
         return;
@@ -2932,6 +2978,7 @@
     else if (dove === "imp") {
       /* «← Impostazioni», sul telefono: dalla sezione all'elenco */
       if (d >= 2) {
+        inViaggio = "imp";
         history.back();
         seNonTorna(function () { history.replaceState({ imp: 1 }, "", base + hash); });
         return;
@@ -2942,13 +2989,54 @@
     else history.pushState({ imp: d + 1 }, "", base + hash);
     mostraVista();
   }
+  /* ⭐ Un secondo tocco nello stesso punto, subito dopo un cambio di vista, non
+     vale. Le viste si danno il cambio nello stesso posto: «← Tabellone» sta
+     dove, sul tabellone, c'è il ritorno al sito, e ⚙ dove, nelle impostazioni,
+     ci sono lingua e tema. Un doppio tocco (un dito impaziente, un tocco che
+     rimbalza) col secondo usciva dal cronometro, a gara in corso e senza
+     nessuna domanda, o cambiava il tema. Per `DOPPIO_MS` dopo un cambio di
+     vista chiesto con un tocco, un altro tocco entro `DOPPIO_PX` da quel punto
+     si butta: sia il click (i collegamenti, i pulsanti) sia il mousedown (un
+     menu a tendina si apre lì). Altrove, e dopo, tutto risponde: «Stop» non è
+     mai sotto un cambio di vista. Lo decide `pointerdown`, che ha la posizione
+     vera del dito; l'istante è quello degli eventi (`timeStamp`), non quello
+     dell'orologio della pagina. Da tastiera non c'è niente da buttare: il
+     fuoco, dopo il cambio, è sul titolo della vista. */
+  var DOPPIO_MS = 700, DOPPIO_PX = 40;
+  var gesto = null;                  // {t, x, y}: il tocco che ha cambiato vista
+  var toccoDoppio = false;           // il tocco in corso è il secondo, nello stesso punto
+  document.addEventListener("pointerdown", function (e) {
+    toccoDoppio = !!gesto && e.timeStamp - gesto.t < DOPPIO_MS &&
+      Math.abs(e.clientX - gesto.x) <= DOPPIO_PX && Math.abs(e.clientY - gesto.y) <= DOPPIO_PX;
+  }, true);
+  function buttaDoppio(e) {
+    if (!toccoDoppio) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  document.addEventListener("mousedown", buttaDoppio, true);
+  document.addEventListener("click", function (e) {
+    buttaDoppio(e);
+    toccoDoppio = false;             // il click chiude il tocco
+  }, true);
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("[data-vai]") : null;
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
+    /* un tocco vero (da tastiera `detail` è 0, e non c'è un punto da ricordare) */
+    gesto = e.detail > 0 ? { t: e.timeStamp, x: e.clientX, y: e.clientY } : null;
     vai(a.getAttribute("data-vai"));
   });
-  window.addEventListener("popstate", mostraVista);
+  window.addEventListener("popstate", function () {
+    /* «← Tabellone» da una pagina aperta direttamente sulle impostazioni (un
+       segnalibro, «#setup»): sul telefono la sezione è un passo in più, e il
+       passo indietro porta all'elenco, perché nella cronologia il tabellone non
+       c'è: serviva un secondo tocco. Il tabellone prende il posto dell'elenco. */
+    if (inViaggio === "tab" && leggiIndirizzo().vista === "imp") {
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    }
+    mostraVista();
+  });
   window.addEventListener("hashchange", mostraVista);
   if (mqLargo) {
     if (mqLargo.addEventListener) mqLargo.addEventListener("change", mostraVista);
@@ -2984,41 +3072,78 @@
        «aperta», ma la riga serve proprio lì, con «Stop» che annulla il via) */
     var st = race.state;
     var viva = st === "countdown" || st === "running" || st === "paused" || st === "break";
+    /* chi ha il fuoco su un comando della riga non lo deve perdere quando il
+       comando se ne va (vedi sotto) */
+    var att = document.activeElement;
+    var nellaRiga = !!att && !els.garaBar.hidden && els.garaBar.contains(att);
     els.garaBar.hidden = !viva;
     els.vistaImp.classList.toggle("ingara", viva);
-    if (!viva) return;
-    testo(els.gbStato, t("state." + race.state));
-    var cls = "garabar " + (race.state === "running" ? "on" : "warn");
-    if (els.garaBar.className !== cls) els.garaBar.className = cls;
-    /* i comandi: gli stessi della barra del tabellone, e solo dove lì sono accesi */
-    els.gbPause.hidden = els.pause.disabled;
-    scriviChiave(els.gbPause, race.state === "paused" ? "btn.resume" : "btn.pause");
-    els.gbStop.hidden = els.stop.disabled;
-    testo(els.gbTempo, RACE.formatClock(race.elapsedMs()).replace(/\.\d+$/, ""));
-    /* perché è in pausa, se l'ha messa la pagina (vedi `renderNotaManche`) */
-    var perche = race.state === "paused" && pausaDaNascosta && !!race.infoManche();
-    els.gbNota.hidden = !perche;
-    if (perche) scriviChiave(els.gbNota, "note.autoPause");
-    scriviGuidaBar();
+    segnaRiga();
+    if (viva) {
+      testo(els.gbStato, t("state." + race.state));
+      var cls = "garabar " + (race.state === "running" ? "on" : "warn");
+      if (els.garaBar.className !== cls) els.garaBar.className = cls;
+      /* i comandi: gli stessi della barra del tabellone, e solo dove lì sono accesi */
+      els.gbPause.hidden = els.pause.disabled;
+      scriviChiave(els.gbPause, race.state === "paused" ? "btn.resume" : "btn.pause");
+      els.gbStop.hidden = els.stop.disabled;
+      testo(els.gbTempo, RACE.formatClock(race.elapsedMs()).replace(/\.\d+$/, ""));
+      /* perché è in pausa, se l'ha messa la pagina (vedi `renderNotaManche`) */
+      var perche = race.state === "paused" && pausaDaNascosta && !!race.infoManche();
+      els.gbNota.hidden = !perche;
+      if (perche) scriviChiave(els.gbNota, "note.autoPause");
+      scriviGuidaBar();
+    }
+    /* ⭐ Il comando premuto non c'è più («Stop» con la tastiera chiude la gara e
+       la riga se ne va; allo scadere «Pausa» sparisce): il fuoco finiva sul
+       corpo della pagina, e chi usa la tastiera ripartiva dalla cima. Va al
+       ritorno al tabellone, se la riga c'è ancora, o al titolo di quello che si
+       sta guardando. */
+    if (nellaRiga && !att.getClientRects().length && !els.vistaImp.hidden) {
+      try { (viva ? els.gbTorna : titoloAperto()).focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+  /* Il titolo di quello che si vede nelle impostazioni: la sezione aperta, o
+     «Impostazioni» (sul telefono, nell'elenco). */
+  function titoloAperto() {
+    var h = els.impPannelli.querySelector("section[data-sez]:not([hidden]) > h2");
+    return h && h.getClientRects().length ? h : els.impTitolo;
+  }
+  /* ⭐ La riga della gara è appiccicata in alto, e il browser non lo sa: quando
+     porta «a video» il campo che prende il fuoco (risalendo con Maiusc+Tab) lo
+     lascia sotto di lei. Finché la riga si vede, il documento tiene libero in
+     alto lo spazio che occupa (`scroll-padding-top`, nel foglio di stile: la
+     classe sta su <html>, che è quello che scorre). */
+  function segnaRiga() {
+    document.documentElement.classList.toggle("gbsu", !els.garaBar.hidden && !els.vistaImp.hidden);
   }
   function scriviGuidaBar() {
     if (els.garaBar.hidden) return;
-    /* durante le luci, il semaforo a parole (le stesse del lettore di schermo) */
-    if (sem.fase !== "spento" && els.semSr.textContent) {
-      testo(els.gbGuida, els.semSr.textContent);
+    /* durante le luci, il semaforo a parole (le stesse del lettore di schermo:
+       quelle del tabellone stanno in una regione viva che adesso è nascosta con
+       lui, e qui hanno la loro) */
+    var luci = sem.fase !== "spento" && els.semSr.textContent ? els.semSr.textContent : "";
+    testo(els.gbSr, luci);
+    if (luci) {
+      testo(els.gbG1, luci); testo(els.gbG2, "");
       els.gbGuida.classList.toggle("allarme", sem.fase === "ann");
       return;
     }
     if (!ultimaGuida) return;
     var g = ultimaGuida;
-    testo(els.gbGuida, g.lbl + ": " + g.val + (g.sub ? " · " + g.sub : ""));
+    /* due pezzi che non si spezzano («Restano: 0:26» e «· Manche 1 di 2»): dove
+       non stanno su una riga si va a capo fra i due, invece di tagliare il
+       numero della manche coi puntini */
+    testo(els.gbG1, g.lbl + ": " + g.val);
+    testo(els.gbG2, g.sub ? "· " + g.sub : "");
     els.gbGuida.classList.toggle("allarme", g.cls === "dieci" || g.cls === "minuto" || g.cls === "ultimo");
   }
   /* L'elenco delle sezioni, appiccicato in alto sugli schermi larghi, sta sotto
-     la riga della gara, che è alta una o due righe: la sua altezza la dice lei. */
+     la riga della gara, che è alta una o due righe: la sua altezza la dice lei
+     (a <html>: serve anche allo spazio tenuto libero in alto, `segnaRiga`). */
   if ("ResizeObserver" in window) {
     new ResizeObserver(function () {
-      els.vistaImp.style.setProperty("--gb", els.garaBar.offsetHeight + "px");
+      document.documentElement.style.setProperty("--gb", els.garaBar.offsetHeight + "px");
     }).observe(els.garaBar);
   }
 
@@ -3446,11 +3571,15 @@
      niente. Tornando alla pagina si guarda subito l'ora (`guarda`): un timer
      rallentato può aver mancato lo scadere. E se la manche è ancora nella
      pausa della pagina nascosta, lo si dice anche in alto (`nota`): la riga
-     sotto la classifica, sugli schermi bassi, sta sotto la barra dei comandi. */
+     sotto la classifica, sugli schermi bassi, sta sotto la barra dei comandi.
+     Solo sul tabellone: nelle impostazioni la stessa frase sta già nella riga
+     della gara, sotto «Riprendi», e la riga di avviso in alto la coprirebbe
+     per dodici secondi (sul telefono è alta sei righe: copriva intestazione,
+     stato e «Riprendi»). */
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) {
       guarda();
-      if (pausaDaNascosta && race.state === "paused") nota("note.autoPause");
+      if (pausaDaNascosta && race.state === "paused" && els.vistaImp.hidden) nota("note.autoPause");
       return;
     }
     if (race.state === "countdown") {
