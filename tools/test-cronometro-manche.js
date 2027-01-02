@@ -708,11 +708,90 @@ function strumenti(page) {
     ok(g.laps === '4' && g.last === '—' && /senza tempo/i.test(g.etq + ' ' + g.lastL) && g.bst === prima.bst,
        'il giro a cavallo della pausa conta (4) e non ha tempo: «—», «senza tempo», e il migliore resta ' + g.bst + ' (niente 26 secondi)');
     ok(!(await T.detto()).slice(nDetto).some(x => /giro 4/.test(x)), 'la voce lo tratta come gli altri giri senza tempo: non lo annuncia');
-    await passa(1700); await T.run(3000);
+    /* un giro da 3,2 s (non 3,0 giusti: coi tempi veri del browser fra un comando e
+       l'altro, un giro da 3000 ms esce 0:03.00 oppure 0:02.99) */
+    await passa(1900); await T.run(3000);
     g = await rigaG();
     ok(g.laps === '5' && /^0:0[34]\.\d\d$/.test(g.last) && !/senza tempo/i.test(g.etq + g.lastL), 'il giro dopo ha di nuovo il suo tempo: ' + g.last);
   }
   await ctx.close();
+
+  /* Il motore in pausa non conta, e il dato di un passaggio arriva fino a 0,9 s
+     dopo: il giro chiuso poco prima della Pausa arriva a gara già in pausa. Il
+     sistema lo tiene da parte e lo dà al motore a «Riprendi» (qui si prova con
+     la pagina vera, che comanda prima il motore e poi il sistema). Il passaggio
+     IN FRENATA di poco dopo la Pausa, arrivato oltre il secondo di tolleranza,
+     nel GP resta scartato, come sempre; nella gara a manche (più sotto) conta. */
+  console.log('\n== OXIGEN, GP: IL GIRO ARRIVATO A GARA IN PAUSA SI VEDE A «RIPRENDI» ==');
+  for (const variante of ['4.15', '4.14']) {
+    ({ ctx, page } = await nuovaPagina({ sys: 'oxigen', mode: 'gp', laps: 30, slots: [2], tts: false, opts: { oxigen: { semaforo: 2 } } }, null, { variante, auto: [2], fase: 120 }));
+    T = strumenti(page);
+    const passa = (fra) => page.evaluate(f => window.__passa(2, f), fra);
+    const rigaG = () => page.evaluate(() => {
+      const tr = document.querySelector('#board tr'), c = k => tr.querySelector('td.' + k);
+      return { laps: c('laps').innerText.trim(), last: c('last').innerText.trim() };
+    });
+    await page.click('#connect'); await T.run(600);
+    await page.click('#start'); await T.run(2100);
+    /* giri di durata diversa: col dongle 4.15 un giro con lo stesso tempo al
+       conteggio del giro prima in pausa non si vede, ed esce col primo dato dopo
+       la ripresa (quel caso lo provano dongle.test.js e manche.test.js) */
+    for (const t of [3000, 7000, 11000, 15300]) await passa(t);
+    /* ⚠️ i margini: fra un comando e l'altro del test l'orologio della pagina
+       scorre col tempo vero (un click costa decine di ms), quindi la Pausa
+       arriva un po' DOPO il momento scritto qui. Il dato di un passaggio arriva
+       da 0,53 a 0,85 s dopo: con la Pausa 0,15 s dopo il passaggio arriva
+       comunque a gara già in pausa, e dentro il secondo di tolleranza. */
+    await T.run(15450);                              // 0,15 s dopo il quarto passaggio
+    await page.click('#pause'); await T.run(3000);
+    let g = await rigaG();
+    ok(/In pausa/.test(await T.stato()) && g.laps === '3', 'dongle ' + variante + ': Pausa poco dopo un passaggio: in pausa il tabellone resta a 3 giri');
+    ok(/auto 2: il giro 4 è arrivato con la gara in pausa: il cronometro lo conta alla ripresa/.test(await T.logTxt()),
+       'dongle ' + variante + ': e il registro dice che il giro 4 è arrivato, e che conta alla ripresa');
+    await page.click('#pause'); await T.run(150);
+    g = await rigaG();
+    ok(/In gara/.test(await T.stato()) && g.laps === '4' && /^0:0[34]\.\d\d$/.test(g.last),
+       'dongle ' + variante + ': a «Riprendi» il giro 4 c\'è subito, col suo tempo (' + g.last + '), senza aspettare il passaggio dopo');
+    /* il passaggio in frenata, 0,7 s DOPO la Pausa (il dato arriva oltre il
+       secondo di tolleranza anche se la Pausa parte con 0,2 s di ritardo, e
+       prima dei 2 s): nel GP è scartato, com'era */
+    await passa(3000); await passa(7000);
+    await T.run(6300);
+    await page.click('#pause'); await T.run(3000);
+    await page.click('#pause'); await T.run(600);
+    g = await rigaG();
+    const reg = await T.logTxt();
+    ok(g.laps === '5' && !/passaggio in frenata/.test(reg) && /auto 2: giro scartato: (arrivato in Pausa|fatto in pausa, arrivato alla ripresa)/.test(reg),
+       'dongle ' + variante + ': nel GP un passaggio in frenata 0,7 s dopo la Pausa resta scartato, come prima (5 giri a «Riprendi»)');
+    await passa(2000); await T.run(3500);
+    g = await rigaG();
+    ok(g.laps === '6', 'dongle ' + variante + ': e il passaggio dopo conta una volta (6) → ' + g.laps);
+    await ctx.close();
+  }
+
+  console.log('\n== OXIGEN, GARA A MANCHE: IL PASSAGGIO IN FRENATA DOPO LA PAUSA A PAGINA NASCOSTA ==');
+  for (const variante of ['4.15', '4.14']) {
+    ({ ctx, page } = await nuovaPagina(CFG_PAUSA, null, { variante, auto: [2], fase: 120 }));
+    T = strumenti(page);
+    const passa = (fra) => page.evaluate(f => window.__passa(2, f), fra);
+    const giriM = () => page.evaluate(() => document.querySelector('#board tr td.laps').innerText.trim());
+    await page.click('#connect'); await T.run(600);
+    await page.click('#start'); await T.run(2100);
+    for (const t of [3000, 7000, 11300]) await passa(t);   // giri di durata diversa (vedi sopra)
+    await T.run(10600);                              // il terzo passaggio cade 0,7 s DOPO (i margini: vedi sopra)
+    await T.nascondi(true); await T.run(3000);
+    ok(/In pausa/.test(await T.stato()) && (await giriM()) === '2', 'dongle ' + variante + ': la pagina nascosta 0,7 s prima di un passaggio: PAUSA, e in pausa il tabellone resta a 2 giri');
+    const reg = await T.logTxt();
+    ok(/auto 2: un passaggio in frenata \(\d+ conteggi\) arrivato 1\.\d s dopo la Pausa, oltre la tolleranza: l'auto è oltre la linea, e quel giro conta \(giro 3\)/.test(reg) &&
+       /auto 2: il giro 3 è arrivato con la gara in pausa: il cronometro lo conta alla ripresa/.test(reg),
+       'dongle ' + variante + ': il registro dice che il passaggio in frenata conta (giro 3), alla ripresa');
+    await T.nascondi(false); await T.run(300);
+    await page.click('#pause'); await T.run(150);
+    ok(/In gara/.test(await T.stato()) && (await giriM()) === '3', 'dongle ' + variante + ': a «Riprendi» il giro 3 c\'è → ' + await giriM());
+    await passa(2000); await T.run(3500);
+    ok((await giriM()) === '4', 'dongle ' + variante + ': e il passaggio dopo conta una volta sola (4) → ' + await giriM());
+    await ctx.close();
+  }
 
   console.log('\n== LA VOCE: «UN MINUTO» ==');
   for (const acceso of [true, false]) {

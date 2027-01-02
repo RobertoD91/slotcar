@@ -318,7 +318,7 @@
     this.st = ST.FREE; this.holdUntil = 0; this.dirty = false; this.bareNext = false;
     this.lastTxAt = 0; this.lastLogged = "";
     this.dongleRacing = false;     // il dongle ha già avuto un Avvia dopo l'ultimo Stop
-    this.blockedSince = 0; this.resumeAt = 0; this.garaAt = 0;
+    this.blockedSince = 0; this.resumeAt = 0; this.pausaDa = 0; this.garaAt = 0;
     this.ver = ""; this.verMain = 0; this.verSub = 0;
     this._rx = [];                 // inizio di un messaggio arrivato a metà (vedi `taglia`)
     this.outQ = [];                // comandi da mandare: {scope,id,code,arg,neutral}
@@ -544,9 +544,16 @@
       /* Si riparte dalla pausa. Per RESUME_MS un aumento del numero dei giri è
          un giro fatto da fermi (o trattenuto dal dongle), e il primo giro che
          ogni auto chiude da qui contiene la sosta: il controller non ferma il
-         suo cronometro del giro in pausa (`sosta`). */
-      this.resumeAt = now;
-      for (var k in this.auto) { this.auto[k].resumePending = true; this.auto[k].sosta = true; }
+         suo cronometro del giro in pausa (`sosta`). `pausaDa`: quando era
+         cominciata la pausa che finisce adesso (vedi «una pausa corta»). */
+      this.resumeAt = now; this.pausaDa = this.blockedSince;
+      for (var k in this.auto) {
+        var a = this.auto[k];
+        /* una sosta ancora da segnare (nessun giro dalla ripresa di prima): il
+           giro che arriva la contiene comunque, anche dopo una pausa corta */
+        if (a.sosta) a.sostaDaPrima = true;
+        a.resumePending = true; a.sosta = true;
+      }
     }
     var clears = false;
     if (st === ST.RUN && !this.dongleRacing) { clears = true; this.dongleRacing = true; }
@@ -573,7 +580,7 @@
     for (var k in this.auto) {
       var c = this.auto[k];
       c.raw = undefined; c.discard = 0; c.resumePending = false; c.ant = 0; c.att = 0;
-      c.zero = prev === ST.STOP; c.sosta = prev === ST.PAUSE;
+      c.zero = prev === ST.STOP; c.sosta = prev === ST.PAUSE; c.sostaDaPrima = false;
     }
     this.emit("nuovagara");
   };
@@ -721,16 +728,31 @@
        scartato); dopo la tolleranza è scartato subito. In tutti e due i casi,
        quando il numero arriva, non conta una seconda volta (`ant`, `att`). Se
        due giri di fila hanno lo stesso tempo al conteggio, quello trattenuto
-       non si vede: esce alla ripresa, e lì vale la regola qui sotto.
+       in pausa non si vede: esce alla ripresa (`tardi`, qui sotto).
      - Ripresa dalla pausa: per RESUME_MS un aumento del numero è un giro fatto
        in pausa (o trattenuto) e non conta. Un passaggio vero dopo la ripresa
        non può arrivare prima di ~0,55 s; quelli trattenuti arrivano col primo
        dato, entro ~0,35 s. (Fino alla 0.10.2 si scartava l'aumento portato dal
        primo dato se arrivava entro un secondo: con due interrogazioni perse
-       poteva essere un giro vero.)
+       poteva essere un giro vero.) Due casi contano lo stesso:
+         · `tardi`: UN giro in più col tempo IDENTICO a quello visto per tutta
+           la pausa. È il giro trattenuto che non si poteva vedere: quello
+           chiuso a cavallo della pausa con lo stesso tempo al conteggio del
+           giro prima (con giri regolari capita una volta su dieci o venti).
+           Un giro fatto da fermi ha un altro tempo: contiene l'attesa.
+         · una pausa corta, più corta di GRACE_PAUSE_MS (un doppio tocco): lì
+           dentro nessun giro può essere stato fatto da fermi (in pausa, per
+           quel tempo, ogni giro conta), e quello che arriva subito dopo la
+           ripresa è il passaggio di prima.
      - Il cronometro del giro del controller NON si ferma in pausa: il primo
        giro che ogni auto chiude dopo la ripresa contiene la sosta (`sosta`).
-       Qui si segna e basta: i conteggi restano quelli arrivati.
+       Qui si segna e basta: i conteggi restano quelli arrivati. Non è «dopo la
+       ripresa» un giro `tardi`, né uno arrivato entro GRACE_PAUSE_MS
+       dall'INIZIO della pausa (una pausa corta: il passaggio è di prima):
+       quelli tengono il loro tempo, e la sosta resta al giro dopo. Se però
+       l'auto aspettava ancora la sosta di una pausa di prima (due pause senza
+       un giro in mezzo), il giro che arriva la contiene comunque: anche quello
+       arrivato, o visto dal tempo nuovo, nella tolleranza della seconda pausa.
      - Avvia dopo Stop: dongle e controller ripartono da zero, e il controller
        toglie da sé il primo giro se dura meno di CNT_MIN conteggi (circa un
        secondo dal verde, cioè un passaggio entro circa mezzo secondo dal
@@ -748,13 +770,13 @@
      nuovoRif: i giri validi da cui si riparte; 0 col giro `dopoZero`), rientrati
      (null, oppure {contati, scartati}: il dongle ha consegnato adesso il numero
      di giri già contati o già scartati dal loro tempo), giro (null, oppure
-     {n, cnt, why, trattenuto, sosta, dopoZero} con why = null | "Stop" |
+     {n, cnt, why, trattenuto, tardi, sosta, dopoZero} con why = null | "Stop" |
      "Pause" | "Resume")}. */
   Sessione.prototype._auto = function (f) {
     var d = decodeCar(f);                  // l'ID da 1 a 24 l'ha già controllato `taglia`
     var now = Date.now();
     var c = this.auto[d.id];
-    if (!c) { c = { raw: undefined, discard: 0, resumePending: false, ant: 0, att: 0, cnt: undefined, sosta: false, zero: false }; this.auto[d.id] = c; }
+    if (!c) { c = { raw: undefined, discard: 0, resumePending: false, ant: 0, att: 0, cnt: undefined, sosta: false, sostaDaPrima: false, zero: false }; this.auto[d.id] = c; }
     /* In Stop e in Pausa il controller frena e nel byte 7 manda 0 (con l'auto
        collegata, 80h). Se dopo un po' manda ancora potenza, lo stato non gli è
        arrivato: è proprio il caso «ho premuto Pausa e le auto vanno», e qui si
@@ -766,8 +788,10 @@
       c.fermoAvvisato = this.blockedSince;
       this._log(this.t("logNotHalted", { id: d.id, p: d.power }));
     }
-    var resumeHit = !!c.resumePending && (now - this.resumeAt <= T.RESUME_MS);
-    if (!resumeHit) c.resumePending = false;
+    /* subito dopo la ripresa da una pausa vera (non più corta della tolleranza) */
+    var ripresa = !!c.resumePending && (now - this.resumeAt <= T.RESUME_MS);
+    if (!ripresa) c.resumePending = false;
+    var resumeHit = ripresa && (this.resumeAt - this.pausaDa >= T.GRACE_PAUSE_MS);
     /* da fermi, passata la tolleranza (più lunga in Pausa: vedi sopra) */
     var fermo = HALTED.has(this.st) &&
       (this.st === ST.PAUSE ? now - this.blockedSince >= T.GRACE_PAUSE_MS : now - this.blockedSince > T.GRACE_MS);
@@ -778,7 +802,7 @@
       c.raw = d.laps; c.discard = 0; c.ant = 0; c.att = 0; nuovoRif = true;
       if (zero && d.laps === 1 && d.cnt >= CNT_MIN && el >= T.GARA_MIN_MS && d.cnt * 10 <= el + 200 && !HALTED.has(this.st)) {
         /* il giro fatto dopo il verde, arrivato col primo dato (vedi sopra) */
-        base = 0; c.sosta = false;
+        base = 0; c.sosta = false; c.sostaDaPrima = false;
         giro = { n: 1, cnt: d.cnt, why: null, dopoZero: true };
       } else base = c.raw;
     } else if (d.laps > c.raw) {
@@ -789,19 +813,35 @@
       var y = Math.min(delta, c.att); c.att -= y; c.discard += y; delta -= y;
       if (x || y) rientrati = { contati: x, scartati: y };
       if (delta > 0) {
-        var why = null;
+        var why = null, tardi = false;
         if (fermo) why = this.st === ST.STOP ? "Stop" : "Pause";
-        else if (resumeHit) why = "Resume";
+        else if (resumeHit) {
+          /* un giro solo, col tempo identico a quello visto per tutta la pausa:
+             il dongle lo tratteneva e non si poteva vedere (vedi sopra) */
+          if (delta === 1 && c.cnt !== undefined && d.cnt === c.cnt && d.cnt >= CNT_MIN) tardi = true;
+          else why = "Resume";
+        }
         if (why) c.discard += delta;
         giro = { n: why ? null : c.raw - c.discard + c.ant, cnt: d.cnt, why: why };
-        if (!why && c.sosta) { giro.sosta = true; c.sosta = false; }
+        if (tardi) { giro.trattenuto = true; giro.tardi = true; }
+        /* la sosta sta nel primo giro chiuso DOPO la ripresa: non in uno
+           arrivato entro la tolleranza dall'inizio della pausa (pausa corta),
+           a meno che aspetti ancora la sosta di una pausa di prima */
+        else if (!why && c.sosta && (c.sostaDaPrima || HALTED.has(this.st) || now - this.pausaDa >= T.GRACE_PAUSE_MS)) {
+          giro.sosta = true; c.sosta = false; c.sostaDaPrima = false;
+        }
       }
     } else {
       c.zero = false;
       if (this.st === ST.PAUSE && c.cnt !== undefined && d.cnt > 0 && d.cnt !== c.cnt) {
         /* in pausa, un tempo nuovo con lo stesso numero: il dongle lo trattiene */
         if (fermo) { c.att++; giro = { n: null, cnt: d.cnt, why: "Pause", trattenuto: true }; }
-        else { c.ant++; giro = { n: c.raw - c.discard + c.ant, cnt: d.cnt, why: null, trattenuto: true }; }
+        else {
+          c.ant++; giro = { n: c.raw - c.discard + c.ant, cnt: d.cnt, why: null, trattenuto: true };
+          /* una sosta ancora da segnare, qui in pausa, è quella di una pausa
+             di PRIMA (nessun giro dalla ripresa): questo giro la contiene */
+          if (c.sosta) { giro.sosta = true; c.sosta = false; c.sostaDaPrima = false; }
+        }
       }
     }
     c.cnt = d.cnt;

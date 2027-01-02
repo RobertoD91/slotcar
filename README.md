@@ -112,7 +112,12 @@ cronometro e voce. «Stop» durante le luci annulla la partenza e lascia le auto
 Pausa ferma le auto, Riprendi le rimette com'erano; al traguardo (o con Stop) le auto si
 fermano, oppure tornano in gara libera se lo si sceglie nelle avanzate; Azzera le rimette
 in gara libera. Giri e tempi li calcolano i controller; i giri arrivati in Stop, in pausa o
-durante il semaforo non contano.
+durante il semaforo non contano (conta il giro chiuso poco prima di una Pausa, che il
+cronometro prende a «Riprendi»), e il primo giro dopo «Riprendi» conta ma non ha tempo: il
+controller non ferma il suo cronometro in pausa. Nella **gara a manche**, allo scadere le
+auto si fermano in Pausa e ci restano fino al verde della manche dopo (opzione avanzata
+«Fra le manche»; «Stop (come prima)» è il ripiego): così il primo passaggio dopo il verde
+conta sempre. Da provare in pista.
 
 **Il semaforo** è una barra di luci al posto delle cifre del tempo, con un bip per luce e
 un suono al via (generati nel browser con Web Audio; si spengono con «🔔 Suoni»). Di serie

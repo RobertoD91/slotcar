@@ -1,13 +1,13 @@
 {
-  "site": "2.50.0",
-  "updated": "2027-01-01",
+  "site": "2.51.0",
+  "updated": "2027-01-02",
   "apps": {
-    "cronometro": "0.10.2",
+    "cronometro": "0.10.3",
     "car-config": "1.8.2",
     "remote-config": "1.9.2",
     "lane-config": "1.1.2",
     "ninco": "1.2.1",
-    "chron02": "1.9.2",
+    "chron02": "1.9.3",
     "o2-bootloader": "2.1.1",
     "ds200-ds300": "1.7.7",
     "esp32-installer": "1.1.3",

@@ -19,6 +19,105 @@ L'utente è italiano: **rispondere in italiano**.
 > cancella); quando ne nasce una nuova, si **aggiunge qui subito**, nello stesso commit del
 > codice che l'ha resa necessaria.
 
+**Cronometro 0.10.3 e sito 2.51.0: con oXigen, i giri attorno a Pausa, Stop e scadere**
+(02/01/2027, cronometro **0.10.3**, `chron02` 1.9.3. Viene dalla tua prova del 01/01/2027 con
+la gara a manche: l'auto ferma poco prima del traguardo, «non mi sembra abbia preso il giro».
+⚠️ Tutto quello che c'è qui è provato solo coi test, contro una pista finta che tiene i tempi
+di auto, controller e dongle come li abbiamo letti dal loro comportamento: **in pista non è
+ancora misurato niente**)
+- [ ] ⭐ **Cosa è cambiato, in breve** (le prove coi passi: per la gara a manche i punti 1-4
+      della voce «La gara a manche», più sotto; per il GP la voce qui sotto):
+      - il registro che hai mandato dice che quel giro il sistema **l'aveva preso** («auto 2:
+        giro 1, 174 conteggi = 1.75 s» subito dopo il GARA della seconda manche, senza la riga
+        sul primo dato dopo il via), e rigiocato nella pagina dà i giri della manche da 0 a 1.
+        Ma a video «ultimo giro» restava col tempo dell'ultimo giro della manche prima, e il
+        lampo si accendeva su quella cella, uguale a prima. Che tu abbia guardato quello è
+        un'ipotesi: non hai detto cosa hai letto. Ora un passaggio contato senza tempo accende
+        la cella dei **giri**, «ultimo giro» dice «—» con «senza tempo», e il registro scrive
+        «primo passaggio della manche N: conta come giro 1 della manche…»;
+      - **fra le manche le auto restano in Pausa, non più in Stop** (opzione avanzata di
+        oXigen «Fra le manche»: «Pausa fino al verde», di serie; «Stop (come prima)» è il
+        ripiego). Con lo Stop ci sono due finestre che dal computer non si vedono: dopo il
+        verde il controller non conta un passaggio fatto entro circa mezzo secondo, e allo
+        Stop si perde il passaggio degli ultimi decimi. In Pausa il controller frena e
+        continua a contare. Contro la pista finta, con lo Stop si perdevano 178 passaggi su
+        903 fra quelli fatti nei primi tre secondi dopo il verde; con la Pausa nessuno;
+      - **il primo giro dopo «Riprendi» conta ma non ha tempo** (anche nel GP e in pratica):
+        il controller in pausa non ferma il suo cronometro del giro, e quel tempo conteneva la
+        sosta (26 s per un giro da 4, nel tuo registro);
+      - **il giro chiuso poco prima di una Pausa** ora arriva al cronometro a «Riprendi», col
+        suo tempo (prima ricompariva col giro dopo, senza tempo; nella gara a manche poteva
+        perdersi), e la tolleranza dopo la Pausa è di 1 s (era 0,6 s);
+      - **nella gara a manche, il passaggio in frenata** (un'auto che taglia il traguardo
+        mentre si ferma) conta anche se il dato arriva dopo il secondo di tolleranza, fino a
+        2 s: dopo lo scadere col primo passaggio della manche dopo, dopo una Pausa a metà
+        manche a «Riprendi». Nel GP e in pratica no: lì è una scelta tua («Da decidere»).
+- [ ] ⭐ **GP e pratica con oXigen: i giri attorno alla Pausa, e il via dalla griglia** (da
+      computer, col dongle; le righe fra «» sono quelle del registro in fondo alla pagina):
+      1. **Il giro dopo «Riprendi» conta ma non ha tempo**: GP, tre o quattro giri, «Pausa»,
+         aspetta una ventina di secondi, «Riprendi», fai un giro. Sul tabellone i giri salgono
+         di uno e la cella dei giri si accende, «ultimo giro» dice «—» con «senza tempo», e il
+         migliore resta quello di prima (niente giro da 26 secondi). Nel registro: «auto N:
+         giro K, C conteggi: conta, ma senza tempo (è il primo giro dopo una pausa: il
+         controller non ferma il suo cronometro, e i conteggi contengono la sosta)». Il giro
+         dopo ha di nuovo il suo tempo. La voce quel giro non lo annuncia. Con due auto: vale
+         per ognuna, al suo primo giro dopo la ripresa.
+      2. **Il giro chiuso poco prima della Pausa**: premi «Pausa» entro mezzo secondo da un
+         passaggio sul traguardo. In pausa il tabellone resta com'era, e nel registro compare
+         «auto N: il giro K è arrivato con la gara in pausa: il cronometro lo conta alla
+         ripresa». A «Riprendi» il giro c'è subito, col suo tempo, senza aspettare il
+         passaggio dopo. (Se dopo la Pausa premi «Stop» invece di «Riprendi», quel giro non
+         entra in classifica: la gara è chiusa. Era così anche prima.)
+      3. **Pausa e subito Riprendi** (un doppio tocco, meno di un secondo) poco dopo un
+         passaggio: il giro deve contare, col suo tempo. Prima poteva uscire «giro scartato:
+         fatto in pausa, arrivato alla ripresa».
+      4. **Un'auto spostata a mano in pausa**: dopo almeno tre secondi di pausa falle passare
+         il traguardo a mano. Nel registro «giro scartato: arrivato in Pausa», e a «Riprendi»
+         quel giro non compare.
+      5. ⭐ **Il via dalla griglia** (GP, pratica e la prima manche: lì il via resta Stop, luci,
+         Gara). Dopo uno Stop il controller riparte da zero, e **un passaggio fatto entro
+         circa mezzo secondo dal verde non lo conta** (fino a ~0,8 s se il verde gli arriva
+         tardi): al computer quel passaggio non arriva, e la pagina non lo può vedere né
+         rimediare. Riguarda chi è schierato a ridosso della linea. Prova: un'auto a 20 cm dal
+         traguardo e una un metro dietro, «Via!»; dimmi se il primo passaggio della prima conta
+         (giri «1» e «auto N: giro 1…» nel registro) oppure no. Se non conta, in gara le auto
+         vanno schierate tutte oltre la linea, o tutte ben prima.
+      6. Col dongle che si presenta come v4.15, coi giri molto regolari: se dopo «Riprendi»
+         compare «auto N: giro K… (il dongle lo consegna alla ripresa con lo stesso tempo del
+         giro prima: lo tratteneva dalla pausa e non si poteva vedere; è un giro vero, e
+         conta)», annotalo: è un giro chiuso a cavallo della Pausa, che prima andava perso. Se
+         invece compare per un'auto che hai spostato a mano in pausa, dimmelo subito.
+- [ ] **Da decidere: i giri attorno alla Pausa con oXigen** (le scelte prese da me in questa
+      versione, e quello che ho lasciato com'era perché tocca a te):
+      a. **Il passaggio in frenata dopo una Pausa, nel GP e in pratica** (lasciato com'era).
+         Se un'auto taglia il traguardo mentre frena dopo «Pausa» e il dato arriva più di un
+         secondo dopo la Pausa, il giro è scartato («arrivato in Pausa»): l'auto resta oltre la
+         linea con un giro in meno. Contro la pista finta succede a un passaggio su tre o
+         quattro fatto 0,2 s dopo la Pausa, e a quasi tutti da 0,4 s in poi. Nella gara a
+         manche, da questa versione, quel giro conta (fino a 2 s dalla Pausa). Vuoi la stessa
+         regola anche nel GP e in pratica? Il rischio è contare un'auto spostata a mano entro
+         due secondi dalla Pausa.
+      b. **Fra le manche la Pausa, di serie**, con lo Stop come ripiego: l'ho scelto io, sui
+         fatti letti; si conferma in pista (punti 1-3 della voce «La gara a manche»). Se in
+         pista la Pausa non regge, il ripiego diventa la scelta di serie.
+      c. **Il passaggio in frenata dopo lo scadere**, arrivato oltre il secondo di tolleranza
+         (entro 2 s): conta col primo passaggio della manche dopo, che vale due giri. Il
+         totale è quello vero, ma il giro finisce nella manche dopo invece che in quella
+         scaduta. Ti va bene, o lo vuoi nella manche scaduta (vorrebbe dire tenerla aperta due
+         secondi invece di uno)?
+      d. **Quello che resta scoperto**, e che non so chiudere dal computer:
+         - all'**ultima manche** non c'è una manche dopo: il passaggio in frenata arrivato
+           oltre il secondo non si conta (resta la frazione stimata), e col dongle v4.15 un
+           giro chiuso nell'ultimo secondo con lo stesso tempo al centesimo del giro prima
+           non si vede (nelle manche prima esce al verde e conta; qui dopo c'è lo Stop). È
+           una stima, dalla pista finta: con sei auto dai giri molto regolari, nell'ordine di
+           una gara su venti, per un giro;
+         - un'auto **spostata a mano** sul traguardo negli ultimi due o tre decimi prima del
+           verde conta come giro 1 della manche: dal computer non si distingue da un
+           passaggio vero;
+         - **Pausa e poi Stop**: il giro arrivato in pausa non entra in classifica (punto 2
+           qui sopra).
+
 **Cronometro 0.10.2 e sito 2.50.0: il tasto «Aggiorna» e il dongle staccato** (01/01/2027,
 cronometro **0.10.2**, contagiri DS200/DS300 1.7.7, `o2-bootloader` 2.1.1, `chron02` 1.9.2, e un
 passo di versione per tutte le altre pagine, perché tutte caricano la fascia nuova; provati solo
@@ -29,7 +128,9 @@ coi test. Sono i due difetti che hai trovato il 01/01/2027; le tue prove di quel
       nessun riscontro («l'utente pensa che sia bloccato»): per cinque secondi a video non
       cambiava niente. ⚠️ Il tasto nuovo lo vedi **alla prima pubblicazione dopo questa**: chi
       ha aperta la versione di prima fa ancora un aggiornamento col tasto vecchio, ed è
-      quell'aggiornamento a portare il tasto nuovo. Quando compare la fascia:
+      quell'aggiornamento a portare il tasto nuovo. *02/01/2027*: quella pubblicazione è la
+      0.10.3 (sito 2.51.0): se avevi già aperto la 0.10.2, la fascia che compare adesso ha il
+      tasto nuovo, ed è il momento di provarlo. Quando compare la fascia:
       1. **Cronometro e contagiri DS200/DS300, da computer**: premi «Aggiorna». Subito il
          pulsante si spegne, con un segno che gira, e sotto compare una riga: «Cerco la
          versione nuova…», poi «Scarico la versione nuova…» col conto dei file («12 file su
@@ -247,15 +348,18 @@ qui sotto quello che resta)
       stesso seme esce sempre la stessa gara» (da agosto non si vedeva). Guarda che le
       scritte si leggano e non sfalsino i campi, sull'iPad e sul telefono.
 
-**Cronometro 0.9.0: la gara a manche** (27/12/2026, cronometro **0.9.0**; provata in parte
-il 01/01/2027 con oXigen da computer, vedi la riga in cima alla voce; il resto solo con la
-simulazione e col dongle finto dei test. Le tue sei risposte del 26-27/12 sono in «Fatto»)
+**Cronometro 0.9.0: la gara a manche** (27/12/2026, cronometro **0.9.0**; con oXigen i punti
+1-4 sono riscritti per la **0.10.3** del 02/01/2027, dove fra le manche le auto restano in
+Pausa; provata in parte il 01/01/2027 con oXigen da computer, vedi la riga in cima alla voce;
+il resto solo con la simulazione, col dongle finto dei test e con la pista finta a tempo. Le
+tue sei risposte del 26-27/12 sono in «Fatto»)
 - [ ] ⭐ **La gara a manche**: in «⚙ Impostazioni» c'è la modalità «Gara a manche», solo coi
       sistemi che fermano le auto (la simulazione e oXigen; col DS200/DS300 è spenta, col suo
       perché). Si sceglie quante manche, quanto dura ognuna e l'intervallo (di serie 4 da
       4 min, 1 min di intervallo; con una manche sola l'intervallo sparisce ed è la gara a
-      tempo). Allo scadere le auto si fermano **dove sono** (STOP al dongle, anche con «A fine
-      gara: Gara libera») e alla manche dopo ripartono da lì: il giro iniziato continua. La
+      tempo). Allo scadere le auto si fermano **dove sono** (con oXigen, dalla 0.10.3, in
+      Pausa fino al verde della manche dopo; anche con «A fine gara: Gara libera») e alla
+      manche dopo ripartono da lì: il giro iniziato continua. La
       manche dopo parte solo con «Via!» (il conto dell'intervallo è indicativo, poi «Pronti ·
       premi Via!»). Vince chi fa più giri in tutto: alla fine conta anche il pezzo di giro
       dell'ultima manche, stimato dal ritmo («48,6»). «Stop» chiude tutta la gara (fra le
@@ -269,28 +373,84 @@ simulazione e col dongle finto dei test. Le tue sei risposte del 26-27/12 sono i
       *01/01/2027* (Chrome da computer, dongle ufficiale, cronometro 0.10.1): allo scadere le
       auto **si sono fermate da sole**, e la **pausa automatica** a pagina nascosta è scattata
       (nel registro due volte: PAUSA al dongle, poi «Riprendi»). Da computer queste due vanno;
-      la pausa automatica resta da provare sull'iPad (punto 4).
+      la pausa automatica resta da provare sull'iPad (punto 4). L'auto ferma poco prima del
+      traguardo, al via della manche dopo: «non mi sembra abbia preso il giro»; il registro
+      che hai mandato dice che il sistema il passaggio l'aveva preso (giro 1 subito dopo il
+      GARA della seconda manche). Cosa è cambiato da lì: la voce «Cronometro 0.10.3», in cima.
+      ⚠️ Nei punti 1-3 le righe fra «» sono quelle del registro in fondo alla pagina, e i
+      frame sono le righe che cominciano con `->`: il primo numero dice lo stato mandato al
+      dongle (`61` Stop, `63` Gara, `64` Pausa, `6f` gara libera).
       1. ⭐ **oXigen in pista, l'auto ferma poco prima della linea** (è la prova da cui dipende
-         il conto): 2 manche da 1 minuto. Allo scadere fai fermare un'auto a un soffio dal
-         traguardo. Alla manche dopo la passa pochi decimi dopo il verde: deve contare come
-         giro 1 della manche (in classifica «1» nei giri della manche, e nel registro **non**
-         la riga «auto N: il primo dato dopo il via ha già K giri…»). Se compare quella riga
-         il giro è perso: dimmelo, il conto va ripensato prima di usarla in gara.
-      2. ⭐ **oXigen, il passaggio in frenata dopo lo scadere**: un'auto che taglia il traguardo
-         proprio mentre frena allo scadere deve avere il giro contato nella manche appena
-         finita (nel registro il giro, non «scartato: Stop»). Il dongle passa ancora per 0,6 s
-         dopo lo STOP il giro appena chiuso: se in frenata il dato arriva più tardi, il giro si
-         perde. Filma al rallentatore schermo e auto: quanto passa fra lo scadere e la
-         frenata di ogni auto?
-      3. **oXigen, il resto**: allo scadere tutte le auto si fermano e restano lì durante
-         l'intervallo; «Via!» rifà le luci e ripartono da dove sono; la voce «Un minuto», la
-         bandiera allo scadere (una sola anche all'ultima manche), «Fine manche 1, in testa
-         …» un secondo dopo, «Vince …» alla fine. A fine gara confronta a mano la frazione
-         («48,6») con dove sono davvero le auto. Prova «Stop» a metà manche (chiude tutta la
-         gara) e durante le luci della manche dopo (annulla solo quella partenza, si torna
-         all'intervallo). Stacca il dongle a metà manche: cosa fanno le auto senza dongle (si
-         fermano? continuano?). Se si fermano da sole, il «~» dopo un dongle perso si può
-         togliere.
+         il conto; dalla 0.10.3 fra le manche le auto restano in **Pausa**). In «⚙
+         Impostazioni», sotto oXigen, apri le avanzate: «Fra le manche» dev'essere su «Pausa
+         fino al verde» (è di serie). Poi 2 manche da 1 minuto:
+         a. **Lo scadere**: fai fermare un'auto a un soffio dal traguardo. Nel registro, allo
+            scadere, deve comparire un frame che comincia con `64` (`-> 64 ff …`: la Pausa),
+            e da lì alla fine della gara **nessun** `-> 61 00 …` (lo Stop: c'è solo al primo
+            «Via!» e a gara chiusa).
+         b. **«Via!» della manche 2**: le luci, con le auto ferme (nessun frame nuovo: il
+            dongle resta in Pausa). Al verde `-> 63 …` e la riga «verde: fra le manche il
+            dongle resta in pausa e non azzera i giri; i giri della manche si contano da qui
+            (auto = giri al verde: 2 = 9)», coi numeri delle tue auto.
+         c. **Il passaggio**: taglia il traguardo pochi decimi dopo il verde. Sul tabellone i
+            giri della manche diventano «1» e la cella dei **giri** si accende, il totale sale
+            di uno, «ultimo giro» dice «—» con «senza tempo». Nel registro: «Auto 2: primo
+            passaggio della manche 2: conta come giro 1 della manche (10 in tutto), senza
+            tempo (è un pezzo di giro)». **Non** deve comparire «il primo dato dopo il via
+            porta … giri». Il giro dopo ha il suo tempo.
+         d. **Rifallo** tre o quattro volte, con l'auto sempre più vicina alla linea; se puoi,
+            col dongle che accanto a «Connetti» dice v4.14 e con quello che dice v4.15, e con un
+            SCP-3 col modulo Power Amplifier. Se un passaggio non conta, copia il registro da
+            prima dello scadere a dopo il passaggio e mandamelo.
+         e. **Un intervallo lungo** (dieci minuti, e una volta più di undici): le auto devono
+            restare ferme per tutto il tempo, anche col grilletto premuto, e il primo passaggio
+            dopo il verde deve contare.
+         f. **Quando usare il ripiego**: se con la Pausa qualcosa non torna (auto che non
+            restano ferme, un passaggio che non conta, giri in più, la riga «controller N: …
+            non sta fermando l'auto»), metti «Fra le manche: Stop (come prima)». Vale dal
+            prossimo scadere (c'è scritto accanto), anche a gara aperta. Con lo Stop il conto è
+            quello della 0.10.2: un passaggio entro circa mezzo secondo dal verde, o negli
+            ultimi decimi prima dello scadere, può non essere contato. E mandami il registro.
+      2. ⭐ **oXigen, il passaggio in frenata allo scadere**: fai in modo che un'auto tagli il
+         traguardo proprio mentre frena allo scadere. Gli esiti giusti sono due:
+         - il dato arriva entro un secondo: il giro conta nella manche appena scaduta (nel
+           registro «auto N: giro K, C conteggi = T s», oppure, col dongle v4.15, la stessa
+           riga con «(contato dal tempo nuovo: in pausa il dongle trattiene il numero dei
+           giri)»);
+         - arriva più tardi, entro due secondi: «auto N: un passaggio in frenata (C conteggi)
+           arrivato 1.x s dopo lo scadere, oltre la tolleranza: l'auto è oltre la linea, e quel
+           giro conta col primo passaggio della manche dopo». Alla manche dopo, al verde, la
+           riga «verde…» dice «2 = 9 (+1)», e il primo passaggio vale **due** giri (giri della
+           manche «2»).
+         Mai «giro scartato: arrivato in Pausa» per un'auto che stava frenando.
+         **Col dongle v4.15, il passaggio di poco PRIMA dello scadere** (due o tre decimi):
+         allo scadere la riga del giro con «(contato dal tempo nuovo: in pausa il dongle
+         trattiene il numero dei giri)», e al verde della manche dopo «auto N: il dongle
+         consegna adesso il numero dei giri che tratteneva in pausa (già contati: 1, già
+         scartati: 0)». Se invece al verde compare «giro scartato: fatto in pausa, arrivato
+         alla ripresa» senza che nessuno abbia toccato le auto, o se la riga «(il dongle lo
+         consegna alla ripresa con lo stesso tempo del giro prima…)» compare a ogni manche,
+         copia il registro: vorrebbe dire che in pausa il tempo del giro non cambia subito,
+         e la regola va rivista. Poi la prova
+         contraria: nell'intervallo, dopo tre secondi, sposta un'auto a mano oltre la linea:
+         «giro scartato: arrivato in Pausa», e non conta, né subito né al verde. Filma al
+         rallentatore schermo e auto: quanto passa fra lo scadere e l'auto ferma, e fra un
+         passaggio e la sua riga nel registro (ci aspettiamo da 0,55 a 0,9 s: da lì dipendono
+         il secondo di tolleranza e i due secondi della frenata).
+      3. **oXigen, l'ultima manche e il resto**: allo scadere dell'ultima manche il registro ha
+         prima la Pausa (`64`) e, un secondo dopo, a gara chiusa, lo Stop (`-> 61 00 …`; con «A
+         fine gara: Gara libera», al posto dello Stop, un `65 ff` e poi la gara libera, `6f
+         ff`); il passaggio degli ultimi decimi prima dello scadere conta. ⚠️ All'ultima manche
+         non c'è una manche dopo: un passaggio in frenata arrivato oltre il secondo non si
+         conta (resta la frazione stimata; vedi «Da decidere», in cima). A fine gara confronta a mano la frazione
+         («48,6») con dove sono davvero le auto. Il resto: «Via!» rifà le luci e le auto
+         ripartono da dove sono; la voce «Un minuto», la bandiera allo scadere (una sola anche
+         all'ultima manche), «Fine manche 1, in testa …» un secondo dopo, «Vince …» alla fine.
+         «Stop» a metà manche chiude tutta la gara. «Stop» durante le luci della manche dopo
+         annulla solo quella partenza: le auto restano ferme, nel registro **nessun** `61 00`
+         (restano in Pausa), si torna all'intervallo, e «Via!» rifà le luci. Stacca il dongle a
+         metà manche: cosa fanno le auto senza dongle (si fermano? continuano?). Se si fermano
+         da sole, il «~» dopo un dongle perso si può togliere.
       4. ⭐ **La pausa automatica sull'iPad**: durante una manche blocca lo schermo (o passa a
          un'altra app). La manche deve andare in pausa da sola e le auto fermarsi (PAUSA al
          dongle); tornando alla pagina deve restare in pausa, con la riga «La manche è in
@@ -302,6 +462,18 @@ simulazione e col dongle finto dei test. Le tue sei risposte del 26-27/12 sono i
          continuano, e da lì i totali devono avere «~» con la ragione sotto la classifica. Prova anche durante le luci della manche dopo: la
          partenza si annulla e si torna all'intervallo. Nel GP e in pratica non deve
          cambiare niente (la pagina nascosta non mette in pausa).
+         **Dalla 0.10.3, i giri attorno a questa pausa** (vale anche per «Pausa» premuta a
+         mano dentro una manche): blocca lo schermo un attimo **dopo** che un'auto ha tagliato
+         il traguardo: nel registro «auto N: il giro K è arrivato con la gara in pausa: il
+         cronometro lo conta alla ripresa», e a «Riprendi» il giro c'è, col suo tempo. Blocca
+         lo schermo un attimo **prima** che un'auto tagli il traguardo (lo taglia frenando):
+         il giro conta lo stesso, o come sopra, oppure, se il dato arriva dopo più di un
+         secondo, con la riga «auto N: un passaggio in frenata (C conteggi) arrivato 1.x s dopo
+         la Pausa, oltre la tolleranza: l'auto è oltre la linea, e quel giro conta (giro K)»;
+         a «Riprendi» c'è. Il primo giro che ogni auto chiude dopo «Riprendi» conta ma non ha
+         tempo («—», «senza tempo»). Prova anche a bloccare lo schermo a cinque secondi dalla
+         fine di una manche, subito dopo un passaggio, e a riprendere: a fine manche i giri
+         devono essere quelli veri (contali a mano).
       5. **Leggibilità a 2 m**, iPad in orizzontale e in verticale, chiaro e scuro, con 4 e 10
          auto: il tempo che resta, «Manche 2 di 4» accanto (anche sulla banda del semaforo,
          alle luci della manche dopo), giri della manche e ultimo giro, il totale, «→26»; si
@@ -335,14 +507,23 @@ simulazione e col dongle finto dei test. Le tue sei risposte del 26-27/12 sono i
          simulazione a 30× per un paio di minuti deve continuare a contare, e la benzina
          deve calare fino al pit, senza tornare piena da sola; un GP a 250 giri ora arriva
          alla bandiera.
-      2. **oXigen, una riga nuova nel registro** al «Via!»: «auto N: il primo dato dopo il via
-         ha già K giri, e diventa il punto di partenza…». Vuol dire che quel primo dato
-         aveva già dei giri: o un passaggio fatto subito dopo il via (che allora non conta:
-         con le manche succede con un'auto ferma a un soffio dalla linea, punto 1 qui sopra),
-         oppure il numero di giri di prima, se il controller non aveva ancora ricevuto GARA
-         (non sappiamo se succede: è un'ipotesi, e la riga serve a vederlo). Fai qualche
-         «Via!» in GP con le auto ferme in griglia e dimmi se la riga compare (a ogni via e per
-         ogni auto, oppure mai), e che numero dice.
+      2. **oXigen, le righe del registro al «Via!»** (riscritto nella 0.10.3: prima qui c'era
+         «il primo dato dopo il via ha già K giri… quel giro non conta», che non era vero).
+         Dopo un «Via!» dato dallo Stop (GP, pratica, la prima manche) il dongle azzera, e il
+         primo dato di ogni auto di solito porta 0 giri: allora il registro non dice niente.
+         Possono comparire due righe:
+         - «auto N: il primo dato dopo il via porta K giri: è il numero di prima del via (un
+           dato già in viaggio, o il controller che non ha ancora ricevuto il via) e fa da
+           punto di partenza…»: non è un giro perso, è il numero di prima, che ai dati dopo
+           cala a 0;
+         - «auto N: il primo dato dopo il via è arrivato in ritardo e porta già 1 giro da C
+           conteggi: è un giro fatto dopo il verde, e conta».
+         Fai qualche «Via!» in GP con le auto ferme in griglia e dimmi se compaiono (a ogni via
+         e per ogni auto, oppure mai), e con che numeri. Il passaggio fatto subito dopo il
+         verde, dopo uno Stop, il controller non lo conta e non lo manda (punto 5 della voce
+         «GP e pratica con oXigen», in cima): nel registro per quel passaggio non c'è nessuna
+         riga. Fra le manche, con «Pausa fino al verde», queste righe non compaiono: c'è la
+         riga «verde: fra le manche il dongle resta in pausa…».
       3. **Le etichette della striscia su due righe** sull'iPad in orizzontale e sul computer
          («GIRO / VELOCE» accanto al nome, prima di sparire): era la domanda del punto 12 della
          voce «Il tabellone da box», e l'ho decisa io, come sul telefono. Se le preferisci su
@@ -567,7 +748,7 @@ dice più chi «vince», punto 7).
       cambio delle regole della pratica, e il registratore (`tools/test-motore-gp.js`) la
       tiene ferma com'è.
 **oXigen — hardware Slot.it** (le targhette dell'indice dicono di quali ci si può fidare)
-- [ ] ⭐ **oXigen nel Cronometro web, da computer: quello che resta** (cronometro **0.10.2**;
+- [ ] ⭐ **oXigen nel Cronometro web, da computer: quello che resta** (cronometro **0.10.3**;
       targhetta verde «provato su hardware» dal 01/01/2027, per tua decisione). *01/01/2027*,
       dal sito, Chrome su computer, dongle ufficiale e controller SCP-3, cronometro 0.10.1:
       **Pausa** ferma le auto e **Riprendi** riparte coi giri di prima, «anche se parto vicino
@@ -600,7 +781,10 @@ dice più chi «vince», punto 7).
          fattore (nelle avanzate di tutti e due, ed è uno solo: cambiato in uno, cambia
          nell'altro). Se un'auto entra in pit-lane, accanto al nome compare «box».
       6. **Pausa**: ✅ *01/01/2027*: le auto si fermano, e «Riprendi» le fa ripartire coi giri
-         di prima. Resta da guardare: un passaggio fatto **in pausa** non conta e alla ripresa
+         di prima. Dalla 0.10.3 il primo giro dopo «Riprendi» conta ma non ha tempo, e il giro
+         chiuso poco prima della Pausa arriva a «Riprendi»: i passi sono nella voce «GP e
+         pratica con oXigen: i giri attorno alla Pausa», in cima. Resta da guardare: un
+         passaggio fatto **da fermi, in pausa** (un'auto spostata a mano), non conta e alla ripresa
          non compare; e nel registro non deve comparire «controller N: … non sta fermando
          l'auto»: se compare, copiala, vuol dire che lo stato non è arrivato a quel controller
          (con il modulo PA può comparire se tieni premuto il grilletto da fermo: lì non conta).
@@ -884,7 +1068,11 @@ dice più chi «vince», punto 7).
       del log giri di `chron02`, per decidere fra 99,25 e 97,7 (si cambia nelle avanzate).
 - [ ] **Giri scartati in `chron02`**: dopo Stop passa sul traguardo → il giro non deve contare;
       un giro fatto in pausa non deve comparire alla ripresa; il giro di chi taglia il
-      traguardo un attimo prima dello Stop deve contare.
+      traguardo un attimo prima dello Stop deve contare. Dalla 1.9.3 (le regole sono quelle
+      del cronometro 0.10.3, nello stesso modulo): dopo la Pausa la tolleranza è di 1 s
+      (dopo lo Stop resta 0,6 s), e il primo giro dopo una ripresa ha nei conteggi anche la
+      sosta (il controller non ferma il suo cronometro in pausa): lì lo vedi coi conteggi
+      come arrivano.
 - [ ] **Riapertura senza staccare il dongle**: chiudi e riapri `chron02` senza staccare il
       dongle → deve comparire la fascia «non ha risposto alla richiesta di versione».
 - [ ] ⭐ **Dongle su Android** (nuovo, 15/10/2026, mai provato su un telefono): Chrome su
@@ -1061,7 +1249,11 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
       «Riprendi» senza tempo**, e nel modulo del dongle i giri che la 4.15 trattiene in
       pausa. Le regole stanno in «La gara a manche» (qui sotto, «Fra le manche, con oXigen»),
       in «Scelte già prese» e nei commenti di `web/oxigen/dongle.js` («I giri») e di
-      `sistemi/oxigen.js` (`halt`).
+      `sistemi/oxigen.js` (`halt`). Dalla revisione (0.10.3, stessa avvertenza): i giri
+      arrivati a motore in pausa vanno al motore a «Riprendi» (`_attesa`); nella gara a
+      manche il passaggio in frenata dopo una Pausa conta (`command('pause', {serie})`); nel
+      modulo, il giro trattenuto che in pausa non si vede (`tardi`) e la pausa più corta
+      della tolleranza.
 - ✅ **menu limitato `?sistemi=`** (cronometro 0.6.3) — `cronometro/?sistemi=oxigen` lascia
       nel menu solo oXigen, già scelto; più nomi con la virgola. Serve a un dispositivo che
       serve il sito: apre il cronometro coi soli sistemi che offre. Le regole stanno in
@@ -1144,7 +1336,12 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   - **gara a manche con oXigen**: allo scadere l'auto «si è fermata da sola»; nel registro la
     pausa automatica a pagina nascosta è scattata due volte (PAUSA al dongle, poi
     «Riprendi»). Su computer queste due vanno; restano l'iPad («lo provo dopo») e gli altri
-    punti della voce «La gara a manche»;
+    punti della voce «La gara a manche». L'auto ferma poco prima del traguardo, al via della
+    manche dopo: «non mi sembra abbia preso il giro»; ma il registro mandato dopo dice «auto
+    2: giro 1, 174 conteggi = 1.75 s» subito dopo il GARA della seconda manche, senza la
+    riga sul primo dato dopo il via: il sistema quel passaggio l'aveva preso. Da lì la
+    0.10.3 (lo schermo che mostra un giro contato senza tempo, e la Pausa fra le manche): le
+    prove da rifare sono nella voce «Cronometro 0.10.3», in cima;
   - **GP con oXigen**: Pausa ferma le auto e Riprendi riparte coi giri di prima, «anche se
     parto vicino al traguardo»; dopo Stop lo stato resta «agganciato». Erano i due difetti
     visti da computer con la 0.6.0, corretti nella 0.6.1 (le letture spezzate): confermati.
@@ -1327,9 +1524,13 @@ e PWA ci sono già (`web/cronometro/`, v0.3.0). I sistemi veri arrivano uno alla
   storica `chron02.lapK`, così vale per entrambe. I byte del dongle si leggono come un
   **flusso** (`taglia`), mai lettura per lettura: vedi la trappola delle letture spezzate.
   Quali giri contano (tolleranze dopo Stop e dopo Pausa, i giri che la 4.15 trattiene in
-  pausa, la ripresa, il primo dato dopo l'Avvia, la sosta nel primo giro dopo una pausa) sta
-  scritto in un posto solo, il commento «I giri» sopra `Sessione._auto`, coi fatti su cui
-  ogni regola si regge; i test li prova contro `tools/oxigen-finto.js`.
+  pausa, anche quello che non si vede perché ha lo stesso tempo del giro prima, la ripresa,
+  la pausa più corta della tolleranza, il primo dato dopo l'Avvia, la sosta nel primo giro
+  dopo una pausa) sta scritto in un posto solo, il commento «I giri» sopra `Sessione._auto`,
+  coi fatti su cui ogni regola si regge; i test li prova contro `tools/oxigen-finto.js`.
+  ⚠️ Il modulo dice quali giri contano; **a chi li dà** è affare di chi lo usa: il motore del
+  cronometro in pausa non conta, e il sistema oXigen tiene da parte i giri arrivati in pausa
+  fino a «Riprendi» (`sistemi/oxigen.js`, `_attesa`).
 - ⭐ **Quello che i configuratori Bluetooth fanno uguale sta in `web/oxigen/ble.js`**: una
   domanda e una risposta (`canale`: chi aspetta si registra prima del frame, una risposta
   della lunghezza sbagliata si scarta, e dopo un silenzio c'è mezzo secondo di quiete in
@@ -1586,9 +1787,9 @@ node web/ds200-ds300/ds200.test.js            # parser DS200 — JS
 cd cli && python3 -m pytest tests/ -q         # parser DS200 — Python
 g++ -std=c++17 -I esp32/test_host -I esp32/src esp32/test_host/test_ds200.cpp -o /tmp/t && /tmp/t
 node web/ninco/ninco.test.js                  # parser Ninco
-node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti; anche `subito()`, e il dongle staccato: due strade, una chiusura sola); e contro la pista finta a tempo (tools/oxigen-finto.js): Pausa → Gara e Stop → Gara col passaggio da 0 a 3 s a passi di 10 ms (4.14 e 4.15, con e senza PA), il giro a cavallo della pausa, il giro trattenuto dalla 4.15, la sosta, il primo dato dopo il via e i dati vecchi
+node web/oxigen/dongle.test.js                # protocollo del dongle oXigen (porta e orologio finti; anche `subito()`, e il dongle staccato: due strade, una chiusura sola); e contro la pista finta a tempo (tools/oxigen-finto.js): Pausa → Gara e Stop → Gara col passaggio da 0 a 3 s a passi di 10 ms (4.14 e 4.15, con e senza PA), il giro a cavallo della pausa, il giro trattenuto dalla 4.15 (anche quello con lo stesso tempo del giro prima, che esce alla ripresa), il doppio tocco su Pausa, la sosta (anche dopo una pausa lunga e una corta), il primo dato dopo il via e i dati vecchi
 node web/cronometro/race.test.js              # motore di gara, semaforo e simulatore, senza browser
-node web/cronometro/manche.test.js            # la gara a manche: conti, scadere e tolleranza, sistemi veri coi timer finti, 2000 gare a caso; oXigen contro la pista finta a tempo (36c): «Fra le manche» Pausa e Stop, il primo passaggio dopo il verde da 0 a 3 s, lo scadere, i passaggi da fermi, gli stati mandati al dongle, Disconnetti e Connetti, il primo giro dopo «Riprendi» senza tempo (~25 s)
+node web/cronometro/manche.test.js            # la gara a manche: conti, scadere e tolleranza, sistemi veri coi timer finti, 2000 gare a caso; oXigen contro la pista finta a tempo (36c): «Fra le manche» Pausa e Stop, il primo passaggio dopo il verde da 0 a 3 s, lo scadere, i passaggi da fermi, gli stati mandati al dongle, Disconnetti e Connetti, i giri tutti uguali a cavallo dello scadere, la Pausa a metà gara (il giro della tolleranza che arriva al motore a «Riprendi», il passaggio in frenata che conta nella gara a manche e nel GP resta com'era), il primo giro dopo «Riprendi» senza tempo (~25 s)
 node web/cronometro/serie-ds.test.js          # la serie della centralina DS: rotazione, conto, partenze perse, passaggi dopo A7, settori, ricarica, frame veri, 2000 sessioni a caso, 20000 serie salvate storte, il motore che non se ne accorge
 node tools/test-motore-gp.js                  # il GP e la pratica restano identici: 414 gare contro le impronte (della 0.8.0, cambiate apposta nella 0.8.2), senza e con manche.js, e con serie-ds.js e una serie accesa su ogni motore
 # niente rami sulla modalità in web/cronometro/app.js: la riga di grep sta in ci.yml («Il cronometro non ha rami sulla modalità»)
@@ -1602,7 +1803,7 @@ node tools/test-cronometro-oxigen.js          # il cronometro con un dongle fint
 node tools/test-cronometro-semaforo.js        # il semaforo con la simulazione e page.clock: luci, suoni, annulli, movimento ridotto, colori forzati, temi
 node tools/test-cronometro-annunci.js         # voce e suoni di gara col dongle finto e page.clock: parti della voce, quale suono, la voce dopo il suono, niente «Vince» in pratica, il registro della voce
 node tools/test-cronometro-tabellone.js       # il tabellone su 5 schermi × 2/4/10/20 guidatori: Stop raggiungibile, minimi, striscia (anche dopo un'ora e col vincitore lungo, in 5 lingue; etichette intere o tolte, larghezza per larghezza), distacco, numeri che non si toccano, colore del posto; e la gara a manche (classifica della manche ed esito dopo la prima e la seconda, all'esito nomi di almeno quattro lettere, e a 320 px in cinque lingue, con le proiezioni che cedono)
-node tools/test-cronometro-manche.js          # la gara a manche nella pagina, con page.clock: impostazioni, scadere e tolleranza, esito, intervallo, pausa a pagina nascosta, luci della manche dopo, simulazione e dongle finto (con «Stop (come prima)»: STOP allo scadere, giri rinumerati), CSV, 5 lingue; e con la pista finta a tempo nella pagina: «Fra le manche: Pausa», il primo passaggio dopo il verde che si vede (cella dei giri accesa, «senza tempo»), il registro, l'opzione in 5 lingue, il giro dopo «Riprendi» nel GP
+node tools/test-cronometro-manche.js          # la gara a manche nella pagina, con page.clock: impostazioni, scadere e tolleranza, esito, intervallo, pausa a pagina nascosta, luci della manche dopo, simulazione e dongle finto (con «Stop (come prima)»: STOP allo scadere, giri rinumerati), CSV, 5 lingue; e con la pista finta a tempo nella pagina: «Fra le manche: Pausa», il primo passaggio dopo il verde che si vede (cella dei giri accesa, «senza tempo»), il registro, l'opzione in 5 lingue, il giro dopo «Riprendi» nel GP, il giro arrivato a gara in pausa che si vede a «Riprendi», il passaggio in frenata dopo la pausa a pagina nascosta
 node tools/test-cronometro-voce.js            # la lingua della voce: voci pronte subito senza evento, dopo, cambiate a pagina aperta, nessuna voce della lingua (e la riga nel registro), la regione della pagina, la frase in coda al cambio di lingua; anche il contagiri DS200
 node tools/test-cronometro-serie.js           # la serie della centralina nella pagina: frame tripli, rotazione, nomi per corsia, A7 (e i passaggi dopo), ricarica, settori, CSV, spenta = identica (cattura vera), la guardia (anche con risposte storte e un modulo rotto alla nascita), la cella guida in 5 lingue su 5 schermi, le corsie di nessuno, il piano che segue la rosa, misure con 2, 6 e 8 persone
 node tools/test-cronometro-opzioni.js         # le opzioni a sistema collegato: note «da quando vale» in 5 lingue, la riga del seme, seme, velocità e guidatori aggiunti della simulazione dalla gara dopo (non fra le manche), chi si toglie esce subito (anche fra le manche)
@@ -2145,7 +2346,19 @@ sempre: `tools/test-motore-gp.js` gira con e senza. Le regole:
   - **la ripresa** (`RESUME_MS`, 450 ms, a tempo): un aumento del numero entro 450 ms dal
     GARA è un giro fatto da fermi (o trattenuto) e non conta; un passaggio vero dopo il verde
     non può arrivare prima di ~0,55 s. Prima si scartava l'aumento del primo dato entro un
-    secondo;
+    secondo. Due casi contano lo stesso (dalla revisione, 0.10.3):
+    - **`tardi`**: un giro solo, col tempo **identico** a quello visto per tutta la pausa. È
+      il giro che la 4.15 tratteneva e che non si poteva vedere: quello chiuso a cavallo
+      della pausa (o dello scadere) con lo stesso tempo al conteggio del giro prima. Coi
+      giri regolari non è raro (stima della revisione, contro un secondo modello della
+      pista: con sei auto e quattro manche, una gara su cinque ne perdeva almeno uno). Un
+      giro fatto da fermi ha un altro tempo
+      (contiene l'attesa). Fra le manche esce al verde, e conta come primo giro della manche
+      dopo (il totale è quello vero);
+    - **una pausa più corta della tolleranza** (un doppio tocco su Pausa): lì dentro nessun
+      giro può essere stato fatto da fermi, e quello che arriva subito dopo la ripresa è il
+      passaggio di prima. Conta, col suo tempo: la sosta resta al giro dopo (a meno che
+      l'auto aspettasse ancora la sosta di una pausa di prima);
   - **Stop durante le luci** della manche dopo (o la pagina nascosta): si annulla la partenza,
     e il dongle **resta in PAUSA** (uno STOP lì rimetterebbe le due finestre); il sistema
     torna «fra le manche» (`_alt`), e Pausa e Riprendi restano spenti;
@@ -2174,17 +2387,47 @@ sempre: `tools/test-motore-gp.js` gira con e senza. Le regole:
     manche dopo»). Dopo i 2 s un passaggio è di un'auto spostata a mano, e non conta. Deciso
     da Claude: il totale dei giri è quello vero, anche se il giro finisce nella manche dopo;
     all'ultima manche non c'è una manche dopo, e lì resta la stima della frazione.
-  **Le finestre che restano** (⚠️ tempi letti, non misurati): con la 4.15, un giro chiuso a
-  cavallo dello scadere con lo **stesso tempo al conteggio** del giro prima non si vede in
-  pausa, esce al verde e viene scartato (qualche punto percento dei giri chiusi in quel
-  secondo). Col ripiego «Stop (come prima)» restano le due finestre dello STOP, intere
-  (contro la pista finta: ogni passaggio da 0,5 s prima dello scadere in poi, e quelli entro
-  circa mezzo secondo dal verde).
+  - **la Pausa a metà manche** (a mano, o quella automatica a pagina nascosta; dalla
+    revisione, 0.10.3). Il motore in pausa non conta, quindi:
+    - il giro che il modulo conta **nella tolleranza** (il passaggio di poco prima della
+      Pausa) il sistema lo tiene da parte e lo dà al motore a «Riprendi», col suo tempo
+      (`_attesa`; il registro: «il giro N è arrivato con la gara in pausa…»). Prima il
+      motore lo buttava: nel GP ricompariva col giro dopo, senza evento né tempo; nella
+      gara a manche, se il giro dopo cadeva nella tolleranza dello scadere (che accetta solo
+      «i giri allo scadere più uno») o non arrivava, al verde la base ripartiva dai giri
+      del modulo ed erano persi (contro la pista finta: fino a due giri). Vale in tutte le
+      modalità. Regge perché `app.js` comanda **prima il motore e poi il sistema**: a
+      «Riprendi» il motore è già ripartito. Dopo Pausa e poi Stop quei giri non si possono
+      più consegnare (la gara è chiusa): si buttano, com'era;
+    - il **passaggio in frenata** arrivato dopo la tolleranza ma entro `FRENATA_MS` dalla
+      Pausa conta, come allo scadere: la base del sistema scende di uno e il giro va al
+      motore a «Riprendi», col suo tempo (la sosta sta nel giro dopo). **Solo nella gara a
+      manche**: che una serie sia aperta lo dice l'interfaccia col comando
+      (`sistema.command('pause', {serie: true})`, il contratto in `registry.js`; il sistema
+      non sa in che modalità si corre). Nel GP e in pratica resta la regola di sempre (un
+      giro arrivato più di un secondo dopo la Pausa è scartato), tenuta ferma da
+      `tools/test-cronometro-oxigen.js`: cambiarla lì è una scelta dell'utente («Da
+      decidere», in cima alla lista).
+  **Le finestre che restano** (⚠️ tempi letti, non misurati):
+  - all'**ultima manche** non c'è un verde dopo: il passaggio in frenata arrivato oltre il
+    secondo resta la frazione stimata, e con la 4.15 il giro chiuso nell'ultimo secondo con
+    lo stesso tempo al conteggio del giro prima non si vede (dopo la Pausa c'è lo STOP, e il
+    numero trattenuto non esce più). Stima dalla pista finta: con sei auto dai giri
+    regolari, una gara su venti, per un giro;
+  - un'auto **spostata a mano** sul traguardo negli ultimi due o tre decimi prima del verde
+    arriva dopo i 450 ms della ripresa e conta come giro 1: dal PC non si distingue da un
+    passaggio vero;
+  - col ripiego «Stop (come prima)» restano le due finestre dello STOP, intere (contro la
+    pista finta: ogni passaggio da 0,5 s prima dello scadere in poi, e quelli entro circa
+    mezzo secondo dal verde: 178 su 903, 185 col modulo PA; con la Pausa nessuno).
   Il registro dice, al verde, da dove si conta («verde: fra le manche il dongle resta in
   pausa… auto 2 = 9»), e per il primo passaggio di ogni manche che conta come giro 1, senza
   tempo. Lo provano `web/cronometro/manche.test.js` (36c) e `web/oxigen/dongle.test.js` con
   la pista finta: il passaggio da 0 a 3 s dopo il verde a passi di 10 ms, dongle 4.14 e 4.15,
-  con e senza modulo PA, 0, 1 e 7 giri di prima.
+  con e senza modulo PA, 0, 1 e 7 giri di prima; i giri tutti uguali con l'ultimo passaggio
+  a cavallo dello scadere o della Pausa; la Pausa a cinque secondi dalla fine di una manche;
+  il passaggio da 0,2 s prima a 0,7 s dopo una Pausa (nella gara a manche conta sempre, nel
+  GP resta com'era); il doppio tocco. E, nella pagina vera, `tools/test-cronometro-manche.js`.
 - ⭐ **Il primo passaggio senza tempo si deve VEDERE** (schermo, dalle prove del 01/01/2027).
   Il registro di quella prova, rigiocato nella pagina, ha mostrato che il giro c'era (giri
   della manche da 0 a 1, totale da 9 a 10), ma il motore non tocca «ultimo giro» per un giro
@@ -2547,6 +2790,22 @@ rumore.
   la Pausa passa da 0,6 a 1 s (un passaggio di poco prima della pausa arriva fino a ~0,9 s
   dopo), e con un dongle 4.15 il giro chiuso un attimo prima della Pausa conta (prima il
   dongle ne tratteneva il numero fino alla ripresa, e lì veniva scartato).
+- **Con oXigen, i giri attorno a una Pausa** (02/01/2027, dalla revisione della strada
+  «Pausa»; decisi da Claude come correzioni di giri veri che si perdevano, **da confermare
+  in pista**):
+  - il giro contato dal modulo nella tolleranza dopo una Pausa va al motore a «Riprendi»,
+    col suo tempo, in tutte le modalità (la regola «il giro chiuso poco prima della Pausa
+    conta» c'era già: non arrivava al motore);
+  - una pausa più corta della tolleranza non scarta niente alla ripresa, e il giro trattenuto
+    dalla 4.15 che in pausa non si vede (stesso tempo del giro prima) conta alla ripresa;
+  - **nella gara a manche** il passaggio in frenata dopo una Pausa a metà manche conta
+    (entro 2 s), come quello dopo lo scadere. ⚠️ **Nel GP e in pratica no**: lì un giro
+    arrivato più di un secondo dopo la Pausa resta scartato, perché è la regola con cui il
+    GP è stato provato e un test di prima la tiene ferma (`test-cronometro-oxigen.js`, «il
+    giro fatto in pausa e consegnato alla ripresa: scartato»). Estenderla al GP cambia cosa
+    conta come giro: lo decide l'utente (voce «Da decidere», in «In carico all'utente»);
+  - il primo «Via!» (Stop, luci, Gara) ha un limite che la pagina non può togliere: dopo lo
+    Stop il controller non conta un passaggio fatto entro circa mezzo secondo dal verde.
 - **La gara a manche** (0.9.0; conto A, «Via!», Stop e pausa automatica sono risposte
   dell'utente del 26-27/12/2026, vedi «Fatto»; `newrace` fra le manche, l'annullo durante le
   luci, le proiezioni intere e la bandiera allo scadere le ha decise Claude):
@@ -2611,6 +2870,36 @@ rumore.
 
 ## Trappole già pagate
 
+- ⭐ **Un modulo che conta un giro, e un motore che in quel momento non ascolta.** Il modulo
+  del dongle ha una tolleranza dopo la Pausa (il giro chiuso poco prima conta), e il registro
+  scriveva «giro N». Ma il motore in pausa non conta: quel giro lo buttava, e tornava solo
+  col giro dopo (nel GP, senza evento né tempo; nella gara a manche, con lo scadere di mezzo,
+  mai). Due pezzi giusti ognuno per conto suo, e un giro perso nel passaggio fra i due: la
+  tolleranza del modulo valeva solo per chron02. Una regola che attraversa due moduli si
+  prova dove finisce (i giri del motore), non dove nasce. Rimedio: il sistema tiene da parte
+  i giri arrivati a motore in pausa e li dà a «Riprendi» (`_attesa` in `sistemi/oxigen.js`).
+- **Una pista finta fedele, e scenari educati.** La pista a tempo (`tools/oxigen-finto.js`)
+  era giusta: un secondo modello, scritto da capo in revisione, dava gli stessi numeri. Ma
+  gli scenari dei test non avevano mai due giri di fila con lo stesso tempo al conteggio
+  (il caso in cui il giro trattenuto dalla 4.15 non si vede), mai una pausa a pochi secondi
+  dallo scadere, mai un doppio tocco su Pausa, mai un passaggio in frenata dopo una Pausa a
+  metà manche. Quattro modi di perdere un giro, e nessuno visto dalle spazzate (903
+  passaggi per variante) sul caso che si aveva in mente. Dopo quel caso vanno provati i suoi
+  vicini: gli stessi tempi **uguali**, la stessa cosa **un attimo prima** e **un attimo
+  dopo**, due volte di fila.
+- **Una correzione che fa fallire un test di prima cambia una regola.** Contare il passaggio
+  in frenata dopo una Pausa in tutte le modalità faceva fallire `test-cronometro-oxigen.js`
+  («il giro fatto in pausa e consegnato alla ripresa: scartato»: un giro arrivato 1,1 s dopo
+  la Pausa, nel GP). Quel test fissa una regola del GP: non si tocca per far passare la
+  correzione. La correzione si è fermata dove la regola non c'era (la gara a manche, detta
+  al sistema dall'interfaccia), e il GP è diventato una domanda per l'utente.
+- **`page.clock.install()` non ferma il tempo.** Fra un comando e l'altro del test l'orologio
+  della pagina scorre col tempo vero: pochi millisecondi, diversi a ogni giro. Un controllo
+  su un confine esatto (un giro da 3000 ms atteso come «0:03.xx» esce anche «0:02.99»; due
+  giri da 4000 ms hanno lo stesso conteggio una volta sì e una no) fallisce una volta su
+  quattro. Nei test col tempo finto i numeri si scelgono lontani dai confini (3200 ms, giri
+  di durata diversa), e il caso del confine si prova da riga di comando, dove l'orologio è
+  finto davvero.
 - ⭐ **Un finto dispositivo che tiene i byte ma non i tempi.** I finti dongle dei test erano
   copioni a mano: dopo il verde il test spingeva «0 giri», e poi «1 giro» quando gli pareva.
   Rispetto a quello vero erano più educati in cinque modi: riportavano ogni passaggio, e

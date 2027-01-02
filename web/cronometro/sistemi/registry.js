@@ -21,8 +21,16 @@
  *   id, caps
  *   connect()      Promise — apre la porta / avvia
  *   disconnect()   Promise
- *   command(cmd)   solo se caps.control: 'start' | 'pause' | 'resume' | 'stop' |
+ *   command(cmd, ctx)
+ *                  solo se caps.control: 'start' | 'pause' | 'resume' | 'stop' |
  *                  'reset' | 'halt'. Torna false se adesso non lo può eseguire.
+ *                  `ctx` è facoltativo: {serie: true} quando è aperta una gara
+ *                  a manche (lo dice l'interfaccia: il sistema non sa in che
+ *                  modalità si corre). Lì le auto ripartono da dove si fermano,
+ *                  e un passaggio perso è un giro intero: oXigen, dopo una
+ *                  'pause' con `serie`, conta anche il passaggio in frenata
+ *                  arrivato oltre la sua tolleranza (vedi sistemi/oxigen.js).
+ *                  Chi non ne ha bisogno lo ignora.
  *                  'halt' lo manda la gara a manche allo scadere: ferma le auto
  *                  dove sono, senza annunciare niente al motore (lo scadere l'ha
  *                  visto lui) e senza azzerare; chi non lo sa fare torna false.

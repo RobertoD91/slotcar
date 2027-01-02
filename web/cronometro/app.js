@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "0.10.2";
+  var APP_VERSION = "0.10.3";
   var LS = { nomi: "cronometro.nomi", cfg: "cronometro.cfg", serieDs: "cronometro.serieDs" };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -2818,7 +2818,9 @@
        auto in GARA. Gli altri comandi vanno al sistema comunque (Stop durante
        le luci il motore non lo prende, ma è il sistema ad annullare il via). */
     if (sistema && caps.control && (accettato || (cmd !== "pause" && cmd !== "resume"))) {
-      var fatto = sistema.command(cmd);
+      /* `serie`: è aperta una gara a manche (lo sa il motore, non il sistema).
+         Lì un passaggio perso è un giro intero: vedi `command` in registry.js. */
+      var fatto = sistema.command(cmd, { serie: serieAperta() });
       if (viaDelSistema && !fatto) nota("ctrl.notReady");
       else if (!fatto && nonPronto) nota("ctrl.notSent");
     }

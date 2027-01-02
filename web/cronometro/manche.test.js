@@ -1518,6 +1518,158 @@ async function pausaFraLeManche(OX, OXS) {
     K2.ripristina(); sis.sess._fermaTimer();
   }
 
+  /* --- i giri che si perdevano attorno a una pausa (dalla revisione della strada «Pausa») --- */
+  /* Pausa e Riprendi come li manda la pagina: prima il motore, poi il sistema
+     (solo se il motore li ha presi), dicendogli se è aperta una gara a manche */
+  const ctx = (b) => ({ serie: b.race.inCorso() && !!b.race.infoManche() });
+  const pausa = (b) => { if (b.race.command("pause")) { b.sis.command("pause", ctx(b)); b.sis.subito(); } };
+  const riprendi = (b) => { if (b.race.command("resume")) b.sis.command("resume", ctx(b)); };
+  async function garaGp(o) {
+    const b = await banco(o);
+    const race = new RACE.Race({ now: () => Date.now(), mode: "gp", targetLaps: 50 });
+    b.race = race; b.lap = [];
+    race.on("lap", (e) => b.lap.push({ t: b.K.ora, laps: e.laps, lapMs: e.lapMs }));
+    colla(race, b.sis, { timer: true });
+    return b;
+  }
+
+  /* ⭐ Il giro chiuso a cavallo dello scadere con lo STESSO tempo al conteggio
+     del giro prima (giri regolari): il dongle 4.15 in pausa ne trattiene il
+     numero, e il tempo uguale non dice niente. Esce al verde della manche dopo:
+     è un giro vero, e conta (prima era scartato come «fatto in pausa»). */
+  for (const [v, pa] of VARIANTI) {
+    const male = []; let n = 0;
+    for (const D of [-600, -300, -100, 200, 500]) {
+      for (const fase of [20, 120, 220]) {
+        const b = await gara({ variante: v, pa, fase });
+        b.sis.command("start"); b.avanza(2000);
+        let k = 0;
+        for (let t = 30000 + D; t > 1600; t -= 4032) { b.passa(1, t); k++; }     // 4032 ms = 400 conteggi
+        b.avanza(30000 + 1100 + 2000);
+        const dopoM1 = b.race.guidatore(1).laps;
+        b.sis.command("start"); b.avanza(2000);
+        b.passa(1, 800); b.avanza(800 + 1700);
+        const fine = b.race.guidatore(1).laps;
+        if (fine !== k + 1) male.push("ultimo passaggio a " + D + " ms dallo scadere, fase " + fase + ": passaggi " + (k + 1) + ", contati " + fine + " (a fine manche 1: " + dopoM1 + " su " + k + ")");
+        n++;
+        b.chiudi();
+      }
+    }
+    eq(male.length, 0, nomeV(v, pa) + ": " + n + " gare coi giri tutti uguali e l'ultimo passaggio da 0,6 s prima a 0,5 s dopo lo scadere: nessun giro perso, nessuno in più" +
+       (male.length ? " — " + male.length + " no: " + male.slice(0, 3).join(" | ") : ""));
+  }
+
+  /* ⭐ Il giro arrivato nella tolleranza dopo una Pausa A METÀ gara: il modulo
+     lo conta, ma il motore in pausa non conta. Il sistema lo tiene da parte e
+     lo dà al motore alla ripresa (prima spariva: nel GP ricompariva col giro
+     dopo, senza evento né tempo; nella gara a manche, se il giro dopo cadeva
+     nella tolleranza dello scadere o non arrivava, era perso). */
+  for (const v of ["4.14", "4.15"]) {
+    for (const X of [3700, 4600, null]) {
+      const b = await gara({ variante: v, fase: 100 });
+      b.sis.command("start"); b.avanza(2000);
+      let n = 0;
+      for (const t of [2700, 6700, 10750, 14700, 18800, 22750, 24700]) { b.passa(1, t); n++; }
+      b.avanza(25000); pausa(b);                     // la Pausa (a mano, o la pagina nascosta) 0,3 s dopo l'ultimo passaggio
+      b.avanza(2000);
+      const inPausa = b.race.guidatore(1).laps;
+      riprendi(b);
+      const allaRipresa = b.race.guidatore(1).laps;
+      if (X != null) { b.passa(1, X); n++; }         // a 4,6 s dalla ripresa: nella tolleranza dello scadere (restavano 5 s)
+      b.avanza(5000 + 1100 + 2000);
+      b.sis.command("start"); b.avanza(2000);
+      b.passa(1, 3000); n++; b.avanza(3000 + 1700);
+      eq([inPausa, allaRipresa, b.race.guidatore(1).laps], [6, 7, n],
+         "dongle " + v + ", Pausa a 5 s dalla fine con un passaggio 0,3 s prima, poi " + (X == null ? "nessun passaggio" : "un passaggio a " + X + " ms dalla ripresa") +
+         ": il giro della tolleranza arriva al motore alla ripresa, e il totale è quello vero");
+      eq(b.raw.filter((x) => /lapInPause/.test(x)).length, 1, "dongle " + v + ": e il registro dice che il cronometro lo conta alla ripresa");
+      b.chiudi();
+    }
+  }
+  for (const v of ["4.14", "4.15"]) {
+    /* nel GP: alla ripresa il giro c'è, col suo evento e il suo tempo */
+    const b = await garaGp({ variante: v, fase: 100 });
+    b.sis.command("start"); b.avanza(2000);
+    for (const t of [2700, 6700, 10750]) b.passa(1, t);
+    b.avanza(11050); pausa(b);
+    b.avanza(3000);
+    const g = b.race.guidatore(1);
+    const prima = [g.laps, b.lap.length];
+    riprendi(b);
+    const ult = b.lap[b.lap.length - 1];
+    eq([prima, g.laps, b.lap.length, ult.laps, ult.lapMs > 3900 && ult.lapMs < 4200], [[2, 2], 3, 3, 3, true],
+       "dongle " + v + ", GP: il giro chiuso 0,3 s prima della Pausa arriva al motore a «Riprendi», col suo tempo (" + Math.round(ult.lapMs) + " ms)");
+    b.passa(1, 1000); b.avanza(2500);
+    eq([g.laps, b.lap[b.lap.length - 1].lapMs], [4, null], "dongle " + v + ", GP: e il giro dopo è quello senza tempo (contiene la sosta)");
+    /* Pausa e poi Stop: il giro arrivato in pausa non si può più consegnare (la
+       gara è chiusa), e non resta in coda per la gara dopo */
+    b.passa(1, 3700); b.avanza(4000); pausa(b); b.avanza(1500);
+    b.race.command("stop"); b.sis.command("stop");
+    b.avanza(1000);
+    eq([b.race.state, b.sis._attesa.length], [S.FINISHED, 0], "dongle " + v + ", GP: Pausa e poi Stop: niente resta in coda");
+    b.chiudi();
+  }
+
+  /* ⭐ Il passaggio IN FRENATA dopo una Pausa a metà manche (a mano, o la pausa
+     automatica a pagina nascosta): il dato arriva fino a 0,9 s dopo il
+     passaggio, e oltre il secondo di tolleranza il modulo lo scarta come «fatto
+     in pausa». Ma l'auto è oltre la linea: nella gara a manche, fino a 2 s
+     dalla Pausa conta, come allo scadere (prima era un giro perso per intero).
+     Mai due volte.
+     Nel GP (e in pratica) resta la regola di sempre: dopo la tolleranza un giro
+     arrivato in pausa è scartato (cambiarla lì è una scelta dell'utente). Qui
+     si fissa che il GP non cambia: nessun riporto, mai un giro in più. */
+  for (const modo of ["manche", "gp"]) {
+    for (const [v, pa] of VARIANTI) {
+      const male = []; let n = 0, frenate = 0, persiGp = 0;
+      for (let dp = -200; dp <= 700; dp += 50) {
+        for (const dur of [1300, 2500, 4000]) {
+          const o = { variante: v, pa, fase: (dp * 7 + dur + 300) % 300, ascolto: ASCOLTI[((dp + 200) / 50) % ASCOLTI.length] };
+          const b = modo === "gp" ? await garaGp(o) : await gara(o);
+          b.sis.command("start"); b.avanza(2000);
+          b.passa(1, 2500); b.passa(1, 6400); b.passa(1, 10300);
+          b.avanza(10300 - dp); pausa(b);              // il terzo passaggio cade dp ms DOPO la Pausa
+          b.avanza(dur); riprendi(b);
+          b.avanza(600);
+          const allaRipresa = b.race.guidatore(1).laps;
+          b.passa(1, 3300); b.avanza(3300 + 2000);
+          const fine = b.race.guidatore(1).laps;
+          frenate += b.raw.filter((x) => /lapBrakingPause/.test(x)).length;
+          const intero = allaRipresa === 3 && fine === 4;
+          if (modo === "gp") { if (!intero) persiGp++; if (!(intero || (allaRipresa === 2 && fine === 3))) male.push("passaggio a " + dp + " ms dalla Pausa, pausa di " + dur + " ms: " + allaRipresa + " poi " + fine); }
+          else if (!intero) male.push("passaggio a " + dp + " ms dalla Pausa, pausa di " + dur + " ms: alla ripresa " + allaRipresa + " (attesi 3), alla fine " + fine + " (attesi 4)");
+          n++;
+          b.chiudi();
+        }
+      }
+      if (modo === "gp") {
+        eq([male.length, frenate], [0, 0], "GP, " + nomeV(v, pa) + ": " + n + " pause con un passaggio da 0,2 s prima a 0,7 s dopo: come prima (nessun riporto, mai un giro in più; " +
+           persiGp + " passaggi in frenata arrivati oltre la tolleranza restano scartati)" + (male.length ? " — " + male.slice(0, 3).join(" | ") : ""));
+      } else {
+        eq(male.length, 0, "gara a manche, " + nomeV(v, pa) + ": " + n + " pause con un passaggio da 0,2 s prima a 0,7 s dopo: contato sempre, una volta (" +
+           frenate + " in frenata oltre la tolleranza)" + (male.length ? " — " + male.length + " no: " + male.slice(0, 3).join(" | ") : ""));
+        eq(frenate > 0, true, "gara a manche, " + nomeV(v, pa) + ": il caso oltre la tolleranza c'è davvero");
+      }
+    }
+  }
+  {
+    /* …ma un passaggio più di due secondi dopo la Pausa è di un'auto spostata a
+       mano: non conta, né in pausa né alla ripresa */
+    for (const v of ["4.14", "4.15"]) {
+      const b = await gara({ variante: v, fase: 100 });
+      b.sis.command("start"); b.avanza(2000);
+      b.passa(1, 2500); b.passa(1, 6400);
+      b.avanza(8000); pausa(b);
+      b.passa(1, 1700); b.avanza(5000);               // a mano, 1,7 s dopo la Pausa (il dato arriva dopo i 2 s)
+      riprendi(b); b.avanza(1500);
+      eq([b.race.guidatore(1).laps, b.raw.filter((x) => /lapBrakingPause/.test(x)).length, b.raw.filter((x) => /lapDrop/.test(x)).length >= 1], [2, 0, true],
+         "dongle " + v + ": un passaggio 1,7 s dopo la Pausa (il dato arriva dopo i 2 s) è scartato, non contato alla ripresa");
+      b.passa(1, 0); b.avanza(1500);
+      eq(b.race.guidatore(1).laps, 3, "dongle " + v + ": e il passaggio vero dopo conta una volta");
+      b.chiudi();
+    }
+  }
+
   /* --- il primo giro dopo «Riprendi» conta ma non ha tempo (GP, pratica, manche) --- */
   for (const mode of ["gp", "pratica", "manche"]) {
     const b = await banco({ variante: "4.15", auto: [1, 2] });

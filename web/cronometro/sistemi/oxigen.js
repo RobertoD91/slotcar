@@ -88,6 +88,27 @@
  * guardare (il via, oppure «Azzera»): quindi comanda quello, e un giro perso per
  * strada si ritrova al giro dopo.
  *
+ * ⭐ I giri attorno a una Pausa A METÀ gara (a mano, o quella automatica della
+ * gara a manche a pagina nascosta). Il motore in pausa non conta, e il dato di
+ * un passaggio arriva fino a ~0,9 s dopo. Quindi:
+ *   - il giro che il modulo conta nella tolleranza dopo la Pausa (il passaggio
+ *     di poco prima) si tiene da parte e va al motore a «Riprendi», col suo
+ *     tempo (`_attesa`). Prima il motore lo buttava: nel GP ricompariva col giro
+ *     dopo, senza evento né tempo; nella gara a manche, se il giro dopo cadeva
+ *     nella tolleranza dello scadere o non arrivava, era perso;
+ *   - il passaggio IN FRENATA, arrivato dopo la tolleranza ma entro FRENATA_MS
+ *     dalla Pausa: il modulo lo scarta come «fatto in pausa», ma l'auto è
+ *     oltre la linea, e quel giro sarebbe perso per intero. NELLA GARA A MANCHE
+ *     conta, come allo scadere: anche lui va al motore a «Riprendi». Dopo
+ *     FRENATA_MS un passaggio è di un'auto spostata a mano, e non conta.
+ *     Che sia una gara a manche lo dice chi manda il comando (`command('pause',
+ *     {serie: true})`, il contratto in registry.js): il sistema non sa in che
+ *     modalità si corre. Nel GP e in pratica resta la regola di sempre (dopo la
+ *     tolleranza un giro arrivato in pausa è scartato): cambiarla lì è una
+ *     scelta dell'utente.
+ * Dopo Pausa e poi Stop non c'è una ripresa: quei giri non si possono più dare
+ * al motore (la gara è chiusa), e si buttano.
+ *
  * ⭐ Il primo giro che ogni auto chiude dopo un «Riprendi» conta, ma NON HA
  * TEMPO (`senzaTempo` nell'evento del giro): il controller non ferma il suo
  * cronometro del giro in pausa, quindi quel tempo contiene anche la sosta (26 s
@@ -117,6 +138,8 @@
      la linea, e quel giro sarebbe perso per intero: fino a FRENATA_MS dall'alt
      lo si tiene da parte, e conta col primo passaggio della manche dopo
      (`_riporto`). Dopo, un passaggio è di un'auto spostata a mano, e non conta.
+     Lo stesso tempo vale dopo una Pausa a metà di una manche (lì il giro va al
+     motore alla ripresa: vedi in cima).
      TOLLERANZA_MS è il secondo di tolleranza del motore (manche.js, GRAZIA_MS)
      e del modulo dopo la Pausa (GRACE_PAUSE_MS). ⚠️ Tempi letti, non misurati. */
   var FRENATA_MS = 2000;
@@ -135,6 +158,8 @@
     this._daPausa = false;      // il semaforo acceso è quello di una manche che parte dalla PAUSA
     this._altPausaAt = 0;       // quando è partita la PAUSA dello scadere (0: l'alt non è una pausa)
     this._riporto = Object.create(null); // id -> giri chiusi in frenata dopo la tolleranza (vedi FRENATA_MS)
+    this._pausaAt = 0;          // quando è partita la Pausa a metà di una manche (0: nessuna, o non è una gara a manche)
+    this._attesa = [];          // i giri arrivati a motore in pausa: vanno al motore a «Riprendi»
     this._rif = null;           // dopo il verde: le auto di cui è arrivato il primo dato
     this._ripresa = "run";      // dove si torna dopo la pausa
     this._base = Object.create(null);    // id -> giri del modulo quando il motore ha cominciato a guardare
@@ -251,32 +276,67 @@
     if (e.rientrati) this.raw(tr("sys.oxigen.heldBack", { id: id, n: e.rientrati.contati, x: e.rientrati.scartati }));
 
     if (!e.giro) return;
+    /* ⚠️ NON si arrotonda, come col DS200: a video si mostrano i centesimi
+       (`caps.timeDecimals`), ma il confronto fra due giri si fa su tutte le
+       cifre. Con 0 conteggi il controller non ha un tempo da dare. */
+    var ms = d.cnt > 0 ? d.cnt * 1000 / OX.fattore.leggi() : null;
+    var adesso = Date.now();
     if (e.giro.why) {
       /* il passaggio in frenata dopo lo scadere, arrivato dopo la tolleranza */
-      if (e.giro.why === "Pause" && (this._alt || this._daPausa) && this._altPausaAt && Date.now() - this._altPausaAt < FRENATA_MS) {
+      if (e.giro.why === "Pause" && (this._alt || this._daPausa) && this._altPausaAt && adesso - this._altPausaAt < FRENATA_MS) {
         this._riporto[id] = (this._riporto[id] || 0) + 1;
-        this.raw(tr("sys.oxigen.lapBraking", { id: id, cnt: d.cnt, s: ((Date.now() - this._altPausaAt) / 1000).toFixed(1) }));
+        this.raw(tr("sys.oxigen.lapBraking", { id: id, cnt: d.cnt, s: ((adesso - this._altPausaAt) / 1000).toFixed(1) }));
+        return;
+      }
+      /* …e quello dopo una Pausa a metà di una manche (vedi in cima): il
+         modulo l'ha scartato («arrivato in Pausa», o «alla ripresa» se la pausa
+         è durata meno di FRENATA_MS), quindi i suoi giri validi non lo
+         contengono: la base scende di uno, e il giro va al motore (alla
+         ripresa, se è ancora in pausa). Il tempo è buono: la sosta sta nel
+         giro DOPO. */
+      if ((e.giro.why === "Pause" || e.giro.why === "Resume") && !this._alt && !this._daPausa &&
+          this._pausaAt && adesso - this._pausaAt < FRENATA_MS) {
+        this._base[id] -= 1;
+        var gf = e.contati - this._base[id];
+        this.raw(tr("sys.oxigen.lapBrakingPause", { id: id, n: gf, cnt: d.cnt, s: ((adesso - this._pausaAt) / 1000).toFixed(1) }));
+        if (gf > 0) this._consegna({ type: "lap", slot: id, laps: gf, lapMs: ms });
         return;
       }
       this.raw(tr("sys.oxigen.lapDrop", { id: id, why: tr("lapDisc" + e.giro.why) }));
       return;
     }
     if (this._semAcceso()) { this.raw(tr("sys.oxigen.lapDrop", { id: id, why: tr("sys.oxigen.lapLights") })); return; }
-    /* ⚠️ NON si arrotonda, come col DS200: a video si mostrano i centesimi
-       (`caps.timeDecimals`), ma il confronto fra due giri si fa su tutte le
-       cifre. Con 0 conteggi il controller non ha un tempo da dare. */
-    var ms = d.cnt > 0 ? d.cnt * 1000 / OX.fattore.leggi() : null;
     var giri = e.contati - this._base[id];
     var p = { id: id, n: giri, cnt: d.cnt, s: ms == null ? "—" : (ms / 1000).toFixed(2) };
     /* Il primo giro dopo una ripresa: conta, ma il suo tempo contiene la sosta
        (vedi in cima). Al motore va senza tempo, detto in modo esplicito. */
     if (e.giro.sosta) {
       this.raw(tr("sys.oxigen.lapNoTime", p));
-      if (giri > 0) this.send({ type: "lap", slot: id, laps: giri, lapMs: null, senzaTempo: true });
+      if (giri > 0) this._consegna({ type: "lap", slot: id, laps: giri, lapMs: null, senzaTempo: true });
       return;
     }
-    this.raw(tr(e.giro.trattenuto ? "sys.oxigen.lapHeld" : "sys.oxigen.lap", p));
-    if (giri > 0) this.send({ type: "lap", slot: id, laps: giri, lapMs: ms });
+    /* `tardi`: il giro che il dongle tratteneva dalla pausa senza che si
+       potesse vedere (stesso tempo del giro prima), uscito alla ripresa */
+    this.raw(tr(e.giro.tardi ? "sys.oxigen.lapLate" : e.giro.trattenuto ? "sys.oxigen.lapHeld" : "sys.oxigen.lap", p));
+    if (giri > 0) this._consegna({ type: "lap", slot: id, laps: giri, lapMs: ms });
+  };
+
+  /* Un giro per il motore. Con la gara in Pausa (a metà gara: non fra due
+     manche, dove il motore è nella sua tolleranza o ha già chiuso) il motore non
+     conta: il giro aspetta «Riprendi», e il registro lo dice. */
+  OxigenSistema.prototype._inPausa = function () {
+    return !!this.sess && this.sess.st === OX.ST.PAUSE && !this._alt && !this._daPausa;
+  };
+  OxigenSistema.prototype._consegna = function (ev) {
+    if (!this._inPausa()) { this.send(ev); return; }
+    this._attesa.push(ev);
+    this.raw(tr("sys.oxigen.lapInPause", { id: ev.slot, n: ev.laps }));
+  };
+  /* A «Riprendi», col motore già ripartito (app.js comanda prima il motore). */
+  OxigenSistema.prototype._consegnaAttesa = function () {
+    var a = this._attesa;
+    this._attesa = [];
+    for (var i = 0; i < a.length; i++) this.send(a[i]);
   };
 
   OxigenSistema.prototype._chiusa = function (c) {
@@ -289,6 +349,7 @@
     if (eraSem) this.raw(tr("sys.oxigen.lightsLost"));
     if (this.inGara || eraSem) this.send({ type: "state", state: "aborted", perso: true });
     this.inGara = false;
+    this._attesa = []; this._pausaAt = 0;
     this.sess = null;
     this.setStatus(SISTEMI.STATUS.ERROR, tr("sys.oxigen.lost"));
   };
@@ -300,6 +361,7 @@
     if (s) { try { await s.chiudi(); } catch (e) {} }
     if (interrotta) this.send({ type: "state", state: "aborted" });
     this.inGara = false;
+    this._attesa = []; this._pausaAt = 0;
     this.setStatus(SISTEMI.STATUS.OFF);
   };
 
@@ -357,7 +419,7 @@
      rallenta. */
   OxigenSistema.prototype.subito = function () { return !!this.sess && this.sess.subito(); };
 
-  OxigenSistema.prototype.command = function (cmd) {
+  OxigenSistema.prototype.command = function (cmd, ctx) {
     var s = this.sess;
     /* Stop durante le luci annulla la partenza: le auto sono in STOP dal tocco
        su «Via!» e lì restano, qualunque cosa dica «A fine gara» (una partenza
@@ -384,6 +446,7 @@
     if (cmd === "halt") {
       this.inGara = false;
       this._alt = true;
+      this._attesa = []; this._pausaAt = 0;
       if (!s || s.fase !== "synced") return false;
       this._riporto = Object.create(null);
       this._altPausaAt = 0;
@@ -407,6 +470,7 @@
         this._daPausa = this._alt && this.fraManche === "pausa" && s.st === OX.ST.PAUSE;
         this.inGara = false;
         this._alt = false;
+        this._attesa = []; this._pausaAt = 0;
         if (!this._daPausa) {
           s.stato("stop");
           /* Da qui il motore conta da zero; il dongle lo farà al verde. */
@@ -424,19 +488,30 @@
            Riprendi rimetterebbe le auto in GARA: tutte e due no. */
         if (this._alt || s.st === OX.ST.PAUSE) return false;
         this._ripresa = s.st === OX.ST.FREE ? "free" : "run";
-        return s.stato("pause");
+        if (!s.stato("pause")) return false;
+        /* nella gara a manche (`ctx.serie`: lo dice chi comanda), da qui e per
+           FRENATA_MS un passaggio è di un'auto che sta frenando, e conta */
+        this._pausaAt = ctx && ctx.serie ? Date.now() : 0;
+        return true;
       case "resume":
         if (this._alt) return false;
-        return s.stato(this._ripresa);
+        if (!s.stato(this._ripresa)) return false;
+        /* i giri arrivati a motore in pausa (vedi in cima): il motore è già
+           ripartito, e li conta adesso. `_pausaAt` resta: un passaggio in
+           frenata può arrivare anche subito dopo la ripresa di una pausa corta */
+        this._consegnaAttesa();
+        return true;
       case "stop":
         this.inGara = false;
         this._alt = false;
         this._daPausa = false;
+        this._attesa = []; this._pausaAt = 0;
         return s.stato(this.fine);
       case "reset":
         this.inGara = false;
         this._alt = false;
         this._daPausa = false;
+        this._attesa = []; this._pausaAt = 0;
         /* Il motore riparte da zero, il dongle no (in gara libera non azzera):
            da qui i giri si contano dal valore di adesso. */
         for (var id in this._contati) this._base[id] = this._contati[id];

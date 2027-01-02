@@ -191,6 +191,133 @@ async function pistaFinta() {
     await b.chiudi();
   }
 
+  console.log("\n== LA PISTA FINTA: IL GIRO TRATTENUTO CHE IN PAUSA NON SI VEDE (STESSO TEMPO DEL GIRO PRIMA) ==");
+  /* Giri regolari, tutti con lo stesso tempo al conteggio: l'ultimo passaggio
+     cade poco prima della Pausa. Il dongle 4.15 in pausa ne trattiene il numero,
+     e il tempo, uguale a quello del giro prima, non dice niente: il giro esce
+     al primo dato dopo la ripresa. È un giro vero, e conta, una volta. */
+  for (const [v, pa] of VARIANTI) {
+    const male = []; let n = 0, uguali = 0, tardi = 0;
+    for (const prima of [700, 500, 300, 100]) {
+      for (const fase of [20, 120, 220]) {
+        const b = await banco({ variante: v, pa, giri: 0, fase });
+        b.s.stato("run"); b.avanza(1000);
+        for (let k = 0; k < 4; k++) b.passa(1, 2000 + k * 4032);      // 4032 ms = 400 conteggi
+        b.avanza(2000 + 3 * 4032 + prima);
+        b.s.stato("pause"); b.avanza(3000);
+        b.s.stato("run"); b.avanza(1500);
+        const val = b.validi();
+        if (val.length === 4 && val[3].cnt === val[2].cnt) uguali++;
+        if (val.length === 4 && val[3].tardi) tardi++;
+        if (!(val.length === 4 && b.contati() === 4 && b.giri.length === 4 && !val[3].sosta)) {
+          male.push("passaggio " + prima + " ms prima, fase " + fase + ": " + JSON.stringify(b.giri.map((g) => [g.n, g.cnt, g.why, !!g.trattenuto])));
+        }
+        /* il giro dopo è quello che contiene la sosta */
+        b.passa(1, 0); b.avanza(1500);
+        const dopo = b.validi();
+        if (!(dopo.length === 5 && dopo[4].sosta === true && b.contati() === 5)) male.push("passaggio " + prima + " ms prima, fase " + fase + ", il giro dopo: " + JSON.stringify(dopo.map((g) => [g.n, g.cnt, !!g.sosta])));
+        n++;
+        await b.chiudi();
+      }
+    }
+    ok(male.length === 0, nomeV(v, pa) + ": " + n + " giri chiusi poco prima della Pausa con lo stesso tempo del giro prima, contati tutti, una volta" +
+       (v === "4.15" ? " (" + tardi + " usciti alla ripresa)" : "") + (male.length ? " — " + male.length + " no, per esempio " + male.slice(0, 3).join(" | ") : ""));
+    ok(uguali > 0 && (v !== "4.15" || tardi > 0), nomeV(v, pa) + ": il caso c'è davvero (" + uguali + " volte il tempo è uguale al conteggio)");
+  }
+  {
+    /* …ma un giro fatto DA FERMI a metà pausa, anche col dongle che lo consegna
+       alla ripresa, resta scartato: ha un altro tempo (contiene l'attesa) */
+    const b = await banco({ variante: "4.15", giri: 0, fase: 120 });
+    b.s.stato("run"); b.avanza(1000);
+    for (let k = 0; k < 3; k++) b.passa(1, 2000 + k * 4032);
+    b.avanza(2000 + 2 * 4032 + 1500);
+    b.s.stato("pause"); b.avanza(3000);
+    b.passa(1, 0); b.avanza(3000);                    // a mano, 3 s dopo la Pausa
+    b.s.stato("run"); b.avanza(1500);
+    ok(b.validi().length === 3 && b.contati() === 3 && b.giri.filter((g) => g.why).length === 1,
+       "dongle 4.15: un passaggio fatto da fermi a metà pausa resta scartato, anche dopo giri tutti uguali → " + JSON.stringify(b.giri.map((g) => [g.n, g.cnt, g.why])));
+    await b.chiudi();
+  }
+
+  console.log("\n== LA PISTA FINTA: UNA PAUSA PIÙ CORTA DELLA TOLLERANZA (DOPPIO TOCCO) ==");
+  /* Pausa e subito Riprendi, poco dopo un passaggio: in una pausa più corta
+     della tolleranza nessun giro può essere stato fatto da fermi, e quello che
+     arriva subito dopo la ripresa è il passaggio di prima. Conta, col suo tempo
+     (la sosta sta nel giro DOPO). */
+  for (const [v, pa] of VARIANTI) {
+    const male = []; let n = 0;
+    for (const dur of [150, 300, 500, 800]) {
+      for (const P of [50, 150, 250, 350, 450, 550, 650, 750]) {
+        for (const fase of [0, 60, 120, 180, 240]) {
+          const b = await banco({ variante: v, pa, giri: 0, fase });
+          b.s.stato("run"); b.avanza(1000);
+          b.passa(1, 2000); b.passa(1, 6100); b.passa(1, 10350);
+          b.avanza(10350 + P); b.s.stato("pause"); b.avanza(dur); b.s.stato("run");
+          b.avanza(2500);
+          const val = b.validi();
+          if (!(val.length === 3 && b.contati() === 3 && b.giri.length === 3)) {
+            male.push("pausa di " + dur + " ms, passaggio " + P + " ms prima, fase " + fase + ": " + JSON.stringify(b.giri.map((g) => [g.n, g.cnt, g.why])));
+          }
+          n++;
+          await b.chiudi();
+        }
+      }
+    }
+    ok(male.length === 0, nomeV(v, pa) + ": " + n + " doppi tocchi su Pausa (da 150 a 800 ms) dopo un passaggio: il giro conta sempre, una volta" +
+       (male.length ? " — " + male.length + " no, per esempio " + male.slice(0, 3).join(" | ") : ""));
+  }
+  {
+    /* il giro arrivato subito dopo una pausa corta ha il suo tempo; la sosta la
+       porta il giro dopo */
+    const b = await banco({ variante: "4.14", giri: 0, fase: 0 });
+    b.s.stato("run"); b.avanza(1000);
+    b.passa(1, 2000); b.passa(1, 6100); b.passa(1, 10350);
+    b.avanza(10350 + 50); b.s.stato("pause"); b.avanza(150); b.s.stato("run");
+    b.avanza(2500);
+    b.passa(1, 0); b.avanza(1500);
+    const val = b.validi();
+    ok(val.length === 4 && !val[2].sosta && val[3].sosta === true,
+       "pausa di 150 ms: il giro di prima tiene il suo tempo, e `sosta` va al giro dopo → " + JSON.stringify(val.map((g) => [g.n, g.cnt, !!g.sosta])));
+    await b.chiudi();
+  }
+  {
+    /* una pausa lunga, la ripresa, e un doppio tocco prima che l'auto chiuda
+       il giro: quel giro contiene la pausa lunga, e la pausa corta non gliela
+       toglie */
+    const b = await banco({ variante: "4.14", giri: 0, fase: 0 });
+    b.s.stato("run"); b.avanza(1000);
+    b.passa(1, 2000); b.passa(1, 6100);
+    b.avanza(8000); b.s.stato("pause"); b.avanza(3000); b.s.stato("run");
+    b.passa(1, 300);                                   // il giro a cavallo della pausa lunga
+    b.avanza(700); b.s.stato("pause"); b.avanza(200); b.s.stato("run");
+    b.avanza(2000);
+    b.passa(1, 2000); b.avanza(3500);
+    const val = b.validi();
+    ok(val.length === 4 && val[2].sosta === true && val[2].cnt > 500 && !val[3].sosta,
+       "pausa di 3 s, ripresa, doppio tocco: il giro a cavallo della pausa lunga porta `sosta` (" + (val[2] && val[2].cnt) + " conteggi), quello dopo no → " +
+       JSON.stringify(val.map((g) => [g.n, g.cnt, !!g.sosta])));
+    await b.chiudi();
+  }
+  for (const [v, pa] of VARIANTI) {
+    /* due pause lunghe dentro lo stesso giro: il giro arriva nella tolleranza
+       della seconda (col dongle 4.15, trattenuto: contato dal tempo nuovo), e
+       contiene la prima */
+    const b = await banco({ variante: v, pa, giri: 0, fase: 0 });
+    b.s.stato("run"); b.avanza(1000);
+    b.passa(1, 2000); b.passa(1, 6100);
+    b.avanza(8000); b.s.stato("pause"); b.avanza(3000); b.s.stato("run");
+    b.passa(1, 300);
+    b.avanza(700); b.s.stato("pause"); b.avanza(3000); b.s.stato("run");
+    b.avanza(1500);
+    b.passa(1, 2000); b.avanza(3500);
+    b.passa(1, 500); b.avanza(2000);
+    const val = b.validi();
+    ok(val.length === 5 && val[2].sosta === true && val[3].sosta === true && !val[4].sosta && b.contati() === 5,
+       nomeV(v, pa) + ": due pause dentro lo stesso giro: il giro arrivato nella tolleranza della seconda porta `sosta` (contiene la prima), quello dopo anche (contiene la seconda), il terzo no → " +
+       JSON.stringify(val.map((g) => [g.n, g.cnt, !!g.sosta, !!g.trattenuto])));
+    await b.chiudi();
+  }
+
   console.log("\n== LA PISTA FINTA: IL PRIMO GIRO DOPO LA RIPRESA CONTIENE LA SOSTA ==");
   {
     /* due auto: la 1 gira da prima della pausa, la 2 si accende dopo la ripresa */
